@@ -1,0 +1,120 @@
+name: iOS TestFlight
+
+# App iPhone/iPad (Tauri 2): stessa build di apps/web impacchettata, firmata e caricata su
+# TestFlight (App Store Connect). Non c'è un download dal server: su iOS si installa solo da
+# TestFlight (o dall'App Store), vedi ADR 0028.
+#
+# Solo avvio a mano (Actions → iOS TestFlight → Run workflow): il runner macOS costa circa dieci
+# volte un runner Linux e serve un account Apple Developer a pagamento. Il progetto Xcode non è
+# versionato: lo genera `tauri ios init` a ogni esecuzione (richiede macOS, quindi non si può
+# tenere in repository come gen/android).
+#
+# Secret richiesti (nomi, mai i valori). Come ottenerli: apps/desktop/README.md, "App iOS".
+#   APPLE_CERTIFICATE           certificato «Apple Distribution» (.p12) in base64
+#   APPLE_CERTIFICATE_PASSWORD  password del .p12
+#   IOS_MOBILE_PROVISION        provisioning profile «App Store» (.mobileprovision) in base64
+#   APPLE_DEVELOPMENT_TEAM      Team ID dell'account Apple Developer (10 caratteri)
+#   APPLE_API_KEY               ID della chiave API di App Store Connect
+#   APPLE_API_ISSUER            Issuer ID di App Store Connect
+#   APPLE_API_KEY_BASE64        file AuthKey_<ID>.p8 in base64
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    concurrency:
+      group: ios-testflight
+      cancel-in-progress: false
+    env:
+      APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+      IOS_MOBILE_PROVISION: ${{ secrets.IOS_MOBILE_PROVISION }}
+      APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
+      APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+      APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+      APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # Prima di spendere minuti macOS: un secret mancante ferma subito, con il nome.
+      - name: Controllo dei secret
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD IOS_MOBILE_PROVISION \
+                      APPLE_DEVELOPMENT_TEAM APPLE_API_KEY APPLE_API_ISSUER APPLE_API_KEY_BASE64; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Manca il secret $name (serve l'account Apple Developer: apps/desktop/README.md, \"App iOS\")."
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            apps/web/package-lock.json
+            apps/desktop/package-lock.json
+
+      # Stessa versione di android.yml (cache di rust-cache legata alla versione di rustc).
+      - uses: dtolnay/rust-toolchain@1.97.0
+        with:
+          targets: aarch64-apple-ios
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+
+      - name: Dipendenze web
+        working-directory: apps/web
+        run: npm ci
+
+      - name: Dipendenze desktop
+        working-directory: apps/desktop
+        run: npm ci
+
+      # L'icona di iOS deve essere quadrata e senza trasparenza (App Store Connect rifiuta il
+      # caricamento altrimenti): `tauri icon` la ricava da icon.png appiattita su fondo bianco.
+      # Scrive solo nel runner. Per un risultato nitido icon.png dovrebbe essere di 1024 px.
+      - name: Icone
+        working-directory: apps/desktop
+        run: npm run tauri -- icon src-tauri/icons/icon.png --ios-color '#ffffff'
+
+      - name: Progetto Xcode
+        working-directory: apps/desktop
+        run: npm run tauri -- ios init
+
+      # Il numero di build deve crescere a ogni caricamento sullo stesso numero di versione:
+      # App Store Connect rifiuta un duplicato. Il numero di esecuzione del workflow lo garantisce.
+      # beforeBuildCommand (tauri.conf.json) esegue prima la build di produzione di apps/web.
+      - name: Build IPA
+        working-directory: apps/desktop
+        run: npm run tauri -- ios build --export-method app-store-connect --build-number "$GITHUB_RUN_NUMBER"
+
+      - name: Carica su TestFlight
+        run: |
+          set -euo pipefail
+          ipa=$(find apps/desktop/src-tauri/gen/apple/build -name '*.ipa' -print -quit)
+          if [ -z "$ipa" ]; then
+            echo "::error::Nessun file .ipa prodotto dalla build."
+            exit 1
+          fi
+          echo "IPA: $ipa"
+          # altool cerca la chiave in ~/.appstoreconnect/private_keys/AuthKey_<ID>.p8
+          umask 077
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          printf '%s' "$APPLE_API_KEY_BASE64" | base64 --decode > "$HOME/.appstoreconnect/private_keys/AuthKey_${APPLE_API_KEY}.p8"
+          xcrun altool --upload-app --type ios --file "$ipa" \
+            --apiKey "$APPLE_API_KEY" --apiIssuer "$APPLE_API_ISSUER"
+
+      - name: Rimuovi la chiave API
+        if: always()
+        run: rm -rf "$HOME/.appstoreconnect/private_keys"

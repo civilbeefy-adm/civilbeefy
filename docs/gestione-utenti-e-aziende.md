@@ -1,0 +1,189 @@
+# Gestire utenti, ruoli e aziende
+
+Come si amministra un'installazione di Civil Beefy: aziende clienti (tenant), licenze e utenti.
+
+> **Il modo normale è la [console di piattaforma](console-piattaforma.md)** (`https://<dominio>/console`):
+> crei l'azienda, la sua licenza e i suoi utenti senza SQL né console di Keycloak. Questa guida spiega
+> come è organizzato il sistema e le procedure manuali, utili in emergenza o per operazioni che la
+> console non fa (es. chiusura definitiva di un'azienda).
+
+## Come è organizzato
+
+```
+Keycloak (realm "civil-beefy")                 Database (PostgreSQL)
+  utente ──── attributo tenant_id ─────────▶  tenants (azienda)  ──▶ licenses (piano, funzioni)
+        └──── ruoli: admin / operator / viewer              └──▶ dati dell'azienda (notifiche, allegati…)
+               (+ ruoli di sito, se un verticale ne aggiunge)
+```
+
+- **Una sola installazione** serve più aziende: ogni utente appartiene a un'azienda tramite
+  l'attributo `tenant_id`, e vede **solo** i dati di quell'azienda (Row Level Security).
+- I **ruoli** decidono cosa può fare l'utente; la **licenza** dell'azienda decide quali funzioni
+  sono incluse (es. l'assistente AI).
+
+## Accedere alla console di Keycloak
+
+- Produzione: `https://<dominio>/sso/admin` · sviluppo: <http://localhost:8180/admin>
+- In alto a sinistra scegli il realm **civil-beefy** (non *master*, che serve solo agli amministratori
+  di Keycloak).
+
+L'utente `admin` del realm *master* (password nel `.env`) resta: lo usa il servizio `keycloak-setup`
+per allineare la configurazione. Gli amministratori della piattaforma stanno nel realm **piattaforma**
+([console-piattaforma.md](console-piattaforma.md#primo-accesso-una-volta-sul-server-di-produzione)).
+
+## Utenti
+
+Dalla console di piattaforma: pagina dell'azienda → *Utenti → Nuovo utente* (il `tenant_id` si
+assegna da solo). A mano, nella console di Keycloak:
+
+### Aggiungere un utente
+
+1. **Users → Add user**: username (es. `mario.rossi`), email, nome, cognome. Spunta *Email verified*
+   se l'indirizzo è sicuro. **Create**.
+2. Scheda **Attributes**: `tenant_id` = l'id dell'azienda (vedi «Aziende» sotto). **Save**.
+   Senza `tenant_id` l'utente entra ma non vede dati.
+3. Scheda **Role mapping → Assign role → Filter by realm roles**: scegli un ruolo d'account tra `admin`,
+   `operator`, `viewer` (ruoli d'azienda) (ruoli d'azienda); gli eventuali ruoli di sito di un verticale
+   si assegnano allo stesso modo: al più **uno per gruppo**, quindi un ruolo d'account e, se serve, un ruolo di sito insieme. **Assign**.
+4. Scheda **Credentials → Set password**: password provvisoria con **Temporary** attivo: al primo
+   accesso l'utente la cambia.
+   In alternativa, con l'SMTP configurato in *Realm settings → Email*: scheda **Details → Credential
+   reset / Send email** con l'azione *Update Password*: l'utente sceglie la password da solo.
+
+### Operazioni frequenti
+
+| Cosa | Dove |
+|------|------|
+| Password dimenticata | l'utente usa «Password dimenticata?» nella pagina di accesso (serve l'SMTP), oppure *Credentials → Reset password* |
+| Utente bloccato dopo troppi tentativi | *Users →* utente *→* interruttore **Enabled** / messaggio «temporarily locked» → sblocca |
+| Sospendere un utente (es. uscito dall'azienda) | *Details →* **Enabled** spento: non può più accedere, i dati restano |
+| Cambiare ruoli | *Role mapping*: togli il vecchio (*Unassign*), assegna il nuovo (un ruolo d'account e uno di sito al massimo). Vale dal prossimo accesso. Dalla console di piattaforma: selettore multiplo «Ruoli» dell'utente, con la stessa regola |
+| Chi ha fatto accesso e quando | *Events → User events* (conservati 90 giorni) |
+| Disconnettere un utente subito | *Users →* utente *→ Sessions → Sign out* |
+| Autenticazione a due fattori | *Details → Required user actions → Configure OTP* (app come Google Authenticator) |
+| Accesso con passkey (facoltativo) | l'utente la aggiunge da solo: nell'app *Profilo → Aggiungi una passkey* (o console account → *Sicurezza dell'utente*); la password resta valida. Dispositivo perso: *Users →* utente *→ Credentials →* elimina la passkey ([ADR 0026](decisioni/0026-passkey-facoltativa.md)) |
+
+## Gestione degli utenti da parte dell'azienda
+
+L'amministratore dell'azienda (ruolo `admin`, permesso `users:manage`) gestisce da solo i propri utenti
+dalla pagina **Utenti** dell'app, senza passare dalla console di piattaforma:
+
+- **Invita utente**: nome, cognome, email, nome utente e ruoli (un ruolo d'account, uno di sito se
+  serve, più gli eventuali ruoli personalizzati). L'utente riceve un'email con un link, valido 72 ore, per
+  scegliere la password; *Reinvia invito* ne manda uno nuovo. Serve l'SMTP del server (`SMTP_*` nel
+  `.env`, vedi [deploy](deploy-oracle-cloud.md#9-email-delle-notifiche-facoltativo)): senza, l'invito dà
+  errore e l'utente va invitato dalla console con una password provvisoria.
+- **Cambia ruoli**: vale dal prossimo rinnovo del token (pochi minuti).
+- **Disattiva / riattiva**: l'utente non può più accedere e le sue sessioni si chiudono subito; i dati
+  restano. Ripetere l'operazione non ha effetti. Un amministratore non può disattivarsi né togliersi il
+  ruolo, e l'azienda deve avere sempre almeno un amministratore attivo.
+- Il numero di utenti è limitato dal piano (`maxUsers`, gli utenti disattivati contano): oltre, errore 409.
+- Ogni operazione è registrata (tabella `audit_utenti`, mai password). Dettagli: [ADR 0027](decisioni/0027-gestione-utenti-da-parte-dell-azienda.md).
+
+## Ruoli personalizzati di un'azienda
+
+Dalla console di piattaforma, nella pagina dell'azienda, scheda **Ruoli**: l'amministratore di
+piattaforma crea ruoli propri dell'azienda scegliendo i **permessi** (combinazioni di quelli esistenti),
+per chi non rientra nei ruoli base. Flusso: crea l'azienda → crea i ruoli → crea gli utenti → assegna i
+ruoli (selettore **Ruoli** dell'utente: un ruolo base più, a piacere, quelli personalizzati).
+
+- Il nome è di 2-40 caratteri tra minuscole, cifre e trattini; in Keycloak diventa `<sigla>.<nome>`.
+- Modificare i permessi di un ruolo disconnette gli utenti che lo hanno: rientrano con i permessi nuovi.
+- Un ruolo ancora assegnato non si cancella (errore 409): toglilo prima dagli utenti.
+- Il piano dell'azienda prevale: un ruolo non concede ciò che la licenza esclude.
+- Ogni modifica va nel registro delle operazioni (nome e permessi, mai dati degli utenti). Dettagli: [ADR 0025](decisioni/0025-ruoli-personalizzati-per-azienda.md).
+
+## Ruoli
+
+| Ruolo | Etichetta nell'app | Permessi |
+|-------|--------------------|----------|
+| `admin` | Amministratore | tutto: comunicazioni ai dipendenti, assistente, gestione utenti, allegati. È anche il manager/proprietà dell'azienda |
+| `operator` | Operatore | usare l'assistente, consultare e modificare gli allegati |
+| `viewer` | Consultazione | consultare gli allegati |
+
+I permessi esatti di ogni ruolo sono in `Ruolo` (backend, `apps/api/.../accesso/Ruolo.java`): Keycloak
+assegna solo il ruolo, il significato lo decide l'applicazione (così il provider di identità resta
+sostituibile). Ogni entità di dominio che introduce un endpoint nuovo aggiunge i `Permesso` giusti ai ruoli giusti.
+
+### Aggiungere un nuovo ruolo
+
+È una **modifica al software**, non solo a Keycloak, perché il backend deve sapere cosa permette:
+
+1. `infra/keycloak/realm/civil-beefy-realm.json`: aggiungi il ruolo in `roles.realm`.
+2. `apps/api/.../accesso/Ruolo.java`: nuovo valore con i suoi permessi (`Permesso`).
+3. `apps/web/src/app/core/profilo/profilo.service.ts`: etichetta in `ROLE_LABELS`.
+4. Documentazione: questa tabella e `infra/keycloak/README.md`.
+5. Nelle installazioni già avviate il realm non si reimporta: crea il ruolo anche dalla console
+   (*Realm roles → Create role*, stesso nome).
+
+Lo stesso vale per un nuovo **permesso** su un ruolo esistente (solo passi 2–4).
+
+## Aziende (tenant)
+
+Dalla console di piattaforma: *Aziende → Nuova azienda*, poi licenza, sospensione e riattivazione
+nella pagina dell'azienda. Le procedure SQL qui sotto restano per emergenze e per la chiusura
+definitiva.
+
+Ogni azienda cliente è una riga in `tenants` con una licenza in `licenses`. L'azienda demo
+(`00000000-0000-7000-8000-00000000de00`) la crea l'API da sola se `DEMO_ENABLED=true`.
+
+### Creare un'azienda
+
+Sulla macchina di produzione, dalla cartella `/opt/civilbeefy`, apri il database come amministratore:
+
+```bash
+docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d civil_beefy'
+```
+
+Poi, sostituendo nome, sigla e licenza:
+
+```sql
+WITH nuova AS (
+  INSERT INTO tenants (id, name, slug, kind)
+  VALUES (gen_random_uuid(), 'Rossi S.r.l.', 'rossi', 'customer')
+  RETURNING id
+)
+INSERT INTO licenses (id, tenant_id, plan, max_users, features, ai_quota_monthly, valid_from, valid_until)
+SELECT gen_random_uuid(), id, 'standard', 50, '[]'::jsonb, 0, now(), NULL
+FROM nuova
+RETURNING tenant_id;
+```
+
+- `slug`: sigla unica, minuscola, senza spazi.
+- `features`: funzioni incluse, es. `'["aiAssistant"]'::jsonb` per l'assistente AI (con
+  `ai_quota_monthly` = richieste al mese).
+- `valid_until`: `NULL` = senza scadenza, oppure es. `'2027-12-31'`.
+- Il comando stampa l'**id dell'azienda** (`tenant_id`): è il valore da mettere nell'attributo
+  `tenant_id` dei suoi utenti in Keycloak. Esci con `\q`.
+
+Elenco delle aziende: `SELECT id, name, slug, status FROM tenants ORDER BY name;`
+
+### Cambiare piano, sospendere, chiudere
+
+```sql
+-- Aggiungere l'assistente AI
+UPDATE licenses SET features = '["aiAssistant"]'::jsonb, ai_quota_monthly = 500 WHERE tenant_id = '<id>';
+
+-- Sospendere (es. mancato pagamento). L'app non blocca ancora l'accesso in base allo stato:
+-- disattiva anche gli utenti dell'azienda in Keycloak (Enabled spento)
+UPDATE tenants SET status = 'suspended' WHERE id = '<id>';
+
+-- Chiudere a fine contratto: cancella TUTTI i dati dell'azienda (fai prima un backup / un'esportazione)
+DELETE FROM tenants WHERE id = '<id>';
+```
+
+Dopo la chiusura elimina anche gli utenti dell'azienda in Keycloak (*Users*, cerca per attributo
+`tenant_id`). Per gli aspetti GDPR vedi [privacy-gdpr.md](privacy-gdpr.md).
+
+### Un amministratore per azienda
+
+Un utente con ruolo `admin` è amministratore **della propria azienda** nell'app (comunicazioni ai
+dipendenti, ecc.), non dell'installazione. Gli utenti in Keycloak però li crea chi gestisce
+l'installazione: l'amministratore di un'azienda non ha accesso alla console di Keycloak, perché
+vedrebbe anche gli utenti delle altre aziende.
+
+### In futuro
+
+- Per i clienti più grandi: un **realm** o un'**installazione dedicata** per cliente,
+  con il loro amministratore e, se serve, l'accesso con l'account aziendale (Microsoft Entra ID,
+  Google Workspace) tramite *Identity providers* di Keycloak.

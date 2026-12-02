@@ -1,0 +1,291 @@
+// Tema dell'applicazione: Angular Material 3.
+//
+// - Palette di prodotto generata dal colore del marchio (src/styles/_theme-colors.scss,
+//   rigenerabile con: npx ng generate @angular/material:theme-color --primary-color=#0B5C8E --tertiary-color=#F2B300
+//   --directory=src/styles/ --is-scss --force).
+// - Font (Inter) e icone (Material Symbols) sono inclusi nell'app, non scaricati da Google:
+//   funzionano offline e non trasmettono a terzi gli indirizzi IP degli utenti.
+// - Un cliente può cambiare il colore principale a runtime da config.json (BrandingService),
+//   che sovrascrive le variabili --mat-sys-primary*.
+// - Nei componenti usare solo le variabili di sistema (var(--mat-sys-…)), mai colori fissi.
+@use '@angular/material' as mat;
+@use './styles/theme-colors' as brand;
+
+// Colore principale del marchio. La palette in _theme-colors.scss è generata da questo valore;
+// qui lo si impone come colore primario esatto (Material 3 userebbe la tonalità 40 della palette).
+$brand-primary: #0b5c8e;
+// Colore di accento (giallo del logo), sempre con testo scuro sopra: su bianco non è leggibile come testo.
+// Material 3 lo chiama "tertiary"; si usa con var(--mat-sys-tertiary) / var(--mat-sys-on-tertiary).
+$brand-accent: #f2b300;
+$brand-on-accent: #1d1d1b;
+
+// Tema chiaro e scuro: la palette usa light-dark() e segue `color-scheme`, che TemaService
+// imposta sull'elemento radice (chiaro, scuro o come il dispositivo).
+html {
+  color-scheme: light dark;
+  @include mat.theme(
+    (
+      color: (
+        primary: brand.$primary-palette,
+        tertiary: brand.$tertiary-palette,
+        theme-type: color-scheme,
+      ),
+      typography: (
+        plain-family: ('Inter Variable', 'Segoe UI', Roboto, sans-serif),
+        brand-family: ('Inter Variable', 'Segoe UI', Roboto, sans-serif),
+      ),
+      density: 0,
+    )
+  );
+  @include mat.theme-overrides(
+    (
+      primary: light-dark($brand-primary, #96ccff),
+      surface-tint: light-dark($brand-primary, #96ccff),
+      tertiary: $brand-accent,
+      on-tertiary: $brand-on-accent,
+    )
+  );
+
+  // Contatori (notifiche): giallo del marchio con numero scuro, come il "nastro" del logo.
+  @include mat.badge-overrides(
+    (
+      background-color: var(--mat-sys-tertiary),
+      text-color: var(--mat-sys-on-tertiary),
+    )
+  );
+}
+
+html {
+  // Colori semantici non previsti da Material 3 (avvisi): tinte ambra fisse, leggibili con ogni marchio.
+  --app-warning-container: light-dark(#fff1c7, #4d3800);
+  --app-on-warning-container: light-dark(#4d3800, #ffe08a);
+
+  // Aree sicure (notch, barra di stato, barra di navigazione). Nell'app Android la finestra
+  // occupa tutto lo schermo (edge-to-edge), quindi i contenuti vanno scostati dai bordi.
+  // Nel browser e nell'app desktop questi valori sono 0: il layout non cambia.
+  --app-safe-top: env(safe-area-inset-top, 0px);
+  --app-safe-right: env(safe-area-inset-right, 0px);
+  --app-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --app-safe-left: env(safe-area-inset-left, 0px);
+
+  // Menu laterale squadrato e senza ombra: aspetto da applicazione desktop.
+  @include mat.sidenav-overrides(
+    (
+      container-shape: 0,
+      container-elevation-shadow: none,
+    )
+  );
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font: var(--mat-sys-body-medium);
+  letter-spacing: var(--mat-sys-body-medium-tracking);
+  background: var(--mat-sys-surface-container-low);
+  color: var(--mat-sys-on-surface);
+}
+
+a {
+  color: var(--mat-sys-primary);
+}
+
+// ---------------------------------------------------------------- layout comune delle pagine
+
+.page {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px calc(24px + var(--app-safe-right)) calc(24px + var(--app-safe-bottom))
+    calc(24px + var(--app-safe-left));
+  box-sizing: border-box;
+}
+
+.page-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+
+  h1 {
+    font: var(--mat-sys-headline-small);
+    margin: 0;
+  }
+
+  .spacer {
+    flex: 1;
+  }
+}
+
+.subtitle {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-medium);
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: minmax(320px, 420px) 1fr;
+  gap: 24px;
+  align-items: start;
+
+  @media (max-width: 900px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.full-width {
+  width: 100%;
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: var(--mat-sys-corner-medium);
+  margin-bottom: 16px;
+
+  &.warn {
+    background: var(--app-warning-container);
+    color: var(--app-on-warning-container);
+  }
+
+  &.success {
+    background: var(--mat-sys-primary-container);
+    color: var(--mat-sys-on-primary-container);
+  }
+
+  &.error {
+    background: var(--mat-sys-error-container);
+    color: var(--mat-sys-on-error-container);
+  }
+}
+
+.muted {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border-radius: var(--mat-sys-corner-full);
+  font: var(--mat-sys-label-medium);
+
+  &.ok {
+    background: var(--mat-sys-primary-container);
+    color: var(--mat-sys-on-primary-container);
+  }
+
+  &.todo {
+    background: var(--mat-sys-error-container);
+    color: var(--mat-sys-on-error-container);
+  }
+}
+
+// Pagine fuori dal layout principale (accesso, scelta del server).
+.centered {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: calc(16px + var(--app-safe-top)) calc(16px + var(--app-safe-right))
+    calc(16px + var(--app-safe-bottom)) calc(16px + var(--app-safe-left));
+  box-sizing: border-box;
+}
+
+table.mat-mdc-table {
+  background: transparent;
+}
+
+// ---------------------------------------------------------------- schermi stretti (telefono)
+
+@media (max-width: 700px) {
+  .page {
+    padding: 16px calc(12px + var(--app-safe-right)) calc(16px + var(--app-safe-bottom))
+      calc(12px + var(--app-safe-left));
+  }
+
+  .page-header {
+    margin-bottom: 16px;
+    gap: 8px 12px;
+  }
+
+  // Finestre di dialogo a tutta larghezza.
+  html {
+    --mat-dialog-container-max-width: calc(100vw - 16px);
+    --mat-dialog-container-min-width: 0;
+  }
+
+  .mat-mdc-dialog-container .mdc-dialog__surface {
+    max-width: 100%;
+  }
+
+  // Le tabelle diventano elenchi di schede: una riga = una scheda, ogni cella con la sua
+  // etichetta (attributo data-label, scritto da TabelleResponsiveService dall'intestazione).
+  table.mat-mdc-table,
+  table.mat-mdc-table tbody {
+    display: block;
+    width: 100%;
+  }
+
+  table.mat-mdc-table thead {
+    display: none;
+  }
+
+  table.mat-mdc-table tr.mat-mdc-row {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+  }
+
+  table.mat-mdc-table td.mat-mdc-cell {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 36px;
+    height: auto;
+    padding: 4px 8px;
+    border: 0;
+    text-align: right;
+    overflow-wrap: anywhere;
+
+    &[data-label]::before {
+      content: attr(data-label);
+      flex: none;
+      max-width: 45%;
+      text-align: left;
+      font: var(--mat-sys-label-medium);
+      color: var(--mat-sys-on-surface-variant);
+    }
+
+    &.actions {
+      width: auto;
+      justify-content: flex-end;
+      &::before {
+        content: none;
+      }
+    }
+  }
+}
+
+tr.clickable {
+  cursor: pointer;
+
+  &:hover {
+    background: var(--mat-sys-surface-container-high);
+  }
+}

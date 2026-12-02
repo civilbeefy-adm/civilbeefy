@@ -1,0 +1,14 @@
+{
+  "name": "civil-beefy-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "description": "App desktop di Civil Beefy: Tauri 2 che incapsula la build di apps/web",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.12.6"
+  }
+}

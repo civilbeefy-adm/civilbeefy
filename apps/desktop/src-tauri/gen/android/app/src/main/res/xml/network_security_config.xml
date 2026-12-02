@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Build di rilascio: traffico in chiaro (http) vietato ovunque, tranne per l'origine interna
+  dell'app, tauri.localhost.
+
+  Su Android Tauri serve l'interfaccia da http://tauri.localhost (vedi ADR 0011): la richiesta non
+  esce mai dal telefono, la intercetta l'app. Ma al ritorno dal login (Keycloak risponde con un
+  redirect a http://tauri.localhost/auth/callback) Android controlla il divieto di http PRIMA che
+  l'app possa intercettare, e mostra «net::ERR_CLEARTEXT_NOT_PERMITTED». La deroga vale solo per
+  questo nome (.localhost è sempre l'apparecchio stesso): verso il server e il login resta solo https.
+
+  La build di debug (src/debug/res/xml) permette http ovunque, per il server di sviluppo.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">tauri.localhost</domain>
+    </domain-config>
+</network-security-config>

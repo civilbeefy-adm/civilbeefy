@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!--
+    Tauri unisce questo file all'Info.plist generato da `tauri ios init` (ADR 0028).
+    ITSAppUsesNonExemptEncryption=false: l'app usa solo HTTPS/TLS del sistema, che è esente; senza
+    questa chiave App Store Connect chiede ad ogni build la dichiarazione sull'esportazione della
+    crittografia e la build resta bloccata su TestFlight finché non si risponde.
+  -->
+  <key>ITSAppUsesNonExemptEncryption</key>
+  <false/>
+</dict>
+</plist>

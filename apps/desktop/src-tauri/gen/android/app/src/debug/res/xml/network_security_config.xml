@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Build di debug (`tauri android dev`): la finestra carica il server di sviluppo su http
+  (http://localhost:4200 o l'indirizzo del PC in rete), quindi qui il traffico in chiaro è permesso.
+  Sostituisce quello di src/main solo per la build di debug: il rilascio non lo contiene.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

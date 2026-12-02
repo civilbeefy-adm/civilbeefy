@@ -1,0 +1,38 @@
+{
+  "realm": "civil-beefy",
+  "users": [
+    {
+      "username": "admin.demo",
+      "email": "admin.demo@civil-beefy.example",
+      "emailVerified": true,
+      "firstName": "Anna",
+      "lastName": "Amministratrice",
+      "enabled": true,
+      "attributes": { "tenant_id": ["00000000-0000-7000-8000-00000000de00"] },
+      "credentials": [{ "type": "password", "value": "demo-password", "temporary": false }],
+      "realmRoles": ["default-roles-civil-beefy", "admin"]
+    },
+    {
+      "username": "operatore.demo",
+      "email": "operatore.demo@civil-beefy.example",
+      "emailVerified": true,
+      "firstName": "Oscar",
+      "lastName": "Operatore",
+      "enabled": true,
+      "attributes": { "tenant_id": ["00000000-0000-7000-8000-00000000de00"] },
+      "credentials": [{ "type": "password", "value": "demo-password", "temporary": false }],
+      "realmRoles": ["default-roles-civil-beefy", "operator"]
+    },
+    {
+      "username": "lettore.demo",
+      "email": "lettore.demo@civil-beefy.example",
+      "emailVerified": true,
+      "firstName": "Laura",
+      "lastName": "Lettrice",
+      "enabled": true,
+      "attributes": { "tenant_id": ["00000000-0000-7000-8000-00000000de00"] },
+      "credentials": [{ "type": "password", "value": "demo-password", "temporary": false }],
+      "realmRoles": ["default-roles-civil-beefy", "viewer"]
+    }
+  ]
+}

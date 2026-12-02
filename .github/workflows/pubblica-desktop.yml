@@ -1,0 +1,80 @@
+name: Pubblica desktop
+
+# Costruisce gli installer Windows (ci-desktop.yml) e li carica nello storage S3 dei rilasci
+# (ADR 0024). La pagina /app-desktop li scarica con URL firmati da GET /api/releases/windows.
+#
+# Parte da sola alla fine di un Deploy riuscito (Deploy → job "pubblica-app"), per il commit appena
+# installato: avviare il Deploy è l'approvazione, e l'app resta allineata al server, anche in un
+# ritorno indietro. Si può avviare anche a mano da Actions («Run workflow»), per esempio per
+# pubblicare la prima volta o riprovare dopo un errore. È una esecuzione separata dal deploy: una
+# build Windows lenta o fallita non lo rende rosso.
+#
+# Il caricamento sta nell'environment "production": vedi Pubblica APK per i secret e le variabili S3
+# (stessa chiave di scrittura, solo sul bucket dei rilasci).
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Commit da cui costruire gli installer, 40 caratteri (vuoto = l'ultimo del ramo scelto)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verifica:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - id: commit
+        env:
+          RICHIESTO: ${{ inputs.commit }}
+        run: |
+          sha="${RICHIESTO:-$GITHUB_SHA}"
+          if ! echo "$sha" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::Indica il commit completo (40 caratteri esadecimali)."; exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+  windows:
+    needs: [verifica]
+    uses: ./.github/workflows/ci-desktop.yml
+    with:
+      ref: ${{ needs.verifica.outputs.sha }}
+
+  pubblica:
+    needs: [verifica, windows]
+    runs-on: ubuntu-latest
+    environment: production
+    # Un solo caricamento alla volta: latest.json deve restare quello dell'ultima build.
+    concurrency:
+      group: pubblica-desktop
+      cancel-in-progress: false
+    steps:
+      # Lo script è quello del ramo scelto, non del commit pubblicato: un ritorno indietro a un
+      # commit precedente non deve rimanere senza.
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.verifica.outputs.sha }}
+          path: sorgente
+          sparse-checkout: apps/desktop/src-tauri/tauri.conf.json
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: civil-beefy-desktop-windows
+          path: ${{ runner.temp }}/desktop
+      - name: Carica gli installer nel bucket dei rilasci
+        env:
+          COMMIT: ${{ needs.verifica.outputs.sha }}
+          TAURI_CONF: sorgente/apps/desktop/src-tauri/tauri.conf.json
+          S3_ENDPOINT: ${{ vars.S3_ENDPOINT }}
+          S3_REGION: ${{ vars.S3_REGION }}
+          S3_RELEASES_BUCKET: ${{ secrets.S3_RELEASES_BUCKET }}
+          S3_RELEASES_ACCESS_KEY: ${{ secrets.S3_RELEASES_ACCESS_KEY }}
+          S3_RELEASES_SECRET_KEY: ${{ secrets.S3_RELEASES_SECRET_KEY }}
+        run: bash .github/scripts/pubblica-rilascio-s3.sh windows "$RUNNER_TEMP/desktop" "$COMMIT"

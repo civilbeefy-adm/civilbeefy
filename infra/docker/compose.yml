@@ -1,0 +1,234 @@
+# Stack locale di Civil Beefy per podman-compose (consigliato), podman compose e Docker Compose.
+# Guida: docs/avvio-locale.md
+#
+# Due modalità, dalla cartella infra/docker (dopo aver copiato .env.example in .env):
+#
+#   podman-compose up -d                     solo servizi di supporto: database (con db-init), Keycloak, Mailpit.
+#                                            API e web si avviano a mano (mvnw / npm start), per sviluppare.
+#   podman-compose --profile app up -d --build
+#                                            tutto in container, anche API e web: per provare l'app
+#                                            senza installare Java e Node.
+#
+# In entrambe la web app è su http://localhost:4200 (Keycloak non va riconfigurato).
+# Le immagini hanno il nome completo (docker.io/…, quay.io/…) come richiesto da Podman.
+name: civil-beefy
+
+services:
+  db:
+    image: docker.io/library/postgres:17
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-civil_beefy}
+      # Utente proprietario dello schema, usato solo dalle migrazioni Flyway.
+      POSTGRES_USER: ${POSTGRES_USER:-civil_beefy}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?impostare POSTGRES_PASSWORD in infra/docker/.env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      # Forma "exec" (senza shell): funziona con Docker Compose e con podman-compose, che non
+      # converte bene la forma CMD-SHELL. Via TCP (-h localhost), così il server temporaneo della
+      # prima inizializzazione (solo socket locale) non viene scambiato per pronto.
+      test: ["CMD", "pg_isready", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  db-init:
+    # Crea (o riallinea al .env) il ruolo con cui si collega l'applicazione: non superuser, non
+    # proprietario delle tabelle, senza BYPASSRLS. I privilegi sulle tabelle li concede Flyway.
+    # Il comando è scritto qui e non in uno script montato: niente problemi di fine riga (CRLF)
+    # sulle copie del repository scaricate su Windows. Gira a ogni avvio e poi termina.
+    image: docker.io/library/postgres:17
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+    environment:
+      PGHOST: db
+      PGDATABASE: ${POSTGRES_DB:-civil_beefy}
+      PGUSER: ${POSTGRES_USER:-civil_beefy}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?impostare POSTGRES_PASSWORD in infra/docker/.env}
+      APP_USER: ${DB_USER:-civil_beefy_app}
+      APP_PASSWORD: ${DB_PASSWORD:?impostare DB_PASSWORD in infra/docker/.env}
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        psql -v ON_ERROR_STOP=1 -v app_user="$$APP_USER" -v app_password="$$APP_PASSWORD" <<'SQL'
+        SELECT format('CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS', :'app_user')
+        WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'app_user') \gexec
+        SELECT format('ALTER ROLE %I PASSWORD %L', :'app_user', :'app_password') \gexec
+        SQL
+        echo "Ruolo applicativo $$APP_USER pronto"
+
+  keycloak:
+    # Provider di identità (OIDC). Il realm "civil-beefy" è configurazione di prodotto versionata
+    # in infra/keycloak/realm; gli utenti demo (infra/keycloak/dev) si caricano solo in sviluppo.
+    # Dati non persistenti (start-dev): a ogni nuovo container il realm viene reimportato.
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?impostare KEYCLOAK_ADMIN_PASSWORD in infra/docker/.env}
+      # URL pubblico di Keycloak: è l'issuer dei token, deve essere lo stesso visto da browser e API.
+      KC_HOSTNAME: ${KEYCLOAK_URL:-http://localhost:8180}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      # Indirizzo della web app, usato nel realm per redirect e CORS.
+      CIVIL_BEEFY_WEB_URL: ${CIVIL_BEEFY_WEB_URL:-http://localhost:4200}
+      # Segreto del client di servizio della console: SOLO per lo sviluppo locale (stesso valore
+      # del profilo dev dell'API). In produzione arriva dal .env del server.
+      PLATFORM_KEYCLOAK_CLIENT_SECRET: sviluppo-locale-non-usare-in-produzione
+    volumes:
+      - ../keycloak/realm/civil-beefy-realm.json:/opt/keycloak/data/import/civil-beefy-realm.json:ro,z
+      - ../keycloak/dev/civil-beefy-users-0.json:/opt/keycloak/data/import/civil-beefy-users-0.json:ro,z
+      # Console di piattaforma: realm degli amministratori (OTP obbligatoria) e amministratore demo.
+      - ../keycloak/realm/piattaforma-realm.json:/opt/keycloak/data/import/piattaforma-realm.json:ro,z
+      - ../keycloak/dev/piattaforma-users-0.json:/opt/keycloak/data/import/piattaforma-users-0.json:ro,z
+      # Tema della pagina di login (logo, colori e font dell'applicazione).
+      - ../keycloak/themes/civil-beefy:/opt/keycloak/themes/civil-beefy:ro,z
+    ports:
+      - "8180:8080"
+
+  # Allinea Keycloak come in produzione (ADR 0025): ruoli-permesso, client dei ruoli personalizzati e
+  # permessi amministrativi fini del service account della console. Idempotente; il realm importato
+  # (start-dev) non contiene queste ultime, perciò lo script gira anche in locale.
+  keycloak-setup:
+    image: quay.io/keycloak/keycloak:26.8.2
+    restart: "no"
+    depends_on:
+      - keycloak
+    entrypoint: ["/bin/bash", "/setup/keycloak-setup.sh"]
+    environment:
+      KC_SERVER: http://keycloak:8080
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?impostare KEYCLOAK_ADMIN_PASSWORD in infra/docker/.env}
+      # Stesso segreto solo-sviluppo del servizio keycloak e del profilo dev dell'API.
+      PLATFORM_KEYCLOAK_CLIENT_SECRET: sviluppo-locale-non-usare-in-produzione
+      # Posta del realm verso Mailpit (inviti agli utenti): caselle su http://localhost:8025.
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_STARTTLS: "false"
+    volumes:
+      - ../keycloak/setup:/setup:ro,z
+      - ../keycloak/realm:/realm:ro,z
+
+  mailpit:
+    # Server SMTP di sviluppo: cattura le email delle notifiche (interfaccia su http://localhost:8025).
+    image: docker.io/axllent/mailpit:v1.34.0
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+
+  minio:
+    # Archivio allegati compatibile S3 per lo sviluppo locale (ADR 0016 punto 3). Solo sviluppo: il
+    # server MinIO è AGPL-3.0 e non va distribuito nel prodotto. MinIO non pubblica più immagini su
+    # Docker Hub: quay.io, "latest" perché qui la riproducibilità del tag non serve.
+    image: quay.io/minio/minio:latest
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-civil-beefy}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-sviluppo-locale-non-usare-in-produzione}
+    volumes:
+      - minio-data:/data
+    ports:
+      - "9000:9000"
+      # Console web di amministrazione: http://localhost:9001
+      - "9001:9001"
+    healthcheck:
+      # Non "mc ready local": l'immagine del server non include il client mc (sta solo in
+      # quay.io/minio/mc). L'endpoint di salute HTTP non richiede nessun binario esterno.
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio-init:
+    # Crea il bucket se non esiste già (MinIO non lo fa da solo). Gira a ogni avvio e poi termina,
+    # come db-init.
+    image: quay.io/minio/mc:latest
+    depends_on:
+      minio:
+        condition: service_healthy
+    restart: "no"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-civil-beefy}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-sviluppo-locale-non-usare-in-produzione}
+      S3_BUCKET: ${S3_BUCKET:-civil-beefy-dev}
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"
+        mc mb --ignore-existing "local/$$S3_BUCKET"
+        echo "Bucket $$S3_BUCKET pronto"
+
+  # ------------------------------------------------------------------ profilo "app"
+
+  api:
+    profiles: ["app"]
+    build:
+      context: ../../apps/api
+      dockerfile: Dockerfile
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+      minio-init:
+        condition: service_completed_successfully
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      DB_URL: ${DB_URL:-jdbc:postgresql://db:5432/civil_beefy}
+      DB_USER: ${DB_USER:-civil_beefy_app}
+      DB_PASSWORD: ${DB_PASSWORD:?impostare DB_PASSWORD in infra/docker/.env}
+      DB_MIGRATION_USER: ${POSTGRES_USER:-civil_beefy}
+      DB_MIGRATION_PASSWORD: ${POSTGRES_PASSWORD:?impostare POSTGRES_PASSWORD in infra/docker/.env}
+      JWT_ISSUER_URI: ${KEYCLOAK_URL:-http://localhost:8180}/realms/civil-beefy
+      # Le chiavi di firma si leggono dalla rete interna; l'issuer resta quello pubblico.
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/civil-beefy/protocol/openid-connect/certs
+      # Console di piattaforma.
+      PLATFORM_JWT_ISSUER_URI: ${KEYCLOAK_URL:-http://localhost:8180}/realms/piattaforma
+      PLATFORM_JWK_SET_URI: http://keycloak:8080/realms/piattaforma/protocol/openid-connect/certs
+      PLATFORM_KEYCLOAK_URL: http://keycloak:8080
+      PLATFORM_KEYCLOAK_CLIENT_SECRET: sviluppo-locale-non-usare-in-produzione
+      LICENSE_PUBLIC_KEY: ${LICENSE_PUBLIC_KEY:-}
+      # Email delle notifiche (in produzione: SMTP reale e mittente dell'azienda).
+      EMAIL_ENABLED: ${EMAIL_ENABLED:-true}
+      SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-mailpit}
+      SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-1025}
+      MAIL_FROM: ${MAIL_FROM:-Civil Beefy <noreply@localhost>}
+      EMAIL_INCLUDE_BODY: ${EMAIL_INCLUDE_BODY:-true}
+      APP_PUBLIC_URL: ${CIVIL_BEEFY_WEB_URL:-http://localhost:4200}
+      AI_PROVIDER: ${AI_PROVIDER:-none}
+      AI_API_KEY: ${AI_API_KEY:-}
+      # Allegati (ADR 0016): lo stesso bucket/credenziali del container MinIO qui sopra.
+      S3_ENDPOINT: ${S3_ENDPOINT:-http://minio:9000}
+      S3_BUCKET: ${S3_BUCKET:-civil-beefy-dev}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-civil-beefy}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-sviluppo-locale-non-usare-in-produzione}
+    ports:
+      - "8080:8080"
+
+  web:
+    profiles: ["app"]
+    build:
+      context: ../..
+      dockerfile: infra/docker/web.Dockerfile
+    depends_on:
+      - api
+    environment:
+      # Generano config.json all'avvio del container (infra/docker/web/40-runtime-config.sh).
+      WEB_API_URL: /api
+      OIDC_AUTHORITY: ${KEYCLOAK_URL:-http://localhost:8180}/realms/civil-beefy
+      OIDC_CLIENT_ID: civil-beefy-web
+      # Marchio dell'installazione (facoltativo): senza valori si usa quello di prodotto.
+      BRAND_NAME: ${BRAND_NAME:-}
+      BRAND_LOGO_URL: ${BRAND_LOGO_URL:-}
+      BRAND_PRIMARY_COLOR: ${BRAND_PRIMARY_COLOR:-}
+      BRAND_ACCENT_COLOR: ${BRAND_ACCENT_COLOR:-}
+      LEGAL_PRIVACY_URL: ${LEGAL_PRIVACY_URL:-}
+      LEGAL_TERMS_URL: ${LEGAL_TERMS_URL:-}
+    ports:
+      # Stessa porta di "npm start": Keycloak accetta un solo indirizzo della web app.
+      - "4200:80"
+
+volumes:
+  db-data:
+  minio-data:

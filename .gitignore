@@ -1,0 +1,32 @@
+# Dipendenze e build
+node_modules/
+dist/
+.angular/
+target/
+apps/desktop/src-tauri/target/
+
+# Segreti e configurazione locale
+.env
+.env.*
+!.env.example
+
+# Chiavi private (SSH, API)
+*.pem
+
+# Chiavi di firma Android e credenziali di build: stanno solo sulla macchina di chi compila
+# e nei GitHub Secrets (vedi apps/desktop/README.md, "APK Android").
+*.keystore
+*.jks
+key.properties
+keystore.properties
+local.properties
+
+# Log
+*.log
+
+# IDE e sistema
+.idea/
+*.iml
+**/.vscode/*
+!**/.vscode/extensions.json
+.DS_Store

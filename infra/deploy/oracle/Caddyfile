@@ -1,0 +1,53 @@
+# Ingresso pubblico di Civil Beefy: HTTPS automatico (Let's Encrypt) e instradamento ai container.
+{
+	email {$ACME_EMAIL}
+}
+
+# Indirizzi da cui si raggiungono le parti amministrative (console di piattaforma, login degli
+# amministratori, console di Keycloak). ADMIN_ALLOWED_IPS nel .env, separati da spazi
+# (es. "203.0.113.10 198.51.100.0/24"); vuoto = da qualsiasi rete (protette comunque da password + OTP).
+# Il compose passa "0.0.0.0/0 ::/0" quando la voce è vuota: un elenco vuoto qui bloccherebbe tutti.
+(solo_reti_amministrative) {
+	@amministrazione_negata {
+		path {args[:]}
+		not remote_ip {$ADMIN_ALLOWED_IPS:0.0.0.0/0 ::/0}
+	}
+	respond @amministrazione_negata "Accesso amministrativo non consentito da questa rete" 403
+}
+
+{$APP_DOMAIN} {
+	encode zstd gzip
+
+	# Keycloak (pagine di login e console): servito sotto /sso (KC_HTTP_RELATIVE_PATH).
+	handle /sso* {
+		import solo_reti_amministrative /sso/realms/piattaforma/* /sso/admin/* /sso/realms/master/*
+		reverse_proxy keycloak:8080
+	}
+
+	# API direttamente da Caddy, che invia X-Forwarded-Proto=https e X-Forwarded-Host:
+	# l'API riconosce così l'indirizzo pubblico (controllo CORS sullo stesso sito).
+	handle /api/* {
+		import solo_reti_amministrative /api/platform/*
+		reverse_proxy api:8080
+	}
+
+	# Osservabilità (metriche Prometheus, salute): solo rete amministrativa, come /console e
+	# /api/platform/*. Senza questo blocco /actuator/* finirebbe nel catch-all sotto (web:80, SPA).
+	handle /actuator/* {
+		import solo_reti_amministrative /actuator/*
+		reverse_proxy api:8080
+	}
+
+	# Tutto il resto: web app (nginx con i file statici e config.json), console compresa.
+	handle {
+		import solo_reti_amministrative /console /console/*
+		reverse_proxy web:80
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}

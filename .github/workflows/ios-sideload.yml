@@ -1,0 +1,106 @@
+name: iOS IPA non firmato
+
+# IPA di prova senza account Apple Developer: la build la fa GitHub, la firma la fa Sideloadly sul
+# computer di chi installa, con il suo Apple ID gratuito (ADR 0028). Limiti di Apple: l'app dura
+# 7 giorni e va reinstallata, al massimo 3 app per Apple ID. Per la distribuzione ai clienti si usa
+# invece "iOS TestFlight" (ios.yml), che richiede l'account a pagamento.
+#
+# Solo avvio a mano. Nessun secret: l'IPA non contiene firme né chiavi. Su un repository privato i
+# minuti macOS contano 10 volte (piano gratuito: 2000 minuti al mese, cioè circa 200 di macOS).
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    concurrency:
+      group: ios-sideload
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            apps/web/package-lock.json
+            apps/desktop/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@1.97.0
+        with:
+          targets: aarch64-apple-ios
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+
+      - name: Dipendenze web
+        working-directory: apps/web
+        run: npm ci
+
+      - name: Dipendenze desktop
+        working-directory: apps/desktop
+        run: npm ci
+
+      - name: Icone
+        working-directory: apps/desktop
+        run: npm run tauri -- icon src-tauri/icons/icon.png --ios-color '#ffffff'
+
+      - name: XcodeGen
+        run: brew install xcodegen
+
+      - name: Progetto Xcode
+        working-directory: apps/desktop
+        run: npm run tauri -- ios init --ci
+
+      # Il progetto generato da Tauri usa la firma automatica e Xcode si ferma con "Signing ...
+      # requires a development team". XCODE_XCCONFIG_FILE da solo non basta (ha precedenza minore
+      # delle impostazioni del target), quindi si scrive CODE_SIGNING_ALLOWED=NO in ogni
+      # `buildSettings` del progetto. grep -c fallisce se non ha trovato nulla (formato cambiato).
+      - name: Disattiva la firma nel progetto
+        run: |
+          set -euo pipefail
+          pbx=apps/desktop/src-tauri/gen/apple/civil-beefy-desktop.xcodeproj/project.pbxproj
+          perl -pi -e 's/^(\s*)buildSettings = \{/$1buildSettings = {\n$1\tCODE_SIGNING_ALLOWED = NO;\n$1\tCODE_SIGNING_REQUIRED = NO;/' "$pbx"
+          echo "Blocchi modificati: $(grep -c 'CODE_SIGNING_ALLOWED = NO' "$pbx")"
+
+      # Tauri lancia `xcodebuild ... build` (non archive): il risultato è un .app in DerivedData.
+      # I passi dopo la compilazione (esportazione firmata) possono fallire: ci serve solo l'app.
+      - name: Build senza firma
+        working-directory: apps/desktop
+        env:
+          XCODE_XCCONFIG_FILE: ${{ github.workspace }}/.github/ios-senza-firma.xcconfig
+        run: |
+          npm run tauri -- ios build --ci --export-method debugging \
+            || echo "Il comando e uscito con errore: si controlla se l'app e stata compilata."
+
+      - name: Crea l'IPA
+        run: |
+          set -euo pipefail
+          app=$(find "$HOME/Library/Developer/Xcode/DerivedData" -path '*/Build/Products/release-iphoneos/*.app' -maxdepth 7 -print -quit)
+          if [ -z "$app" ]; then
+            app=$(find apps/desktop/src-tauri/gen/apple -path '*.xcarchive/Products/Applications/*.app' -maxdepth 8 -print -quit)
+          fi
+          if [ -z "$app" ]; then
+            echo "::error::App non trovata: la compilazione e fallita (vedi il passo Build senza firma)."
+            find "$HOME/Library/Developer/Xcode/DerivedData" -maxdepth 5 -name '*.app' || true
+            exit 1
+          fi
+          echo "App: $app"
+          mkdir -p out/Payload
+          cp -R "$app" out/Payload/
+          (cd out && zip -qry civilbeefy-ios-senza-firma.ipa Payload)
+          ls -lh out/civilbeefy-ios-senza-firma.ipa
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: civilbeefy-ios-senza-firma
+          path: out/civilbeefy-ios-senza-firma.ipa
+          retention-days: 7
+          if-no-files-found: error

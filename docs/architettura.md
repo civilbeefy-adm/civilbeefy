@@ -1,0 +1,330 @@
+# Architettura di Civil Beefy
+
+## Obiettivo
+
+La **base** di Civil Beefy: un'applicazione aziendale multi-tenant, senza entità di dominio, su cui si
+costruisce il verticale scelto (le entità si aggiungono col ricettario di [CLAUDE.md](../CLAUDE.md)).
+
+Pensata per circa **50 utenti** per installazione, dove **ogni utente modifica principalmente la
+propria parte** dei dati. Deve funzionare su web, mobile e desktop, anche **senza connessione** — una
+funzionalità che richiede la rete è una funzionalità incompleta — e servire più aziende clienti da
+un'unica istanza.
+
+Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md).
+
+## Panoramica
+
+```
+┌────────────── Client (stesso codice Angular) ──────────────┐
+│  Web/PWA      Desktop (Tauri)      Android (Tauri)         │
+│        IndexedDB (Dexie): dati locali + outbox             │
+└───────────────┬───────────────────────────────┬────────────┘
+                │ login OIDC (code + PKCE)      │ HTTPS + JWT
+                ▼                               │ (tenant_id, roles, aud)
+      ┌──────────────────┐                      ▼
+      │  Keycloak        │  chiavi   ┌───────────────────────┐
+      │  realm           │──────────▶│  API Spring Boot      │ auth · tenancy · licensing
+      │  "civil-beefy"    │  (JWKS)   │                       │ ai · domini
+      └──────────────────┘           └──────────┬────────────┘
+                                                │ app.tenant_id per connessione
+                                     ┌──────────▼────────────┐
+                                     │  PostgreSQL + RLS     │ Flyway per le migrazioni
+                                     └───────────────────────┘
+```
+
+## Client
+
+- **Una sola web app Angular** in `apps/web`, con componenti **Angular Material** e layout per il PC
+  (barra superiore e menu laterale; [ADR 0006](decisioni/0006-interfaccia-angular-material.md)).
+- **Marchio**: tema Material 3 di prodotto; nome, logo e colore principale personalizzabili per
+  installazione da `config.json` (`BrandingService`). Font e icone inclusi nell'app.
+  Il logo di prodotto (`LogoComponent`) è disegnato in SVG con le variabili di sistema: marchio
+  esagonale + nome in due parti, con l'ultima parola nel riquadro giallo dell'accento.
+- **Tema chiaro/scuro**: la palette usa `light-dark()` e segue `color-scheme`; `TemaService` lo imposta
+  (chiaro, scuro, come il dispositivo) e ricorda la scelta in `localStorage` (`civil-beefy.tema`).
+  Selettore nella barra superiore, nella console e nella pagina di accesso.
+- **Telefoni**: sotto i 700px le tabelle `mat-table` diventano elenchi di schede (CSS in `styles.scss`;
+  `TabelleResponsiveService` copia le intestazioni in `data-label`); dialoghi a tutta larghezza.
+  - **Web**: PWA con service worker (`@angular/pwa`), installabile e utilizzabile offline.
+  - **Desktop**: la stessa build incapsulata da **Tauri 2** (`apps/desktop`), installer Windows.
+  - **Android**: la stessa build e lo stesso progetto Tauri, pacchettizzati come APK firmato
+    ([ADR 0011](decisioni/0011-app-android.md)) e distribuito dalla pagina `/app-desktop` del
+    server; l'APK sta nello storage S3 dei rilasci e lo serve un URL firmato dall'API
+    ([ADR 0024](decisioni/0024-apk-su-storage-s3.md)), anche gli installer Windows. Desktop e Android condividono il modo di riconoscersi
+    (`isPackagedDesktopApp()`), la scelta del server al primo avvio e il client OIDC
+    `civil-beefy-desktop`.
+  - **iOS**: ancora lo stesso progetto Tauri, IPA caricato su TestFlight dal workflow manuale
+    `ios.yml`; non passa dallo storage S3 ([ADR 0028](decisioni/0028-app-ios-testflight.md)).
+- Il frontend nasconde la UI non inclusa nel piano (`*appHasFeature`, `featureGuard`) o non
+  consentita dal ruolo (`*appHasPermission`, `permissionGuard`), ma **non è una protezione**:
+  ogni controllo vale solo se ripetuto nel backend.
+- **Configurazione a runtime**: URL dell'API e del provider di identità arrivano da `config.json`
+  caricato all'avvio (in Docker è generato dalle variabili d'ambiente del container). La stessa
+  build serve quindi qualsiasi installazione o cliente; il service worker conserva l'ultima
+  configurazione per l'avvio offline.
+
+## App desktop
+
+Dettagli: [ADR 0004](decisioni/0004-app-desktop.md) e `apps/desktop/README.md`.
+
+- Tauri 2 incapsula la build web; l'app riconosce a runtime di girare nell'app installata.
+- **Distribuzione**: gli installer (setup `.exe` e MSI) sono costruiti da *Pubblica desktop* e caricati
+  nello storage S3 dei rilasci ([ADR 0024](decisioni/0024-apk-su-storage-s3.md)); il server li offre alla
+  pagina pubblica `/app-desktop` con URL firmati (`GET /api/releases/windows`), insieme all'indirizzo
+  del server da inserire al primo avvio.
+- **Un installer per tutti i clienti**: al primo avvio l'utente indica l'indirizzo del server,
+  l'app scarica `config.json` da lì e conserva l'ultima copia per l'avvio offline.
+- Login con il client Keycloak `civil-beefy-desktop`; l'API accetta le origini di Tauri via CORS.
+
+## Offline e sincronizzazione
+
+- **ID generati dal client**: UUID v7 (ordinabili nel tempo), così un record creato offline
+  ha già il suo id definitivo e non servono rimappature.
+- **Outbox**: ogni scrittura locale aggiorna il dato in IndexedDB e accoda un'operazione
+  (`entity`, `operation`, `payload`, `createdAt`, `attempts`) nella tabella `outbox`.
+  I componenti non chiamano direttamente le API di scrittura: passano da `SincronizzazioneService.enqueue()`.
+- **Invio (`flush`, implementato)**: la outbox viene inviata in ordine di creazione con
+  `PUT /api/{entità}/{id}` (creazione o modifica) e `DELETE /api/{entità}/{id}`; le voci confermate
+  vengono rimosse. Errori di rete, 5xx, 401, 408 e 429 fermano l'invio (si riprova al ritorno
+  della connessione o al successivo caricamento); gli altri 4xx sono errori definitivi: la voce
+  resta in coda con `lastError` e l'invio prosegue. Le API di scrittura sono **idempotenti**
+  (stesso id = stessa operazione), così un reinvio non crea duplicati: anche il `DELETE` risponde
+  `204` se il record non esiste o era già cancellato, così una voce non resta bloccata in coda.
+- **Cancellazione logica** ([ADR 0018](decisioni/0018-cancellazione-logica.md)): `DELETE` valorizza
+  `deleted_at` e lascia la riga in tabella come **tombstone**; le letture escludono i record
+  cancellati. È l'unico modo di dire a un dispositivo rimasto offline che un record non esiste più:
+  con una cancellazione fisica non resterebbe niente da sincronizzare. Un `PUT` successivo riattiva
+  il record (last-write-wins), senza toccare `created_at`/`created_by`.
+- **Chi ha scritto**: ogni tabella di dominio ha `created_by`/`updated_by` (claim `sub`; NULL per i
+  processi di sistema) e `version` per il blocco ottimistico (`@Version`); un conflitto diventa
+  `409`.
+- **Liste** ([ADR 0014](decisioni/0014-liste-paginate.md)): convenzione unica per ogni entità con
+  un elenco — `GET /api/<entità>?page=&size=&sort=&q=`, risposta `PaginaDto<T>` esplicita
+  (`content`, `page`, `size`, `totalElements`, `totalPages`), indice `(tenant_id, <ordinamento
+  predefinito>)`. Online, la pagina chiama questo endpoint; se il server non risponde, ricade sulla
+  copia locale mantenuta dal cursore di sincronizzazione (sotto), con paginazione e ricerca
+  calcolate lato client come esperienza degradata (la pagina di ogni entità). La paginazione
+  **non** è il meccanismo di sincronizzazione: quello resta `pullChanges` (sotto), a cursore.
+- **Ricezione**: `GET /api/sync/changes?cursor=&limit=` (voce 1.2), sincronizzazione incrementale
+  lato server. Il cursore è **per entità** `(updated_at, id)`, codificato in un'unica stringa
+  opaca (base64url di un JSON interno, il client non la interpreta): assente per un'entità,
+  equivale a "dall'inizio dei tempi" (tombstone compresi), senza un caso speciale per la prima
+  sincronizzazione. La risposta ha una chiave per entità (oggi `attachments`; ogni entità di dominio si
+  aggiunge in `SincronizzazioneService`) — ma **solo** se l'utente ha il permesso di lettura corrispondente
+  (l'assenza della chiave è il segnale, non un array vuoto); ogni riga porta `id`, `updatedAt`,
+  `version`, `deleted` e, se non cancellata, `data` con lo stesso Dto della sua API REST (un campo riservato si
+  nasconde nel Dto con un permesso dedicato, come per le righe di dominio). Interroga `limit + 1` righe per sapere se ce ne
+  sono altre senza una `COUNT` a parte; `hasMore` è vero se almeno un'entità ha raggiunto il
+  limite, e va richiamato con il nuovo cursore finché non torna falso. `notifications` resta
+  fuori: non ha `updated_at`/`deleted_at` (registro di soli inserimenti, stato di lettura a
+  parte) e ha già un proprio canale (la campanella). **`pullChanges` nel client (voce 1.3,
+  implementata)**: `SincronizzazioneService.pullChanges()` tiene un solo cursore in `syncState` (il backend lo
+  codifica già per entità, al client basta passarlo indietro intero) e lo salva dopo ogni pagina,
+  così un errore a metà non perde il progresso fatto. Applica le righe alle tabelle Dexie
+  corrispondenti (`bulkPut` per le righe attive, `bulkDelete` per i tombstone), aggiungendo
+  `tenantId` dal profilo corrente come fanno i servizi delle entità; la tabella locale ha lo stesso nome
+  dell'entità del backend (es. `order_lines`), un'entità senza tabella locale
+  viene ignorata con un log, senza bloccare le altre. Un id ancora in `pendingByEntity()` (una
+  modifica locale non ancora inviata) non viene toccato. Parte al login (`ShellComponent`), ogni
+  due minuti a schermo visibile, al ritorno della connessione e al ritorno dell'app in primo piano
+  (nelle WebView di Android e iOS l'evento `online` non è affidabile), sempre dopo `flush()`.
+  Un `401` durante l'invio fa rinnovare il token con `AutenticazioneService.rinnova()` e ripete la
+  richiesta: dopo un lungo periodo offline il rinnovo automatico di oidc-client-ts non si riarma da
+  solo. L'indicatore «modifiche non inviate» nella barra superiore mostra
+  `SincronizzazioneService.pending()` ed è un pulsante: riprova l'invio e mostra
+  `esitoInvio()` (sessione scaduta, server non raggiungibile, modifica rifiutata dal server).
+- **Conflitti**: con 50 utenti che modificano soprattutto la propria parte, i conflitti sono
+  rari. Senza `If-Match` vale *last-write-wins* per record. Con `If-Match: "<version>"` (ADR 0029,
+  attivo sulle entità che lo richiedono) una scrittura da una versione superata riceve `409` con lo stato del server
+  e l'utente sceglie dal pulsante «da risolvere» nella barra superiore. I casi critici (es. giacenze) andranno gestiti con operazioni di
+  dominio invece che con sovrascritture di campi.
+
+## Backend
+
+- **Spring Boot 3.5**, Java 21, API REST stateless, autenticazione **OAuth2/OIDC** (JWT emessi da Keycloak).
+- **PostgreSQL 17** con migrazioni **Flyway** (mai modificare una migrazione già applicata).
+- Errori in formato RFC 9457 (`application/problem+json`), tradotti da `GestoreErroriApi` (`errori/`).
+- **Monolite modulare** ([ADR 0023](decisioni/0023-monolite-modulare-nomi-italiani.md)): un solo
+  servizio, un pacchetto per modulo, nomi in italiano. Le dipendenze vanno solo verso il basso e senza cicli:
+
+  ```
+  orchestrazione   sincronizzazione · piattaforma · utenti · demo · errori · configurazione · salute
+        ↓
+  dominio          (vuoto nella base: i moduli di un verticale)
+        ↓
+  trasversali      notifiche · allegati · ia · osservabilita
+        ↓
+  sicurezza        accesso · licenze · identita
+        ↓
+  fondamenta       tenant · condiviso
+  ```
+
+  `ArchitetturaModulareTest` (ArchUnit) fa fallire la build se si introduce un ciclo o una
+  dipendenza verso l'alto. Per reagire a un modulo di livello pari o superiore si pubblica un evento
+  (es. `UtenteRegistrato`, ascoltato da `notifiche`).
+
+## Allegati
+
+Decisione e motivazioni: [ADR 0016](decisioni/0016-archivio-allegati.md). L'API non fa mai da
+proxy per i byte: `allegati/` controlla permesso, entitlement e tenant, poi emette un **URL
+firmato** di breve durata (ordine di minuti) con `S3Presigner` (AWS SDK v2) — `PUT` per caricare,
+`GET` per scaricare, verso un archivio compatibile S3 configurato per installazione (MinIO in
+sviluppo, un fornitore europeo preferibile in SaaS per i dati personali). La tabella `attachments`
+contiene solo i metadati (nome originale, tipo MIME, dimensione, `sha256`, entità e id a cui è
+appeso, chiave nell'archivio `<tenant_id>/<entità>/<id-entità>/<id-allegato>`), con RLS come ogni
+tabella di dominio. Caricamento in due passi, pensato per l'uso offline: `POST
+/api/attachments/upload-url` valida tipo MIME (elenco ammesso) e dimensione ed emette l'URL
+firmato, senza scrivere ancora nulla; dopo che il client ha caricato i byte, `PUT
+/api/attachments/{id}` conferma i metadati — idempotente, compatibile con il reinvio generico
+dalla outbox. La cancellazione di un oggetto nell'archivio quando l'allegato viene cancellato
+logicamente resta un processo a parte, non ancora costruito (ADR 0016, "punti noti ancora
+aperti").
+
+**Lato client** (`core/allegati/AllegatiService`, componente `app-attachments`): un file scelto o
+scattato con la fotocamera resta in IndexedDB (`pendingUploads`, con i byte) e compare subito in
+elenco. Appena c'è connessione (evento `online`, avvio dell'app, apertura dell'elenco) si chiede
+l'URL firmato, si carica il file direttamente sull'archivio e **solo dopo** si accoda la conferma
+nella outbox: la outbox non carica mai byte. I metadati si sincronizzano come ogni entità
+(`attachments` in `GET /api/sync/changes`, tabella `attachments`); i byte si scaricano su richiesta
+e restano in `fileCache`, limitata a 100 MB (esce il file aperto meno di recente; i file in attesa
+di invio non escono mai). Le tre tabelle si svuotano all'uscita (`DatiLocaliService.clear()`). Il
+bucket deve ammettere l'origine dell'app con una regola CORS (`docs/deploy-oracle-cloud.md`, §10).
+
+## Identità e profilazione
+
+Dettagli e motivazioni (anche per la rivendita): [ADR 0003](decisioni/0003-identita-keycloak.md).
+
+- **Keycloak 26**, realm `civil-beefy` versionato in `infra/keycloak/realm` (configurazione come codice).
+- La web app usa il flusso **Authorization Code + PKCE** con `oidc-client-ts` (client pubblico
+  `civil-beefy-web`, nessun segreto nell'app); il token viaggia come `Authorization: Bearer`.
+- L'API valida firma, issuer e audience (`civil-beefy-api`) e legge solo claim neutri:
+  `sub`, `preferred_username`, `name`, `email`, `tenant_id`, `roles`.
+- **Profilazione**: in Keycloak si assegnano ruoli d'azienda (`admin`, `operator`, `viewer`) e di
+  sito (specifici di un verticale, in `Ruolo` e nel realm); il
+  backend li traduce in permessi (`attachments:read`, `attachments:write`,
+  `assistant:use`, `users:manage`) controllati con
+  `@PreAuthorize`. `GET /api/me` restituisce profilo, tenant, ruoli
+  e permessi.
+- Accesso a una funzione = **ruolo** dell'utente (permesso) **e** **piano** del tenant (entitlement).
+- L'attributo `tenant_id` lo modificano solo gli amministratori di Keycloak.
+- Passkey facoltativa (ADR 0026): nel realm `civil-beefy` accesso con passkey (WebAuthn, conditional UI) accanto alla password, registrazione volontaria dalla console account (link «Aggiungi una passkey» nel profilo); il realm `piattaforma` resta password + OTP. Nessun cambiamento all'API.
+
+## Console di piattaforma
+
+Dettagli: [ADR 0010](decisioni/0010-console-piattaforma.md) e [guida](console-piattaforma.md).
+
+```
+amministratore ── realm "piattaforma" (password + OTP) ──▶ /console ──▶ /api/platform/** (catena propria)
+                                                                          │ app.worker = platform-admin
+                                                                          ├─▶ tenants, licenses, platform_audit (RLS dedicata)
+                                                                          └─▶ IdentityAdmin ─▶ Keycloak Admin API
+                                                                               (client di servizio: solo utenti del realm civil-beefy)
+```
+
+- Token accettati solo dal realm `piattaforma` con ruolo `platform-admin`; i token delle aziende sono rifiutati.
+- I dati di dominio delle aziende restano invisibili alla console; ogni modifica va in `platform_audit`.
+- Ruoli personalizzati per azienda (ADR 0025): ruoli compositi del client `civil-beefy-ruoli` in Keycloak, nome `<sigla>.<nome>`; il token porta i ruoli-permesso (`roles`), `RuoloAutoritaConverter` li trasforma in permessi. L'adattatore `identita` impone il prefisso dell'azienda.
+- Gestione utenti da parte dell'azienda (ADR 0027): `/api/users/**` con `users:manage`, azienda sempre dal token; inviti con il link di Keycloak (`execute-actions-email`, SMTP del realm configurato da `keycloak-setup`), disattivazione che chiude le sessioni, registro `audit_utenti`.
+- Un'azienda sospesa viene bloccata nel `TenantFilter`; il limite di utenti della licenza è applicato.
+- Facoltativo `ADMIN_ALLOWED_IPS` in Caddy per console, login degli amministratori e console di Keycloak.
+
+## Installazione e rilasci
+
+Dettagli: [ADR 0002](decisioni/0002-deploy-target.md), [guida VPS](deploy-vps.md) e [guida Oracle Cloud](deploy-oracle-cloud.md).
+
+- Produzione su un server Linux con Docker Compose, raggiunto via SSH: un VPS (es. Aruba, x86) o
+  una macchina Oracle Cloud Always Free (Ampere A1, arm64). Stessi file e stesso workflow:
+  Caddy (HTTPS automatico) → web, `/api` → API, `/sso` → Keycloak; PostgreSQL per app e Keycloak.
+- A ogni push su `main`, *Release immagini* costruisce le immagini di API e
+  web per amd64 e arm64 (`sha-<commit>`), poi richiama *Deploy* per lo stesso commit, che attende
+  l'**approvazione** nell'environment `production`, controlla la macchina, installa via SSH e
+  verifica la salute ([ADR 0009](decisioni/0009-rilascio-continuo-con-approvazione.md)).
+- *Prepara server* configura un server Ubuntu qualsiasi (aggiornamenti, firewall, SSH solo con
+  chiave, Docker, `.env` con password generate sulla macchina, backup notturno), in modo idempotente.
+
+## Osservabilità
+
+Dettagli: [ADR 0022](decisioni/0022-osservabilita.md).
+
+- **Log**: JSON su stdout (Logback + `logstash-logback-encoder`), un campo per profilo diverso da
+  `dev` (dove restano leggibili a schermo). Ogni riga porta `request_id` (generato o propagato
+  dall'header `X-Request-Id`, restituito anche in risposta) e `tenant_id` quando presente — messi
+  in MDC da `ContestoLogRichiestaFilter` (`it.civilbeefy.api.osservabilita`), registrato subito
+  dopo `TenantFilter`.
+- **Metriche**: Micrometer + Prometheus, `GET /actuator/prometheus`. Non richiede un JWT (un
+  raccoglitore di metriche non ne ha uno), ma non è instradato da Caddy fuori dalla rete
+  amministrativa: stesso `ADMIN_ALLOWED_IPS` di `/console` e `/api/platform/**` (vedi Caddyfile).
+- **Avviso sulla salute**: `AllarmiSaluteWatchdog` legge `HealthEndpoint` in-process (lo stesso
+  aggregato di `/actuator/health`) una volta al minuto e avvisa gli amministratori
+  dell'installazione solo sulla transizione (non a ogni controllo): sempre con un log `ERROR`, e
+  via email a `HEALTH_ALERT_EMAIL` se impostata. Non è un'installazione per tenant: non passa da
+  `NotificaService` né da `ContestoTenant`/`ContestoWorker`.
+
+## Privacy
+
+Dettagli: [ADR 0008](decisioni/0008-privacy-dati-sul-dispositivo.md) e [privacy-gdpr.md](privacy-gdpr.md).
+
+- Solo cookie tecnici (Keycloak) e archiviazioni del browser necessarie; informativa nella pagina
+  pubblica `/privacy`, link ai documenti del titolare da `config.json` (`legal`).
+- Il database offline (IndexedDB) registra il proprietario `tenant_id:sub` (dal token): all'avvio si
+  svuota se l'utente è cambiato; all'uscita `LogoutService` invia la outbox, chiede conferma se
+  restano modifiche, poi lo svuota.
+- Eventi di accesso di Keycloak conservati 90 giorni.
+
+## Notifiche
+
+Dettagli: [ADR 0005](decisioni/0005-notifiche.md).
+
+- Notifiche di sistema e comunicazioni degli amministratori, a una persona, a un ruolo o a tutta
+  l'azienda; una riga per destinatario con `read_at` e `acknowledged_at` (presa visione, ora del server).
+- I destinatari si risolvono da una **rubrica locale** (`app_users`) aggiornata a ogni accesso dai
+  claim del token, senza API del provider di identità. Al primo accesso un utente riceve le
+  comunicazioni con presa visione ancora valide per la sua azienda o il suo ruolo.
+- Canali: portale (campanella aggiornata ogni minuto, copia offline, letture e conferme via outbox)
+  ed email (coda `email_deliveries`, invio pianificato con tentativi). In seguito: tempo reale (SSE)
+  e push (Web Push, desktop, mobile).
+- Il processo di invio email lavora per tutti i tenant con `app.worker = 'email-dispatcher'`:
+  una policy RLS dedicata gli mostra solo la coda email.
+
+## Multi-tenant
+
+- Ogni tenant è un'**azienda cliente** (`kind=customer`) o un **tenant demo** (`kind=demo`).
+- Ogni tabella di dominio ha `tenant_id UUID NOT NULL` con FK verso `tenants` e indice.
+- **Row Level Security** su PostgreSQL, abilitata e forzata con `CALL enable_tenant_rls('tabella')`:
+  la policy confronta `tenant_id` con `current_tenant_id()`, che legge `app.tenant_id`.
+- Catena della richiesta:
+  1. `TenantFilter` legge il claim `tenant_id` dal JWT (attributo utente in Keycloak) e lo mette in `ContestoTenant`;
+  2. `DataSourceTenant` imposta `app.tenant_id` su ogni connessione presa dal pool
+     (stringa vuota se manca il tenant: nessuna riga visibile, *fail-closed*);
+  3. le policy RLS filtrano letture e bloccano scritture su altri tenant.
+- L'applicazione si collega con un **ruolo non superuser** e non proprietario delle tabelle
+  (`civil_beefy_app`, senza `BYPASSRLS`); le migrazioni usano un utente distinto.
+- Le query applicative filtrano comunque per `tenant_id` (difesa in profondità).
+
+## Tenant demo
+
+- `PopolatoreTenantDemo` crea il tenant demo con licenza e dati di esempio quando
+  `civil-beefy.demo.enabled=true` (default nel profilo `dev`, mai implicito in `prod`).
+- `reset()` cancella i dati del tenant demo e ricarica quelli iniziali (da esporre a un
+  job pianificato o a un endpoint amministrativo).
+
+## Licenze ed entitlement
+
+- Gli **entitlement** (piano, utenti massimi, funzionalità, quota AI, scadenza) sono
+  commerciali e distinti dalle feature flag tecniche.
+- Online: letti dalla tabella `licenses` del tenant tramite `AbilitazioniService`.
+- Offline: **licenza firmata** (Ed25519) `base64url(payload).base64url(firma)`, verificata
+  con la sola chiave pubblica (`VerificatoreLicenze`). La chiave privata resta fuori dal
+  repository e dalle app distribuite; la generazione delle licenze è un processo separato.
+
+## Assistente AI
+
+- Chat nel frontend (`features/assistente`), disponibile solo con la funzionalità `aiAssistant`.
+- Backend provider-agnostico: `ProviderIa` (implementazione di default `ProviderIaNullo`, 503)
+  e `StrumentoIa` per le funzioni invocabili dal modello.
+- I tool sono wrapper sottili sui servizi di dominio, eseguiti **con i permessi dell'utente
+  e nel tenant corrente** (quindi sotto RLS). Le scritture richiedono **conferma esplicita**.
+- Quota mensile da `aiQuotaMonthly`; ogni chiamata registra tenant, utente, modello, token e
+  costo stimato (`ai_usage`).
+- Ai provider si inviano solo i dati necessari al task, e solo se il tenant ha un contratto di
+  elaborazione dati e la configurazione lo consente.

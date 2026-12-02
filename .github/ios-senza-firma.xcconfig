@@ -1,0 +1,5 @@
+// Usato solo da .github/workflows/ios-sideload.yml (XCODE_XCCONFIG_FILE): build senza firma.
+CODE_SIGNING_ALLOWED = NO
+CODE_SIGNING_REQUIRED = NO
+CODE_SIGN_IDENTITY =
+DEVELOPMENT_TEAM =

@@ -1,0 +1,165 @@
+/*
+ * Tema di login "civil-beefy": stesso marchio dell'applicazione web.
+ *
+ * Personalizzazione per cliente: creare un tema figlio (parent=civil-beefy) che ridefinisce
+ * solo le variabili --civil-beefy-* (vedi infra/keycloak/README.md).
+ *
+ * Font Inter incluso nel tema (licenza SIL OFL, fonts/OFL-Inter.txt): nessuna richiesta a Google.
+ */
+
+@font-face {
+    font-family: 'Inter Variable';
+    font-style: normal;
+    font-display: swap;
+    font-weight: 100 900;
+    src: url('../fonts/inter-latin-ext-wght-normal.woff2') format('woff2-variations');
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+    font-family: 'Inter Variable';
+    font-style: normal;
+    font-display: swap;
+    font-weight: 100 900;
+    src: url('../fonts/inter-latin-wght-normal.woff2') format('woff2-variations');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+    /* ---- Marchio (da ridefinire nei temi dei clienti) ---- */
+    --civil-beefy-primary: #0B5C8E;
+    --civil-beefy-primary-hover: color-mix(in srgb, var(--civil-beefy-primary) 82%, black);
+    /* Accento (giallo del logo): solo come riempimento, mai come colore del testo. */
+    --civil-beefy-accent: #F2B300;
+    --civil-beefy-logo-url: url('../img/logo.svg');
+    --civil-beefy-background: #f3f6fa;
+    --civil-beefy-surface: #ffffff;
+    --civil-beefy-text: #191c20;
+    --civil-beefy-text-muted: #42474e;
+    --civil-beefy-outline: #c2c7cf;
+    --civil-beefy-radius: 16px;
+
+    /* ---- PatternFly 5 ---- */
+    --pf-v5-global--FontFamily--text: 'Inter Variable', 'Segoe UI', Roboto, sans-serif;
+    --pf-v5-global--FontFamily--heading: 'Inter Variable', 'Segoe UI', Roboto, sans-serif;
+    --pf-v5-global--primary-color--100: var(--civil-beefy-primary);
+    --pf-v5-global--primary-color--200: var(--civil-beefy-primary-hover);
+    --pf-v5-global--link--Color: var(--civil-beefy-primary);
+    --pf-v5-global--link--Color--hover: var(--civil-beefy-primary-hover);
+    --pf-v5-global--active-color--100: var(--civil-beefy-primary);
+    --pf-v5-global--Color--100: var(--civil-beefy-text);
+    --pf-v5-global--Color--200: var(--civil-beefy-text-muted);
+
+    /* ---- Tema keycloak.v2 ---- */
+    --keycloak-card-top-color: transparent;
+    --keycloak-logo-url: var(--civil-beefy-logo-url);
+}
+
+/* Sfondo chiaro, come l'applicazione (al posto dell'immagine scura di Keycloak). */
+.login-pf body {
+    background: var(--civil-beefy-background);
+    font-family: var(--pf-v5-global--FontFamily--text);
+}
+
+/* Intestazione: logo e nome dell'applicazione. Nascosta finché js/branding.js non ha applicato il
+   marchio dell'installazione (al massimo 1,5 s), per non mostrare prima un nome e poi un altro. */
+html:not(.marchio-pronto) #kc-header-wrapper {
+    visibility: hidden;
+}
+
+#kc-header-wrapper {
+    color: var(--civil-beefy-text) !important;
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 26px;
+    font-weight: 500;
+    padding: 8px 0 4px;
+}
+
+div.kc-logo-text {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    width: auto;
+    height: auto;
+    background: none;
+}
+
+div.kc-logo-text::before {
+    content: '';
+    width: 48px;
+    height: 48px;
+    background: var(--civil-beefy-logo-url) no-repeat center / contain;
+}
+
+div.kc-logo-text span {
+    display: inline;
+}
+
+/* Scheda di accesso: bordo sottile e angoli arrotondati come le card dell'app. */
+.pf-v5-c-login__main {
+    background: var(--civil-beefy-surface);
+    border: 1px solid var(--civil-beefy-outline);
+    border-radius: var(--civil-beefy-radius);
+    box-shadow: none;
+    overflow: hidden;
+}
+
+.pf-v5-c-login__main-header {
+    border-top: none;
+}
+
+/* Linea di accento in cima alla scheda, come sotto la barra dell'applicazione. */
+.pf-v5-c-login__main::before {
+    content: '';
+    display: block;
+    height: 4px;
+    background: var(--civil-beefy-accent);
+}
+
+.pf-v5-c-title.pf-m-3xl {
+    font-size: 24px;
+    font-weight: 500;
+}
+
+/* Campi: bordo sottile, linea inferiore e focus nel colore del marchio (tutti uguali,
+   compreso il campo password con il pulsante "mostra"). */
+.pf-v5-c-form-control {
+    --pf-v5-c-form-control--before--BorderColor: var(--civil-beefy-outline);
+    --pf-v5-c-form-control--after--BorderBottomColor: var(--civil-beefy-outline);
+    --pf-v5-c-form-control--hover--after--BorderBottomColor: var(--civil-beefy-primary);
+    --pf-v5-c-form-control--focus--after--BorderBottomColor: var(--civil-beefy-primary);
+}
+
+.pf-v5-c-form-control > input,
+.pf-v5-c-form-control > select {
+    outline: none;
+}
+
+/* Focus ben visibile anche da tastiera, nel colore del marchio invece del nero del browser. */
+.pf-v5-c-form-control:focus-within,
+.pf-v5-c-input-group:focus-within .pf-v5-c-form-control {
+    outline: 2px solid var(--civil-beefy-primary);
+    outline-offset: 1px;
+}
+
+.pf-v5-c-button.pf-m-control {
+    --pf-v5-c-button--m-control--after--BorderColor: var(--civil-beefy-outline);
+}
+
+.pf-v5-c-button {
+    --pf-v5-c-button--BorderRadius: 999px;
+    font-weight: 500;
+}
+
+.pf-v5-c-button.pf-m-primary {
+    --pf-v5-c-button--m-primary--BackgroundColor: var(--civil-beefy-primary);
+    --pf-v5-c-button--m-primary--hover--BackgroundColor: var(--civil-beefy-primary-hover);
+    --pf-v5-c-button--m-primary--focus--BackgroundColor: var(--civil-beefy-primary-hover);
+    --pf-v5-c-button--m-primary--active--BackgroundColor: var(--civil-beefy-primary-hover);
+}
+
+.pf-v5-c-check__input {
+    accent-color: var(--civil-beefy-primary);
+}

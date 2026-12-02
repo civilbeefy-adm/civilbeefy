@@ -1,0 +1,15 @@
+{
+  "apiUrl": "/api",
+  "auth": {
+    "authority": "http://localhost:8180/realms/civil-beefy",
+    "clientId": "civil-beefy-web",
+    "desktopClientId": "civil-beefy-desktop"
+  },
+  "branding": {
+    "name": "Civil Beefy"
+  },
+  "console": {
+    "authority": "http://localhost:8180/realms/piattaforma",
+    "clientId": "civil-beefy-console"
+  }
+}

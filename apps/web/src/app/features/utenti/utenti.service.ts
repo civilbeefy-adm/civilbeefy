@@ -1,0 +1,74 @@
+import { HttpClient } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable, firstValueFrom } from 'rxjs';
+import { API_URL } from '../../core/api/api-url';
+import { describeError } from '../console/console-api.service';
+
+export interface UtenteAzienda {
+  id: string;
+  username: string;
+  email: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  enabled: boolean;
+  roles: string[];
+  createdAt: string | null;
+}
+
+export interface EsitoInvito {
+  user: UtenteAzienda;
+  invitoInviato: boolean;
+  errore: string | null;
+}
+
+export interface InvitoInput {
+  username: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  roles: string[];
+}
+
+export interface RuoliDisponibili {
+  base: { code: string; group: 'account' | 'site' }[];
+  custom: { name: string; permissions: string[] }[];
+}
+
+/**
+ * Utenti dell'azienda dell'utente collegato (voce 5.4). Solo online, come la console: sono chiamate
+ * al provider di identità, non dati di dominio, quindi niente outbox né copia locale (ADR 0027).
+ * L'azienda non compare mai nelle richieste: la deduce il server dal token.
+ */
+@Injectable({ providedIn: 'root' })
+export class UtentiService {
+  private readonly http = inject(HttpClient);
+  private readonly apiUrl = `${inject(API_URL)}/users`;
+
+  list(): Promise<UtenteAzienda[]> {
+    return this.call(this.http.get<UtenteAzienda[]>(this.apiUrl));
+  }
+
+  roles(): Promise<RuoliDisponibili> {
+    return this.call(this.http.get<RuoliDisponibili>(`${this.apiUrl}/roles`));
+  }
+
+  invite(input: InvitoInput): Promise<EsitoInvito> {
+    return this.call(this.http.post<EsitoInvito>(this.apiUrl, input));
+  }
+
+  update(id: string, input: { enabled?: boolean; roles?: string[] }): Promise<UtenteAzienda> {
+    return this.call(this.http.put<UtenteAzienda>(`${this.apiUrl}/${id}`, input));
+  }
+
+  reinvite(id: string): Promise<void> {
+    return this.call(this.http.post<void>(`${this.apiUrl}/${id}/invite`, {}));
+  }
+
+  private async call<T>(request: Observable<T>): Promise<T> {
+    try {
+      return await firstValueFrom(request);
+    } catch (error) {
+      throw new Error(describeError(error));
+    }
+  }
+}

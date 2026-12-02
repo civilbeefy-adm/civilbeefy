@@ -1,0 +1,266 @@
+name: CI Android
+
+# APK Android dell'app (Tauri 2): stessa build di apps/web impacchettata per il telefono.
+#
+# L'APK è firmato con la chiave di rilascio presa dai secret del repository. Senza quei secret
+# la build si ferma con un errore (apps/desktop/src-tauri/gen/android/app/build.gradle.kts):
+# un APK non firmato non si installa e non va pubblicato per sbaglio.
+#
+# Secret richiesti (nomi, mai i valori):
+#   ANDROID_KEYSTORE_BASE64   keystore .jks codificata in base64
+#   ANDROID_KEYSTORE_PASSWORD password della keystore
+#   ANDROID_KEY_ALIAS         alias della chiave
+#   ANDROID_KEY_PASSWORD      password della chiave
+# Come generarli: apps/desktop/README.md, "APK Android".
+#
+# Sulle pull request verifica la build, come CI Desktop. Su main lo richiama "Pubblica APK", che
+# carica l'APK nello storage S3 dei rilasci (ADR 0024): niente build doppia.
+# I secret non arrivano alle pull request dai fork: il repository è privato e non ne ha, ma se un
+# giorno ne avesse, questo job andrebbe limitato alle PR interne.
+#
+# GitHub non passa i secret del repository (a parte GITHUB_TOKEN) alle esecuzioni innescate da
+# una pull request di Dependabot, anche se il secret esiste a livello di repository: è un
+# comportamento di GitHub per le PR di Dependabot, non una svista di configurazione. Il job si
+# salta per quelle PR (vedi "if" sotto) invece di fallire in rosso su un problema che non c'è modo
+# di risolvere lì: la build di apps/web resta comunque verificata da "CI Web" su ogni PR, incluse
+# quelle di Dependabot, e la build firmata reale la fa "Pubblica APK" al merge su main (un
+# push umano, non di Dependabot: lì i secret ci sono).
+#
+# Cache per contenuto (chiave = hash di apps/web, apps/desktop e di questo file): se un rilascio
+# non cambia nulla che l'app incapsula, riusa l'APK già firmato invece di ricompilarlo e
+# rifirmarlo. Decide il contenuto, non il commit: coerente con un ritorno indietro (ADR 0004).
+
+on:
+  # Sulle PR solo se cambia il contenitore (apps/desktop) o questo workflow: la build di
+  # apps/web è già verificata da CI Web su ogni PR, e quella firmata di tutto l'APK la fa il
+  # rilascio al merge su main (la chiave di cache include comunque apps/web). Una modifica solo
+  # alla web non rilancia più una build Android da ~9 minuti.
+  pull_request:
+    paths:
+      - 'apps/desktop/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      # Commit da costruire (Pubblica APK / Pubblica desktop dopo un deploy). Vuoto = il commit
+      # dell'evento: pull request, avvio a mano o rilascio.
+      ref:
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    # Un nuovo push alla stessa PR annulla la build Android ormai superata. Solo per le PR: ogni
+    # rilascio (push su main, avvio a mano, richiamo da Release) ha un gruppo proprio e non viene
+    # mai annullato da un altro.
+    concurrency:
+      group: android-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    # Vedi il commento sopra "on:": niente secret per le pull request di Dependabot, quindi
+    # niente firma possibile. Si salta (non si fallisce): civilbeefy-adm/civilbeefy#147.
+    if: github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      # Deve restare il primo step dopo il checkout: la chiave sotto si basa sull'hash dei file
+      # appena estratti da git, non su quello che una build potrebbe scrivere (node_modules,
+      # target/, output di Gradle) dentro apps/web/** o apps/desktop/**. Uno step che scrive lì
+      # prima di questo invaliderebbe silenziosamente la garanzia "decide il contenuto, non il
+      # commit" di ADR 0004.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      # Impronta dei segreti di firma (non i segreti stessi: solo il loro hash) da includere nella
+      # chiave di cache. Senza questo, ruotare la chiave di firma (es. dopo una compromissione)
+      # senza toccare apps/web o apps/desktop lascerebbe la cache valida: l'APK già firmato con la
+      # chiave VECCHIA verrebbe ripubblicato, perché "Chiave di firma" e "Verifica che l'APK sia
+      # firmato" sono anch'essi saltati su cache-hit, e apksigner verify controlla solo la
+      # coerenza interna dell'APK, non che corrisponda ai segreti attuali.
+      - name: Impronta dei segreti di firma
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$ANDROID_KEYSTORE_BASE64$ANDROID_KEYSTORE_PASSWORD$ANDROID_KEY_ALIAS$ANDROID_KEY_PASSWORD" \
+            | sha256sum | cut -d ' ' -f1 > android-signing-fingerprint.txt
+
+      # La chiave si calcola UNA volta, qui, e si passa alla cache come valore fisso. Se hashFiles
+      # stesse dentro `key:` di actions/cache, verrebbe rivalutata nello step "Post" di fine job,
+      # quando apps/web/** e apps/desktop/** contengono node_modules, target/ e gli output di
+      # Gradle: l'hash fallisce ("Fail to hash files under directory"), il job diventa rosso e
+      # il rilascio esce senza APK anche se l'APK è stato costruito e firmato.
+      - id: key
+        run: |
+          set -euo pipefail
+          echo "value=android-apk-${{ hashFiles('apps/web/**', 'apps/desktop/**', '.github/workflows/android.yml', 'android-signing-fingerprint.txt') }}" >> "$GITHUB_OUTPUT"
+
+      - id: cache
+        uses: actions/cache@v6
+        with:
+          path: apps/desktop/src-tauri/gen/android/app/build/outputs/apk/**/release/*.apk
+          key: ${{ steps.key.outputs.value }}
+
+      # Java 21 come apps/api (ci-api.yml): è la versione con cui girano Gradle 9 e il
+      # plugin Android generato da Tauri.
+      - uses: actions/setup-java@v6
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - uses: actions/setup-node@v7
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            apps/web/package-lock.json
+            apps/desktop/package-lock.json
+
+      # Versione fissa, non "stable": la chiave di Swatinem/rust-cache include la versione di rustc,
+      # quindi con "stable" ogni nuovo rilascio di Rust invalidava la cache e ricompilava tutto da
+      # zero. Aggiornala di tanto in tanto (e a mano, quando serve una versione più recente).
+      # Solo arm64: vedi "Build APK".
+      - uses: dtolnay/rust-toolchain@1.97.0
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          targets: aarch64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+
+      # SDK e NDK Android: sui runner ubuntu ci sono già, bastano ANDROID_HOME e NDK_HOME.
+      # Niente android-actions/setup-android: la v3 prova a installare il pacchetto "tools",
+      # ritirato da Google, e il job si ferma con "Failed to find package 'tools'".
+      - name: SDK e NDK Android
+        if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          # Usato solo se il runner non ha un NDK preinstallato.
+          NDK_FALLBACK_VERSION: '27.2.12479018'
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [ -z "$sdk" ] || [ ! -d "$sdk" ]; then
+            echo "::error::SDK Android non trovato sul runner (ANDROID_HOME non impostata)."
+            exit 1
+          fi
+          sdkmanager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$sdkmanager" ]; then
+            sdkmanager=$(find "$sdk/cmdline-tools" -name sdkmanager -type f | sort | tail -1)
+          fi
+          if [ -z "$sdkmanager" ] || [ ! -x "$sdkmanager" ]; then
+            echo "::error::sdkmanager non trovato in $sdk/cmdline-tools."
+            exit 1
+          fi
+
+          # Le licenze sono già accettate sull'immagine del runner; qui si copre il caso contrario.
+          # "yes" riceve SIGPIPE quando sdkmanager esce: con pipefail servirebbe il "|| true".
+          yes | "$sdkmanager" --licenses > /dev/null 2>&1 || true
+
+          # compileSdk di gen/android/app/build.gradle.kts. Se non si installa non è fatale:
+          # con le licenze accettate ci prova Gradle da solo.
+          "$sdkmanager" --install 'platforms;android-37' \
+            || echo "::warning::platforms;android-37 non installabile: ci proverà Gradle."
+
+          # Tauri compila la libreria Rust con il NDK: gli serve NDK_HOME.
+          ndk="${ANDROID_NDK_LATEST_HOME:-}"
+          if [ -z "$ndk" ] || [ ! -d "$ndk" ]; then
+            echo "NDK non preinstallato sul runner: installo ndk;$NDK_FALLBACK_VERSION"
+            "$sdkmanager" --install "ndk;$NDK_FALLBACK_VERSION"
+            ndk="$sdk/ndk/$NDK_FALLBACK_VERSION"
+          fi
+
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "NDK_HOME=$ndk" >> "$GITHUB_ENV"
+          echo "SDK: $sdk"
+          echo "NDK: $ndk"
+
+      - name: Dipendenze web
+        if: steps.cache.outputs.cache-hit != 'true'
+        working-directory: apps/web
+        run: npm ci
+
+      - name: Dipendenze desktop
+        if: steps.cache.outputs.cache-hit != 'true'
+        working-directory: apps/desktop
+        run: npm ci
+
+      # key.properties e keystore vivono solo nella macchina della build e non finiscono
+      # negli artifact: stanno sotto src-tauri/gen/android/, che .gitignore esclude.
+      - name: Chiave di firma
+        if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ANDROID_KEYSTORE_BASE64:-}" ]; then
+            echo "::error::Manca il secret ANDROID_KEYSTORE_BASE64: senza chiave l'APK di rilascio non si firma."
+            exit 1
+          fi
+          dir="apps/desktop/src-tauri/gen/android"
+          umask 077
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$dir/release.keystore"
+          {
+            echo "storeFile=release.keystore"
+            echo "storePassword=$ANDROID_KEYSTORE_PASSWORD"
+            echo "keyAlias=$ANDROID_KEY_ALIAS"
+            echo "keyPassword=$ANDROID_KEY_PASSWORD"
+          } > "$dir/key.properties"
+
+      # beforeBuildCommand (tauri.conf.json) esegue prima la build di produzione di apps/web.
+      # Solo arm64-v8a (--target aarch64): praticamente tutti i telefoni Android in uso. Le altre
+      # tre architetture (armv7, x86, x86_64: telefoni a 32 bit ed emulatori) quadruplicavano il
+      # tempo di compilazione di Rust. Per un APK anche a 32 bit: aggiungi
+      # armv7-linux-androideabi ai target del toolchain qui sopra e `--target aarch64 armv7`.
+      - name: Build APK
+        if: steps.cache.outputs.cache-hit != 'true'
+        working-directory: apps/desktop
+        run: npm run tauri -- android build --apk --target aarch64
+
+      - name: Verifica che l'APK sia firmato
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          # -print -quit invece di "| head -1": con pipefail la pipe chiusa farebbe fallire find.
+          apk=$(find apps/desktop/src-tauri/gen/android/app/build/outputs/apk \
+            -name '*-release.apk' ! -name '*-unsigned.apk' -print -quit)
+          if [ -z "$apk" ]; then
+            echo "::error::Nessun APK di rilascio firmato prodotto dalla build."
+            exit 1
+          fi
+          echo "APK: $apk"
+          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort | tail -1)
+          if [ -z "$apksigner" ]; then
+            echo "::error::apksigner non trovato in $ANDROID_HOME/build-tools: impossibile verificare la firma."
+            exit 1
+          fi
+          "$apksigner" verify "$apk"
+          echo "APK firmato."
+
+      - name: Pubblica l'APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: civil-beefy-android-apk
+          path: apps/desktop/src-tauri/gen/android/app/build/outputs/apk/**/release/*.apk
+          if-no-files-found: error
+
+      # La chiave non deve sopravvivere al job nemmeno sui runner self-hosted. L'impronta non è
+      # un segreto (è un hash, non invertibile), ma non ha motivo di restare in giro.
+      - name: Rimuovi la chiave di firma
+        if: always()
+        run: |
+          rm -f apps/desktop/src-tauri/gen/android/release.keystore apps/desktop/src-tauri/gen/android/key.properties
+          rm -f android-signing-fingerprint.txt

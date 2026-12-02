@@ -1,0 +1,26 @@
+# Profilo dei test: le connessioni al database arrivano da AbstractIntegrationTest.
+spring:
+  flyway:
+    # Oltre alle migrazioni vere, la tabella di prova per i test di isolamento tra tenant.
+    locations: classpath:db/migration,classpath:db/migration-test
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Mai contattato: nei test i JWT sono simulati con spring-security-test.
+          issuer-uri: http://localhost:0/test-issuer
+
+civil-beefy:
+  demo:
+    enabled: false
+  platform:
+    jwt:
+      # Mai contattato: nei test i JWT sono simulati.
+      issuer-uri: http://localhost:0/realms/piattaforma
+  attachments:
+    s3:
+      # Mai contattato: generare un URL firmato è una firma locale, nessuna chiamata di rete.
+      endpoint: http://localhost:0/test-s3
+      bucket: test-bucket
+      access-key: test-access-key
+      secret-key: test-secret-key
