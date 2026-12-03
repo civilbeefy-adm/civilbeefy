@@ -109,4 +109,10 @@ public interface AmministrazioneIdentita {
      * (senza effetti) se il ruolo non esisteva: la cancellazione è idempotente.
      */
     boolean deleteRole(String slug, String name);
+
+    /**
+     * Elimina tutti gli utenti dell'azienda e i suoi ruoli personalizzati (eliminazione definitiva
+     * dell'azienda). Idempotente: se non resta nulla da eliminare non fa nulla.
+     */
+    void eliminaAzienda(UUID tenantId, String slug);
 }

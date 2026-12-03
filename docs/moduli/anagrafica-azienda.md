@@ -1,6 +1,6 @@
 # Modulo Anagrafica azienda (console di piattaforma)
 
-> Stato: confermato (tranne il punto aperto sul registro). Voce **1.2** di [roadmap.md](../roadmap.md). Riguarda solo la console
+> Stato: confermato. Voce **1.2** di [roadmap.md](../roadmap.md). Riguarda solo la console
 > `/console` (ADR 0010): i dati delle aziende clienti **come clienti commerciali**, non i loro dati
 > di lavoro.
 
@@ -21,6 +21,8 @@ Chiavi esterne solo verso `tenants`, mai verso tabelle di dominio.
   indirizzo (`street`, `postal_code`, `city`, `province`, `country`), `notes`.
 - **Referente** (nuova tabella `tenant_contacts`): `id`, `tenant_id`, `first_name`, `last_name`,
   `email`, `phone`, `job_role` (ruolo in azienda), `is_primary`.
+- **Eliminazione** (nuova tabella `tenant_deletions`, senza chiavi esterne): `tenant_id`, `name`,
+  `deleted_at`, `deleted_by`, `deleted_by_name`.
 - **Licenza** (già esistente, `licenses`): `max_users` è il numero di utenti acquistati.
 
 ## Regole
@@ -62,9 +64,10 @@ Nessuno: la console lavora solo online (`ConsoleApiService`).
 ## Registro e privacy
 - Ogni modifica scrive in `platform_audit` (mai password).
 - I referenti sono dati personali di persone fisiche: vanno in `docs/privacy-gdpr.md`.
-- **Punto aperto:** `platform_audit.tenant_id` ha `ON DELETE CASCADE`, quindi la cancellazione
-  definitiva cancellerebbe anche il registro. Serve una voce che sopravviva (id, ragione sociale,
-  data e autore della cancellazione, senza altri dati personali) o un cambio alla chiave esterna.
+- **Eliminazione definitiva:** `platform_audit.tenant_id` ha `ON DELETE CASCADE`, quindi il registro
+  dell'azienda sparisce con lei. Sopravvive una voce minima in `tenant_deletions` (nessuna chiave
+  esterna): `tenant_id`, ragione sociale, data e autore della cancellazione, nient'altro. Ordine e
+  garanzie: [ADR 0031](../decisioni/0031-eliminazione-definitiva-azienda.md).
 
 ## Fuori scopo (per ora)
 Contratto e documenti, prezzi e pagamenti, dashboard, più amministratori per azienda dalla console

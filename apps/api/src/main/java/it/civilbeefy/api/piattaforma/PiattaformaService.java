@@ -15,6 +15,18 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import it.civilbeefy.api.accesso.Permesso;
+import it.civilbeefy.api.accesso.Ruolo;
+import it.civilbeefy.api.allegati.ArchivioAllegati;
+import it.civilbeefy.api.condiviso.PaginaDto;
+import it.civilbeefy.api.identita.AmministrazioneIdentitaException;
+import it.civilbeefy.api.piattaforma.AnagraficaDtos.ConfermaEliminazione;
+import it.civilbeefy.api.piattaforma.AnagraficaDtos.ContattoDto;
+import it.civilbeefy.api.piattaforma.AnagraficaDtos.ContattoInput;
+import it.civilbeefy.api.piattaforma.AnagraficaDtos.ProfiloDto;
+import it.civilbeefy.api.piattaforma.AnagraficaDtos.ProfiloInput;
+import it.civilbeefy.api.piattaforma.AnagraficaDtos.SchedaTenantDto;
+import it.civilbeefy.api.piattaforma.AnagraficaDtos.TenantCreatoDto;
+import it.civilbeefy.api.piattaforma.AnagraficaDtos.TenantRiepilogoDto;
 import it.civilbeefy.api.licenze.Funzionalita;
 import it.civilbeefy.api.licenze.Licenza;
 import it.civilbeefy.api.licenze.LicenzaRepository;
@@ -65,10 +77,14 @@ public class PiattaformaService {
     private final TransactionTemplate tx;
     private final ObjectMapper json;
     private final Clock clock;
+    private final AnagraficaService anagrafica;
+    private final ArchivioAllegati archivio;
 
     public PiattaformaService(TenantRepository tenants, LicenzaRepository licenses, AmministrazioneIdentita identity,
                            AccessoTenantService tenantAccess, JdbcTemplate jdbc, TransactionTemplate tx,
-                           ObjectMapper json, Clock clock) {
+                           ObjectMapper json, Clock clock, AnagraficaService anagrafica, ArchivioAllegati archivio) {
+        this.anagrafica = anagrafica;
+        this.archivio = archivio;
         this.tenants = tenants;
         this.licenses = licenses;
         this.identity = identity;
@@ -81,25 +97,94 @@ public class PiattaformaService {
 
     // --- Aziende e licenze ------------------------------------------------------------------------
 
-    public List<TenantDto> listTenants() {
-        return asPlatform(() -> {
-            Map<UUID, Licenza> latest = licenses.findAll().stream()
-                    .collect(Collectors.toMap(Licenza::getTenantId, Function.identity(),
-                            (a, b) -> a.getValidFrom().isAfter(b.getValidFrom()) ? a : b));
-            return tenants.findAll().stream()
-                    .sorted(Comparator.comparing(Tenant::getName, String.CASE_INSENSITIVE_ORDER))
-                    .map(t -> toDto(t, latest.get(t.getId())))
-                    .toList();
+    private static final Map<String, String> ORDINAMENTI = Map.of("name", "lower(t.name)", "createdAt", "t.created_at",
+            "vatNumber", "p.vat_number", "status", "t.status");
+
+    /** Elenco paginato (ADR 0014). {@code status}: active, suspended, archived o all; assente = tutte tranne le archiviate. */
+    public PaginaDto<TenantRiepilogoDto> listTenants(int page, int size, String sort, String q, String status) {
+        int pageSize = Math.max(1, Math.min(size, 100));
+        int pageIndex = Math.max(0, page);
+        String[] sortParts = (sort == null || sort.isBlank() ? "name,asc" : sort).split(",");
+        String column = ORDINAMENTI.get(sortParts[0]);
+        if (column == null) {
+            throw new PiattaformaException(HttpStatus.BAD_REQUEST, "Ordinamento non supportato: " + sortParts[0]);
+        }
+        String direction = sortParts.length > 1 && "desc".equalsIgnoreCase(sortParts[1]) ? "DESC" : "ASC";
+        StringBuilder where = new StringBuilder(" WHERE 1 = 1");
+        List<Object> args = new java.util.ArrayList<>();
+        if (status == null || status.isBlank()) {
+            where.append(" AND t.status <> 'archived'");
+        } else if (!"all".equals(status)) {
+            if (!Set.of("active", "suspended", "expired", "archived").contains(status)) {
+                throw new PiattaformaException(HttpStatus.BAD_REQUEST, "Stato non valido: " + status);
+            }
+            where.append(" AND t.status = ?");
+            args.add(status);
+        }
+        if (q != null && !q.isBlank()) {
+            where.append(" AND (t.name ILIKE ? OR t.slug ILIKE ? OR p.vat_number ILIKE ?)");
+            String like = "%" + q.trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+            args.add(like);
+            args.add(like);
+            args.add(like);
+        }
+        String from = " FROM tenants t LEFT JOIN tenant_profiles p ON p.tenant_id = t.id";
+        record Riga(UUID id, String name, String slug, String status, String vat, Integer maxUsers, Instant createdAt) {
+        }
+        record Pagina(long total, List<Riga> rows) {
+        }
+        Pagina result = asPlatform(() -> {
+            Long total = jdbc.queryForObject("SELECT count(*)" + from + where, Long.class, args.toArray());
+            List<Object> rowArgs = new java.util.ArrayList<>(args);
+            rowArgs.add(pageSize);
+            rowArgs.add((long) pageIndex * pageSize);
+            List<Riga> rows = jdbc.query("""
+                    SELECT t.id, t.name, t.slug, t.status, p.vat_number, t.created_at,
+                           (SELECT l.max_users FROM licenses l WHERE l.tenant_id = t.id
+                            ORDER BY l.valid_from DESC LIMIT 1) AS max_users
+                    """ + from + where + " ORDER BY " + column + " " + direction + ", t.id LIMIT ? OFFSET ?",
+                    (rs, i) -> new Riga(rs.getObject("id", UUID.class), rs.getString("name"), rs.getString("slug"),
+                            rs.getString("status"), rs.getString("vat_number"), (Integer) rs.getObject("max_users"),
+                            rs.getTimestamp("created_at").toInstant()), rowArgs.toArray());
+            return new Pagina(total == null ? 0 : total, rows);
         });
+        List<TenantRiepilogoDto> content = result.rows().parallelStream()
+                .map(r -> new TenantRiepilogoDto(r.id(), r.name(), r.slug(), r.status(), r.vat(), r.maxUsers(),
+                        usedUsers(r.id()), r.createdAt()))
+                .toList();
+        return new PaginaDto<>(content, pageIndex, pageSize, result.total(),
+                (int) ((result.total() + pageSize - 1) / pageSize));
     }
 
-    public TenantDto getTenant(UUID id) {
-        return asPlatform(() -> toDto(requireTenant(id), currentLicense(id)));
+    /** Utenti esistenti dell'azienda; -1 se il provider di identità non risponde (l'elenco resta consultabile). */
+    private int usedUsers(UUID tenantId) {
+        try {
+            return identity.countUsers(tenantId);
+        } catch (AmministrazioneIdentitaException e) {
+            return -1;
+        }
     }
 
-    public TenantDto createTenant(NuovoTenantInput input, AmministratorePiattaforma admin) {
+    public SchedaTenantDto getScheda(UUID id) {
+        return asPlatform(() -> scheda(requireTenant(id)));
+    }
+
+    private SchedaTenantDto scheda(Tenant t) {
+        TenantDto d = toDto(t, currentLicense(t.getId()));
+        return new SchedaTenantDto(d.id(), d.name(), d.slug(), d.kind(), d.status(), d.createdAt(), d.license(),
+                anagrafica.profilo(t.getId()), anagrafica.contatti(t.getId()));
+    }
+
+    /**
+     * Crea in un'unica operazione azienda, licenza, profilo, referenti e account {@code <sigla>.admin} nel provider
+     * di identità, con i dati del referente principale. L'account conta come utente acquistato. Se il provider
+     * fallisce, l'azienda non viene creata.
+     */
+    public TenantCreatoDto createTenant(NuovoTenantInput input, AmministratorePiattaforma admin) {
         validateFeatures(input.license().features());
-        return asPlatform(() -> {
+        ProfiloInput profile = AnagraficaService.valida(input.profile());
+        List<ContattoInput> contacts = AnagraficaService.validaContatti(input.contacts());
+        asPlatform(() -> {
             if (tenants.existsById(input.id())) {
                 throw new PiattaformaException(HttpStatus.CONFLICT, "Esiste già un'azienda con questo identificativo");
             }
@@ -114,10 +199,123 @@ public class PiattaformaService {
                     l.features(), l.aiQuotaMonthly(), now, l.validUntil()));
             tenants.flush();
             licenses.flush();
+            anagrafica.salvaProfilo(tenant.getId(), profile);
+            for (ContattoInput c : contacts) {
+                anagrafica.salvaContatto(tenant.getId(), UUID.randomUUID(), c);
+            }
             audit(tenant.getId(), admin, "tenant.create", Map.of("name", tenant.getName(), "slug", tenant.getSlug(),
-                    "license", licenseDetails(license)));
-            return toDto(tenant, license);
+                    "vatNumber", profile.vatNumber(), "contacts", contacts.size(), "license", licenseDetails(license)));
+            return null;
         });
+        ContattoInput principale = contacts.stream().filter(ContattoInput::primary).findFirst().orElseThrow();
+        String password = PasswordTemporanee.generate();
+        UtenteTenant user;
+        try {
+            user = identity.createUser(input.id(), input.slug(), new NuovoUtenteTenant(input.slug() + ".admin",
+                    principale.email(), principale.firstName(), principale.lastName(),
+                    List.of(Ruolo.ADMIN.code())), password);
+        } catch (RuntimeException e) {
+            // Niente aziende a metà: senza account amministratore l'azienda non nasce.
+            try {
+                asPlatform(() -> {
+                    jdbc.update("DELETE FROM tenants WHERE id = ?", input.id());
+                    return null;
+                });
+            } catch (RuntimeException compensation) {
+                e.addSuppressed(compensation);
+            }
+            throw e;
+        }
+        asPlatform(() -> {
+            audit(input.id(), admin, "user.create", Map.of("userId", user.id(), "username", user.username(),
+                    "roles", user.roles()));
+            return null;
+        });
+        return new TenantCreatoDto(getScheda(input.id()), new UtenteConPassword(user, password));
+    }
+
+    public ProfiloDto updateProfile(UUID id, ProfiloInput input, AmministratorePiattaforma admin) {
+        ProfiloInput profile = AnagraficaService.valida(input);
+        return asPlatform(() -> {
+            requireTenant(id);
+            ProfiloDto before = anagrafica.profilo(id);
+            anagrafica.salvaProfilo(id, profile);
+            ProfiloDto after = anagrafica.profilo(id);
+            // Nel registro solo i nomi dei campi cambiati, mai i valori.
+            Map<String, Object> changes = new LinkedHashMap<>();
+            if (before == null) {
+                changes.put("created", true);
+            } else {
+                Map<String, Object> was = json.convertValue(before, new TypeReference<>() {
+                });
+                Map<String, Object> now = json.convertValue(after, new TypeReference<>() {
+                });
+                now.forEach((field, value) -> {
+                    if (!java.util.Objects.equals(was.get(field), value)) {
+                        changes.put(field, "modificato");
+                    }
+                });
+            }
+            if (!changes.isEmpty()) {
+                audit(id, admin, "profile.update", changes);
+            }
+            return after;
+        });
+    }
+
+    public List<ContattoDto> saveContact(UUID tenantId, UUID contactId, ContattoInput input, AmministratorePiattaforma admin) {
+        return asPlatform(() -> {
+            requireTenant(tenantId);
+            anagrafica.salvaContatto(tenantId, contactId, input);
+            audit(tenantId, admin, "contact.save", Map.of("contactId", contactId, "primary", input.primary()));
+            return anagrafica.contatti(tenantId);
+        });
+    }
+
+    public void deleteContact(UUID tenantId, UUID contactId, UUID newPrimary, AmministratorePiattaforma admin) {
+        asPlatform(() -> {
+            requireTenant(tenantId);
+            if (anagrafica.eliminaContatto(tenantId, contactId, newPrimary)) {
+                audit(tenantId, admin, "contact.delete", Map.of("contactId", contactId));
+            }
+            return null;
+        });
+    }
+
+    /**
+     * Eliminazione definitiva (fine rapporto): solo per aziende archiviate e con la ragione sociale digitata.
+     * Ordine (ADR 0031): utenti e ruoli nel provider di identità, file in S3, poi il database; la voce minima in
+     * {@code tenant_deletions} sopravvive. Ripetibile: dopo l'eliminazione un nuovo {@code DELETE} non ha effetti.
+     */
+    public void deleteTenant(UUID id, ConfermaEliminazione confirm, AmministratorePiattaforma admin) {
+        Tenant tenant = asPlatform(() -> tenants.findById(id).orElse(null));
+        if (tenant == null) {
+            Integer done = asPlatform(() -> jdbc.queryForObject(
+                    "SELECT count(*) FROM tenant_deletions WHERE tenant_id = ?", Integer.class, id));
+            if (done != null && done > 0) {
+                return;
+            }
+            throw PiattaformaException.tenantNotFound();
+        }
+        if (tenant.getStatus() != StatoTenant.ARCHIVED) {
+            throw new PiattaformaException(HttpStatus.CONFLICT, "Si può eliminare definitivamente solo un'azienda archiviata");
+        }
+        if (!tenant.getName().equals(confirm.confirmName().trim())) {
+            throw new PiattaformaException(HttpStatus.BAD_REQUEST, "La ragione sociale digitata non corrisponde");
+        }
+        // Prima i file (il passo che più facilmente fallisce per i permessi), poi gli utenti: un errore qui
+        // lascia l'azienda archiviata con i suoi utenti e l'operazione si può ripetere.
+        archivio.eliminaTutti(id);
+        identity.eliminaAzienda(id, tenant.getSlug());
+        asPlatform(() -> {
+            jdbc.update("""
+                    INSERT INTO tenant_deletions (tenant_id, name, deleted_by, deleted_by_name)
+                    VALUES (?, ?, ?, ?) ON CONFLICT (tenant_id) DO NOTHING
+                    """, id, tenant.getName(), admin.id(), admin.name());
+            jdbc.update("DELETE FROM tenants WHERE id = ?", id);
+            return null;
+        });
+        tenantAccess.evict(id);
     }
 
     public TenantDto updateTenant(UUID id, AggiornamentoTenant update, AmministratorePiattaforma admin) {
@@ -128,11 +326,15 @@ public class PiattaformaService {
                 details.put("name", Map.of("from", tenant.getName(), "to", update.name().trim()));
                 tenant.rename(update.name().trim());
             }
-            StatoTenant status = "suspended".equals(update.status()) ? StatoTenant.SUSPENDED : StatoTenant.ACTIVE;
+            StatoTenant status = StatoTenant.valueOf(update.status().toUpperCase());
             String action = "tenant.update";
             if (tenant.getStatus() != status) {
                 details.put("status", Map.of("from", code(tenant.getStatus()), "to", code(status)));
-                action = status == StatoTenant.SUSPENDED ? "tenant.suspend" : "tenant.activate";
+                action = switch (status) {
+                    case SUSPENDED -> "tenant.suspend";
+                    case ARCHIVED -> "tenant.archive";
+                    default -> "tenant.activate";
+                };
                 tenant.setStatus(status);
             }
             tenants.saveAndFlush(tenant);
@@ -147,6 +349,16 @@ public class PiattaformaService {
 
     public TenantDto updateLicense(UUID id, LicenzaInput input, AmministratorePiattaforma admin) {
         validateFeatures(input.features());
+        asPlatform(() -> requireTenant(id));
+        Licenza current = asPlatform(() -> currentLicense(id));
+        if (current == null || input.maxUsers() < current.getMaxUsers()) {
+            // Il controllo serve solo quando si riduce il numero acquistato: le altre modifiche non dipendono da Keycloak.
+            int existing = identity.countUsers(id);
+            if (input.maxUsers() < existing) {
+                throw new PiattaformaException(HttpStatus.CONFLICT, "Gli utenti esistenti sono " + existing
+                        + ": disattivane prima di impostare un numero inferiore (" + input.maxUsers() + ")");
+            }
+        }
         return asPlatform(() -> {
             Tenant tenant = requireTenant(id);
             Licenza license = currentLicense(id);

@@ -49,11 +49,13 @@ public final class PiattaformaDtos {
     public record NuovoTenantInput(@NotNull UUID id,
                                  @NotBlank @Size(max = 200) String name,
                                  @NotBlank @Pattern(regexp = SLUG) String slug,
-                                 @NotNull @Valid LicenzaInput license) {
+                                 @NotNull @Valid LicenzaInput license,
+                                 @NotNull @Valid AnagraficaDtos.ProfiloInput profile,
+                                 @NotEmpty @Valid List<AnagraficaDtos.ContattoInput> contacts) {
     }
 
     public record AggiornamentoTenant(@NotBlank @Size(max = 200) String name,
-                               @NotBlank @Pattern(regexp = "active|suspended") String status) {
+                               @NotBlank @Pattern(regexp = "active|suspended|archived") String status) {
     }
 
     /**

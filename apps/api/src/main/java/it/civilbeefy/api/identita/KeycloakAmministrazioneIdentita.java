@@ -308,6 +308,25 @@ public class KeycloakAmministrazioneIdentita implements AmministrazioneIdentita 
         }
     }
 
+    @Override
+    public void eliminaAzienda(UUID tenantId, String slug) {
+        requireSlug(slug);
+        for (Map<String, Object> user : call(() -> http.get()
+                .uri(admin("/users?briefRepresentation=false&max=" + MAX_USERS + "&q=" + TENANT_ATTRIBUTE + ":" + tenantId))
+                .headers(h -> h.setBearerAuth(token()))
+                .retrieve().body(LIST))) {
+            if (belongsTo(user, tenantId)) {
+                call(() -> http.delete().uri(admin("/users/" + user.get("id")))
+                        .headers(h -> h.setBearerAuth(token()))
+                        .retrieve().toBodilessEntity());
+            }
+        }
+        // Senza utenti nessun ruolo è più assegnato: la cancellazione non incontra conflitti.
+        for (RuoloAziendale role : listRoles(slug)) {
+            deleteRole(slug, role.name());
+        }
+    }
+
     // --- Ruoli personalizzati (ADR 0025) ----------------------------------------------------------
 
     @Override

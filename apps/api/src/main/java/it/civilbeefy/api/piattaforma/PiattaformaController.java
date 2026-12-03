@@ -18,6 +18,15 @@ import it.civilbeefy.api.piattaforma.PiattaformaDtos.NuovoUtenteInput;
 import it.civilbeefy.api.piattaforma.PiattaformaDtos.ReimpostaPassword;
 import it.civilbeefy.api.piattaforma.PiattaformaDtos.RuoloDto;
 import it.civilbeefy.api.piattaforma.PiattaformaDtos.RuoloInput;
+import it.civilbeefy.api.condiviso.PaginaDto;
+import it.civilbeefy.api.piattaforma.AnagraficaDtos.ConfermaEliminazione;
+import it.civilbeefy.api.piattaforma.AnagraficaDtos.ContattoDto;
+import it.civilbeefy.api.piattaforma.AnagraficaDtos.ContattoInput;
+import it.civilbeefy.api.piattaforma.AnagraficaDtos.ProfiloDto;
+import it.civilbeefy.api.piattaforma.AnagraficaDtos.ProfiloInput;
+import it.civilbeefy.api.piattaforma.AnagraficaDtos.SchedaTenantDto;
+import it.civilbeefy.api.piattaforma.AnagraficaDtos.TenantCreatoDto;
+import it.civilbeefy.api.piattaforma.AnagraficaDtos.TenantRiepilogoDto;
 import it.civilbeefy.api.piattaforma.PiattaformaDtos.TenantDto;
 import it.civilbeefy.api.piattaforma.PiattaformaDtos.UtenteConPassword;
 import it.civilbeefy.api.identita.UtenteTenant;
@@ -33,6 +42,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -66,19 +76,50 @@ public class PiattaformaController {
     }
 
     @GetMapping("/tenants")
-    public List<TenantDto> tenants() {
-        return service.listTenants();
+    public PaginaDto<TenantRiepilogoDto> tenants(@RequestParam(defaultValue = "0") int page,
+                                                 @RequestParam(defaultValue = "20") int size,
+                                                 @RequestParam(required = false) String sort,
+                                                 @RequestParam(required = false) String q,
+                                                 @RequestParam(required = false) String status) {
+        return service.listTenants(page, size, sort, q, status);
     }
 
     @PostMapping("/tenants")
     @ResponseStatus(HttpStatus.CREATED)
-    public TenantDto createTenant(@Valid @RequestBody NuovoTenantInput input, @AuthenticationPrincipal Jwt jwt) {
+    public TenantCreatoDto createTenant(@Valid @RequestBody NuovoTenantInput input, @AuthenticationPrincipal Jwt jwt) {
         return service.createTenant(input, AmministratorePiattaforma.from(jwt));
     }
 
     @GetMapping("/tenants/{id}")
-    public TenantDto tenant(@PathVariable UUID id) {
-        return service.getTenant(id);
+    public SchedaTenantDto tenant(@PathVariable UUID id) {
+        return service.getScheda(id);
+    }
+
+    @PutMapping("/tenants/{id}/profile")
+    public ProfiloDto updateProfile(@PathVariable UUID id, @Valid @RequestBody ProfiloInput input,
+                                    @AuthenticationPrincipal Jwt jwt) {
+        return service.updateProfile(id, input, AmministratorePiattaforma.from(jwt));
+    }
+
+    @PutMapping("/tenants/{id}/contacts/{contactId}")
+    public List<ContattoDto> saveContact(@PathVariable UUID id, @PathVariable UUID contactId,
+                                         @Valid @RequestBody ContattoInput input, @AuthenticationPrincipal Jwt jwt) {
+        return service.saveContact(id, contactId, input, AmministratorePiattaforma.from(jwt));
+    }
+
+    @DeleteMapping("/tenants/{id}/contacts/{contactId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteContact(@PathVariable UUID id, @PathVariable UUID contactId,
+                              @RequestParam(required = false) UUID newPrimary, @AuthenticationPrincipal Jwt jwt) {
+        service.deleteContact(id, contactId, newPrimary, AmministratorePiattaforma.from(jwt));
+    }
+
+    /** Eliminazione definitiva: solo aziende archiviate, con la ragione sociale nel corpo. Idempotente. */
+    @DeleteMapping("/tenants/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteTenant(@PathVariable UUID id, @Valid @RequestBody ConfermaEliminazione confirm,
+                             @AuthenticationPrincipal Jwt jwt) {
+        service.deleteTenant(id, confirm, AmministratorePiattaforma.from(jwt));
     }
 
     @PutMapping("/tenants/{id}")
