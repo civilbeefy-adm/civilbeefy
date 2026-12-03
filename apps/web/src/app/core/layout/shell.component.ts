@@ -238,9 +238,10 @@ type VarianteMenu = 'fisarmonica' | 'barra' | 'icone';
       flex: 1;
     }
     .sidenav {
-      width: 240px;
-      border-right: 1px solid var(--mat-sys-outline-variant);
-      background: var(--mat-sys-surface);
+      width: 264px;
+      border-right: 0;
+      /* Lo sfondo scuro lo disegnano i componenti del menu. */
+      background: var(--mat-sys-inverse-surface);
     }
     .sidenav.icone {
       width: auto;

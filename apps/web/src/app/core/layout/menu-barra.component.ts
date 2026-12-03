@@ -1,6 +1,5 @@
 import { Component, inject, input } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
@@ -12,36 +11,40 @@ import { contieneRotta, righeGruppo } from './menu.filter';
 /** Variante B: barra orizzontale sotto la testata, un menu a tendina per ogni gruppo. */
 @Component({
   selector: 'app-menu-barra',
-  imports: [MatButtonModule, MatDividerModule, MatIconModule, MatMenuModule, RouterLink, RouterLinkActive],
+  imports: [MatDividerModule, MatIconModule, MatMenuModule, RouterLink, RouterLinkActive],
   template: `
     <nav class="barra" aria-label="Menu principale">
       @for (g of voci(); track g.etichetta) {
         <button
-          mat-button
           type="button"
+          class="gruppo"
           [matMenuTriggerFor]="tendina"
           [matMenuTriggerData]="{ gruppo: g }"
           [class.attivo]="contieneRotta(g, url())"
           [attr.aria-current]="contieneRotta(g, url()) ? 'true' : null"
         >
           <mat-icon aria-hidden="true">{{ g.icona }}</mat-icon>
-          {{ g.etichetta }}
-          <mat-icon iconPositionEnd aria-hidden="true">arrow_drop_down</mat-icon>
+          <span>{{ g.etichetta }}</span>
+          <mat-icon class="freccia" aria-hidden="true">arrow_drop_down</mat-icon>
         </button>
       }
     </nav>
 
     <mat-menu #tendina="matMenu">
       <ng-template matMenuContent let-gruppo="gruppo">
+        <div class="intestazione" role="presentation">
+          <mat-icon aria-hidden="true">{{ gruppo.icona }}</mat-icon>
+          {{ gruppo.etichetta }}
+        </div>
+        <mat-divider />
         @for (r of righe(gruppo); track $index) {
           @if (r.tipo === 'titolo') {
-            <mat-divider />
             <div class="titolo" role="presentation">{{ r.etichetta }}</div>
           } @else {
             <a
               mat-menu-item
               [routerLink]="r.voce.rotta"
-              routerLinkActive
+              routerLinkActive="corrente"
               ariaCurrentWhenActive="page"
               [routerLinkActiveOptions]="{ exact: !r.voce.prefisso }"
             >
@@ -60,18 +63,60 @@ import { contieneRotta, righeGruppo } from './menu.filter';
       display: flex;
       flex-wrap: wrap;
       gap: 4px;
-      padding: 4px 12px;
-      background: var(--mat-sys-surface-container);
-      border-bottom: 1px solid var(--mat-sys-outline-variant);
+      padding: 6px 12px;
+      background: var(--mat-sys-inverse-surface);
+      color: var(--mat-sys-inverse-on-surface);
     }
-    .attivo {
-      background: var(--mat-sys-secondary-container);
-      color: var(--mat-sys-on-secondary-container);
+    .gruppo {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 8px 8px 12px;
+      border: 0;
+      border-radius: var(--mat-sys-corner-small);
+      background: none;
+      color: inherit;
+      font: var(--mat-sys-label-large);
+      cursor: pointer;
+    }
+    .gruppo mat-icon {
+      font-size: 20px;
+      height: 20px;
+      width: 20px;
+    }
+    .freccia {
+      opacity: 0.75;
+      margin-left: -4px;
+    }
+    .gruppo:hover {
+      background: color-mix(in srgb, var(--mat-sys-inverse-on-surface) 12%, transparent);
+    }
+    .gruppo:focus-visible {
+      outline: 2px solid var(--mat-sys-inverse-primary);
+    }
+    /* Gruppo della pagina corrente: pillola chiara con barra di accento sotto. */
+    .gruppo.attivo {
+      background: var(--mat-sys-surface);
+      color: var(--mat-sys-on-surface);
+      box-shadow: inset 0 -3px 0 var(--mat-sys-tertiary);
+    }
+    .intestazione {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 16px;
+      font: var(--mat-sys-title-small);
     }
     .titolo {
-      padding: 8px 16px 4px;
-      font: var(--mat-sys-label-large);
+      padding: 12px 16px 4px;
+      font: var(--mat-sys-label-medium);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
       color: var(--mat-sys-on-surface-variant);
+    }
+    .corrente {
+      background: var(--mat-sys-secondary-container);
+      font-weight: 600;
     }
     .count {
       margin-left: 8px;

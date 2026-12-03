@@ -1,42 +1,56 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, inject, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatIconModule } from '@angular/material/icon';
-import { MatListModule } from '@angular/material/list';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { filter, map } from 'rxjs';
+import { LogoutService } from '../autenticazione/logout.service';
+import { ProfiloService } from '../profilo/profilo.service';
 import { VoceMenu } from './menu.config';
 import { contieneRotta } from './menu.filter';
 
-/** Variante A: barra laterale con gruppi a fisarmonica (i sottogruppi si aprono nello stesso modo). */
+/**
+ * Variante A: barra laterale scura con blocco utente in alto, gruppi a fisarmonica con guida visiva
+ * per i sottomenu, voce attiva a pillola e collegamenti Profilo / Esci in fondo.
+ */
 @Component({
   selector: 'app-menu-fisarmonica',
-  imports: [NgTemplateOutlet, MatIconModule, MatListModule, RouterLink, RouterLinkActive],
+  imports: [NgTemplateOutlet, MatIconModule, RouterLink, RouterLinkActive],
   template: `
-    <nav aria-label="Menu principale">
-      <mat-nav-list>
-        <ng-container *ngTemplateOutlet="livello; context: { $implicit: voci(), profondita: 0 }" />
-      </mat-nav-list>
+    <div class="utente">
+      <span class="avatar" aria-hidden="true">{{ iniziali() }}</span>
+      <div class="dati">
+        <strong>{{ nome() }}</strong>
+        <span>{{ profilo.me()?.email ?? '' }}</span>
+      </div>
+    </div>
+
+    <nav aria-label="Menu principale" class="menu">
+      <ng-container *ngTemplateOutlet="livello; context: { $implicit: voci(), profondita: 0 }" />
     </nav>
+
+    <div class="piede">
+      <a routerLink="/profilo" (click)="scelta.emit()">Profilo</a>
+      <span aria-hidden="true">|</span>
+      <button type="button" (click)="logout.logout()">Esci</button>
+    </div>
 
     <ng-template #livello let-elenco let-profondita="profondita">
       @for (v of elenco; track v.etichetta) {
         @if (v.figli) {
           <button
-            mat-list-item
             type="button"
-            class="gruppo"
-            [class.annidato]="profondita > 0"
+            class="voce gruppo"
+            [class.attivo]="!aperto(v) && contieneRotta(v, url())"
             [attr.aria-expanded]="aperto(v)"
             [attr.aria-controls]="'menu-' + idDi(v)"
-            [activated]="!aperto(v) && contieneRotta(v, url())"
             (click)="alterna(v)"
           >
             @if (v.icona) {
-              <mat-icon matListItemIcon>{{ v.icona }}</mat-icon>
+              <mat-icon aria-hidden="true">{{ v.icona }}</mat-icon>
             }
-            <span matListItemTitle>{{ v.etichetta }}</span>
-            <mat-icon matListItemMeta aria-hidden="true">{{ aperto(v) ? 'expand_less' : 'expand_more' }}</mat-icon>
+            <span class="testo">{{ v.etichetta }}</span>
+            <mat-icon class="freccia" aria-hidden="true">{{ aperto(v) ? 'expand_less' : 'expand_more' }}</mat-icon>
           </button>
           @if (aperto(v)) {
             <div [id]="'menu-' + idDi(v)" role="group" [attr.aria-label]="v.etichetta" class="figli">
@@ -45,19 +59,16 @@ import { contieneRotta } from './menu.filter';
           }
         } @else {
           <a
-            mat-list-item
-            [class.annidato]="profondita > 0"
+            class="voce"
             [routerLink]="v.rotta"
-            routerLinkActive
-            #rla="routerLinkActive"
+            routerLinkActive="corrente"
             ariaCurrentWhenActive="page"
             [routerLinkActiveOptions]="{ exact: !v.prefisso }"
-            [activated]="rla.isActive"
             (click)="scelta.emit()"
           >
-            <span matListItemTitle>{{ v.etichetta }}</span>
+            <span class="testo">{{ v.etichetta }}</span>
             @if (v.rotta === '/notifiche' && badgeNotifiche() > 0) {
-              <span matListItemMeta><span class="count">{{ badgeNotifiche() }}</span></span>
+              <span class="count">{{ badgeNotifiche() }}</span>
             }
           </a>
         }
@@ -66,28 +77,144 @@ import { contieneRotta } from './menu.filter';
   `,
   styles: `
     :host {
-      display: block;
-      padding: 8px;
-      padding-left: calc(8px + var(--app-safe-left));
-      padding-bottom: calc(8px + var(--app-safe-bottom));
+      display: flex;
+      flex-direction: column;
+      min-height: 100%;
+      box-sizing: border-box;
+      padding: 16px 12px;
+      padding-left: calc(12px + var(--app-safe-left));
+      padding-bottom: calc(12px + var(--app-safe-bottom));
+      background: var(--mat-sys-inverse-surface);
+      color: var(--mat-sys-inverse-on-surface);
+      --guida: color-mix(in srgb, var(--mat-sys-inverse-on-surface) 28%, transparent);
+      --passaggio: color-mix(in srgb, var(--mat-sys-inverse-on-surface) 12%, transparent);
     }
-    .annidato {
-      padding-left: 24px;
+    .utente {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 4px 8px 16px;
+      margin-bottom: 8px;
+      border-bottom: 1px solid var(--guida);
     }
-    .figli .figli .annidato {
-      padding-left: 40px;
+    .avatar {
+      flex: none;
+      display: grid;
+      place-items: center;
+      width: 40px;
+      height: 40px;
+      border-radius: var(--mat-sys-corner-full);
+      background: var(--mat-sys-primary-container);
+      color: var(--mat-sys-on-primary-container);
+      font: var(--mat-sys-title-small);
+    }
+    .dati {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .dati strong {
+      font: var(--mat-sys-title-small);
+    }
+    .dati span {
+      font: var(--mat-sys-body-small);
+      opacity: 0.75;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .menu {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .voce {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      box-sizing: border-box;
+      padding: 10px 12px;
+      border: 0;
+      border-radius: var(--mat-sys-corner-small);
+      background: none;
+      color: inherit;
+      font: var(--mat-sys-label-large);
+      text-align: left;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .voce:hover {
+      background: var(--passaggio);
+    }
+    .voce:focus-visible {
+      outline: 2px solid var(--mat-sys-inverse-primary);
+      outline-offset: 1px;
+    }
+    .testo {
+      flex: 1;
+    }
+    .freccia {
+      opacity: 0.75;
+    }
+    .voce.corrente {
+      background: var(--mat-sys-surface);
+      color: var(--mat-sys-on-surface);
+      font-weight: 600;
+    }
+    /* Gruppo chiuso che contiene la pagina corrente: barra di accento a sinistra. */
+    .voce.attivo {
+      background: var(--passaggio);
+      box-shadow: inset 3px 0 0 var(--mat-sys-tertiary);
+    }
+    .figli {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      margin: 2px 0 6px 24px;
+      padding-left: 8px;
+      border-left: 1px solid var(--guida);
+    }
+    .figli .voce {
+      padding: 8px 12px;
+      font: var(--mat-sys-body-medium);
     }
     .count {
-      display: inline-block;
-      min-width: 20px;
       padding: 2px 6px;
-      box-sizing: border-box;
-      text-align: center;
       background: var(--mat-sys-tertiary);
       color: var(--mat-sys-on-tertiary);
       border-radius: var(--mat-sys-corner-full);
       font: var(--mat-sys-label-medium);
       line-height: 16px;
+    }
+    .piede {
+      display: flex;
+      gap: 8px;
+      padding: 16px 12px 0;
+      margin-top: 8px;
+      border-top: 1px solid var(--guida);
+      font: var(--mat-sys-body-small);
+    }
+    .piede a,
+    .piede button {
+      padding: 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      opacity: 0.8;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .piede a:hover,
+    .piede button:hover {
+      opacity: 1;
+      text-decoration: underline;
+    }
+    .piede a:focus-visible,
+    .piede button:focus-visible {
+      outline: 2px solid var(--mat-sys-inverse-primary);
     }
   `,
 })
@@ -97,7 +224,18 @@ export class MenuFisarmonicaComponent {
   /** Emesso quando si sceglie una voce (il menu a scomparsa si chiude). */
   readonly scelta = output<void>();
 
+  protected readonly profilo = inject(ProfiloService);
+  protected readonly logout = inject(LogoutService);
   protected readonly contieneRotta = contieneRotta;
+  protected readonly nome = computed(() => this.profilo.me()?.name ?? this.profilo.me()?.username ?? '');
+  protected readonly iniziali = computed(() =>
+    this.nome()
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((p) => p[0].toUpperCase())
+      .join(''),
+  );
   private readonly router = inject(Router);
   protected readonly url = toSignal(
     this.router.events.pipe(
