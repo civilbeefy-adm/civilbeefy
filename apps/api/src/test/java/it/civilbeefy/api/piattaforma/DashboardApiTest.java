@@ -41,6 +41,11 @@ class DashboardApiTest extends TestIntegrazioneBase {
     @MockitoBean ArchivioAllegati archivio;
     @MockitoBean ArchivioContratti archivioContratti;
 
+    @org.junit.jupiter.api.BeforeEach
+    void setUp() {
+        org.mockito.Mockito.when(archivioContratti.configurato()).thenReturn(true);
+    }
+
     JwtRequestPostProcessor admin() {
         return jwt().jwt(j -> j.issuer(PiattaformaApiTest.ISSUER).subject("adm-1").claim("name", "Ada Admin")
                         .claim("roles", List.of("platform-admin")))
