@@ -347,8 +347,11 @@ class ContrattiApiTest extends TestIntegrazioneBase {
 
         // Se S3 fallisce, l'azienda resta com'è e l'operazione si può ripetere.
         org.mockito.Mockito.doThrow(new IllegalStateException("S3 non raggiungibile")).when(archivio).eliminaTutti(id);
-        mvc.perform(delete("/api/platform/tenants/{id}", id).with(admin()).contentType(MediaType.APPLICATION_JSON)
-                .content(confirm)).andExpect(status().is5xxServerError());
+        // L'errore non è gestito: MockMvc lo rilancia al posto del 500.
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> mvc.perform(
+                        delete("/api/platform/tenants/{id}", id).with(admin()).contentType(MediaType.APPLICATION_JSON)
+                                .content(confirm)))
+                .hasRootCauseMessage("S3 non raggiungibile");
         assertThat(countAsPlatform("select count(*) from tenants where id = ?", id)).isEqualTo(1);
         assertThat(identity.users.get(id)).isNotEmpty();
 
