@@ -1,6 +1,6 @@
 # Modulo Errori (console di piattaforma)
 
-> Stato: confermato. Voce **1.6** di [roadmap.md](../roadmap.md).
+> Stato: confermato e implementato ([ADR 0034](../decisioni/0034-errori-console-piattaforma.md)). Voce **1.6** di [roadmap.md](../roadmap.md).
 > Riguarda solo la console `/console` (ADR 0010): le aziende clienti **non la vedono mai**.
 
 **Scopo.** Gli amministratori della piattaforma vedono nella console avvisi ed errori dell'API, con

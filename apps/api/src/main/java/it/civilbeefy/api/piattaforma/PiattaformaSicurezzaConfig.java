@@ -56,7 +56,10 @@ public class PiattaformaSicurezzaConfig {
             .authorizeHttpRequests(auth -> auth.anyRequest().hasAuthority(PLATFORM_ADMIN))
             .oauth2ResourceServer(oauth2 -> oauth2.jwt(j -> j
                     .decoder(decoder(jwt))
-                    .jwtAuthenticationConverter(authenticationConverter(jwt))));
+                    .jwtAuthenticationConverter(authenticationConverter(jwt))))
+            // request_id in MDC e registrazione delle eccezioni non gestite (voce 1.6).
+            .addFilterAfter(new it.civilbeefy.api.osservabilita.ContestoLogRichiestaFilter(),
+                    org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter.class);
         return http.build();
     }
 

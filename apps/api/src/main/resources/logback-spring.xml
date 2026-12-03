@@ -10,10 +10,14 @@
 
     <property name="CONSOLE_LOG_PATTERN" value="${CONSOLE_LOG_PATTERN} [%X{request_id:-}] [%X{tenant_id:-}]"/>
 
+    <!-- Errori nella console di piattaforma (voce 1.6): WARN/ERROR in una coda, scritti nel database a parte. -->
+    <appender name="ERRORI" class="it.civilbeefy.api.osservabilita.RegistroErroriAppender"/>
+
     <springProfile name="dev">
         <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
         <root level="INFO">
             <appender-ref ref="CONSOLE"/>
+            <appender-ref ref="ERRORI"/>
         </root>
     </springProfile>
 
@@ -26,6 +30,7 @@
         </appender>
         <root level="INFO">
             <appender-ref ref="JSON"/>
+            <appender-ref ref="ERRORI"/>
         </root>
     </springProfile>
 </configuration>

@@ -246,6 +246,7 @@ amministratore ── realm "piattaforma" (password + OTP) ──▶ /console �
 
 - Token accettati solo dal realm `piattaforma` con ruolo `platform-admin`; i token delle aziende sono rifiutati.
 - I dati di dominio delle aziende restano invisibili alla console; ogni modifica va in `platform_audit`.
+- Errori dell'API ([ADR 0034](decisioni/0034-errori-console-piattaforma.md)): `RegistroErroriAppender` (Logback) raccoglie `WARN`/`ERROR` in una coda limitata, `ScrittoreErrori` li scrive in `platform_errors` con il worker `error-log` e li cancella dopo 30 giorni; la console li legge con `platform-admin` (`registroerrori/`, solo lettura). Le eccezioni non gestite le registra `ContestoLogRichiestaFilter` con `request_id` e `tenant_id` ancora nel contesto.
 - Ruoli personalizzati per azienda (ADR 0025): ruoli compositi del client `civil-beefy-ruoli` in Keycloak, nome `<sigla>.<nome>`; il token porta i ruoli-permesso (`roles`), `RuoloAutoritaConverter` li trasforma in permessi. L'adattatore `identita` impone il prefisso dell'azienda.
 - Gestione utenti da parte dell'azienda (ADR 0027): `/api/users/**` con `users:manage`, azienda sempre dal token; inviti con il link di Keycloak (`execute-actions-email`, SMTP del realm configurato da `keycloak-setup`), disattivazione che chiude le sessioni, registro `audit_utenti`.
 - Un'azienda sospesa viene bloccata nel `TenantFilter`; il limite di utenti della licenza è applicato.
