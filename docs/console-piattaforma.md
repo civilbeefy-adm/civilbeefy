@@ -55,7 +55,7 @@ utente e ruolo (`Amministratore`, `Operatore`, `Consultazione`). La console most
 la password provvisoria: consegnala all'utente in modo riservato; al primo accesso ne sceglie una
 sua. L'utente è già collegato all'azienda: niente `tenant_id` da copiare.
 
-**Scheda azienda** — intestazione con nome, stato e sigla/P.IVA; il menu *Azioni* contiene sospendi/riattiva, archivia ed elimina definitivamente. Il contenuto è in schede: *Azienda* (dati e licenza), *Anagrafica* (dati fiscali e referenti), *Utenti*, *Ruoli*, *Registro*.
+**Scheda azienda** — intestazione con nome, stato e sigla/P.IVA; il menu *Azioni* contiene sospendi/riattiva, archivia ed elimina definitivamente. Il contenuto è in schede: *Azienda* (dati e licenza), *Anagrafica* (dati fiscali e referenti), *Contratti*, *Utenti*, *Ruoli*, *Registro*.
 
 **Altre operazioni**
 
@@ -67,9 +67,10 @@ sua. L'utente è già collegato all'azienda: niente `tenant_id` da copiare.
 | Cambiare piano, utenti acquistati, scadenza, funzioni | scheda *Licenza* → *Salva licenza* (gli utenti acquistati non possono scendere sotto gli utenti esistenti: disattivane prima) |
 | Dati fiscali, indirizzo, note | scheda *Anagrafica* |
 | Referenti (uno solo principale, mai l'ultimo da eliminare) | scheda *Referenti*: per cambiare principale modifica un altro referente e spunta *Referente principale* |
+| Contratto firmato (anche più versioni, addendum, rinnovi) | scheda *Contratti*: *Nuovo contratto* (titolo, date informative, note), poi *Carica file* (qualunque tipo, fino a 50 MB); *Nuova versione* sostituisce il file e conserva le precedenti; *Scarica* apre un link valido 10 minuti. Contratti e versioni non si cancellano dalla console ([ADR 0032](decisioni/0032-contratti-bucket-amministrazione.md)) |
 | Elenco | filtro *Attive e sospese / Archiviate / Tutte*, ricerca per ragione sociale, sigla o P.IVA, utenti usati / acquistati |
 | Fine rapporto: archiviare | *Archivia*: utenti bloccati come per la sospensione, dati conservati, l'azienda esce dall'elenco predefinito; *Riattiva* la riapre |
-| Fine rapporto: eliminare | solo da archiviata, *Elimina definitivamente*: si digita la ragione sociale; cancella dati, utenti in Keycloak e file in S3. Resta solo la voce minima in `tenant_deletions` ([ADR 0031](decisioni/0031-eliminazione-definitiva-azienda.md)) |
+| Fine rapporto: eliminare | solo da archiviata, *Elimina definitivamente*: si digita la ragione sociale; cancella dati, utenti in Keycloak, file in S3 e contratti. Resta solo la voce minima in `tenant_deletions` ([ADR 0031](decisioni/0031-eliminazione-definitiva-azienda.md)) |
 | Sospendere un'azienda (es. mancato pagamento) | *Sospendi*: tutti i suoi utenti vengono bloccati entro 30 secondi; i dati restano |
 | Riattivarla | *Riattiva* |
 | Chi ha fatto cosa | *Registro delle operazioni* in fondo alla pagina dell'azienda |

@@ -219,6 +219,15 @@ di un'azienda è un'unica operazione (DB + account `<sigla>.admin` in Keycloak, 
 provider fallisce); l'eliminazione definitiva cancella utenti e ruoli in Keycloak e file in S3
 (`ArchivioAllegati`) prima del database, e lascia una voce minima ([ADR 0031](decisioni/0031-eliminazione-definitiva-azienda.md)).
 
+**Contratto** (voce 1.3, [modulo](moduli/contratto.md), [ADR 0032](decisioni/0032-contratti-bucket-amministrazione.md)):
+`tenant_contracts` e `tenant_contract_files` (V3) sono visibili solo a `app.worker = 'platform-admin'`. Il
+modulo `contratti/` (trasversale) ha i metadati (`ContrattoService`) e l'archivio S3 dedicato
+(`ArchivioContratti`, chiavi `S3_AMMINISTRAZIONE_*`); l'orchestrazione con transazione, worker e
+`platform_audit` sta in `piattaforma/` (`ContrattiPiattaformaService`, `ContrattiController`). Caricamento in
+due passi con URL firmato (dimensione e SHA-256 firmati) e conferma che li verifica con `HeadObject`; download
+sempre `attachment` + `application/octet-stream`. L'eliminazione definitiva dell'azienda cancella il prefisso
+`contratti/<tenant_id>/` prima del database.
+
 ```
 amministratore ── realm "piattaforma" (password + OTP) ──▶ /console ──▶ /api/platform/** (catena propria)
                                                                           │ app.worker = platform-admin

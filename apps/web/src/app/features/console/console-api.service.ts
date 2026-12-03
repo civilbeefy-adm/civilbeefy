@@ -2,6 +2,7 @@ import { HttpClient, HttpErrorResponse, HttpHeaders, HttpParams } from '@angular
 import { Injectable, inject } from '@angular/core';
 import { Observable, firstValueFrom } from 'rxjs';
 import { API_URL } from '../../core/api/api-url';
+import { uuidv7 } from '../../shared/uuid';
 import { ConsoleAuthService } from './console-auth.service';
 
 export interface ConsoleLicense {
@@ -138,6 +139,42 @@ export interface Catalog {
 export interface RuoloAzienda {
   name: string;
   permissions: string[];
+}
+
+export interface VersioneContratto {
+  id: string;
+  fileName: string;
+  mimeType: string | null;
+  sizeBytes: number;
+  sha256: string;
+  uploadedAt: string;
+  uploadedByName: string | null;
+}
+
+/** Contratto di un'azienda (voce 1.3): le date sono solo informative (`yyyy-MM-dd`). */
+export interface Contratto {
+  id: string;
+  title: string;
+  signedOn: string | null;
+  startsOn: string | null;
+  endsOn: string | null;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+  /** Ultima versione del file, o `null` se non è ancora stato caricato. */
+  currentFile: VersioneContratto | null;
+  fileVersions: number;
+}
+
+export type ContrattoInput = Pick<Contratto, 'title' | 'signedOn' | 'startsOn' | 'endsOn' | 'notes'>;
+
+/** Limite del file (decisione del titolare): lo ripete il backend. */
+export const MAX_FILE_CONTRATTO = 50 * 1024 * 1024;
+
+/** SHA-256 esadecimale del file, calcolato nel browser (il backend lo verifica sull'archivio). */
+export async function sha256Hex(file: Blob): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 /**
@@ -299,6 +336,83 @@ export class ConsoleApiService {
         this.options(),
       ),
     );
+  }
+
+  // --- Contratti (voce 1.3) -------------------------------------------------------------------
+
+  contracts(tenantId: string): Promise<Contratto[]> {
+    return this.call(
+      this.http.get<Contratto[]>(`${this.base}/tenants/${tenantId}/contracts`, this.options()),
+    );
+  }
+
+  /** Crea o aggiorna: l'id lo sceglie il client (UUID v7), la richiesta è idempotente. */
+  saveContract(tenantId: string, id: string, input: ContrattoInput): Promise<Contratto> {
+    return this.call(
+      this.http.put<Contratto>(
+        `${this.base}/tenants/${tenantId}/contracts/${id}`,
+        input,
+        this.options(),
+      ),
+    );
+  }
+
+  contractVersions(tenantId: string, contractId: string): Promise<VersioneContratto[]> {
+    return this.call(
+      this.http.get<VersioneContratto[]>(
+        `${this.base}/tenants/${tenantId}/contracts/${contractId}/files`,
+        this.options(),
+      ),
+    );
+  }
+
+  /**
+   * Carica una nuova versione del file in due passi: URL firmato, `PUT` diretto al bucket (senza il token
+   * dell'app: l'URL è già firmato) e conferma, che il server verifica su dimensione e SHA-256.
+   */
+  async uploadContractFile(tenantId: string, contractId: string, file: File): Promise<VersioneContratto> {
+    if (file.size === 0) {
+      throw new Error('Il file è vuoto');
+    }
+    if (file.size > MAX_FILE_CONTRATTO) {
+      throw new Error('Il file supera il limite di 50 MB');
+    }
+    const descrizione = {
+      fileName: file.name,
+      mimeType: file.type || null,
+      sizeBytes: file.size,
+      sha256: await sha256Hex(file),
+    };
+    const fileId = uuidv7();
+    const base = `${this.base}/tenants/${tenantId}/contracts/${contractId}/files/${fileId}`;
+    const firmato = await this.call(
+      this.http.post<{ url: string; headers: Record<string, string> }>(
+        `${base}/upload-url`,
+        descrizione,
+        this.options(),
+      ),
+    );
+    let response: Response;
+    try {
+      response = await fetch(firmato.url, { method: 'PUT', headers: firmato.headers, body: file });
+    } catch {
+      throw new Error('Caricamento non riuscito: archivio non raggiungibile (controlla il CORS del bucket)');
+    }
+    if (!response.ok) {
+      throw new Error(`Caricamento non riuscito (errore ${response.status} dell'archivio)`);
+    }
+    return this.call(this.http.put<VersioneContratto>(base, descrizione, this.options()));
+  }
+
+  /** URL firmato di scarico (10 minuti): il file è sempre `attachment`, non si apre nel browser. */
+  async contractDownloadUrl(tenantId: string, contractId: string, fileId: string): Promise<string> {
+    const risposta = await this.call(
+      this.http.get<{ url: string }>(
+        `${this.base}/tenants/${tenantId}/contracts/${contractId}/files/${fileId}/download-url`,
+        this.options(),
+      ),
+    );
+    return risposta.url;
   }
 
   audit(tenantId: string): Promise<VoceAudit[]> {

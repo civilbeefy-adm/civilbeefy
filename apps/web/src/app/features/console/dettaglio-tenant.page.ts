@@ -42,6 +42,7 @@ import {
 import { openConfirm } from '../../shared/dialogo-conferma';
 import { NuovoUtenteDialog, PasswordDialog, RuoloDialog } from './dialogs';
 import { AnagraficaTenantComponent } from './anagrafica-tenant.component';
+import { ContrattiTenantComponent } from './contratti-tenant.component';
 import { EliminaAziendaDialog } from './anagrafica-dialogs';
 import { PERMISSION_LABELS } from '../../core/profilo/profilo.service';
 
@@ -65,6 +66,7 @@ import { PERMISSION_LABELS } from '../../core/profilo/profilo.service';
     MatSlideToggleModule,
     MatTableModule,
     MatTabsModule,
+    ContrattiTenantComponent,
     MatTooltipModule,
     RouterLink,
   ],
@@ -219,6 +221,11 @@ import { PERMISSION_LABELS } from '../../core/profilo/profilo.service';
           <mat-tab label="Anagrafica">
             <div class="tab-body">
               <app-console-anagrafica [tenant]="t" (changed)="reload()" />
+            </div>
+          </mat-tab>
+          <mat-tab label="Contratti">
+            <div class="tab-body">
+              <app-console-contratti [tenantId]="t.id" />
             </div>
           </mat-tab>
           <mat-tab [label]="'Utenti (' + users().length + ')'">

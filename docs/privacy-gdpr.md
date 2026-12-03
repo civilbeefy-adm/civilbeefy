@@ -27,6 +27,16 @@ dell'azienda. Dopo l'eliminazione resta solo la voce minima in `tenant_deletions
 data e autore della cancellazione), senza altri dati personali. L'email dell'account `<sigla>.admin` è
 copiata nel provider di identità e si cancella con l'azienda.
 
+### Contratti delle aziende clienti (console di piattaforma)
+
+I contratti firmati (`tenant_contracts`, `tenant_contract_files`, bucket S3 dell'amministrazione, ADR 0032)
+possono contenere dati personali dei firmatari e dei referenti. Sono trattati da chi vende per la gestione
+del rapporto commerciale (stesso trattamento dell'anagrafica, da riportare nel registro dei trattamenti).
+Li vedono solo gli amministratori della piattaforma, con URL firmati di 10 minuti e download sempre in
+`attachment`; ogni caricamento e scarico è nel registro delle operazioni, senza URL né contenuto. Con l'azienda
+sospesa o archiviata si conservano (obblighi contrattuali e fiscali); si cancellano, dal database e dal bucket,
+con l'eliminazione definitiva dell'azienda. Il bucket va incluso nel piano di backup e nei tempi di conservazione.
+
 ### Sub-responsabili tipici di un'installazione SaaS
 
 | Fornitore | Servizio | Dati | Dove |
