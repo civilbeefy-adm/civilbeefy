@@ -1,6 +1,6 @@
 # Modulo Dashboard clienti (console di piattaforma)
 
-> Stato: bozza con le risposte del titolare recepite; si conferma con il merge di questa PR, prima del codice. Voce **1.4** di [roadmap.md](../roadmap.md).
+> Stato: confermato dal titolare; implementazione in corso (prima consegna: vedi «Consegna a fasi»). Voce **1.4** di [roadmap.md](../roadmap.md).
 > Riguarda solo la console `/console` (ADR 0010): le aziende clienti **non la vedono mai**.
 
 **Scopo.** I due amministratori della piattaforma monitorano in una pagina sola clienti, ricavi,
@@ -23,7 +23,13 @@ costi e margine dell'attività, per decidere e per accorgersi in tempo di scaden
   `tenant_id` (facoltativo: vuoto = costo generale, altrimenti attribuito a quell'azienda; chiave
   esterna solo verso `tenants`), `created_at`, `created_by`, `updated_at`, `updated_by`.
   RLS solo per la piattaforma, nessuna policy per le aziende.
+- Eliminando definitivamente un'azienda, i suoi costi non si cancellano: `tenant_id` torna vuoto (`ON DELETE SET NULL`)
+  e diventano costi generali, così i totali storici non cambiano.
+- Limite noto: i clienti «persi» si ricavano da `tenant.archive` in `platform_audit`, che si cancella con l'azienda
+  (`ON DELETE CASCADE`): dopo l'eliminazione definitiva quel cliente non conta più tra i persi del suo periodo.
+- Anno accettato dall'API: 2000-2100 (come la pagina), altrimenti 400.
 - Nessuna altra tabella nella prima versione.
+- `platform_audit.tenant_id` diventa facoltativo (migrazione `V4`), per registrare costi generali ed esportazioni.
 
 ## Indicatori (decisione del titolare)
 - **Clienti e utenti:** clienti attivi / sospesi / archiviati, nuovi e persi nel periodo, utenti usati
@@ -49,6 +55,13 @@ mostrano solo nel totale e non entrano nel margine del singolo cliente.
 **CSV** della tabella per cliente e dell'elenco costi del periodo (`text/csv`, UTF-8 con BOM per
 Excel, separatore `;`). Nessun PDF per ora: nessuna dipendenza nuova (ADR 0015 resta per i
 documenti del verticale). L'esportazione scrive in `platform_audit` (chi, quando, periodo; mai i dati).
+
+## Consegna a fasi
+Il codice dei moduli Contratto e Condizioni economiche non è ancora su `main`: la **prima consegna**
+(questa PR) copre ciò che non dipende da loro: costi a mano, clienti per stato, nuovi e persi (da
+`tenant.archive` in `platform_audit`), utenti usati e acquistati, licenze in scadenza, tabella per cliente,
+CSV. **Seconda consegna**, quando i due moduli esistono: ricavi attesi e incassati, entrate ricorrenti,
+margine, pagamenti in ritardo, contratti in scadenza. La riga di roadmap resta 🟨 fino ad allora.
 
 ## Ruoli e permessi
 Tutte le operazioni richiedono `platform:admin` (ruolo `platform-admin`, OTP obbligatoria). Nessun
