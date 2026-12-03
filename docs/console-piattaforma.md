@@ -20,6 +20,8 @@ possono entrarci**, nemmeno gli amministratori di un'azienda. Decisioni e motivi
 
 ## Primo accesso (una volta, sul server di produzione)
 
+Guida breve, con la risoluzione dei problemi: [accesso-console.md](accesso-console.md).
+
 Dopo il primo deploy con la console, crea il tuo account di amministratore della piattaforma:
 
 1. Apri la console di Keycloak: `https://<dominio>/sso/admin`, utente `admin`, password sul server:
