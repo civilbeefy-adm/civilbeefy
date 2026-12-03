@@ -14,6 +14,7 @@ import { RouterLink } from '@angular/router';
 import { euro } from '../../shared/euro';
 import { ConsoleApiService, Dashboard, TipoPeriodo } from './console-api.service';
 import { STATUS_LABELS } from './console-labels';
+import { CONSOLE_BASE } from './console-base';
 
 /** Dashboard clienti: indicatori del periodo, confronto con l'anno prima, tabella per cliente. */
 @Component({
@@ -48,14 +49,24 @@ import { STATUS_LABELS } from './console-labels';
         <div class="banner error" role="alert">{{ error() }}</div>
       }
       <div class="filters">
-        <mat-button-toggle-group [value]="tipo()" (change)="setTipo($event.value)" aria-label="Periodo">
+        <mat-button-toggle-group
+          [value]="tipo()"
+          (change)="setTipo($event.value)"
+          aria-label="Periodo"
+        >
           <mat-button-toggle value="month">Mese</mat-button-toggle>
           <mat-button-toggle value="quarter">Trimestre</mat-button-toggle>
           <mat-button-toggle value="year">Anno</mat-button-toggle>
         </mat-button-toggle-group>
         <mat-form-field class="narrow">
           <mat-label>Anno</mat-label>
-          <input matInput type="number" [ngModel]="anno()" (ngModelChange)="setAnno($event)" data-testid="year" />
+          <input
+            matInput
+            type="number"
+            [ngModel]="anno()"
+            (ngModelChange)="setAnno($event)"
+            data-testid="year"
+          />
         </mat-form-field>
         @if (tipo() === 'month') {
           <mat-form-field class="narrow">
@@ -86,8 +97,8 @@ import { STATUS_LABELS } from './console-labels';
             <mat-card-content>
               <div class="big">{{ d.clientsByStatus['active'] }} attivi</div>
               <div class="muted">
-                {{ d.clientsByStatus['suspended'] + d.clientsByStatus['expired'] }} sospesi o scaduti ·
-                {{ d.clientsByStatus['archived'] }} archiviati
+                {{ d.clientsByStatus['suspended'] + d.clientsByStatus['expired'] }} sospesi o
+                scaduti · {{ d.clientsByStatus['archived'] }} archiviati
               </div>
             </mat-card-content>
           </mat-card>
@@ -106,7 +117,9 @@ import { STATUS_LABELS } from './console-labels';
             </mat-card-content>
           </mat-card>
           <mat-card appearance="outlined" data-testid="kpi-users">
-            <mat-card-header><mat-card-title>Utenti (clienti attivi)</mat-card-title></mat-card-header>
+            <mat-card-header
+              ><mat-card-title>Utenti (clienti attivi)</mat-card-title></mat-card-header
+            >
             <mat-card-content>
               <div class="big">{{ d.usedUsers }} / {{ d.purchasedUsers }}</div>
               <div class="muted">usati / acquistati</div>
@@ -134,10 +147,25 @@ import { STATUS_LABELS } from './console-labels';
           <mat-card appearance="outlined">
             <mat-card-header><mat-card-title>Costi per mese</mat-card-title></mat-card-header>
             <mat-card-content>
-              <svg class="chart" viewBox="0 0 400 140" role="img" aria-label="Costi per mese" data-testid="chart-months">
+              <svg
+                class="chart"
+                viewBox="0 0 400 140"
+                role="img"
+                aria-label="Costi per mese"
+                data-testid="chart-months"
+              >
                 @for (b of barre(); track b.month) {
-                  <rect class="bar" [attr.x]="b.x" [attr.y]="b.y" [attr.width]="b.w" [attr.height]="b.h" rx="2" />
-                  <text class="label" [attr.x]="b.x + b.w / 2" y="136" text-anchor="middle">{{ b.label }}</text>
+                  <rect
+                    class="bar"
+                    [attr.x]="b.x"
+                    [attr.y]="b.y"
+                    [attr.width]="b.w"
+                    [attr.height]="b.h"
+                    rx="2"
+                  />
+                  <text class="label" [attr.x]="b.x + b.w / 2" y="136" text-anchor="middle">
+                    {{ b.label }}
+                  </text>
                 }
               </svg>
             </mat-card-content>
@@ -159,11 +187,13 @@ import { STATUS_LABELS } from './console-labels';
         </div>
 
         <mat-card appearance="outlined">
-          <mat-card-header><mat-card-title>Licenze in scadenza (90 giorni)</mat-card-title></mat-card-header>
+          <mat-card-header
+            ><mat-card-title>Licenze in scadenza (90 giorni)</mat-card-title></mat-card-header
+          >
           <mat-card-content data-testid="expiring">
             @for (l of d.expiringLicenses; track l.tenantId) {
               <div>
-                <a [routerLink]="['/console/aziende', l.tenantId]" class="link">{{ l.name }}</a> —
+                <a [routerLink]="[base, 'aziende', l.tenantId]" class="link">{{ l.name }}</a> —
                 {{ l.validUntil | date: 'dd/MM/yyyy' }}
               </div>
             } @empty {
@@ -178,7 +208,7 @@ import { STATUS_LABELS } from './console-labels';
             <ng-container matColumnDef="name">
               <th mat-header-cell *matHeaderCellDef>Cliente</th>
               <td mat-cell *matCellDef="let c">
-                <a [routerLink]="['/console/aziende', c.tenantId]" class="link">{{ c.name }}</a>
+                <a [routerLink]="[base, 'aziende', c.tenantId]" class="link">{{ c.name }}</a>
               </td>
             </ng-container>
             <ng-container matColumnDef="status">
@@ -187,11 +217,15 @@ import { STATUS_LABELS } from './console-labels';
             </ng-container>
             <ng-container matColumnDef="users">
               <th mat-header-cell *matHeaderCellDef>Utenti usati / acquistati</th>
-              <td mat-cell *matCellDef="let c">{{ c.usedUsers < 0 ? '—' : c.usedUsers }} / {{ c.maxUsers ?? '—' }}</td>
+              <td mat-cell *matCellDef="let c">
+                {{ c.usedUsers < 0 ? '—' : c.usedUsers }} / {{ c.maxUsers ?? '—' }}
+              </td>
             </ng-container>
             <ng-container matColumnDef="license">
               <th mat-header-cell *matHeaderCellDef>Scadenza licenza</th>
-              <td mat-cell *matCellDef="let c">{{ c.licenseValidUntil ? (c.licenseValidUntil | date: 'dd/MM/yyyy') : '—' }}</td>
+              <td mat-cell *matCellDef="let c">
+                {{ c.licenseValidUntil ? (c.licenseValidUntil | date: 'dd/MM/yyyy') : '—' }}
+              </td>
             </ng-container>
             <ng-container matColumnDef="costs">
               <th mat-header-cell *matHeaderCellDef>Costi attribuiti</th>
@@ -205,29 +239,77 @@ import { STATUS_LABELS } from './console-labels';
           </table>
         </mat-card>
         <p class="muted">
-          Ricavi, incassi, pagamenti in ritardo e contratti in scadenza arriveranno con i moduli Condizioni
-          economiche e Contratto.
+          Ricavi, incassi, pagamenti in ritardo e contratti in scadenza arriveranno con i moduli
+          Condizioni economiche e Contratto.
         </p>
       }
     </div>
   `,
   styles: `
-    .filters { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-bottom: 8px; }
-    .narrow { width: 110px; }
-    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 16px; }
-    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-bottom: 16px; }
-    mat-card { margin-bottom: 16px; }
-    .big { font: var(--mat-sys-headline-small); }
-    .link { color: var(--mat-sys-primary); }
-    .chart { width: 100%; height: auto; }
-    .chart .bar { fill: var(--mat-sys-primary); }
-    .chart .label { fill: var(--mat-sys-on-surface-variant); font-size: 10px; }
-    .cat { display: grid; grid-template-columns: 1fr 2fr auto; gap: 8px; align-items: center; margin: 6px 0; }
-    .track { height: 8px; border-radius: 4px; background: var(--mat-sys-surface-variant); }
-    .fill { display: block; height: 100%; border-radius: 4px; background: var(--mat-sys-primary); }
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .narrow {
+      width: 110px;
+    }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .grid2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    mat-card {
+      margin-bottom: 16px;
+    }
+    .big {
+      font: var(--mat-sys-headline-small);
+    }
+    .link {
+      color: var(--mat-sys-primary);
+    }
+    .chart {
+      width: 100%;
+      height: auto;
+    }
+    .chart .bar {
+      fill: var(--mat-sys-primary);
+    }
+    .chart .label {
+      fill: var(--mat-sys-on-surface-variant);
+      font-size: 10px;
+    }
+    .cat {
+      display: grid;
+      grid-template-columns: 1fr 2fr auto;
+      gap: 8px;
+      align-items: center;
+      margin: 6px 0;
+    }
+    .track {
+      height: 8px;
+      border-radius: 4px;
+      background: var(--mat-sys-surface-variant);
+    }
+    .fill {
+      display: block;
+      height: 100%;
+      border-radius: 4px;
+      background: var(--mat-sys-primary);
+    }
   `,
 })
 export class DashboardPage {
+  readonly base = inject(CONSOLE_BASE);
   private readonly api = inject(ConsoleApiService);
 
   readonly euro = euro;
@@ -256,7 +338,14 @@ export class DashboardPage {
     const slot = 400 / Math.max(1, months.length);
     return months.map((m, i) => {
       const h = (m.costs / max) * 110;
-      return { month: m.month, label: m.month.slice(5), x: i * slot + slot * 0.15, w: slot * 0.7, y: 120 - h, h };
+      return {
+        month: m.month,
+        label: m.month.slice(5),
+        x: i * slot + slot * 0.15,
+        w: slot * 0.7,
+        y: 120 - h,
+        h,
+      };
     });
   });
 
@@ -292,7 +381,9 @@ export class DashboardPage {
 
   setTipo(value: TipoPeriodo): void {
     this.tipo.set(value);
-    this.n.set(value === 'quarter' ? Math.floor(new Date().getMonth() / 3) + 1 : new Date().getMonth() + 1);
+    this.n.set(
+      value === 'quarter' ? Math.floor(new Date().getMonth() / 3) + 1 : new Date().getMonth() + 1,
+    );
     void this.load();
   }
 

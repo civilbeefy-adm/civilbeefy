@@ -3,6 +3,7 @@ import { Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
+import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -12,6 +13,7 @@ import { MatTableModule } from '@angular/material/table';
 import { RouterLink } from '@angular/router';
 import { ConsoleApiService, RiepilogoTenant } from './console-api.service';
 import { STATUS_LABELS } from './console-labels';
+import { CONSOLE_BASE } from './console-base';
 
 /** Elenco delle aziende con licenza e stato. */
 @Component({
@@ -24,6 +26,7 @@ import { STATUS_LABELS } from './console-labels';
     MatInputModule,
     MatPaginatorModule,
     MatCardModule,
+    MatChipsModule,
     MatIconModule,
     MatProgressSpinnerModule,
     MatTableModule,
@@ -34,7 +37,7 @@ import { STATUS_LABELS } from './console-labels';
       <div class="page-header">
         <h1>Aziende</h1>
         <span class="spacer"></span>
-        <a mat-flat-button routerLink="/console/aziende/nuova" data-testid="new-tenant">
+        <a mat-flat-button [routerLink]="[base, 'aziende', 'nuova']" data-testid="new-tenant">
           <mat-icon>add_business</mat-icon>Nuova azienda
         </a>
       </div>
@@ -71,12 +74,9 @@ import { STATUS_LABELS } from './console-labels';
             <ng-container matColumnDef="name">
               <th mat-header-cell *matHeaderCellDef>Ragione sociale</th>
               <td mat-cell *matCellDef="let t">
-                <a
-                  [routerLink]="['/console/aziende', t.id]"
-                  class="link"
-                  data-testid="tenant-link"
-                  >{{ t.name }}</a
-                >
+                <a [routerLink]="[base, 'aziende', t.id]" class="link" data-testid="tenant-link">{{
+                  t.name
+                }}</a>
                 <div class="muted">{{ t.slug }}</div>
               </td>
             </ng-container>
@@ -87,9 +87,9 @@ import { STATUS_LABELS } from './console-labels';
             <ng-container matColumnDef="status">
               <th mat-header-cell *matHeaderCellDef>Stato</th>
               <td mat-cell *matCellDef="let t">
-                <span class="chip" [class.off]="t.status !== 'active'">{{
+                <mat-chip [class.off]="t.status !== 'active'" [disableRipple]="true">{{
                   statusLabel(t.status)
-                }}</span>
+                }}</mat-chip>
               </td>
             </ng-container>
             <ng-container matColumnDef="users">
@@ -123,16 +123,13 @@ import { STATUS_LABELS } from './console-labels';
       color: var(--mat-sys-primary);
       font: var(--mat-sys-title-small);
     }
-    .chip {
-      padding: 2px 10px;
-      border-radius: var(--mat-sys-corner-full);
-      background: var(--mat-sys-primary-container);
-      color: var(--mat-sys-on-primary-container);
-      font: var(--mat-sys-label-medium);
+    mat-chip {
+      --mat-chip-elevated-container-color: var(--mat-sys-primary-container);
+      --mat-chip-label-text-color: var(--mat-sys-on-primary-container);
     }
-    .chip.off {
-      background: var(--mat-sys-error-container);
-      color: var(--mat-sys-on-error-container);
+    mat-chip.off {
+      --mat-chip-elevated-container-color: var(--mat-sys-error-container);
+      --mat-chip-label-text-color: var(--mat-sys-on-error-container);
     }
     .filters {
       display: flex;
@@ -147,6 +144,7 @@ import { STATUS_LABELS } from './console-labels';
   `,
 })
 export class ElencoTenantPage {
+  readonly base = inject(CONSOLE_BASE);
   private readonly api = inject(ConsoleApiService);
 
   readonly columns = ['name', 'vat', 'status', 'users'];
