@@ -233,14 +233,14 @@ bucket** (lettura, scrittura, `s3:ListBucket` ed eliminazione). Le chiavi degli 
 tre variabili `S3_AMMINISTRAZIONE_*` arrivano dai secret dell'environment `production` tramite il workflow
 **Prepara server** (`S3_AMMINISTRAZIONE_BUCKET`, `S3_AMMINISTRAZIONE_ACCESS_KEY`, `S3_AMMINISTRAZIONE_SECRET_KEY`).
 Senza `S3_AMMINISTRAZIONE_BUCKET` la scheda *Contratti* della console risponde 503.
+I file si caricano e si scaricano dal browser dell'amministratore con URL firmati di 10 minuti, quindi **anche
+questo bucket richiede una regola CORS**, ma solo con l'origine `https://<dominio>` (vedi sotto, «CORS del bucket
+dell'amministrazione»). Il bucket rientra nel piano di backup (contiene contratti firmati) e l'eliminazione
+definitiva di un'azienda ne cancella il prefisso `contratti/<tenant_id>/` **prima** di toccare utenti e database.
+
 Per riscrivere nel `.env` della macchina le voci `S3_*` dopo aver creato o cambiato un secret, senza rifare
 tutta la preparazione, usa il workflow **Aggiorna env** (Actions → Aggiorna env → Run workflow): aggiorna solo
-le voci `S3_*` (quelle con valore vuoto restano invariate) e, con «Ricrea» attivo, ricrea il solo servizio `api`. I file si caricano e
-si scaricano dal browser dell'amministratore con URL firmati di 10 minuti, quindi **anche questo bucket
-richiede la regola CORS** qui sotto, ma solo con l'origine `https://<dominio>` (metodi `PUT` e `GET`; il
-`PUT` invia le intestazioni `x-amz-checksum-sha256` e `Content-Type`, da ammettere in `AllowedHeaders`). Il bucket
-rientra nel piano di backup (contiene contratti firmati) e l'eliminazione definitiva di un'azienda ne cancella
-il prefisso `contratti/<tenant_id>/` **prima** di toccare utenti e database.
+le voci `S3_*` (quelle con valore vuoto restano invariate) e, con «Ricrea» attivo, ricrea il solo servizio `api`.
 
 **CORS del bucket (obbligatorio)**: poiché il caricamento e lo scarico avvengono **direttamente dal
 browser (o dall'app) verso il bucket**, il bucket deve ammettere le origini dell'app. Senza, il
@@ -257,6 +257,29 @@ caricamento fallisce in silenzio e le foto restano «in attesa di invio». Regol
 
 `http://tauri.localhost` e `tauri://localhost` servono per l'app Windows e Android. Se l'origine
 dell'app cambia, va aggiornata anche qui.
+
+**CORS del bucket dell'amministrazione (contratti)**: la regola è diversa da quella degli allegati. Ammette
+solo l'origine web (nessuna origine dell'app) e l'intestazione `x-amz-checksum-sha256`, con cui il `PUT`
+firmato dimostra l'integrità del file. Su **Cloudflare R2**: dashboard → R2 → bucket dell'amministrazione →
+*Settings* → *CORS Policy* → *Add CORS policy*, e incolla:
+
+```json
+[
+  {
+    "AllowedOrigins": ["https://<dominio-dell-app>"],
+    "AllowedMethods": ["GET", "PUT"],
+    "AllowedHeaders": ["x-amz-checksum-sha256", "content-type"],
+    "ExposeHeaders": ["ETag"],
+    "MaxAgeSeconds": 3600
+  }
+]
+```
+
+L'origine deve coincidere **esattamente** con quella dell'app (schema e dominio, senza `/` finale né porta).
+Senza questa regola il caricamento di un contratto fallisce nel browser con «blocked by CORS policy: Response
+to preflight request doesn't pass access control check» e un 504 mostrato come errore dell'archivio: il
+bucket non è guasto, manca la regola o manca `x-amz-checksum-sha256` negli header ammessi. Con un altro
+fornitore S3 (formato `AllowedOrigins`/`AllowedMethods`/`AllowedHeaders` come sopra) la regola è la stessa.
 
 ## 11. Backup del database
 
