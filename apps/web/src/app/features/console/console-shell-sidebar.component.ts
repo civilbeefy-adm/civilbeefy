@@ -107,8 +107,9 @@ import { navigazioneConsole } from './console-nav';
     }
     .brand {
       display: flex;
-      align-items: center;
-      gap: 10px;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
       padding: 16px;
       color: inherit;
       text-decoration: none;
@@ -117,8 +118,8 @@ import { navigazioneConsole } from './console-nav';
       --logo-size: 32px;
     }
     .area {
-      font: var(--mat-sys-label-large);
-      padding: 4px 10px;
+      font: var(--mat-sys-label-small);
+      padding: 1px 8px;
       border-radius: var(--mat-sys-corner-full);
       background: var(--mat-sys-tertiary);
       color: var(--mat-sys-on-tertiary);

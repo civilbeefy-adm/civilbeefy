@@ -213,6 +213,9 @@ table.mat-mdc-table {
 // una scheda azienda si legge senza scorrere. Solo variabili di sistema e token Material.
 
 .console {
+  // Campi più chiari del grigio predefinito dei campi pieni: restano distinguibili dalla scheda.
+  --mat-form-field-filled-container-color: var(--mat-sys-surface-container);
+  --mat-form-field-filled-hover-state-layer-opacity: 0.04;
   --mat-form-field-container-height: 44px;
   --mat-form-field-container-vertical-padding: 10px;
   --mat-form-field-filled-with-label-container-padding-top: 18px;
