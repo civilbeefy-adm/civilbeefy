@@ -97,9 +97,13 @@ ruoli (selettore **Ruoli** dell'utente: un ruolo base più, a piacere, quelli pe
 
 | Ruolo | Etichetta nell'app | Permessi |
 |-------|--------------------|----------|
-| `admin` | Amministratore | tutto: comunicazioni ai dipendenti, assistente, gestione utenti, allegati. È anche il manager/proprietà dell'azienda |
-| `operator` | Operatore | usare l'assistente, consultare e modificare gli allegati |
+| `admin` | Amministratore | tutto: comunicazioni ai dipendenti, assistente, gestione utenti, allegati e tutte le voci di menu. È anche il manager/proprietà dell'azienda |
+| `operator` | Operatore | usare l'assistente, consultare e modificare gli allegati, voci di menu di chi lavora in cantiere (`site:work`) |
 | `viewer` | Consultazione | consultare gli allegati |
+
+I permessi `management:view` (direzione), `site:coordinate` (coordinamento cantiere) e `site:work` (lavoro in
+cantiere) decidono solo quali voci del menu si vedono: i ruoli della specifica del menu (Proprietà, Manager,
+Amministrativo, Capocantiere, Caposquadra, Operaio) non esistono ancora e sono mappati su questi tre permessi.
 
 I permessi esatti di ogni ruolo sono in `Ruolo` (backend, `apps/api/.../accesso/Ruolo.java`): Keycloak
 assegna solo il ruolo, il significato lo decide l'applicazione (così il provider di identità resta

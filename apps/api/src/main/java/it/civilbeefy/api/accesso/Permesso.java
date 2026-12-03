@@ -9,7 +9,13 @@ public enum Permesso {
     NOTIFICATIONS_SEND("notifications:send"),
     USERS_MANAGE("users:manage"),
     ATTACHMENTS_READ("attachments:read"),
-    ATTACHMENTS_WRITE("attachments:write");
+    ATTACHMENTS_WRITE("attachments:write"),
+    /** Menu: voci della direzione (numeri, costi, contabilità, fatture). Oggi solo mostra/nasconde la navigazione. */
+    MANAGEMENT_VIEW("management:view"),
+    /** Menu: voci di coordinamento del cantiere (personale, inventario, DDT, archivio contratti). */
+    SITE_COORDINATE("site:coordinate"),
+    /** Menu: voci di chi lavora in cantiere (ore, squadra, carica DDT, materiale usato). */
+    SITE_WORK("site:work");
 
     private final String code;
 

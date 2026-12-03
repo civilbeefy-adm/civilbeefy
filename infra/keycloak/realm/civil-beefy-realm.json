@@ -65,6 +65,18 @@
       {
         "name": "attachments:write",
         "description": "Permesso applicativo: concesso ai ruoli personalizzati delle aziende (ADR 0025); non assegnarlo direttamente agli utenti"
+      },
+      {
+        "name": "management:view",
+        "description": "Permesso applicativo: concesso ai ruoli personalizzati delle aziende (ADR 0025); non assegnarlo direttamente agli utenti"
+      },
+      {
+        "name": "site:coordinate",
+        "description": "Permesso applicativo: concesso ai ruoli personalizzati delle aziende (ADR 0025); non assegnarlo direttamente agli utenti"
+      },
+      {
+        "name": "site:work",
+        "description": "Permesso applicativo: concesso ai ruoli personalizzati delle aziende (ADR 0025); non assegnarlo direttamente agli utenti"
       }
     ]
   },

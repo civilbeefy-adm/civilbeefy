@@ -1,17 +1,18 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { MatListModule } from '@angular/material/list';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { MatSidenavModule } from '@angular/material/sidenav';
+import { MatSidenav, MatSidenavModule } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { RouterLink, RouterOutlet } from '@angular/router';
 import { map } from 'rxjs';
 import { AllegatiService } from '../allegati/allegati.service';
 import { AutenticazioneService } from '../autenticazione/autenticazione.service';
@@ -24,27 +25,16 @@ import { AbilitazioniService } from '../abilitazioni/abilitazioni.service';
 import { CampanellaNotificheComponent } from '../notifiche/campanella-notifiche.component';
 import { NotificheService } from '../notifiche/notifiche.service';
 import { ProfiloService, ROLE_LABELS } from '../profilo/profilo.service';
+import { MENU } from './menu.config';
+import { filtraMenu } from './menu.filter';
+import { MenuBarraComponent } from './menu-barra.component';
+import { MenuFisarmonicaComponent } from './menu-fisarmonica.component';
+import { MenuIconeComponent } from './menu-icone.component';
 import { ConflittiDialog } from '../sincronizzazione/conflitti-dialog';
 import { SincronizzazioneService } from '../sincronizzazione/sincronizzazione.service';
 
-/** Voce del menu laterale, mostrata solo se l'utente ha il permesso e il piano la include. */
-interface NavItem {
-  label: string;
-  icon: string;
-  link: string;
-  permission?: string;
-  feature?: string;
-  exact?: boolean;
-}
-
-const NAV: NavItem[] = [
-  { label: 'Home', icon: 'home', link: '/', exact: true },
-  // Le voci di un'entità di dominio si aggiungono qui, con il permesso di lettura.
-  { label: 'Notifiche', icon: 'notifications', link: '/notifiche' },
-  { label: 'Comunicazioni', icon: 'campaign', link: '/comunicazioni', permission: 'notifications:send' },
-  { label: 'Utenti', icon: 'manage_accounts', link: '/utenti', permission: 'users:manage' },
-  { label: 'Assistente', icon: 'smart_toy', link: '/assistente', permission: 'assistant:use', feature: 'aiAssistant' },
-];
+/** Varianti di presentazione del menu in prova: A fisarmonica, B barra con tendine, C icone con pannello. */
+type VarianteMenu = 'fisarmonica' | 'barra' | 'icone';
 
 /**
  * Layout principale (pensato per il PC): barra superiore con logo, azienda, notifiche e menu
@@ -55,23 +45,26 @@ const NAV: NavItem[] = [
   imports: [
     RouterOutlet,
     RouterLink,
-    RouterLinkActive,
+    FormsModule,
     MatButtonModule,
     MatDividerModule,
     MatIconModule,
-    MatListModule,
+    MatButtonToggleModule,
     MatMenuModule,
     MatSidenavModule,
     MatToolbarModule,
     MatTooltipModule,
     CampanellaNotificheComponent,
     LogoComponent,
+    MenuBarraComponent,
+    MenuFisarmonicaComponent,
+    MenuIconeComponent,
     SelettoreTemaComponent,
   ],
   template: `
     <mat-toolbar class="topbar">
       @if (handset()) {
-        <button mat-icon-button (click)="drawer.toggle()" aria-label="Menu"><mat-icon>menu</mat-icon></button>
+        <button mat-icon-button (click)="sidenav()?.toggle()" aria-label="Menu"><mat-icon>menu</mat-icon></button>
       }
       <a routerLink="/" class="brand">
         <app-logo />
@@ -105,6 +98,21 @@ const NAV: NavItem[] = [
           {{ sync.pending() }}
         </button>
       }
+      @if (!handset()) {
+        <!-- Provvisorio: serve a confrontare le tre varianti, poi resta quella scelta. -->
+        <mat-button-toggle-group
+          class="varianti"
+          [ngModel]="variante()"
+          (ngModelChange)="variante.set($event)"
+          hideSingleSelectionIndicator
+          aria-label="Versione del menu"
+          data-testid="varianti-menu"
+        >
+          <mat-button-toggle value="fisarmonica" aria-label="Menu versione A: barra laterale a fisarmonica">A</mat-button-toggle>
+          <mat-button-toggle value="barra" aria-label="Menu versione B: barra con tendine">B</mat-button-toggle>
+          <mat-button-toggle value="icone" aria-label="Menu versione C: icone con pannello">C</mat-button-toggle>
+        </mat-button-toggle-group>
+      }
       <app-selettore-tema />
       <app-notification-bell />
       <button mat-button [matMenuTriggerFor]="userMenu" class="user" data-testid="user-menu">
@@ -129,28 +137,29 @@ const NAV: NavItem[] = [
       </mat-menu>
     </mat-toolbar>
 
+    @if (!handset() && variante() === 'barra') {
+      <app-menu-barra [voci]="nav()" [badgeNotifiche]="notifications.badge()" />
+    }
     <mat-sidenav-container class="container">
-      <mat-sidenav #drawer [mode]="handset() ? 'over' : 'side'" [opened]="!handset()" class="sidenav">
-        <mat-nav-list>
-          @for (item of nav(); track item.link) {
-            <a
-              mat-list-item
-              [routerLink]="item.link"
-              routerLinkActive
-              #rla="routerLinkActive"
-              [routerLinkActiveOptions]="{ exact: !!item.exact }"
-              [activated]="rla.isActive"
-              (click)="handset() && drawer.close()"
-            >
-              <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
-              <span matListItemTitle>{{ item.label }}</span>
-              @if (item.link === '/notifiche' && notifications.badge() > 0) {
-                <span matListItemMeta><span class="count">{{ notifications.badge() }}</span></span>
-              }
-            </a>
+      @if (handset() || variante() !== 'barra') {
+        <mat-sidenav
+          #drawer
+          [mode]="handset() ? 'over' : 'side'"
+          [opened]="!handset()"
+          class="sidenav"
+          [class.icone]="!handset() && variante() === 'icone'"
+        >
+          @if (!handset() && variante() === 'icone') {
+            <app-menu-icone [voci]="nav()" [badgeNotifiche]="notifications.badge()" />
+          } @else {
+            <app-menu-fisarmonica
+              [voci]="nav()"
+              [badgeNotifiche]="notifications.badge()"
+              (scelta)="handset() && sidenav()?.close()"
+            />
           }
-        </mat-nav-list>
-      </mat-sidenav>
+        </mat-sidenav>
+      }
       <mat-sidenav-content>
         <router-outlet />
       </mat-sidenav-content>
@@ -233,23 +242,12 @@ const NAV: NavItem[] = [
       border-right: 1px solid var(--mat-sys-outline-variant);
       background: var(--mat-sys-surface);
     }
-    .sidenav mat-nav-list {
-      padding: 8px;
-      padding-left: calc(8px + var(--app-safe-left));
-      padding-bottom: calc(8px + var(--app-safe-bottom));
+    .sidenav.icone {
+      width: auto;
     }
-    .count {
-      display: inline-block;
-      min-width: 20px;
-      padding: 2px 6px;
-      box-sizing: border-box;
-      text-align: center;
-      background: var(--mat-sys-tertiary);
-      color: var(--mat-sys-on-tertiary);
-      font-weight: 600;
-      border-radius: var(--mat-sys-corner-full);
-      font: var(--mat-sys-label-medium);
-      line-height: 16px;
+    .varianti {
+      margin-right: 8px;
+      --mat-button-toggle-height: 32px;
     }
     @media (max-width: 700px) {
       app-logo {
@@ -283,12 +281,11 @@ export class ShellComponent {
     { initialValue: false },
   );
 
+  readonly sidenav = viewChild<MatSidenav>('drawer');
+  readonly variante = signal<VarianteMenu>('fisarmonica');
+
   readonly nav = computed(() =>
-    NAV.filter(
-      (item) =>
-        (!item.permission || this.profile.permissions().has(item.permission)) &&
-        (!item.feature || this.entitlements.features().has(item.feature)),
-    ),
+    filtraMenu(MENU, { permessi: this.profile.permissions(), funzionalita: this.entitlements.features() }),
   );
 
   readonly displayName = computed(() => this.profile.me()?.name ?? this.profile.me()?.username ?? '');
