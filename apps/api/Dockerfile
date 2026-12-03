@@ -2,7 +2,7 @@
 
 # ---- Build ----
 # Il jar è indipendente dall'architettura: si compila una volta sola sulla piattaforma della build
-# (niente emulazione); solo l'immagine finale è per amd64 o arm64 (es. Oracle Cloud Ampere).
+# (niente emulazione); solo l'immagine finale è per amd64 o arm64 (es. server arm64).
 FROM --platform=$BUILDPLATFORM docker.io/library/eclipse-temurin:25-jdk AS build
 WORKDIR /workspace
 # Prima solo wrapper e pom, per sfruttare la cache delle dipendenze.

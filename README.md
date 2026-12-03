@@ -417,6 +417,6 @@ Scelte: [ADR 0009](docs/decisioni/0009-rilascio-continuo-con-approvazione.md).
 [docs/deploy-vps.md](docs/deploy-vps.md): pochi passi a mano (VPS, utente, dominio, environment
 GitHub), poi **Prepara server**; a ogni rilascio approvi l'installazione commentando `/deploy`.
 
-**Produzione su Oracle Cloud (gratuito)**: guida passo passo in
-[docs/deploy-oracle-cloud.md](docs/deploy-oracle-cloud.md); file in `infra/deploy/oracle/`
+**Produzione su un server cloud**: guida passo passo in
+[docs/deploy-cloud.md](docs/deploy-cloud.md); file in `infra/deploy/cloud/`
 (Caddy con HTTPS automatico, PostgreSQL, Keycloak, API, web). Scelte: [ADR 0002](docs/decisioni/0002-deploy-target.md).

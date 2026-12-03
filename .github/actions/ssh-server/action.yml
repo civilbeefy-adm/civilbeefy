@@ -5,16 +5,16 @@ description: >
 
 inputs:
   host:
-    description: Indirizzo della macchina (secret OCI_SSH_HOST)
+    description: Indirizzo della macchina (secret CLOUD_SSH_HOST)
     required: true
   user:
-    description: Utente SSH (secret OCI_SSH_USER, di solito ubuntu)
+    description: Utente SSH (secret CLOUD_SSH_USER, di solito ubuntu)
     required: true
   private-key:
-    description: Chiave privata del deploy (secret OCI_SSH_PRIVATE_KEY)
+    description: Chiave privata del deploy (secret CLOUD_SSH_PRIVATE_KEY)
     required: true
   known-hosts:
-    description: Riga dell'impronta della macchina (secret OCI_SSH_KNOWN_HOSTS)
+    description: Riga dell'impronta della macchina (secret CLOUD_SSH_KNOWN_HOSTS)
     required: true
 
 runs:
@@ -28,10 +28,10 @@ runs:
         KNOWN_HOSTS: ${{ inputs.known-hosts }}
       run: |
         missing=""
-        [ -n "$SSH_HOST" ] || missing="$missing OCI_SSH_HOST"
-        [ -n "$SSH_USER" ] || missing="$missing OCI_SSH_USER"
-        [ -n "$SSH_KEY" ] || missing="$missing OCI_SSH_PRIVATE_KEY"
-        [ -n "$KNOWN_HOSTS" ] || missing="$missing OCI_SSH_KNOWN_HOSTS"
+        [ -n "$SSH_HOST" ] || missing="$missing CLOUD_SSH_HOST"
+        [ -n "$SSH_USER" ] || missing="$missing CLOUD_SSH_USER"
+        [ -n "$SSH_KEY" ] || missing="$missing CLOUD_SSH_PRIVATE_KEY"
+        [ -n "$KNOWN_HOSTS" ] || missing="$missing CLOUD_SSH_KNOWN_HOSTS"
         if [ -n "$missing" ]; then
           echo "::error::Mancano nell'environment production i secrets:$missing (docs/deploy-vps.md)."
           exit 1
@@ -46,15 +46,15 @@ runs:
         printf '%s\n' "$KNOWN_HOSTS" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e '/^#/d' -e '/^$/d' |
           awk -v h="$host" '$1 ~ /^(ssh-|ecdsa-|sk-)/ { print h, $0; next } { print }' > ~/.ssh/known_hosts
         if [ ! -s ~/.ssh/known_hosts ]; then
-          echo "::error::OCI_SSH_KNOWN_HOSTS non contiene una riga di chiave (attesa: <IP> ssh-ed25519 AAAA…). Rigenerala come in docs/deploy-vps.md, passo 3."
+          echo "::error::CLOUD_SSH_KNOWN_HOSTS non contiene una riga di chiave (attesa: <IP> ssh-ed25519 AAAA…). Rigenerala come in docs/deploy-vps.md, passo 3."
           exit 1
         fi
         if ! awk -v h="$host" '{ n = split($1, names, ","); for (i = 1; i <= n; i++) if (names[i] == h || names[i] == "[" h "]:22") found = 1 } END { exit !found }' ~/.ssh/known_hosts; then
-          echo "::error::La riga di OCI_SSH_KNOWN_HOSTS inizia con un indirizzo diverso da OCI_SSH_HOST: devono essere uguali (es. entrambi l'IP del server)."
+          echo "::error::La riga di CLOUD_SSH_KNOWN_HOSTS inizia con un indirizzo diverso da CLOUD_SSH_HOST: devono essere uguali (es. entrambi l'IP del server)."
           exit 1
         fi
         if ! ssh-keygen -l -f ~/.ssh/known_hosts > /dev/null 2>&1; then
-          echo "::error::La chiave in OCI_SSH_KNOWN_HOSTS non è valida (copiata incompleta?). Rigenerala come in docs/deploy-vps.md, passo 3."
+          echo "::error::La chiave in CLOUD_SSH_KNOWN_HOSTS non è valida (copiata incompleta?). Rigenerala come in docs/deploy-vps.md, passo 3."
           exit 1
         fi
         echo "Impronta del server: $(ssh-keygen -l -f ~/.ssh/known_hosts | awk '{ print $4, $2 }' | head -n 1)"
@@ -68,6 +68,6 @@ runs:
           echo "  ServerAliveInterval 30"
         } > ~/.ssh/config
         if ! ssh -o BatchMode=yes -o ConnectTimeout=20 server true; then
-          echo "::error::Collegamento SSH a $SSH_USER@$host non riuscito. «Host key verification failed»: l'impronta in OCI_SSH_KNOWN_HOSTS non è quella del server. «Permission denied»: manca la chiave pubblica del deploy in ~/.ssh/authorized_keys sulla macchina, o OCI_SSH_PRIVATE_KEY è incompleta (docs/deploy-vps.md)."
+          echo "::error::Collegamento SSH a $SSH_USER@$host non riuscito. «Host key verification failed»: l'impronta in CLOUD_SSH_KNOWN_HOSTS non è quella del server. «Permission denied»: manca la chiave pubblica del deploy in ~/.ssh/authorized_keys sulla macchina, o CLOUD_SSH_PRIVATE_KEY è incompleta (docs/deploy-vps.md)."
           exit 1
         fi

@@ -1,0 +1,85 @@
+name: Reinstalla da zero
+
+# ATTENZIONE: cancella TUTTI i dati dell'applicazione sul server (database dell'app e di Keycloak,
+# quindi anche aziende, licenze e utenti). Serve per un go-live pulito: dopo, il database parte
+# vuoto, Keycloak non ha utenti (solo l'admin del .env) e il realm viene reimportato.
+# Restano: certificati HTTPS (volume di Caddy), .env, immagini, allegati nel bucket S3.
+# Prima di cancellare salva un dump in <cartella app>/backup/. Poi lancia Deploy.
+# Guida: docs/deploy-cloud.md, «Installazione pulita».
+
+on:
+  workflow_dispatch:
+    inputs:
+      conferma:
+        description: Per confermare scrivi il dominio dell'applicazione (variabile APP_DOMAIN)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  reinstalla:
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://${{ vars.APP_DOMAIN }}
+    # Mai insieme a un deploy.
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    env:
+      APP_DIR: ${{ vars.CLOUD_APP_DIR || '/opt/civilbeefy' }}
+      DOMAIN: ${{ vars.APP_DOMAIN }}
+      CONFERMA: ${{ inputs.conferma }}
+    steps:
+      - name: Conferma
+        run: |
+          [ -n "$DOMAIN" ] || { echo "::error::Manca la variabile APP_DOMAIN nell'environment production."; exit 1; }
+          [ "$CONFERMA" = "$DOMAIN" ] || { echo "::error::Conferma non valida: scrivi esattamente $DOMAIN."; exit 1; }
+
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/ssh-server
+        with:
+          host: ${{ secrets.CLOUD_SSH_HOST }}
+          user: ${{ secrets.CLOUD_SSH_USER }}
+          private-key: ${{ secrets.CLOUD_SSH_PRIVATE_KEY }}
+          known-hosts: ${{ secrets.CLOUD_SSH_KNOWN_HOSTS }}
+
+      - name: Azzera i dati
+        run: |
+          ssh server bash -s "$APP_DIR" <<'EOF'
+          set -eo pipefail
+          cd "$1"
+          [ -f .env ] || { echo "::error::Manca $1/.env: lancia prima Prepara server."; exit 1; }
+          # Volume del database: lo ricavo dal container, per non toccare quello di Caddy (certificati).
+          db=$(docker compose ps -aq db | head -n 1)
+          volume=""
+          if [ -n "$db" ]; then
+            volume=$(docker inspect "$db" --format '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Name}}{{end}}{{end}}')
+            mkdir -p backup
+            dump="backup/prima-reinstallazione-$(date +%F-%H%M).sql.gz"
+            if docker compose exec -T db pg_dumpall -U "$(grep '^POSTGRES_USER=' .env | cut -d= -f2)" 2> /dev/null | gzip > "$dump"; then
+              echo "Dump salvato in $1/$dump"
+            else
+              rm -f "$dump"
+              echo "::warning::Dump non riuscito (database non attivo?): procedo senza."
+            fi
+          fi
+          docker compose down --remove-orphans
+          if [ -n "$volume" ]; then docker volume rm "$volume"; else echo "Nessun volume del database da rimuovere."; fi
+          # Impostazioni di un go-live: proprietario del database civil_beefy, niente azienda demo.
+          sed -i 's/^POSTGRES_USER=.*/POSTGRES_USER=civil_beefy/; s/^DEMO_ENABLED=.*/DEMO_ENABLED=false/' .env
+          echo "Dati azzerati."
+          EOF
+
+      - name: Riepilogo
+        run: |
+          {
+            echo "## Dati azzerati"
+            echo
+            echo "- Dump di sicurezza in \`$APP_DIR/backup/\` sulla macchina."
+            echo "- Prossimo passo: **Deploy** (Actions → Deploy → Run workflow): database vuoto, Keycloak senza utenti."
+            echo "- Poi: accesso a \`https://$DOMAIN/sso/admin\` con \`KEYCLOAK_ADMIN\` del \`.env\` e crea l'amministratore della piattaforma (docs/deploy-cloud.md, passo 7)."
+          } >> "$GITHUB_STEP_SUMMARY"

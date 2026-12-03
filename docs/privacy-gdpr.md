@@ -21,8 +21,8 @@ richiede comunque un DPA).
 
 | Fornitore | Servizio | Dati | Dove |
 |-----------|----------|------|------|
-| Oracle Cloud (o altro hosting) | macchina, dischi, backup | tutti i dati dell'applicazione | regione scelta (es. Torino) |
-| Servizio SMTP (es. Brevo, OCI Email Delivery) | invio email delle notifiche | email, nome, testo della notifica | da verificare nel DPA del fornitore |
+| Fornitore cloud (hosting) | macchina, dischi, backup | tutti i dati dell'applicazione | regione scelta (es. Torino) |
+| Servizio SMTP (es. Brevo) | invio email delle notifiche | email, nome, testo della notifica | da verificare nel DPA del fornitore |
 | Provider AI (solo se attivo l'assistente) | risposte dell'assistente | solo i dati necessari alla richiesta, se il tenant ha un DPA e la configurazione lo consente | da verificare |
 | GitHub | codice e pipeline | **nessun dato personale dei clienti** | — |
 
@@ -75,7 +75,7 @@ Il database locale contiene dati personali. Per non lasciarli a chi usa lo stess
 |--------|------|
 | Separazione dei dati tra aziende con **Row Level Security** su PostgreSQL; l'app usa un utente non superuser | `apps/api`, migrazioni Flyway, ADR 0001 |
 | Ogni endpoint verifica **ruolo** e **piano**; i dati sono filtrati per azienda e utente | `@PreAuthorize`, `AbilitazioniService` |
-| **HTTPS** obbligatorio con HSTS; solo le porte 80/443 esposte | Caddy, `infra/deploy/oracle` |
+| **HTTPS** obbligatorio con HSTS; solo le porte 80/443 esposte | Caddy, `infra/deploy/cloud` |
 | Login con **Authorization Code + PKCE**, token in sessionStorage | `oidc-client-ts`, Keycloak |
 | **Password** di almeno 10 caratteri, diverse da nome utente ed email; **blocco** dopo 10 tentativi falliti | realm `civil-beefy` |
 | **Passkey** facoltativa (WebAuthn) accanto alla password: chiave pubblica in Keycloak, privata sul dispositivo | realm `civil-beefy`, ADR 0026 |
@@ -83,7 +83,7 @@ Il database locale contiene dati personali. Per non lasciarli a chi usa lo stess
 | **Registro degli accessi** (login riusciti e falliti, IP) conservato **90 giorni**; registro delle operazioni degli amministratori | realm `civil-beefy` (eventi) |
 | Amministrazione della piattaforma con account separati, **OTP obbligatoria**, nessun accesso ai dati di dominio delle aziende, **registro delle operazioni** (`platform_audit`) | console di piattaforma, ADR 0010 |
 | Sospensione immediata di un'azienda; disattivazione di un utente con chiusura delle sessioni | console di piattaforma |
-| Dischi della macchina **cifrati** dal fornitore cloud (Oracle: sempre) | infrastruttura |
+| Dischi della macchina **cifrati** dal fornitore cloud | infrastruttura |
 | Nessun segreto nel codice; segreti di produzione solo sulla macchina e nei GitHub Secrets | `CLAUDE.md` |
 | Dati personali verso l'AI solo se necessari e con DPA del tenant | modulo `ia/` |
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Prepara un server Ubuntu (VPS: Aruba, OVH, Hetzner…) per Civil Beefy. Idempotente: si può rilanciare.
-# Non per le immagini Oracle Cloud, che hanno regole iptables proprie (docs/deploy-oracle-cloud.md).
+# Non per immagini con regole iptables proprie: vedi docs/deploy-cloud.md.
 # Lo esegue il workflow "Prepara server" via SSH, come root (sudo):
 #
 #   prepare-server.sh <cartella app> <dominio> <email ACME> <registry immagini> <utente>
@@ -101,7 +101,7 @@ else
   umask 077
   cat > "$env_file" <<EOF
 # Creato dal workflow "Prepara server" il $(date -u +%Y-%m-%d). Significato delle voci:
-# infra/deploy/oracle/.env.example. Dopo una modifica: docker compose up -d
+# infra/deploy/cloud/.env.example. Dopo una modifica: docker compose up -d
 APP_DOMAIN=$domain
 ACME_EMAIL=$acme_email
 IMAGE_REGISTRY=$registry
@@ -112,7 +112,7 @@ DB_PASSWORD=$(gen)
 KEYCLOAK_DB_PASSWORD=$(gen)
 KEYCLOAK_ADMIN=admin
 KEYCLOAK_ADMIN_PASSWORD=$(gen)
-DEMO_ENABLED=true
+DEMO_ENABLED=false
 EMAIL_ENABLED=false
 SMTP_HOST=
 SMTP_PORT=587

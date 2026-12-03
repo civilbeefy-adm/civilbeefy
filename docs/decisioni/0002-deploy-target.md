@@ -13,7 +13,7 @@ rilasci ripetibili da GitHub. Le domande aperte erano: provider, metodo, segreti
 1. **Provider**: Oracle Cloud Infrastructure, piano **Always Free**: una macchina virtuale
    **Ampere A1** (arm64, 2 OCPU e 12 GB consigliati), Ubuntu 24.04, dati in UE scegliendo una
    region europea.
-2. **Metodo**: Docker Compose sulla macchina (`infra/deploy/oracle/compose.yml`), con:
+2. **Metodo**: Docker Compose sulla macchina (`infra/deploy/cloud/compose.yml`), con:
    - **Caddy** come unico ingresso (80/443), HTTPS automatico con Let's Encrypt;
    - **PostgreSQL** unico, con database `civil_beefy` (applicazione) e `keycloak`;
    - **Keycloak** in modalità produzione sotto `https://<dominio>/sso` (un solo nome a dominio,
@@ -43,7 +43,7 @@ rilasci ripetibili da GitHub. Le domande aperte erano: provider, metodo, segreti
 - Backup: `pg_dumpall` giornaliero sulla macchina (guida); copia esterna su Object Storage da attivare.
 - Migrazioni del database non reversibili: il ritorno indietro richiede versioni compatibili con lo schema.
 - Le installazioni presso clienti (on-premise o cloud dedicato) possono riusare lo stesso
-  `infra/deploy/oracle/compose.yml`, che non dipende da Oracle.
+  `infra/deploy/cloud/compose.yml`, che non dipende da Oracle.
 
 ## Aggiornamento — VPS a pagamento (novembre 2026)
 

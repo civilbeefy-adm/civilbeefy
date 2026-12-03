@@ -40,7 +40,7 @@ invia con un proprio `uploadData`.
 - **Privacy**: il database locale cambia (SQLite WASM al posto di IndexedDB): `DatiLocaliService.clear()`,
   cancellazione al logout e pagina `/privacy` vanno riviste.
 - **Infrastruttura**: `wal_level=logical`, slot di replica, backup/ripristino (0.5), nuove variabili in
-  `.env.example`/`compose.yml`/`docs/deploy-oracle-cloud.md`.
+  `.env.example`/`compose.yml`/`docs/deploy-cloud.md`.
 - **Conflitti**: PowerSync non li risolve da solo; resta valida la strategia 1.5 (`If-Match`/409).
 
 ## Alternativa: tenere il sync attuale

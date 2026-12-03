@@ -71,7 +71,7 @@ dalla pagina **Utenti** dell'app, senza passare dalla console di piattaforma:
 - **Invita utente**: nome, cognome, email, nome utente e ruoli (un ruolo d'account, uno di sito se
   serve, più gli eventuali ruoli personalizzati). L'utente riceve un'email con un link, valido 72 ore, per
   scegliere la password; *Reinvia invito* ne manda uno nuovo. Serve l'SMTP del server (`SMTP_*` nel
-  `.env`, vedi [deploy](deploy-oracle-cloud.md#9-email-delle-notifiche-facoltativo)): senza, l'invito dà
+  `.env`, vedi [deploy](deploy-cloud.md#9-email-delle-notifiche-facoltativo)): senza, l'invito dà
   errore e l'utente va invitato dalla console con una password provvisoria.
 - **Cambia ruoli**: vale dal prossimo rinnovo del token (pochi minuti).
 - **Disattiva / riattiva**: l'utente non può più accedere e le sue sessioni si chiudono subito; i dati

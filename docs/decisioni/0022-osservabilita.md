@@ -55,7 +55,7 @@ qualsiasi indagine su un problema di un singolo cliente una ricerca a tentativi.
   l'installazione cambia e la rete amministrativa non filtra più l'accesso (es. Caddy sostituito),
   va rivista insieme a questa decisione — oggi la rete è l'unico confine, come per la console.
 - Nessuna dashboard (Grafana) o alerting esterno (Prometheus Alertmanager) in questa voce: non
-  c'è ancora un Prometheus distribuito nell'infrastruttura (`infra/deploy/oracle/compose.yml` non
+  c'è ancora un Prometheus distribuito nell'infrastruttura (`infra/deploy/cloud/compose.yml` non
   lo contiene). Chi lo aggiungerà in futuro troverà già l'endpoint e la rete pronti.
 - Una singola istanza dell'API ha il proprio stato di "ultimo controllo": con più istanze dietro
   lo stesso load balancer (oggi non è il caso), ciascuna avviserebbe in modo indipendente — non è

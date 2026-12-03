@@ -2,8 +2,8 @@
 
 Risultato: Civil Beefy su `https://<tuo-dominio>`, con HTTPS automatico. Ogni merge su `main`
 costruisce tutto e installa in produzione **dopo la tua approvazione**. Vale per qualsiasi server
-Linux raggiungibile via SSH; per creare la macchina su Oracle Cloud c'è
-[deploy-oracle-cloud.md](deploy-oracle-cloud.md).
+Linux raggiungibile via SSH; la guida generale per un server cloud è
+[deploy-cloud.md](deploy-cloud.md).
 
 ```
 Internet ──HTTPS──▶ Caddy ──┬── /       ▶ web (Angular, nginx) + installer dell'app desktop
@@ -11,7 +11,7 @@ Internet ──HTTPS──▶ Caddy ──┬── /       ▶ web (Angular, ng
                             └── /sso/*  ▶ keycloak (login) ───┴──▶ PostgreSQL
 ```
 
-I file di produzione sono in `infra/deploy/oracle/` (il nome è storico: valgono per ogni server).
+I file di produzione sono in `infra/deploy/cloud/`.
 
 ## Il percorso in breve
 
@@ -111,15 +111,15 @@ Repository → *Settings → Environments → New environment* → **`production
 
 | Tipo | Nome | Valore |
 |------|------|--------|
-| Secret | `OCI_SSH_HOST` | IP del VPS |
-| Secret | `OCI_SSH_USER` | `ubuntu` |
-| Secret | `OCI_SSH_PRIVATE_KEY` | contenuto **intero** di `civilbeefy-deploy` (senza `.pub`): `Get-Content "$env:USERPROFILE\.ssh\civilbeefy-deploy" \| Set-Clipboard` |
-| Secret | `OCI_SSH_KNOWN_HOSTS` | la riga dell'impronta del passo 3 |
+| Secret | `CLOUD_SSH_HOST` | IP del VPS |
+| Secret | `CLOUD_SSH_USER` | `ubuntu` |
+| Secret | `CLOUD_SSH_PRIVATE_KEY` | contenuto **intero** di `civilbeefy-deploy` (senza `.pub`): `Get-Content "$env:USERPROFILE\.ssh\civilbeefy-deploy" \| Set-Clipboard` |
+| Secret | `CLOUD_SSH_KNOWN_HOSTS` | la riga dell'impronta del passo 3 |
 | Variable | `APP_DOMAIN` | es. `civilbeefy.duckdns.org` |
 | Variable | `ACME_EMAIL` | la tua email, per Let's Encrypt (avvisi sui certificati) |
-| Variable | `OCI_APP_DIR` | facoltativa, default `/opt/civilbeefy` |
+| Variable | `CLOUD_APP_DIR` | facoltativa, default `/opt/civilbeefy` |
 
-I nomi `OCI_*` sono storici e valgono per qualsiasi server. Se `OCI_SSH_HOST` è un nome a dominio,
+I secret `CLOUD_SSH_*` valgono per qualsiasi server. Se `CLOUD_SSH_HOST` è un nome a dominio,
 anche la riga dell'impronta deve iniziare con lo stesso nome.
 
 Nella stessa pagina, **Deployment branches and tags** → *Selected branches* → `main`: il deploy
@@ -167,7 +167,7 @@ grep KEYCLOAK_ADMIN_PASSWORD /opt/civilbeefy/.env
 
 Salvala nel password manager. Per cambiare altri valori (email SMTP, marchio, link legali):
 `nano /opt/civilbeefy/.env`, poi `cd /opt/civilbeefy && docker compose up -d`. Significato delle
-voci: [`infra/deploy/oracle/.env.example`](../infra/deploy/oracle/.env.example).
+voci: [`infra/deploy/cloud/.env.example`](../infra/deploy/cloud/.env.example).
 
 ## 7. Rilasci
 
@@ -210,8 +210,8 @@ il segreto della console) e poi **Deploy**.
 
 | Cosa | Come |
 |------|------|
-| Stato, log, riavvio dei servizi | [passo 11 della guida Oracle](deploy-oracle-cloud.md#11-comandi-utili-sulla-macchina) (uguale) |
-| Email delle notifiche | [passo 9 della guida Oracle](deploy-oracle-cloud.md#9-email-delle-notifiche-facoltativo) |
+| Stato, log, riavvio dei servizi | [passo 11 della guida cloud](deploy-cloud.md#11-comandi-utili-sulla-macchina) (uguale) |
+| Email delle notifiche | [passo 9 della guida cloud](deploy-cloud.md#9-email-delle-notifiche-facoltativo) |
 | Backup | ogni notte in `/opt/civilbeefy/backup`; conviene copiarli anche fuori dal VPS (es. `scp` sul tuo PC o uno storage) |
 | Aggiornamenti di sistema | automatici; per un riavvio pulito: **Prepara server** con **Riavvia** |
 | Nuovo server (o cambio fornitore) | passi 2–6 sul nuovo server, poi **Deploy**; i dati si portano con un backup |
@@ -233,7 +233,7 @@ un file `99-…`. Verifica con `sudo sshd -T | grep -Ei 'passwordauthentication|
 (deve dire `no` per entrambi).
 
 Dopo `usermod` esci e ricollegati. Per il `.env` copia
-[`infra/deploy/oracle/.env.example`](../infra/deploy/oracle/.env.example) in `/opt/civilbeefy/.env`
+[`infra/deploy/cloud/.env.example`](../infra/deploy/cloud/.env.example) in `/opt/civilbeefy/.env`
 (`chmod 600`) e genera ogni password con `openssl rand -hex 24`.
 
 ## Problemi frequenti
@@ -250,9 +250,9 @@ Dopo `usermod` esci e ricollegati. Per il `.env` copia
 | `ssh-keyscan`: *unsupported KEX method* | OpenSSH di Windows troppo vecchio: leggi l'impronta dalla macchina (passo 3) |
 | `nslookup`: *Non-existent domain* | Prova `nslookup <dominio> 1.1.1.1`; se risponde, è il DNS della rete del PC |
 | Prepara server: *deve poter usare sudo senza password* | Rifai il comando del passo 3 come root |
-| Workflow: *No ED25519 host key is known* / *Host key verification failed* | `OCI_SSH_KNOWN_HOSTS` non corrisponde al server: rigenera la riga sul server (passo 3) e incollala intera, su una riga. Il workflow stampa l'impronta che ha ricevuto (*Impronta del server: SHA256:…*): sul server confrontala con `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` |
-| Workflow: *indirizzo diverso da OCI_SSH_HOST* | La riga dell'impronta deve iniziare con lo stesso indirizzo scritto in `OCI_SSH_HOST` (es. entrambi l'IP) |
-| Workflow: *Permission denied (publickey)* | Manca la chiave pubblica del deploy in `/home/ubuntu/.ssh/authorized_keys`, o `OCI_SSH_PRIVATE_KEY` è incompleto (deve includere le righe `BEGIN`/`END`) |
+| Workflow: *No ED25519 host key is known* / *Host key verification failed* | `CLOUD_SSH_KNOWN_HOSTS` non corrisponde al server: rigenera la riga sul server (passo 3) e incollala intera, su una riga. Il workflow stampa l'impronta che ha ricevuto (*Impronta del server: SHA256:…*): sul server confrontala con `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` |
+| Workflow: *indirizzo diverso da CLOUD_SSH_HOST* | La riga dell'impronta deve iniziare con lo stesso indirizzo scritto in `CLOUD_SSH_HOST` (es. entrambi l'IP) |
+| Workflow: *Permission denied (publickey)* | Manca la chiave pubblica del deploy in `/home/ubuntu/.ssh/authorized_keys`, o `CLOUD_SSH_PRIVATE_KEY` è incompleto (deve includere le righe `BEGIN`/`END`) |
 | Deploy: *Docker non è installato* / *Manca .env* | Lancia **Prepara server** |
 | Deploy: *APP_DOMAIN … non è* / *ACME_EMAIL … non valido* | Correggi `/opt/civilbeefy/.env` o la variabile dell'environment |
 | Il deploy non parte dopo un merge | Aspetta il tuo `/deploy` sull'issue «Rilascio pronto» (30 minuti); scaduto, avvia **Deploy** a mano |

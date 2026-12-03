@@ -3,7 +3,7 @@ name: Prepara server
 # Prepara (o rimette in ordine) la macchina di produzione via SSH: aggiornamenti, firewall,
 # SSH solo con chiave, Docker, cartella dell'app, .env con password casuali (solo se manca),
 # backup giornaliero del database. Idempotente: si può rilanciare quando si vuole.
-# Script: infra/deploy/oracle/prepare-server.sh · Guida: docs/deploy-vps.md
+# Script: infra/deploy/cloud/prepare-server.sh · Guida: docs/deploy-vps.md
 #
 # Prima volta: serve solo l'utente con la chiave del deploy e sudo senza password (passo 3 della
 # guida). Usa lo stesso environment "production" del Deploy, con in più la variabile ACME_EMAIL.
@@ -30,10 +30,10 @@ jobs:
       group: production
       cancel-in-progress: false
     env:
-      APP_DIR: ${{ vars.OCI_APP_DIR || '/opt/civilbeefy' }}
+      APP_DIR: ${{ vars.CLOUD_APP_DIR || '/opt/civilbeefy' }}
       DOMAIN: ${{ vars.APP_DOMAIN }}
       ACME_EMAIL: ${{ vars.ACME_EMAIL }}
-      SSH_USER: ${{ secrets.OCI_SSH_USER }}
+      SSH_USER: ${{ secrets.CLOUD_SSH_USER }}
       S3_ENDPOINT: ${{ vars.S3_ENDPOINT }}
       S3_REGION: ${{ vars.S3_REGION }}
       S3_BUCKET: ${{ secrets.S3_BUCKET }}
@@ -65,10 +65,10 @@ jobs:
 
       - uses: ./.github/actions/ssh-server
         with:
-          host: ${{ secrets.OCI_SSH_HOST }}
-          user: ${{ secrets.OCI_SSH_USER }}
-          private-key: ${{ secrets.OCI_SSH_PRIVATE_KEY }}
-          known-hosts: ${{ secrets.OCI_SSH_KNOWN_HOSTS }}
+          host: ${{ secrets.CLOUD_SSH_HOST }}
+          user: ${{ secrets.CLOUD_SSH_USER }}
+          private-key: ${{ secrets.CLOUD_SSH_PRIVATE_KEY }}
+          known-hosts: ${{ secrets.CLOUD_SSH_KNOWN_HOSTS }}
 
       - name: Prepara la macchina
         env:
@@ -81,7 +81,7 @@ jobs:
           ssh server sudo bash -s "$APP_DIR" "$DOMAIN" "$ACME_EMAIL" "$REGISTRY" "$SSH_USER" \
             "$S3_ENDPOINT" "$S3_REGION" "$S3_BUCKET" "$S3_ACCESS_KEY" "$S3_SECRET_KEY" "$S3_FORCE_PATH_STYLE" \
             "$S3_RELEASES_BUCKET" \
-            < infra/deploy/oracle/prepare-server.sh | tee prepare.log
+            < infra/deploy/cloud/prepare-server.sh | tee prepare.log
           if grep -qx 'reboot-required' prepare.log; then
             echo "reboot=true" >> "$GITHUB_ENV"
           fi

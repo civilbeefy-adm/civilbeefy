@@ -48,7 +48,7 @@ appesantiscono i backup (`pg_dumpall`) e saturano il disco della macchina.
 
 - Il backup non è più solo il database: **l'archivio dei file va nel piano di backup**, e il piano
   va provato con un ripristino reale.
-- Servono nuove variabili di produzione: vanno aggiunte a `infra/deploy/oracle/.env.example`,
+- Servono nuove variabili di produzione: vanno aggiunte a `infra/deploy/cloud/.env.example`,
   a `compose.yml` e alla guida di installazione (regola di progetto).
 - Un URL firmato è un permesso già concesso: la durata deve restare breve e l'URL non va messo nei
   log né nelle notifiche email.
