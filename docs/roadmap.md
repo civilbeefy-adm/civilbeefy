@@ -47,3 +47,4 @@ le funzionalità si definiscono qui, una alla volta. Per ognuna si scrive prima 
 | 1.1 | Scegliere il verticale e scriverlo in un ADR ([ADR 0030](decisioni/0030-verticale-edilizia.md)) | — | ✅ |
 | 1.2 | [Anagrafica azienda](moduli/anagrafica-azienda.md) 🔐 | V2 | ✅ |
 | 1.3 | [Contratto](moduli/contratto.md) 🔐 (console: contratto firmato per azienda, bucket S3 dedicato) | V3 | ⬜ |
+| 1.4 | [Condizioni economiche](moduli/condizioni-economiche.md) 🔐 (console: prezzo, quota mensile e pagamenti per azienda, solo per i due amministratori) | V4 | ⬜ |
