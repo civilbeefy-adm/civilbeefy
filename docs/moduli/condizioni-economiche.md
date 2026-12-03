@@ -1,6 +1,6 @@
 # Modulo Condizioni economiche e pagamenti (console di piattaforma)
 
-> Stato: **confermato dal titolare** (2026-12-03). Voce **1.5**, in tre PR: **1.5a** dati e API (migrazione V4), **1.5b** processo giornaliero, sospensione automatica ed email, **1.5c** schermate. Voce **1.5** di [roadmap.md](../roadmap.md). Riguarda solo la console `/console` (ADR 0010): a quanto è stato venduto il prodotto a un'azienda cliente, con quale quota mensile, e come vanno i pagamenti. Le aziende **non lo vedono mai**, nemmeno indirettamente.
+> Stato: **confermato dal titolare** (2026-12-03). Voce **1.5**, in tre PR: **1.5a** dati e API (migrazione V5), **1.5b** processo giornaliero, sospensione automatica ed email, **1.5c** schermate. Voce **1.5** di [roadmap.md](../roadmap.md). Riguarda solo la console `/console` (ADR 0010): a quanto è stato venduto il prodotto a un'azienda cliente, con quale quota mensile, e come vanno i pagamenti. Le aziende **non lo vedono mai**, nemmeno indirettamente.
 
 **Scopo.** I due amministratori della piattaforma registrano per ogni azienda cliente le condizioni
 economiche (prezzo di vendita, tariffa per utente, sconti, mesi gratuiti), seguono l'andamento dei

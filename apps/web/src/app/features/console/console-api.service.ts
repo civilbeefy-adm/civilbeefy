@@ -177,6 +177,69 @@ export async function sha256Hex(file: Blob): Promise<string> {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+export type TipoPeriodo = 'month' | 'quarter' | 'year';
+
+export interface Confronto {
+  current: number;
+  previous: number;
+}
+
+export interface ClienteDashboard {
+  tenantId: string;
+  name: string;
+  status: string;
+  maxUsers: number | null;
+  /** -1 se il provider di identità non risponde. */
+  usedUsers: number;
+  licenseValidUntil: string | null;
+  attributedCosts: number;
+}
+
+export interface Dashboard {
+  period: { type: TipoPeriodo; from: string; to: string; previousFrom: string; previousTo: string };
+  clientsByStatus: Record<string, number>;
+  newClients: Confronto;
+  lostClients: Confronto;
+  purchasedUsers: number;
+  usedUsers: number;
+  costs: Confronto;
+  generalCosts: number;
+  attributedCosts: number;
+  costsByCategory: Record<string, number>;
+  costsByMonth: { month: string; costs: number }[];
+  expiringLicenses: { tenantId: string; name: string; validUntil: string }[];
+  clients: ClienteDashboard[];
+}
+
+export interface Costo {
+  id: string;
+  incurredOn: string;
+  amountEur: number;
+  category: string;
+  description: string | null;
+  tenantId: string | null;
+  tenantName: string | null;
+  updatedAt: string;
+}
+
+export interface CostoInput {
+  incurredOn: string;
+  amountEur: number;
+  category: string;
+  description: string | null;
+  tenantId: string | null;
+}
+
+export interface FiltroCosti {
+  page: number;
+  size: number;
+  from?: string;
+  to?: string;
+  category?: string;
+  tenantId?: string;
+  q?: string;
+}
+
 /**
  * API della console di piattaforma. Usa SOLO il token degli amministratori (realm piattaforma):
  * l'interceptor dell'app non aggiunge qui il token dei dipendenti.
@@ -419,6 +482,51 @@ export class ConsoleApiService {
     return this.call(
       this.http.get<VoceAudit[]>(`${this.base}/tenants/${tenantId}/audit`, this.options()),
     );
+  }
+
+  dashboard(period: TipoPeriodo, year: number, n: number): Promise<Dashboard> {
+    const params = new HttpParams().set('period', period).set('year', year).set('n', n);
+    return this.call(this.http.get<Dashboard>(`${this.base}/dashboard`, { ...this.options(), params }));
+  }
+
+  /** Scarica un CSV con il token degli amministratori (un semplice link non lo invierebbe). */
+  async exportCsv(what: 'clients' | 'costs', period: TipoPeriodo, year: number, n: number): Promise<void> {
+    const params = new HttpParams().set('period', period).set('year', year).set('n', n);
+    const blob = await this.call(
+      this.http.get(`${this.base}/dashboard/export/${what}.csv`, {
+        ...this.options(),
+        params,
+        responseType: 'blob',
+      }),
+    );
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = what === 'clients' ? 'clienti.csv' : 'costi.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    // Revocare subito può interrompere il download in alcuni browser e WebView.
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  }
+
+  costs(filter: FiltroCosti): Promise<Pagina<Costo>> {
+    let params = new HttpParams().set('page', filter.page).set('size', filter.size);
+    for (const key of ['from', 'to', 'category', 'tenantId', 'q'] as const) {
+      const value = filter[key];
+      if (value) {
+        params = params.set(key, value);
+      }
+    }
+    return this.call(this.http.get<Pagina<Costo>>(`${this.base}/costs`, { ...this.options(), params }));
+  }
+
+  saveCost(id: string, input: CostoInput): Promise<Costo> {
+    return this.call(this.http.put<Costo>(`${this.base}/costs/${id}`, input, this.options()));
+  }
+
+  deleteCost(id: string): Promise<void> {
+    return this.call(this.http.delete<void>(`${this.base}/costs/${id}`, this.options()));
   }
 
   private options(): { headers: HttpHeaders } {

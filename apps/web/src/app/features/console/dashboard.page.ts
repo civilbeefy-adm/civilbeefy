@@ -1,0 +1,322 @@
+import { DatePipe } from '@angular/common';
+import { Component, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatCardModule } from '@angular/material/card';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSelectModule } from '@angular/material/select';
+import { MatTableModule } from '@angular/material/table';
+import { RouterLink } from '@angular/router';
+import { euro } from '../../shared/euro';
+import { ConsoleApiService, Dashboard, TipoPeriodo } from './console-api.service';
+import { STATUS_LABELS } from './console-labels';
+
+/** Dashboard clienti: indicatori del periodo, confronto con l'anno prima, tabella per cliente. */
+@Component({
+  selector: 'app-console-dashboard',
+  imports: [
+    DatePipe,
+    FormsModule,
+    MatButtonModule,
+    MatButtonToggleModule,
+    MatCardModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatInputModule,
+    MatProgressSpinnerModule,
+    MatSelectModule,
+    MatTableModule,
+    RouterLink,
+  ],
+  template: `
+    <div class="page">
+      <div class="page-header">
+        <h1>Dashboard clienti</h1>
+        <span class="spacer"></span>
+        <button mat-stroked-button (click)="exporta('clients')" data-testid="export-clients">
+          <mat-icon>download</mat-icon>Clienti CSV
+        </button>
+        <button mat-stroked-button (click)="exporta('costs')" data-testid="export-costs">
+          <mat-icon>download</mat-icon>Costi CSV
+        </button>
+      </div>
+      @if (error()) {
+        <div class="banner error" role="alert">{{ error() }}</div>
+      }
+      <div class="filters">
+        <mat-button-toggle-group [value]="tipo()" (change)="setTipo($event.value)" aria-label="Periodo">
+          <mat-button-toggle value="month">Mese</mat-button-toggle>
+          <mat-button-toggle value="quarter">Trimestre</mat-button-toggle>
+          <mat-button-toggle value="year">Anno</mat-button-toggle>
+        </mat-button-toggle-group>
+        <mat-form-field class="narrow">
+          <mat-label>Anno</mat-label>
+          <input matInput type="number" [ngModel]="anno()" (ngModelChange)="setAnno($event)" data-testid="year" />
+        </mat-form-field>
+        @if (tipo() === 'month') {
+          <mat-form-field class="narrow">
+            <mat-label>Mese</mat-label>
+            <mat-select [value]="n()" (selectionChange)="setN($event.value)">
+              @for (m of mesi; track m) {
+                <mat-option [value]="m">{{ m }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        } @else if (tipo() === 'quarter') {
+          <mat-form-field class="narrow">
+            <mat-label>Trimestre</mat-label>
+            <mat-select [value]="n()" (selectionChange)="setN($event.value)">
+              @for (t of [1, 2, 3, 4]; track t) {
+                <mat-option [value]="t">{{ t }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        }
+      </div>
+      @if (loading()) {
+        <mat-spinner diameter="32" />
+      } @else if (d(); as d) {
+        <div class="kpis">
+          <mat-card appearance="outlined" data-testid="kpi-clients">
+            <mat-card-header><mat-card-title>Clienti</mat-card-title></mat-card-header>
+            <mat-card-content>
+              <div class="big">{{ d.clientsByStatus['active'] }} attivi</div>
+              <div class="muted">
+                {{ d.clientsByStatus['suspended'] + d.clientsByStatus['expired'] }} sospesi o scaduti ·
+                {{ d.clientsByStatus['archived'] }} archiviati
+              </div>
+            </mat-card-content>
+          </mat-card>
+          <mat-card appearance="outlined" data-testid="kpi-new">
+            <mat-card-header><mat-card-title>Nuovi clienti</mat-card-title></mat-card-header>
+            <mat-card-content>
+              <div class="big">{{ d.newClients.current }}</div>
+              <div class="muted">anno prima: {{ d.newClients.previous }}</div>
+            </mat-card-content>
+          </mat-card>
+          <mat-card appearance="outlined" data-testid="kpi-lost">
+            <mat-card-header><mat-card-title>Clienti persi</mat-card-title></mat-card-header>
+            <mat-card-content>
+              <div class="big">{{ d.lostClients.current }}</div>
+              <div class="muted">anno prima: {{ d.lostClients.previous }}</div>
+            </mat-card-content>
+          </mat-card>
+          <mat-card appearance="outlined" data-testid="kpi-users">
+            <mat-card-header><mat-card-title>Utenti (clienti attivi)</mat-card-title></mat-card-header>
+            <mat-card-content>
+              <div class="big">{{ d.usedUsers }} / {{ d.purchasedUsers }}</div>
+              <div class="muted">usati / acquistati</div>
+            </mat-card-content>
+          </mat-card>
+          <mat-card appearance="outlined" data-testid="kpi-costs">
+            <mat-card-header><mat-card-title>Costi del periodo</mat-card-title></mat-card-header>
+            <mat-card-content>
+              <div class="big">{{ euro(d.costs.current) }}</div>
+              <div class="muted">
+                anno prima: {{ euro(d.costs.previous) }}
+                @if (variazione(); as v) {
+                  ({{ v }})
+                }
+              </div>
+              <div class="muted">
+                generali {{ euro(d.generalCosts) }} · attribuiti
+                {{ euro(d.attributedCosts) }}
+              </div>
+            </mat-card-content>
+          </mat-card>
+        </div>
+
+        <div class="grid2">
+          <mat-card appearance="outlined">
+            <mat-card-header><mat-card-title>Costi per mese</mat-card-title></mat-card-header>
+            <mat-card-content>
+              <svg class="chart" viewBox="0 0 400 140" role="img" aria-label="Costi per mese" data-testid="chart-months">
+                @for (b of barre(); track b.month) {
+                  <rect class="bar" [attr.x]="b.x" [attr.y]="b.y" [attr.width]="b.w" [attr.height]="b.h" rx="2" />
+                  <text class="label" [attr.x]="b.x + b.w / 2" y="136" text-anchor="middle">{{ b.label }}</text>
+                }
+              </svg>
+            </mat-card-content>
+          </mat-card>
+          <mat-card appearance="outlined">
+            <mat-card-header><mat-card-title>Costi per categoria</mat-card-title></mat-card-header>
+            <mat-card-content>
+              @for (c of categorie(); track c.name) {
+                <div class="cat">
+                  <span>{{ c.name }}</span>
+                  <span class="track"><span class="fill" [style.width.%]="c.pct"></span></span>
+                  <span>{{ euro(c.value) }}</span>
+                </div>
+              } @empty {
+                <div class="muted">Nessun costo nel periodo.</div>
+              }
+            </mat-card-content>
+          </mat-card>
+        </div>
+
+        <mat-card appearance="outlined">
+          <mat-card-header><mat-card-title>Licenze in scadenza (90 giorni)</mat-card-title></mat-card-header>
+          <mat-card-content data-testid="expiring">
+            @for (l of d.expiringLicenses; track l.tenantId) {
+              <div>
+                <a [routerLink]="['/console/aziende', l.tenantId]" class="link">{{ l.name }}</a> —
+                {{ l.validUntil | date: 'dd/MM/yyyy' }}
+              </div>
+            } @empty {
+              <div class="muted">Nessuna licenza in scadenza.</div>
+            }
+          </mat-card-content>
+        </mat-card>
+
+        <mat-card appearance="outlined">
+          <mat-card-header><mat-card-title>Per cliente</mat-card-title></mat-card-header>
+          <table mat-table [dataSource]="d.clients" class="full-width" data-testid="clients-table">
+            <ng-container matColumnDef="name">
+              <th mat-header-cell *matHeaderCellDef>Cliente</th>
+              <td mat-cell *matCellDef="let c">
+                <a [routerLink]="['/console/aziende', c.tenantId]" class="link">{{ c.name }}</a>
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="status">
+              <th mat-header-cell *matHeaderCellDef>Stato</th>
+              <td mat-cell *matCellDef="let c">{{ statusLabel(c.status) }}</td>
+            </ng-container>
+            <ng-container matColumnDef="users">
+              <th mat-header-cell *matHeaderCellDef>Utenti usati / acquistati</th>
+              <td mat-cell *matCellDef="let c">{{ c.usedUsers < 0 ? '—' : c.usedUsers }} / {{ c.maxUsers ?? '—' }}</td>
+            </ng-container>
+            <ng-container matColumnDef="license">
+              <th mat-header-cell *matHeaderCellDef>Scadenza licenza</th>
+              <td mat-cell *matCellDef="let c">{{ c.licenseValidUntil ? (c.licenseValidUntil | date: 'dd/MM/yyyy') : '—' }}</td>
+            </ng-container>
+            <ng-container matColumnDef="costs">
+              <th mat-header-cell *matHeaderCellDef>Costi attribuiti</th>
+              <td mat-cell *matCellDef="let c">{{ euro(c.attributedCosts) }}</td>
+            </ng-container>
+            <tr mat-header-row *matHeaderRowDef="columns"></tr>
+            <tr mat-row *matRowDef="let row; columns: columns"></tr>
+            <tr class="mat-row" *matNoDataRow>
+              <td class="mat-cell muted" [attr.colspan]="columns.length">Nessun cliente.</td>
+            </tr>
+          </table>
+        </mat-card>
+        <p class="muted">
+          Ricavi, incassi, pagamenti in ritardo e contratti in scadenza arriveranno con i moduli Condizioni
+          economiche e Contratto.
+        </p>
+      }
+    </div>
+  `,
+  styles: `
+    .filters { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-bottom: 8px; }
+    .narrow { width: 110px; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 16px; }
+    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-bottom: 16px; }
+    mat-card { margin-bottom: 16px; }
+    .big { font: var(--mat-sys-headline-small); }
+    .link { color: var(--mat-sys-primary); }
+    .chart { width: 100%; height: auto; }
+    .chart .bar { fill: var(--mat-sys-primary); }
+    .chart .label { fill: var(--mat-sys-on-surface-variant); font-size: 10px; }
+    .cat { display: grid; grid-template-columns: 1fr 2fr auto; gap: 8px; align-items: center; margin: 6px 0; }
+    .track { height: 8px; border-radius: 4px; background: var(--mat-sys-surface-variant); }
+    .fill { display: block; height: 100%; border-radius: 4px; background: var(--mat-sys-primary); }
+  `,
+})
+export class DashboardPage {
+  private readonly api = inject(ConsoleApiService);
+
+  readonly euro = euro;
+  readonly columns = ['name', 'status', 'users', 'license', 'costs'];
+  readonly mesi = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+  readonly tipo = signal<TipoPeriodo>('month');
+  readonly anno = signal(new Date().getFullYear());
+  readonly n = signal(new Date().getMonth() + 1);
+  readonly d = signal<Dashboard | null>(null);
+  readonly loading = signal(true);
+  readonly error = signal<string | null>(null);
+  private requestId = 0;
+
+  readonly variazione = computed(() => {
+    const c = this.d()?.costs;
+    if (!c || c.previous === 0) {
+      return null;
+    }
+    const pct = ((c.current - c.previous) / c.previous) * 100;
+    return `${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`;
+  });
+
+  readonly barre = computed(() => {
+    const months = this.d()?.costsByMonth ?? [];
+    const max = Math.max(1, ...months.map((m) => m.costs));
+    const slot = 400 / Math.max(1, months.length);
+    return months.map((m, i) => {
+      const h = (m.costs / max) * 110;
+      return { month: m.month, label: m.month.slice(5), x: i * slot + slot * 0.15, w: slot * 0.7, y: 120 - h, h };
+    });
+  });
+
+  readonly categorie = computed(() => {
+    const entries = Object.entries(this.d()?.costsByCategory ?? {});
+    const max = Math.max(1, ...entries.map(([, v]) => v));
+    return entries.map(([name, value]) => ({ name, value, pct: (value / max) * 100 }));
+  });
+
+  constructor() {
+    void this.load();
+  }
+
+  async load(): Promise<void> {
+    const request = ++this.requestId;
+    this.loading.set(true);
+    try {
+      const result = await this.api.dashboard(this.tipo(), this.anno(), this.n());
+      if (request === this.requestId) {
+        this.d.set(result);
+        this.error.set(null);
+      }
+    } catch (e) {
+      if (request === this.requestId) {
+        this.error.set((e as Error).message);
+      }
+    } finally {
+      if (request === this.requestId) {
+        this.loading.set(false);
+      }
+    }
+  }
+
+  setTipo(value: TipoPeriodo): void {
+    this.tipo.set(value);
+    this.n.set(value === 'quarter' ? Math.floor(new Date().getMonth() / 3) + 1 : new Date().getMonth() + 1);
+    void this.load();
+  }
+
+  setAnno(value: number): void {
+    if (Number.isInteger(value) && value >= 2000 && value <= 2100) {
+      this.anno.set(value);
+      void this.load();
+    }
+  }
+
+  setN(value: number): void {
+    this.n.set(value);
+    void this.load();
+  }
+
+  async exporta(what: 'clients' | 'costs'): Promise<void> {
+    try {
+      await this.api.exportCsv(what, this.tipo(), this.anno(), this.n());
+    } catch (e) {
+      this.error.set((e as Error).message);
+    }
+  }
+
+  statusLabel(status: string): string {
+    return STATUS_LABELS[status] ?? status;
+  }
+}

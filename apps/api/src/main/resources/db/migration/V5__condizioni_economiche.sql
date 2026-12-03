@@ -1,5 +1,5 @@
 -- =====================================================================
--- V4 — Condizioni economiche e pagamenti (console di piattaforma,
+-- V5 — Condizioni economiche e pagamenti (console di piattaforma,
 --      docs/moduli/condizioni-economiche.md, ADR 0033)
 --
 -- Tabelle visibili SOLO alla piattaforma (app.worker = 'platform-admin'): nessuna policy per le

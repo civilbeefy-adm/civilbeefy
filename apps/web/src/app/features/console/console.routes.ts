@@ -20,6 +20,8 @@ export const CONSOLE_ROUTES: Routes = [
         path: 'aziende/:id',
         loadComponent: () => import('./dettaglio-tenant.page').then((m) => m.DettaglioTenantPage),
       },
+      { path: 'dashboard', loadComponent: () => import('./dashboard.page').then((m) => m.DashboardPage) },
+      { path: 'costi', loadComponent: () => import('./costi.page').then((m) => m.CostiPage) },
       // Ritorno dal login: lo completa la guardia, che poi apre la pagina richiesta.
       { path: 'auth/callback', redirectTo: '' },
     ],

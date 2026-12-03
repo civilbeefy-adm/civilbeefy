@@ -220,7 +220,7 @@ provider fallisce); l'eliminazione definitiva cancella utenti e ruoli in Keycloa
 (`ArchivioAllegati`) prima del database, e lascia una voce minima ([ADR 0031](decisioni/0031-eliminazione-definitiva-azienda.md)).
 
 **Condizioni economiche** (voce 1.5, [modulo](moduli/condizioni-economiche.md), [ADR 0033](decisioni/0033-storico-economico-senza-chiavi-esterne.md)):
-cinque tabelle (V4) visibili solo a `app.worker = 'platform-admin'` e **senza chiave esterna** verso `tenants`:
+cinque tabelle (V5) visibili solo a `app.worker = 'platform-admin'` e **senza chiave esterna** verso `tenants`:
 lo storico sopravvive all'eliminazione definitiva (`tenant_economic_holders`). Il modulo `economia/`
 (trasversale) ha regole e SQL (`EconomiaService`: generazione, incassi, storni, stato calcolato, riepilogo);
 `piattaforma/` ha l'orchestrazione con `platform_audit` (`EconomiaPiattaformaService`, `EconomiaController`).
