@@ -9,6 +9,7 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { LogoComponent } from '../../core/branding/logo.component';
 import { SelettoreTemaComponent } from '../../core/tema/selettore-tema.component';
+import { SelettoreVersioneComponent } from './selettore-versione.component';
 import { ConsoleAuthService } from './console-auth.service';
 import { iniziali, navigazioneConsole } from './console-nav';
 
@@ -28,6 +29,7 @@ import { iniziali, navigazioneConsole } from './console-nav';
     RouterLink,
     RouterOutlet,
     SelettoreTemaComponent,
+    SelettoreVersioneComponent,
   ],
   template: `
     <header class="testata">
@@ -37,6 +39,7 @@ import { iniziali, navigazioneConsole } from './console-nav';
           <span class="area">Console di piattaforma</span>
         </a>
         <span class="spacer"></span>
+        <app-selettore-versione />
         <app-selettore-tema />
         <button
           mat-button
@@ -69,8 +72,7 @@ import { iniziali, navigazioneConsole } from './console-nav';
             [active]="attiva(v)"
             [attr.data-testid]="v.testid"
           >
-            <mat-icon class="icona-scheda">{{ v.icona }}</mat-icon
-            >{{ v.etichetta }}
+            <mat-icon class="icona-scheda">{{ v.icona }}</mat-icon>{{ v.etichetta }}
           </a>
         }
       </nav>
@@ -98,8 +100,9 @@ import { iniziali, navigazioneConsole } from './console-nav';
     }
     .brand {
       display: flex;
-      align-items: center;
-      gap: 10px;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
       color: inherit;
       text-decoration: none;
     }
@@ -107,8 +110,8 @@ import { iniziali, navigazioneConsole } from './console-nav';
       --logo-size: 32px;
     }
     .area {
-      font: var(--mat-sys-label-large);
-      padding: 4px 10px;
+      font: var(--mat-sys-label-small);
+      padding: 1px 8px;
       border-radius: var(--mat-sys-corner-full);
       background: var(--mat-sys-tertiary);
       color: var(--mat-sys-on-tertiary);

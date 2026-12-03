@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { MatButtonModule } from '@angular/material/button';
@@ -11,6 +11,7 @@ import { RouterLink, RouterOutlet } from '@angular/router';
 import { map } from 'rxjs';
 import { LogoComponent } from '../../core/branding/logo.component';
 import { SelettoreTemaComponent } from '../../core/tema/selettore-tema.component';
+import { SelettoreVersioneComponent } from './selettore-versione.component';
 import { ConsoleAuthService } from './console-auth.service';
 import { navigazioneConsole } from './console-nav';
 
@@ -29,6 +30,7 @@ import { navigazioneConsole } from './console-nav';
     RouterLink,
     RouterOutlet,
     SelettoreTemaComponent,
+    SelettoreVersioneComponent,
   ],
   template: `
     <mat-sidenav-container class="contenitore">
@@ -36,7 +38,8 @@ import { navigazioneConsole } from './console-nav';
         #menu
         class="laterale"
         [mode]="stretto() ? 'over' : 'side'"
-        [opened]="!stretto()"
+        [opened]="aperta()"
+        (openedChange)="aperta.set($event)"
         [fixedInViewport]="true"
       >
         <a [routerLink]="base" class="brand">
@@ -65,6 +68,7 @@ import { navigazioneConsole } from './console-nav';
             <mat-icon>shield_person</mat-icon>
             <span>{{ auth.name() }}</span>
           </div>
+          <app-selettore-versione />
           <div class="azioni">
             <app-selettore-tema />
             <button mat-button (click)="auth.logout()" data-testid="console-logout">
@@ -74,14 +78,20 @@ import { navigazioneConsole } from './console-nav';
         </div>
       </mat-sidenav>
       <mat-sidenav-content>
-        @if (stretto()) {
-          <mat-toolbar class="barra">
-            <button mat-icon-button (click)="menu.toggle()" aria-label="Apri il menu">
-              <mat-icon>menu</mat-icon>
-            </button>
+        <mat-toolbar class="barra">
+          <button
+            mat-icon-button
+            (click)="menu.toggle()"
+            [attr.aria-label]="aperta() ? 'Chiudi il menu' : 'Apri il menu'"
+            [attr.aria-expanded]="aperta()"
+            data-testid="nav-toggle"
+          >
+            <mat-icon>{{ aperta() ? 'menu_open' : 'menu' }}</mat-icon>
+          </button>
+          @if (!aperta()) {
             <span class="area">Console di piattaforma</span>
-          </mat-toolbar>
-        }
+          }
+        </mat-toolbar>
         <main><router-outlet /></main>
       </mat-sidenav-content>
     </mat-sidenav-container>
@@ -107,8 +117,9 @@ import { navigazioneConsole } from './console-nav';
     }
     .brand {
       display: flex;
-      align-items: center;
-      gap: 10px;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
       padding: 16px;
       color: inherit;
       text-decoration: none;
@@ -117,8 +128,8 @@ import { navigazioneConsole } from './console-nav';
       --logo-size: 32px;
     }
     .area {
-      font: var(--mat-sys-label-large);
-      padding: 4px 10px;
+      font: var(--mat-sys-label-small);
+      padding: 1px 8px;
       border-radius: var(--mat-sys-corner-full);
       background: var(--mat-sys-tertiary);
       color: var(--mat-sys-on-tertiary);
@@ -149,8 +160,9 @@ import { navigazioneConsole } from './console-nav';
     }
     .barra {
       gap: 12px;
+      min-height: 48px;
+      height: 48px;
       background: var(--mat-sys-surface);
-      border-bottom: 3px solid var(--mat-sys-tertiary);
     }
   `,
 })
@@ -160,10 +172,16 @@ export class ConsoleShellSidebarComponent {
   readonly base = this.nav.base;
   readonly voci = this.nav.voci;
   readonly attiva = this.nav.attiva;
+  /** Barra laterale aperta: all'inizio sì sugli schermi larghi, no su quelli stretti. */
+  readonly aperta = signal(true);
   readonly stretto = toSignal(
     inject(BreakpointObserver)
       .observe('(max-width: 959.98px)')
       .pipe(map((s) => s.matches)),
     { initialValue: false },
   );
+
+  constructor() {
+    effect(() => this.aperta.set(!this.stretto()));
+  }
 }

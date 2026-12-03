@@ -43,7 +43,7 @@ const VUOTO: ProfiloAzienda = {
     MatTooltipModule,
   ],
   template: `
-    <div class="grid-2">
+    <div class="grid-2 anagrafica">
       <mat-card appearance="outlined" data-testid="profile-card">
         <mat-card-header><mat-card-title>Anagrafica</mat-card-title></mat-card-header>
         <mat-card-content class="form">
@@ -159,15 +159,28 @@ const VUOTO: ProfiloAzienda = {
     </div>
   `,
   styles: `
+    /* Colonna dei dati abbastanza larga da non tagliare codice fiscale, email e CAP. */
+    .grid-2.anagrafica {
+      grid-template-columns: minmax(380px, 460px) minmax(0, 1fr);
+    }
+    .form mat-form-field {
+      width: 100%;
+    }
     .row {
       display: flex;
       gap: 12px;
     }
     .row mat-form-field {
       flex: 1;
+      min-width: 0;
     }
     .row .small {
-      max-width: 90px;
+      flex: 0 0 72px;
+    }
+    @media (max-width: 900px) {
+      .grid-2.anagrafica {
+        grid-template-columns: minmax(0, 1fr);
+      }
     }
     .chip {
       margin-left: 8px;
