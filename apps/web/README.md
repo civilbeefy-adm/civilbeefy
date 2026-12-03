@@ -7,7 +7,8 @@ Interfaccia unica per browser (PWA) e app desktop (Tauri). Avvio, build e test: 
 
 | Cartella | Contenuto |
 |----------|-----------|
-| `src/app/core/layout` | layout principale: barra superiore e menu laterale |
+| `src/app/core/layout` | layout principale: barra superiore e menu; `menu.config.ts` è la definizione unica del menu (voci, permessi, piano), `menu.filter.ts` il filtro, `menu.rotte.ts` le rotte segnaposto |
+| `src/app/features/in-arrivo` | pagina «In arrivo» delle voci di menu senza modulo |
 | `src/app/core/branding` | marchio dell'installazione (nome, logo, colore) da `config.json` |
 | `src/app/core/…` | configurazione, autenticazione, profilo, entitlement, notifiche, sincronizzazione |
 | `src/app/features/…` | una cartella per funzione (notifiche, comunicazioni, utenti, …) |

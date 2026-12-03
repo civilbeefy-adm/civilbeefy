@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { authGuard } from './core/autenticazione/autenticazione.guard';
 import { featureGuard } from './core/abilitazioni/funzionalita.guard';
 import { permissionGuard } from './core/profilo/permesso.guard';
+import { rotteSegnaposto } from './core/layout/menu.rotte';
 
 export const routes: Routes = [
   {
@@ -75,6 +76,8 @@ export const routes: Routes = [
         canActivate: [permissionGuard('assistant:use'), featureGuard('aiAssistant')],
         loadComponent: () => import('./features/assistente/assistente.component').then((m) => m.AssistenteComponent),
       },
+      // Voci di menu senza modulo (pagina «In arrivo»), generate da core/layout/menu.config.ts.
+      ...rotteSegnaposto(),
     ],
   },
   { path: '**', redirectTo: '' },

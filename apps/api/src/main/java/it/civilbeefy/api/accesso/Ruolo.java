@@ -13,7 +13,8 @@ public enum Ruolo {
     /** Amministratore del tenant: tutte le funzioni. È anche il ruolo di manager/proprietà dell'azienda. */
     ADMIN("admin", EnumSet.allOf(Permesso.class)),
     /** Operatore: lavora sui dati e usa l'assistente. */
-    OPERATOR("operator", EnumSet.of(Permesso.ASSISTANT_USE, Permesso.ATTACHMENTS_READ, Permesso.ATTACHMENTS_WRITE)),
+    OPERATOR("operator", EnumSet.of(Permesso.ASSISTANT_USE, Permesso.ATTACHMENTS_READ, Permesso.ATTACHMENTS_WRITE,
+            Permesso.SITE_WORK)),
     /** Consultazione: sola lettura. */
     VIEWER("viewer", EnumSet.of(Permesso.ATTACHMENTS_READ));
 

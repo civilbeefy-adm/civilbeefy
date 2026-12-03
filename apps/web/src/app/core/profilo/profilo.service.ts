@@ -28,6 +28,9 @@ export const PERMISSION_LABELS: Record<string, string> = {
   'users:manage': 'Gestire gli utenti',
   'attachments:read': 'Consultare gli allegati e le foto',
   'attachments:write': 'Aggiungere e rimuovere allegati e foto',
+  'management:view': 'Vedere le voci di direzione (numeri, costi, contabilità, fatture)',
+  'site:coordinate': 'Vedere le voci di coordinamento del cantiere',
+  'site:work': 'Vedere le voci di chi lavora in cantiere (ore, squadra, DDT, materiale)',
 };
 
 /**

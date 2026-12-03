@@ -36,6 +36,13 @@ Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md), con un file
 
 - **Una sola web app Angular** in `apps/web`, con componenti **Angular Material** e layout per il PC
   (barra superiore e menu laterale; [ADR 0006](decisioni/0006-interfaccia-angular-material.md)).
+- **Menu di navigazione**: un'unica definizione tipizzata (`core/layout/menu.config.ts`: voce, icona,
+  rotta, permesso, funzionalità di piano, figli) da cui `filtraMenu` ricava le voci consentite (i gruppi
+  rimasti vuoti spariscono) e `rotteSegnaposto` le rotte «In arrivo» dei moduli non ancora esistenti, con
+  `permissionGuard`/`featureGuard`. La visibilità usa solo permessi (`management:view`, `site:coordinate`,
+  `site:work`, più quelli già esistenti), mai il nome del ruolo; il backend resta la protezione. Tre
+  varianti di presentazione in prova, con selettore provvisorio nella barra superiore (lo stato non è salvato
+  nel browser).
 - **Marchio**: tema Material 3 di prodotto; nome, logo e colore principale personalizzabili per
   installazione da `config.json` (`BrandingService`). Font e icone inclusi nell'app.
   Il logo di prodotto (`LogoComponent`) è disegnato in SVG con le variabili di sistema: marchio

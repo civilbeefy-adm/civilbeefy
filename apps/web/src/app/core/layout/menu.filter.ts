@@ -1,0 +1,48 @@
+import { VoceMenu } from './menu.config';
+
+/** Ciò che l'utente può vedere: permessi del ruolo e funzionalità incluse nel piano. */
+export interface Visibilita {
+  permessi: ReadonlySet<string>;
+  funzionalita: ReadonlySet<string>;
+}
+
+/**
+ * Tiene le voci consentite. Il permesso o la funzionalità di un gruppo valgono anche per i figli;
+ * un gruppo rimasto senza figli visibili sparisce.
+ */
+export function filtraMenu(voci: readonly VoceMenu[], vis: Visibilita): VoceMenu[] {
+  const risultato: VoceMenu[] = [];
+  for (const v of voci) {
+    if ((v.permesso && !vis.permessi.has(v.permesso)) || (v.funzionalita && !vis.funzionalita.has(v.funzionalita))) {
+      continue;
+    }
+    if (!v.figli) {
+      risultato.push(v);
+      continue;
+    }
+    const figli = filtraMenu(v.figli, vis);
+    if (figli.length > 0) {
+      risultato.push({ ...v, figli });
+    }
+  }
+  return risultato;
+}
+
+/** Riga di un gruppo mostrata «a piatto»: titolo di sottogruppo oppure voce. */
+export type RigaMenu = { tipo: 'titolo'; etichetta: string } | { tipo: 'voce'; voce: VoceMenu };
+
+/** Appiattisce i figli di un gruppo (i sottogruppi diventano un titolo seguito dalle loro voci). */
+export function righeGruppo(gruppo: VoceMenu): RigaMenu[] {
+  return (gruppo.figli ?? []).flatMap((f): RigaMenu[] =>
+    f.figli ? [{ tipo: 'titolo', etichetta: f.etichetta }, ...righeGruppo(f)] : [{ tipo: 'voce', voce: f }],
+  );
+}
+
+/** Vero se una voce (o un suo discendente) corrisponde all'indirizzo corrente. */
+export function contieneRotta(v: VoceMenu, url: string): boolean {
+  const percorso = url.split(/[?#]/)[0];
+  if (v.rotta) {
+    return v.prefisso ? percorso === v.rotta || percorso.startsWith(v.rotta + '/') : percorso === v.rotta;
+  }
+  return (v.figli ?? []).some((f) => contieneRotta(f, url));
+}

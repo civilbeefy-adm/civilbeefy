@@ -286,6 +286,9 @@ e menu laterale. Scelta e alternative: [ADR 0006](docs/decisioni/0006-interfacci
 | `users:manage` — gestire gli utenti dell'azienda ([ADR 0027](docs/decisioni/0027-gestione-utenti-da-parte-dell-azienda.md)) | ✓ | | |
 | `attachments:read` — consultare gli allegati, se si può leggere anche l'entità a cui sono appesi | ✓ | ✓ | ✓ |
 | `attachments:write` — aggiungere e rimuovere allegati, se si può scrivere anche l'entità a cui sono appesi | ✓ | ✓ | |
+| `management:view` — voci di menu della direzione (numeri, costi, contabilità, fatture) | ✓ | | |
+| `site:coordinate` — voci di menu di coordinamento cantiere (personale, inventario, DDT, contratti) | ✓ | | |
+| `site:work` — voci di menu di chi lavora in cantiere (ore, squadra, carica DDT, materiale usato) | ✓ | ✓ | |
 
 Ogni entità di dominio aggiunge i propri permessi `<entità>:read` e `<entità>:write` (vedi il
 ricettario in [CLAUDE.md](CLAUDE.md)), con i loro valori nei ruoli e nel realm. I ruoli specifici di un
