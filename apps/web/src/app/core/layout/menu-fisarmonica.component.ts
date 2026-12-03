@@ -23,6 +23,18 @@ import { contieneRotta } from './menu.filter';
         <strong>{{ nome() }}</strong>
         <span>{{ profilo.me()?.email ?? '' }}</span>
       </div>
+      @if (comprimibile()) {
+        <button
+          type="button"
+          class="comprimi"
+          aria-label="Comprimi il menu"
+          aria-expanded="true"
+          (click)="comprimi.emit()"
+          data-testid="comprimi-menu"
+        >
+          <mat-icon aria-hidden="true">chevron_left</mat-icon>
+        </button>
+      }
     </div>
 
     <nav aria-label="Menu principale" class="menu">
@@ -84,10 +96,10 @@ import { contieneRotta } from './menu.filter';
       padding: 16px 12px;
       padding-left: calc(12px + var(--app-safe-left));
       padding-bottom: calc(12px + var(--app-safe-bottom));
-      background: var(--mat-sys-inverse-surface);
-      color: var(--mat-sys-inverse-on-surface);
-      --guida: color-mix(in srgb, var(--mat-sys-inverse-on-surface) 28%, transparent);
-      --passaggio: color-mix(in srgb, var(--mat-sys-inverse-on-surface) 12%, transparent);
+      background: var(--mat-sys-primary);
+      color: var(--mat-sys-on-primary);
+      --guida: color-mix(in srgb, var(--mat-sys-on-primary) 30%, transparent);
+      --passaggio: color-mix(in srgb, var(--mat-sys-on-primary) 14%, transparent);
     }
     .utente {
       display: flex;
@@ -96,6 +108,22 @@ import { contieneRotta } from './menu.filter';
       padding: 4px 8px 16px;
       margin-bottom: 8px;
       border-bottom: 1px solid var(--guida);
+    }
+    .comprimi {
+      flex: none;
+      display: grid;
+      place-items: center;
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      border: 0;
+      border-radius: var(--mat-sys-corner-full);
+      background: none;
+      color: inherit;
+      cursor: pointer;
+    }
+    .comprimi:hover {
+      background: var(--passaggio);
     }
     .avatar {
       flex: none;
@@ -109,6 +137,7 @@ import { contieneRotta } from './menu.filter';
       font: var(--mat-sys-title-small);
     }
     .dati {
+      flex: 1;
       display: flex;
       flex-direction: column;
       min-width: 0;
@@ -149,7 +178,7 @@ import { contieneRotta } from './menu.filter';
       background: var(--passaggio);
     }
     .voce:focus-visible {
-      outline: 2px solid var(--mat-sys-inverse-primary);
+      outline: 2px solid var(--mat-sys-on-primary);
       outline-offset: 1px;
     }
     .testo {
@@ -158,10 +187,15 @@ import { contieneRotta } from './menu.filter';
     .freccia {
       opacity: 0.75;
     }
+    /* Voce selezionata: accento del marchio come riempimento, ben distinto dallo sfondo del tema. */
     .voce.corrente {
-      background: var(--mat-sys-surface);
-      color: var(--mat-sys-on-surface);
+      background: var(--mat-sys-tertiary);
+      color: var(--mat-sys-on-tertiary);
       font-weight: 600;
+    }
+    .voce.corrente .count {
+      background: var(--mat-sys-error);
+      color: var(--mat-sys-on-error);
     }
     /* Gruppo chiuso che contiene la pagina corrente: barra di accento a sinistra. */
     .voce.attivo {
@@ -214,7 +248,7 @@ import { contieneRotta } from './menu.filter';
     }
     .piede a:focus-visible,
     .piede button:focus-visible {
-      outline: 2px solid var(--mat-sys-inverse-primary);
+      outline: 2px solid var(--mat-sys-on-primary);
     }
   `,
 })
@@ -223,6 +257,9 @@ export class MenuFisarmonicaComponent {
   readonly badgeNotifiche = input(0);
   /** Emesso quando si sceglie una voce (il menu a scomparsa si chiude). */
   readonly scelta = output<void>();
+  /** Mostra il pulsante che riduce il menu alla barra di icone. */
+  readonly comprimibile = input(false);
+  readonly comprimi = output<void>();
 
   protected readonly profilo = inject(ProfiloService);
   protected readonly logout = inject(LogoutService);
