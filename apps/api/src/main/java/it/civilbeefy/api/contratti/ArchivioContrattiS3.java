@@ -95,7 +95,8 @@ class ArchivioContrattiS3 implements ArchivioContratti {
         } catch (NoSuchKeyException e) {
             return Optional.empty();
         } catch (S3Exception e) {
-            if (e.statusCode() == 404) {
+            // Senza s3:ListBucket un oggetto mancante risponde 403 invece di 404.
+            if (e.statusCode() == 404 || e.statusCode() == 403) {
                 return Optional.empty();
             }
             throw e;
