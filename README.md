@@ -17,6 +17,7 @@ una copia della base di un progetto precedente, senza il suo storico.
 
 Visione e scelte tecniche: [docs/architettura.md](docs/architettura.md) e [docs/decisioni/](docs/decisioni/).
 Lavoro da fare, diviso in pull request: [docs/roadmap.md](docs/roadmap.md).
+Database (utenti, tabelle, contenuto): [docs/database.md](docs/database.md).
 Mappa del codice e ricettario per aggiungere un'entità: [CLAUDE.md](CLAUDE.md).
 
 ## Struttura

@@ -1,0 +1,90 @@
+# Database: specifiche tecniche e contenuto
+
+Su ogni installazione c'è **un solo server PostgreSQL 17** (container `db` del compose di
+produzione, `infra/deploy/cloud/compose.yml`) con **due database** separati. I dati stanno nel
+volume Docker `db-data`.
+
+| Database | Chi lo usa | Contenuto |
+|----------|------------|-----------|
+| `civil_beefy` | l'API (Spring Boot) | dati dell'applicazione: aziende, licenze, utenti, notifiche, allegati, registri |
+| `keycloak` | Keycloak 26 | identità: realm, utenti, ruoli, client, sessioni. Non è uno schema di `civil_beefy` |
+
+Lo schema di `civil_beefy` è `public` ed è creato e aggiornato solo da Flyway
+(`apps/api/src/main/resources/db/migration/`, la baseline è `V1`). Lo storico delle migrazioni
+è nella tabella `flyway_schema_history`, che l'applicazione non può leggere.
+
+## Utenti del database
+
+| Utente | Ruolo | Creato da | Password nel `.env` |
+|--------|-------|-----------|---------------------|
+| `civil_beefy` | proprietario dei database e superuser: migrazioni Flyway, `db-init`, backup | Postgres, al primo avvio del volume (`POSTGRES_USER`) | `POSTGRES_PASSWORD` |
+| `civil_beefy_app` | utente dell'API a runtime: solo `SELECT/INSERT/UPDATE/DELETE`, senza DDL, **senza superuser e senza BYPASSRLS** | `db-init`, a ogni avvio | `DB_PASSWORD` |
+| `keycloak` | proprietario del database `keycloak` | `db-init`, a ogni avvio | `KEYCLOAK_DB_PASSWORD` |
+
+I privilegi di `civil_beefy_app` li concede la migrazione `V1`, **solo se il ruolo esiste già**
+quando Flyway gira. Per questo `db-init` deve completarsi prima dell'avvio dell'API (lo garantisce
+`depends_on` nel compose). Se i privilegi mancano, l'API risponde con
+`permission denied for table …`: vedi «Ripristinare i privilegi».
+
+## Tabelle di `civil_beefy`
+
+| Tabella | Contenuto | Visibile a |
+|---------|-----------|------------|
+| `tenants` | le aziende clienti (e il tenant demo) | ogni azienda vede solo la propria riga; la console di piattaforma le vede tutte |
+| `licenses` | piano, numero massimo di utenti, scadenza, funzioni incluse, quota mensile AI, firma delle licenze offline | come `tenants` |
+| `platform_audit` | registro delle operazioni della console di piattaforma (chi, quando, su quale azienda; mai password) | solo console di piattaforma |
+| `app_users` | rubrica degli utenti di ogni azienda, ricavata dai claim del token a ogni accesso | il proprio tenant |
+| `audit_utenti` | registro delle operazioni dell'amministratore dell'azienda sugli utenti (mai password) | il proprio tenant |
+| `notifications` | notifiche e comunicazioni ai dipendenti | il proprio tenant |
+| `notification_recipients` | destinatari di ogni notifica, con stato di lettura e presa visione | il proprio tenant |
+| `email_deliveries` | coda di invio delle email delle notifiche | il proprio tenant; il processo di invio con il ruolo `email-dispatcher` |
+| `ai_usage` | chiamate all'assistente AI: tenant, utente, modello, token, costo stimato; serve per la quota mensile | il proprio tenant |
+| `attachments` | metadati degli allegati (entità e record collegati, chiave di archiviazione, impronta SHA-256). I file stanno nel bucket S3, non qui | il proprio tenant |
+
+Le tabelle di dominio hanno `tenant_id NOT NULL` e la **Row Level Security** attiva e forzata
+(policy `tenant_isolation`): una connessione vede solo le righe del tenant dichiarato
+nella sessione (`app.tenant_id`). Se il tenant non è impostato non passa nessuna riga.
+Le tabelle sincronizzabili hanno anche `deleted_at` (cancellazione logica), `version`,
+`created_by` e `updated_by`.
+
+Cosa **non** c'è nel database: password degli utenti dell'azienda (sono in Keycloak), file
+degli allegati (nel bucket S3), pacchetti dell'app desktop e Android (nel bucket dei rilasci).
+
+## Il database `keycloak`
+
+Lo gestisce Keycloak con le sue tabelle: non toccarlo a mano. Contiene i realm:
+
+| Realm | Per chi | Utenti |
+|-------|---------|--------|
+| `civil-beefy` | i dipendenti delle aziende clienti | creati dalla console di piattaforma o dall'amministratore dell'azienda |
+| `piattaforma` | chi gestisce il servizio (console, ruolo `platform-admin`, OTP obbligatoria) | creati a mano in Keycloak ([primo accesso](console-piattaforma.md)) |
+| `master` | amministrazione di Keycloak (utente `admin` del `.env`) | non eliminare: lo usa `keycloak-setup` |
+
+I realm si importano dai file di `infra/keycloak/realm/` solo al **primo avvio** di Keycloak su un
+database vuoto.
+
+## Collegarsi con un client SQL (DataGrip)
+
+Il database non è esposto su Internet. Si raggiunge con un tunnel SSH verso la macchina; dentro
+Docker l'host è `db`, porta `5432`. Per cambiare permessi o struttura serve l'utente
+`civil_beefy` (il proprietario), non `civil_beefy_app`.
+
+## Ripristinare i privilegi di `civil_beefy_app`
+
+Se l'API risponde `permission denied for table …` (di solito perché `V1` è stata applicata quando il
+ruolo non esisteva), da `civil_beefy` sul database `civil_beefy`:
+
+```sql
+GRANT USAGE ON SCHEMA public TO civil_beefy_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO civil_beefy_app;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO civil_beefy_app;
+REVOKE ALL ON TABLE flyway_schema_history FROM civil_beefy_app;
+```
+
+Verifica: `SELECT has_table_privilege('civil_beefy_app', 'licenses', 'SELECT');` deve dare `true`.
+
+## Backup e azzeramento
+
+- Backup notturno di **entrambi** i database con `pg_dumpall` ([deploy-cloud.md](deploy-cloud.md), passo 11).
+- Per ripartire da zero: workflow **Reinstalla da zero** (salva un dump in `backup/`, poi cancella il
+  volume `db-data`, cioè dati dell'applicazione **e** utenti di Keycloak). Poi **Deploy**.
