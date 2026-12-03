@@ -232,7 +232,10 @@ allegati; senza, l'eliminazione si ferma con un errore prima di toccare utenti e
 bucket** (lettura, scrittura, `s3:ListBucket` ed eliminazione). Le chiavi degli allegati non lo toccano. Le
 tre variabili `S3_AMMINISTRAZIONE_*` arrivano dai secret dell'environment `production` tramite il workflow
 **Prepara server** (`S3_AMMINISTRAZIONE_BUCKET`, `S3_AMMINISTRAZIONE_ACCESS_KEY`, `S3_AMMINISTRAZIONE_SECRET_KEY`).
-Senza `S3_AMMINISTRAZIONE_BUCKET` la scheda *Contratti* della console risponde 503. I file si caricano e
+Senza `S3_AMMINISTRAZIONE_BUCKET` la scheda *Contratti* della console risponde 503.
+Per riscrivere nel `.env` della macchina le voci `S3_*` dopo aver creato o cambiato un secret, senza rifare
+tutta la preparazione, usa il workflow **Aggiorna env** (Actions → Aggiorna env → Run workflow): aggiorna solo
+le voci `S3_*` (quelle con valore vuoto restano invariate) e, con «Ricrea» attivo, ricrea il solo servizio `api`. I file si caricano e
 si scaricano dal browser dell'amministratore con URL firmati di 10 minuti, quindi **anche questo bucket
 richiede la regola CORS** qui sotto, ma solo con l'origine `https://<dominio>` (metodi `PUT` e `GET`; il
 `PUT` invia le intestazioni `x-amz-checksum-sha256` e `Content-Type`, da ammettere in `AllowedHeaders`). Il bucket
