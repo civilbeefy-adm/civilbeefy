@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { MatButtonModule } from '@angular/material/button';
@@ -36,7 +36,8 @@ import { navigazioneConsole } from './console-nav';
         #menu
         class="laterale"
         [mode]="stretto() ? 'over' : 'side'"
-        [opened]="!stretto()"
+        [opened]="aperta()"
+        (openedChange)="aperta.set($event)"
         [fixedInViewport]="true"
       >
         <a [routerLink]="base" class="brand">
@@ -74,14 +75,20 @@ import { navigazioneConsole } from './console-nav';
         </div>
       </mat-sidenav>
       <mat-sidenav-content>
-        @if (stretto()) {
-          <mat-toolbar class="barra">
-            <button mat-icon-button (click)="menu.toggle()" aria-label="Apri il menu">
-              <mat-icon>menu</mat-icon>
-            </button>
+        <mat-toolbar class="barra">
+          <button
+            mat-icon-button
+            (click)="menu.toggle()"
+            [attr.aria-label]="aperta() ? 'Chiudi il menu' : 'Apri il menu'"
+            [attr.aria-expanded]="aperta()"
+            data-testid="nav-toggle"
+          >
+            <mat-icon>{{ aperta() ? 'menu_open' : 'menu' }}</mat-icon>
+          </button>
+          @if (!aperta()) {
             <span class="area">Console di piattaforma</span>
-          </mat-toolbar>
-        }
+          }
+        </mat-toolbar>
         <main><router-outlet /></main>
       </mat-sidenav-content>
     </mat-sidenav-container>
@@ -150,8 +157,9 @@ import { navigazioneConsole } from './console-nav';
     }
     .barra {
       gap: 12px;
+      min-height: 48px;
+      height: 48px;
       background: var(--mat-sys-surface);
-      border-bottom: 3px solid var(--mat-sys-tertiary);
     }
   `,
 })
@@ -161,10 +169,16 @@ export class ConsoleShellSidebarComponent {
   readonly base = this.nav.base;
   readonly voci = this.nav.voci;
   readonly attiva = this.nav.attiva;
+  /** Barra laterale aperta: all'inizio sì sugli schermi larghi, no su quelli stretti. */
+  readonly aperta = signal(true);
   readonly stretto = toSignal(
     inject(BreakpointObserver)
       .observe('(max-width: 959.98px)')
       .pipe(map((s) => s.matches)),
     { initialValue: false },
   );
+
+  constructor() {
+    effect(() => this.aperta.set(!this.stretto()));
+  }
 }
