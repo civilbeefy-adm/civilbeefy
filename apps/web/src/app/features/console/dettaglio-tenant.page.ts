@@ -11,11 +11,13 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
+import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -57,10 +59,12 @@ import { PERMISSION_LABELS } from '../../core/profilo/profilo.service';
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    MatMenuModule,
     MatProgressSpinnerModule,
     MatSelectModule,
     MatSlideToggleModule,
     MatTableModule,
+    MatTabsModule,
     MatTooltipModule,
     RouterLink,
   ],
@@ -72,182 +76,154 @@ import { PERMISSION_LABELS } from '../../core/profilo/profilo.service';
         <div class="banner error" role="alert">{{ error() }}</div>
       }
       @if (tenant(); as t) {
-        <div class="page-header">
+        <div class="page-header head">
           <h1 data-testid="tenant-name">{{ t.name }}</h1>
           <span class="chip" [class.off]="t.status !== 'active'" data-testid="tenant-status">{{
             statusLabel(t.status)
           }}</span>
           <span class="spacer"></span>
-          @if (t.status === 'active') {
-            <button mat-stroked-button (click)="setStatus('suspended')" data-testid="suspend">
-              <mat-icon>block</mat-icon>Sospendi
-            </button>
-          } @else {
-            <button mat-flat-button (click)="setStatus('active')" data-testid="activate">
-              <mat-icon>check_circle</mat-icon>Riattiva
-            </button>
-          }
-          @if (t.status === 'archived') {
-            <button mat-stroked-button class="danger" (click)="deleteTenant()" data-testid="delete-tenant">
-              <mat-icon>delete_forever</mat-icon>Elimina definitivamente
-            </button>
-          } @else {
-            <button mat-stroked-button (click)="setStatus('archived')" data-testid="archive">
-              <mat-icon>inventory_2</mat-icon>Archivia
-            </button>
-          }
-        </div>
-
-        <div class="grid-2">
-          <mat-card appearance="outlined">
-            <mat-card-header><mat-card-title>Dati dell'azienda</mat-card-title></mat-card-header>
-            <mat-card-content class="form">
-              <mat-form-field>
-                <mat-label>Ragione sociale</mat-label>
-                <input matInput [(ngModel)]="name" maxlength="200" />
-              </mat-form-field>
-              <div class="field">
-                <span class="muted">Sigla</span><span>{{ t.slug }}</span>
-              </div>
-              <div class="field">
-                <span class="muted">Identificativo (tenant_id)</span>
-                <span class="id">
-                  <code>{{ t.id }}</code>
-                  <button
-                    mat-icon-button
-                    (click)="copy(t.id)"
-                    matTooltip="Copia"
-                    aria-label="Copia identificativo"
-                  >
-                    <mat-icon>content_copy</mat-icon>
-                  </button>
-                </span>
-              </div>
-              <div class="field">
-                <span class="muted">Creata il</span
-                ><span>{{ t.createdAt | date: 'd MMMM y, HH:mm' }}</span>
-              </div>
-            </mat-card-content>
-            <mat-card-actions align="end">
-              <button
-                mat-button
-                (click)="saveName()"
-                [disabled]="!name.trim() || name.trim() === t.name"
-              >
-                Salva
+          <button mat-stroked-button [matMenuTriggerFor]="actions" data-testid="actions-menu">
+            <mat-icon>more_horiz</mat-icon>Azioni
+          </button>
+          <mat-menu #actions="matMenu" xPosition="before">
+            @if (t.status === 'active') {
+              <button mat-menu-item (click)="setStatus('suspended')" data-testid="suspend">
+                <mat-icon>block</mat-icon>Sospendi
               </button>
-            </mat-card-actions>
-          </mat-card>
-
-          <mat-card appearance="outlined">
-            <mat-card-header><mat-card-title>Licenza</mat-card-title></mat-card-header>
-            <mat-card-content class="form">
-              <div class="row">
-                <mat-form-field>
-                  <mat-label>Piano</mat-label>
-                  <input matInput [(ngModel)]="plan" maxlength="40" />
-                </mat-form-field>
-                <mat-form-field>
-                  <mat-label>Utenti acquistati</mat-label>
-                  <input
-                    matInput
-                    type="number"
-                    [(ngModel)]="maxUsers"
-                    [min]="users().length || 1"
-                    data-testid="max-users"
-                  />
-                  <mat-hint>Utenti esistenti: {{ users().length }}</mat-hint>
-                </mat-form-field>
-              </div>
-              <mat-form-field>
-                <mat-label>Scadenza</mat-label>
-                <input matInput [matDatepicker]="picker" [(ngModel)]="validUntil" />
-                <mat-datepicker-toggle matIconSuffix [for]="picker" />
-                <mat-datepicker #picker />
-                <mat-hint>Vuoto = senza scadenza</mat-hint>
-              </mat-form-field>
-              @for (feature of catalog()?.features ?? []; track feature) {
-                <mat-checkbox
-                  [checked]="features.has(feature)"
-                  (change)="toggle(feature, $event.checked)"
-                >
-                  {{ featureLabel(feature) }}
-                </mat-checkbox>
-              }
-              @if (features.has('aiAssistant')) {
-                <mat-form-field>
-                  <mat-label>Richieste AI al mese</mat-label>
-                  <input matInput type="number" [(ngModel)]="aiQuotaMonthly" min="0" />
-                </mat-form-field>
-              }
-            </mat-card-content>
-            <mat-card-actions align="end">
-              <button
-                mat-flat-button
-                (click)="saveLicense()"
-                [disabled]="!plan.trim() || maxUsers < Math.max(1, users().length)"
-                data-testid="save-license"
-              >
-                Salva licenza
-              </button>
-            </mat-card-actions>
-          </mat-card>
-        </div>
-
-        <app-console-anagrafica [tenant]="t" (changed)="reload()" class="section" />
-
-        <mat-card appearance="outlined" class="section" data-testid="roles-section">
-          <mat-card-header>
-            <mat-card-title>Ruoli</mat-card-title>
-            <mat-card-subtitle
-              >Ruoli propri dell'azienda: combinazioni di permessi che si aggiungono al ruolo
-              base dell'utente</mat-card-subtitle
-            >
-          </mat-card-header>
-          <mat-card-content>
-            <div class="actions">
-              <button mat-flat-button (click)="editRole(null)" data-testid="new-role">
-                <mat-icon>add</mat-icon>Nuovo ruolo
-              </button>
-            </div>
-            @if (rolesError()) {
-              <div class="banner error" role="alert">{{ rolesError() }}</div>
-            }
-            @if (roles().length === 0) {
-              <p class="muted">Nessun ruolo personalizzato.</p>
             } @else {
-              <table mat-table [dataSource]="roles()" class="full-width">
-                <ng-container matColumnDef="name">
-                  <th mat-header-cell *matHeaderCellDef>Ruolo</th>
-                  <td mat-cell *matCellDef="let r">
-                    <strong>{{ r.name }}</strong>
-                  </td>
-                </ng-container>
-                <ng-container matColumnDef="permissions">
-                  <th mat-header-cell *matHeaderCellDef>Permessi</th>
-                  <td mat-cell *matCellDef="let r">
-                    <span class="muted">{{ permissionsSummary(r) }}</span>
-                  </td>
-                </ng-container>
-                <ng-container matColumnDef="actions">
-                  <th mat-header-cell *matHeaderCellDef></th>
-                  <td mat-cell *matCellDef="let r">
-                    <button mat-icon-button (click)="editRole(r)" aria-label="Modifica ruolo">
-                      <mat-icon>edit</mat-icon>
-                    </button>
-                    <button mat-icon-button (click)="deleteRole(r)" aria-label="Elimina ruolo">
-                      <mat-icon>delete</mat-icon>
-                    </button>
-                  </td>
-                </ng-container>
-                <tr mat-header-row *matHeaderRowDef="roleColumns"></tr>
-                <tr mat-row *matRowDef="let row; columns: roleColumns"></tr>
-              </table>
+              <button mat-menu-item (click)="setStatus('active')" data-testid="activate">
+                <mat-icon>check_circle</mat-icon>Riattiva
+              </button>
             }
-          </mat-card-content>
-        </mat-card>
+            @if (t.status === 'archived') {
+              <button mat-menu-item class="danger" (click)="deleteTenant()" data-testid="delete-tenant">
+                <mat-icon>delete_forever</mat-icon>Elimina definitivamente
+              </button>
+            } @else {
+              <button mat-menu-item (click)="setStatus('archived')" data-testid="archive">
+                <mat-icon>inventory_2</mat-icon>Archivia
+              </button>
+            }
+          </mat-menu>
+        </div>
+        <p class="meta muted">
+          {{ t.slug }}
+          @if (t.profile?.vatNumber; as vat) {
+            · P.IVA {{ vat }}
+          }
+          · creata il {{ t.createdAt | date: 'd MMM y' }}
+        </p>
 
-        <mat-card appearance="outlined" class="section">
+        <mat-tab-group animationDuration="0ms" mat-stretch-tabs="false" data-testid="tabs">
+          <mat-tab label="Azienda">
+            <div class="tab-body">
+<div class="grid-2">
+                <mat-card appearance="outlined">
+                  <mat-card-header><mat-card-title>Dati dell'azienda</mat-card-title></mat-card-header>
+                  <mat-card-content class="form">
+                    <mat-form-field>
+                      <mat-label>Ragione sociale</mat-label>
+                      <input matInput [(ngModel)]="name" maxlength="200" />
+                    </mat-form-field>
+                    <div class="field">
+                      <span class="muted">Sigla</span><span>{{ t.slug }}</span>
+                    </div>
+                    <div class="field">
+                      <span class="muted">Identificativo (tenant_id)</span>
+                      <span class="id">
+                        <code>{{ t.id }}</code>
+                        <button
+                          mat-icon-button
+                          (click)="copy(t.id)"
+                          matTooltip="Copia"
+                          aria-label="Copia identificativo"
+                        >
+                          <mat-icon>content_copy</mat-icon>
+                        </button>
+                      </span>
+                    </div>
+                    <div class="field">
+                      <span class="muted">Creata il</span
+                      ><span>{{ t.createdAt | date: 'd MMMM y, HH:mm' }}</span>
+                    </div>
+                  </mat-card-content>
+                  <mat-card-actions align="end">
+                    <button
+                      mat-button
+                      (click)="saveName()"
+                      [disabled]="!name.trim() || name.trim() === t.name"
+                    >
+                      Salva
+                    </button>
+                  </mat-card-actions>
+                </mat-card>
+
+                <mat-card appearance="outlined">
+                  <mat-card-header><mat-card-title>Licenza</mat-card-title></mat-card-header>
+                  <mat-card-content class="form">
+                    <div class="row">
+                      <mat-form-field>
+                        <mat-label>Piano</mat-label>
+                        <input matInput [(ngModel)]="plan" maxlength="40" />
+                      </mat-form-field>
+                      <mat-form-field>
+                        <mat-label>Utenti acquistati</mat-label>
+                        <input
+                          matInput
+                          type="number"
+                          [(ngModel)]="maxUsers"
+                          [min]="users().length || 1"
+                          data-testid="max-users"
+                        />
+                        <mat-hint>Utenti esistenti: {{ users().length }}</mat-hint>
+                      </mat-form-field>
+                    </div>
+                    <mat-form-field>
+                      <mat-label>Scadenza</mat-label>
+                      <input matInput [matDatepicker]="picker" [(ngModel)]="validUntil" />
+                      <mat-datepicker-toggle matIconSuffix [for]="picker" />
+                      <mat-datepicker #picker />
+                      <mat-hint>Vuoto = senza scadenza</mat-hint>
+                    </mat-form-field>
+                    @for (feature of catalog()?.features ?? []; track feature) {
+                      <mat-checkbox
+                        [checked]="features.has(feature)"
+                        (change)="toggle(feature, $event.checked)"
+                      >
+                        {{ featureLabel(feature) }}
+                      </mat-checkbox>
+                    }
+                    @if (features.has('aiAssistant')) {
+                      <mat-form-field>
+                        <mat-label>Richieste AI al mese</mat-label>
+                        <input matInput type="number" [(ngModel)]="aiQuotaMonthly" min="0" />
+                      </mat-form-field>
+                    }
+                  </mat-card-content>
+                  <mat-card-actions align="end">
+                    <button
+                      mat-flat-button
+                      (click)="saveLicense()"
+                      [disabled]="!plan.trim() || maxUsers < Math.max(1, users().length)"
+                      data-testid="save-license"
+                    >
+                      Salva licenza
+                    </button>
+                  </mat-card-actions>
+                </mat-card>
+              </div>
+
+
+            </div>
+          </mat-tab>
+          <mat-tab label="Anagrafica">
+            <div class="tab-body">
+              <app-console-anagrafica [tenant]="t" (changed)="reload()" />
+            </div>
+          </mat-tab>
+          <mat-tab [label]="'Utenti (' + users().length + ')'">
+            <div class="tab-body">
+        <mat-card appearance="outlined">
           <mat-card-header>
             <mat-card-title>Utenti</mat-card-title>
             <mat-card-subtitle
@@ -320,7 +296,68 @@ import { PERMISSION_LABELS } from '../../core/profilo/profilo.service';
           </mat-card-content>
         </mat-card>
 
-        <mat-card appearance="outlined" class="section">
+
+            </div>
+          </mat-tab>
+          <mat-tab label="Ruoli">
+            <div class="tab-body">
+        <mat-card appearance="outlined" data-testid="roles-section">
+          <mat-card-header>
+            <mat-card-title>Ruoli</mat-card-title>
+            <mat-card-subtitle
+              >Ruoli propri dell'azienda: combinazioni di permessi che si aggiungono al ruolo
+              base dell'utente</mat-card-subtitle
+            >
+          </mat-card-header>
+          <mat-card-content>
+            <div class="actions">
+              <button mat-flat-button (click)="editRole(null)" data-testid="new-role">
+                <mat-icon>add</mat-icon>Nuovo ruolo
+              </button>
+            </div>
+            @if (rolesError()) {
+              <div class="banner error" role="alert">{{ rolesError() }}</div>
+            }
+            @if (roles().length === 0) {
+              <p class="muted">Nessun ruolo personalizzato.</p>
+            } @else {
+              <table mat-table [dataSource]="roles()" class="full-width">
+                <ng-container matColumnDef="name">
+                  <th mat-header-cell *matHeaderCellDef>Ruolo</th>
+                  <td mat-cell *matCellDef="let r">
+                    <strong>{{ r.name }}</strong>
+                  </td>
+                </ng-container>
+                <ng-container matColumnDef="permissions">
+                  <th mat-header-cell *matHeaderCellDef>Permessi</th>
+                  <td mat-cell *matCellDef="let r">
+                    <span class="muted">{{ permissionsSummary(r) }}</span>
+                  </td>
+                </ng-container>
+                <ng-container matColumnDef="actions">
+                  <th mat-header-cell *matHeaderCellDef></th>
+                  <td mat-cell *matCellDef="let r">
+                    <button mat-icon-button (click)="editRole(r)" aria-label="Modifica ruolo">
+                      <mat-icon>edit</mat-icon>
+                    </button>
+                    <button mat-icon-button (click)="deleteRole(r)" aria-label="Elimina ruolo">
+                      <mat-icon>delete</mat-icon>
+                    </button>
+                  </td>
+                </ng-container>
+                <tr mat-header-row *matHeaderRowDef="roleColumns"></tr>
+                <tr mat-row *matRowDef="let row; columns: roleColumns"></tr>
+              </table>
+            }
+          </mat-card-content>
+        </mat-card>
+
+
+            </div>
+          </mat-tab>
+          <mat-tab label="Registro">
+            <div class="tab-body">
+        <mat-card appearance="outlined">
           <mat-card-header
             ><mat-card-title>Registro delle operazioni</mat-card-title></mat-card-header
           >
@@ -337,6 +374,10 @@ import { PERMISSION_LABELS } from '../../core/profilo/profilo.service';
             }
           </mat-card-content>
         </mat-card>
+
+            </div>
+          </mat-tab>
+        </mat-tab-group>
       } @else if (!error()) {
         <mat-spinner diameter="32" />
       }
@@ -344,7 +385,12 @@ import { PERMISSION_LABELS } from '../../core/profilo/profilo.service';
   `,
   styles: `
     .danger {
-      --mat-button-outlined-label-text-color: var(--mat-sys-error);
+      --mat-menu-item-label-text-color: var(--mat-sys-error);
+      --mat-menu-item-icon-color: var(--mat-sys-error);
+    }
+    .meta {
+      margin: -4px 0 12px;
+      font: var(--mat-sys-body-medium);
     }
     .chip {
       padding: 2px 10px;

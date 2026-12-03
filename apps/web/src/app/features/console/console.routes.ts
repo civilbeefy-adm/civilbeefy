@@ -13,6 +13,10 @@ export const CONSOLE_ROUTES: Routes = [
     children: [
       { path: '', loadComponent: () => import('./elenco-tenant.page').then((m) => m.ElencoTenantPage) },
       {
+        path: 'aziende/nuova',
+        loadComponent: () => import('./nuova-azienda.page').then((m) => m.NuovaAziendaPage),
+      },
+      {
         path: 'aziende/:id',
         loadComponent: () => import('./dettaglio-tenant.page').then((m) => m.DettaglioTenantPage),
       },

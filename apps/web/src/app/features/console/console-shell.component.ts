@@ -11,6 +11,7 @@ import { ConsoleAuthService } from './console-auth.service';
 /** Cornice della console di piattaforma: separata dall'app delle aziende. */
 @Component({
   selector: 'app-console-shell',
+  host: { class: 'console' },
   imports: [LogoComponent, MatButtonModule, MatIconModule, MatToolbarModule, RouterLink, RouterOutlet, SelettoreTemaComponent],
   template: `
     <mat-toolbar class="topbar">

@@ -208,6 +208,87 @@ table.mat-mdc-table {
   background: transparent;
 }
 
+// ---------------------------------------------------------------- console di piattaforma (più compatta)
+// Strumento da scrivania per pochi amministratori: densità maggiore dell'app delle aziende, così
+// una scheda azienda si legge senza scorrere. Solo variabili di sistema e token Material.
+
+.console {
+  --mat-form-field-container-height: 44px;
+  --mat-form-field-container-vertical-padding: 10px;
+  --mat-form-field-filled-with-label-container-padding-top: 18px;
+  --mat-form-field-filled-with-label-container-padding-bottom: 4px;
+  --mat-table-row-item-container-height: 44px;
+  --mat-table-header-container-height: 40px;
+  --mat-button-filled-container-height: 36px;
+  --mat-button-outlined-container-height: 36px;
+  --mat-button-text-container-height: 36px;
+  --mat-card-title-text-size: 16px;
+  --mat-card-title-text-weight: 600;
+  --mat-tab-container-height: 44px;
+
+  .page {
+    max-width: 1100px;
+    padding-top: 16px;
+    padding-bottom: 24px;
+  }
+
+  .page-header {
+    margin-bottom: 12px;
+
+    h1 {
+      font: var(--mat-sys-title-large);
+    }
+  }
+
+  mat-card-header {
+    padding: 12px 16px 0;
+  }
+
+  mat-card-content {
+    padding: 8px 16px 12px;
+  }
+
+  mat-card-actions {
+    padding: 0 12px 12px;
+  }
+
+  // Griglia dei campi di un modulo: 6 colonne, ogni campo dice quante ne occupa.
+  .fields {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    column-gap: 12px;
+
+    > * {
+      grid-column: span 6;
+    }
+    > .c2 {
+      grid-column: span 2;
+    }
+    > .c3 {
+      grid-column: span 3;
+    }
+    > .c4 {
+      grid-column: span 4;
+    }
+    @media (max-width: 700px) {
+      > .c2,
+      > .c3,
+      > .c4 {
+        grid-column: span 6;
+      }
+    }
+  }
+
+  .grid-2 {
+    grid-template-columns: minmax(300px, 380px) 1fr;
+    gap: 16px;
+  }
+
+  .tab-body {
+    padding-top: 16px;
+  }
+}
+
 // ---------------------------------------------------------------- schermi stretti (telefono)
 
 @media (max-width: 700px) {

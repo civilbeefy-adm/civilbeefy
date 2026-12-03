@@ -42,7 +42,7 @@ L'utente `admin` di Keycloak (realm *master*) **non va eliminato**: lo usa il se
 
 ## Uso
 
-**Nuova azienda** — *Aziende → Nuova azienda*: ragione sociale (la sigla si propone da sola), dati
+**Nuova azienda** — *Aziende → Nuova azienda* apre una pagina a sé (non una finestra) con le sezioni Azienda, Dati fiscali, Indirizzo, Referente principale e Licenza: ragione sociale (la sigla si propone da sola), dati
 fiscali (P.IVA con cifra di controllo, codice fiscale, email, **almeno uno tra codice SDI e PEC**),
 indirizzo, referente principale, piano, utenti acquistati, scadenza (vuota = senza scadenza), funzioni
 incluse (es. assistente AI con la quota mensile). Con i dati del referente principale la console crea
@@ -54,6 +54,8 @@ non viene creata.
 utente e ruolo (`Amministratore`, `Operatore`, `Consultazione`). La console mostra **una sola volta**
 la password provvisoria: consegnala all'utente in modo riservato; al primo accesso ne sceglie una
 sua. L'utente è già collegato all'azienda: niente `tenant_id` da copiare.
+
+**Scheda azienda** — intestazione con nome, stato e sigla/P.IVA; il menu *Azioni* contiene sospendi/riattiva, archivia ed elimina definitivamente. Il contenuto è in schede: *Azienda* (dati e licenza), *Anagrafica* (dati fiscali e referenti), *Utenti*, *Ruoli*, *Registro*.
 
 **Altre operazioni**
 
