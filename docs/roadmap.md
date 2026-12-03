@@ -48,3 +48,4 @@ le funzionalità si definiscono qui, una alla volta. Per ognuna si scrive prima 
 | 1.2 | [Anagrafica azienda](moduli/anagrafica-azienda.md) 🔐 | V2 | ✅ |
 | 1.3 | [Contratto](moduli/contratto.md) 🔐 (console: contratto firmato per azienda, bucket S3 dedicato) | V3 | ⬜ |
 | 1.4 | [Dashboard clienti](moduli/dashboard-clienti.md) 🔐 (console: clienti, ricavi, costi inseriti a mano, margine) | V4 | ⬜ |
+| 1.5 | [Condizioni economiche](moduli/condizioni-economiche.md) 🔐 (console: prezzo, quota mensile e pagamenti per azienda, solo per i due amministratori) | V5 | ⬜ |
