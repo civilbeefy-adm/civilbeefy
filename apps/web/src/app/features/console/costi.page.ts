@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -10,6 +11,7 @@ import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
+import { CampoDataComponent } from '../../shared/campo-data.component';
 import { euro } from '../../shared/euro';
 import { uuidv7 } from '../../shared/uuid';
 import { Costo, ConsoleApiService, RiepilogoTenant } from './console-api.service';
@@ -27,6 +29,8 @@ function oggiLocale(): string {
     DatePipe,
     FormsModule,
     MatButtonModule,
+    CampoDataComponent,
+    MatAutocompleteModule,
     MatCardModule,
     MatFormFieldModule,
     MatIconModule,
@@ -47,27 +51,46 @@ function oggiLocale(): string {
           <mat-card-title>{{ editingId() ? 'Modifica costo' : 'Nuovo costo' }}</mat-card-title>
         </mat-card-header>
         <mat-card-content class="row">
-          <mat-form-field>
-            <mat-label>Data</mat-label>
-            <input matInput type="date" [(ngModel)]="form.incurredOn" data-testid="cost-date" />
-          </mat-form-field>
+          <app-campo-data
+            etichetta="Data"
+            testid="cost-date"
+            [valore]="form.incurredOn"
+            (valoreChange)="form.incurredOn = $event"
+          />
           <mat-form-field>
             <mat-label>Importo (EUR)</mat-label>
-            <input matInput type="number" min="0.01" step="0.01" [(ngModel)]="form.amountEur" data-testid="cost-amount" />
+            <input
+              matInput
+              type="number"
+              min="0.01"
+              step="0.01"
+              [(ngModel)]="form.amountEur"
+              data-testid="cost-amount"
+            />
           </mat-form-field>
           <mat-form-field>
             <mat-label>Categoria</mat-label>
-            <input matInput list="categorie" [(ngModel)]="form.category" placeholder="server, servizi, AI…" data-testid="cost-category" />
-            <datalist id="categorie">
-              <option value="server"></option>
-              <option value="servizi"></option>
-              <option value="AI"></option>
-              <option value="altro"></option>
-            </datalist>
+            <input
+              matInput
+              [matAutocomplete]="categorie"
+              [(ngModel)]="form.category"
+              placeholder="server, servizi, AI…"
+              data-testid="cost-category"
+            />
+            <mat-autocomplete #categorie="matAutocomplete">
+              @for (c of categorieNote; track c) {
+                <mat-option [value]="c">{{ c }}</mat-option>
+              }
+            </mat-autocomplete>
           </mat-form-field>
           <mat-form-field class="wide">
             <mat-label>Descrizione</mat-label>
-            <input matInput [(ngModel)]="form.description" maxlength="500" data-testid="cost-description" />
+            <input
+              matInput
+              [(ngModel)]="form.description"
+              maxlength="500"
+              data-testid="cost-description"
+            />
           </mat-form-field>
           <mat-form-field>
             <mat-label>Azienda</mat-label>
@@ -90,17 +113,24 @@ function oggiLocale(): string {
       </mat-card>
 
       <div class="filters">
-        <mat-form-field>
-          <mat-label>Dal</mat-label>
-          <input matInput type="date" [ngModel]="from()" (ngModelChange)="setFilter('from', $event)" />
-        </mat-form-field>
-        <mat-form-field>
-          <mat-label>Al (escluso)</mat-label>
-          <input matInput type="date" [ngModel]="to()" (ngModelChange)="setFilter('to', $event)" />
-        </mat-form-field>
+        <app-campo-data
+          etichetta="Dal"
+          [valore]="from()"
+          (valoreChange)="setFilter('from', $event)"
+        />
+        <app-campo-data
+          etichetta="Al (escluso)"
+          [valore]="to()"
+          (valoreChange)="setFilter('to', $event)"
+        />
         <mat-form-field>
           <mat-label>Cerca</mat-label>
-          <input matInput [ngModel]="q()" (ngModelChange)="setFilter('q', $event)" data-testid="cost-search" />
+          <input
+            matInput
+            [ngModel]="q()"
+            (ngModelChange)="setFilter('q', $event)"
+            data-testid="cost-search"
+          />
         </mat-form-field>
       </div>
       @if (loading()) {
@@ -132,11 +162,20 @@ function oggiLocale(): string {
               <th mat-header-cell *matHeaderCellDef></th>
               <td mat-cell *matCellDef="let c">
                 @if (confirmId() === c.id) {
-                  <button mat-button (click)="remove(c)" data-testid="cost-delete-confirm">Elimina</button>
+                  <button mat-button (click)="remove(c)" data-testid="cost-delete-confirm">
+                    Elimina
+                  </button>
                   <button mat-button (click)="confirmId.set(null)">Annulla</button>
                 } @else {
-                  <button mat-icon-button (click)="edit(c)" aria-label="Modifica"><mat-icon>edit</mat-icon></button>
-                  <button mat-icon-button (click)="confirmId.set(c.id)" aria-label="Elimina" data-testid="cost-delete">
+                  <button mat-icon-button (click)="edit(c)" aria-label="Modifica">
+                    <mat-icon>edit</mat-icon>
+                  </button>
+                  <button
+                    mat-icon-button
+                    (click)="confirmId.set(c.id)"
+                    aria-label="Elimina"
+                    data-testid="cost-delete"
+                  >
                     <mat-icon>delete</mat-icon>
                   </button>
                 }
@@ -145,7 +184,9 @@ function oggiLocale(): string {
             <tr mat-header-row *matHeaderRowDef="columns"></tr>
             <tr mat-row *matRowDef="let row; columns: columns"></tr>
             <tr class="mat-row" *matNoDataRow>
-              <td class="mat-cell muted" [attr.colspan]="columns.length">Nessun costo con questi filtri.</td>
+              <td class="mat-cell muted" [attr.colspan]="columns.length">
+                Nessun costo con questi filtri.
+              </td>
             </tr>
           </table>
           <mat-paginator
@@ -161,10 +202,22 @@ function oggiLocale(): string {
     </div>
   `,
   styles: `
-    .form { margin-bottom: 16px; }
-    .row, .filters { display: flex; flex-wrap: wrap; gap: 16px; }
-    .wide { flex: 1; min-width: 240px; }
-    .filters { margin-bottom: 8px; }
+    .form {
+      margin-bottom: 16px;
+    }
+    .row,
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    .wide {
+      flex: 1;
+      min-width: 240px;
+    }
+    .filters {
+      margin-bottom: 8px;
+    }
   `,
 })
 export class CostiPage {
@@ -183,6 +236,7 @@ export class CostiPage {
   readonly q = signal('');
   readonly editingId = signal<string | null>(null);
   readonly confirmId = signal<string | null>(null);
+  readonly categorieNote = ['server', 'servizi', 'AI', 'altro'];
   size = 20;
   form = this.emptyForm();
   private requestId = 0;
@@ -207,7 +261,11 @@ export class CostiPage {
   }
 
   valid(): boolean {
-    return !!this.form.incurredOn && (this.form.amountEur ?? 0) > 0 && this.form.category.trim().length > 0;
+    return (
+      !!this.form.incurredOn &&
+      (this.form.amountEur ?? 0) > 0 &&
+      this.form.category.trim().length > 0
+    );
   }
 
   async load(): Promise<void> {

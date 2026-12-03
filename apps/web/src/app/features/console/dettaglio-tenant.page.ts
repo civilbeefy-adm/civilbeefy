@@ -45,6 +45,7 @@ import { AnagraficaTenantComponent } from './anagrafica-tenant.component';
 import { ContrattiTenantComponent } from './contratti-tenant.component';
 import { EliminaAziendaDialog } from './anagrafica-dialogs';
 import { PERMISSION_LABELS } from '../../core/profilo/profilo.service';
+import { CONSOLE_BASE } from './console-base';
 
 /** Dettaglio di un'azienda: dati, licenza, utenti e registro delle operazioni. */
 @Component({
@@ -73,7 +74,7 @@ import { PERMISSION_LABELS } from '../../core/profilo/profilo.service';
   providers: [provideNativeDateAdapter()],
   template: `
     <div class="page">
-      <a mat-button routerLink="/console"><mat-icon>arrow_back</mat-icon>Aziende</a>
+      <a mat-button [routerLink]="base"><mat-icon>arrow_back</mat-icon>Aziende</a>
       @if (error()) {
         <div class="banner error" role="alert">{{ error() }}</div>
       }
@@ -98,7 +99,12 @@ import { PERMISSION_LABELS } from '../../core/profilo/profilo.service';
               </button>
             }
             @if (t.status === 'archived') {
-              <button mat-menu-item class="danger" (click)="deleteTenant()" data-testid="delete-tenant">
+              <button
+                mat-menu-item
+                class="danger"
+                (click)="deleteTenant()"
+                data-testid="delete-tenant"
+              >
                 <mat-icon>delete_forever</mat-icon>Elimina definitivamente
               </button>
             } @else {
@@ -119,9 +125,11 @@ import { PERMISSION_LABELS } from '../../core/profilo/profilo.service';
         <mat-tab-group animationDuration="0ms" mat-stretch-tabs="false" data-testid="tabs">
           <mat-tab label="Azienda">
             <div class="tab-body">
-<div class="grid-2">
+              <div class="grid-2">
                 <mat-card appearance="outlined">
-                  <mat-card-header><mat-card-title>Dati dell'azienda</mat-card-title></mat-card-header>
+                  <mat-card-header
+                    ><mat-card-title>Dati dell'azienda</mat-card-title></mat-card-header
+                  >
                   <mat-card-content class="form">
                     <mat-form-field>
                       <mat-label>Ragione sociale</mat-label>
@@ -214,8 +222,6 @@ import { PERMISSION_LABELS } from '../../core/profilo/profilo.service';
                   </mat-card-actions>
                 </mat-card>
               </div>
-
-
             </div>
           </mat-tab>
           <mat-tab label="Anagrafica">
@@ -230,158 +236,159 @@ import { PERMISSION_LABELS } from '../../core/profilo/profilo.service';
           </mat-tab>
           <mat-tab [label]="'Utenti (' + users().length + ')'">
             <div class="tab-body">
-        <mat-card appearance="outlined">
-          <mat-card-header>
-            <mat-card-title>Utenti</mat-card-title>
-            <mat-card-subtitle
-              >{{ users().length }} su {{ t.license?.maxUsers ?? 0 }} consentiti dalla
-              licenza</mat-card-subtitle
-            >
-          </mat-card-header>
-          <mat-card-content>
-            <div class="actions">
-              <button mat-flat-button (click)="newUser()" data-testid="new-user">
-                <mat-icon>person_add</mat-icon>Nuovo utente
-              </button>
-            </div>
-            @if (usersError()) {
-              <div class="banner error" role="alert">{{ usersError() }}</div>
-            }
-            <table mat-table [dataSource]="users()" class="full-width">
-              <ng-container matColumnDef="user">
-                <th mat-header-cell *matHeaderCellDef>Utente</th>
-                <td mat-cell *matCellDef="let u">
-                  <strong>{{ u.firstName }} {{ u.lastName }}</strong>
-                  <div class="muted">{{ u.username }} · {{ u.email }}</div>
-                </td>
-              </ng-container>
-              <ng-container matColumnDef="role">
-                <th mat-header-cell *matHeaderCellDef>Ruoli</th>
-                <td mat-cell *matCellDef="let u">
-                  <mat-select
-                    multiple
-                    [value]="u.roles"
-                    (selectionChange)="setRoles(u, $event.value)"
-                    class="role"
-                    aria-label="Ruoli"
+              <mat-card appearance="outlined">
+                <mat-card-header>
+                  <mat-card-title>Utenti</mat-card-title>
+                  <mat-card-subtitle
+                    >{{ users().length }} su {{ t.license?.maxUsers ?? 0 }} consentiti dalla
+                    licenza</mat-card-subtitle
                   >
-                    @for (role of roleOptions(); track role) {
-                      <mat-option [value]="role">{{ roleLabel(role) }}</mat-option>
-                    }
-                  </mat-select>
-                </td>
-              </ng-container>
-              <ng-container matColumnDef="enabled">
-                <th mat-header-cell *matHeaderCellDef>Attivo</th>
-                <td mat-cell *matCellDef="let u">
-                  <mat-slide-toggle
-                    [checked]="u.enabled"
-                    (change)="setEnabled(u, $event.checked)"
-                    aria-label="Attivo"
-                  />
-                </td>
-              </ng-container>
-              <ng-container matColumnDef="actions">
-                <th mat-header-cell *matHeaderCellDef></th>
-                <td mat-cell *matCellDef="let u">
-                  <button
-                    mat-icon-button
-                    (click)="resetPassword(u)"
-                    matTooltip="Nuova password provvisoria"
-                    aria-label="Nuova password provvisoria"
-                  >
-                    <mat-icon>key</mat-icon>
-                  </button>
-                </td>
-              </ng-container>
-              <tr mat-header-row *matHeaderRowDef="userColumns"></tr>
-              <tr mat-row *matRowDef="let row; columns: userColumns"></tr>
-              <tr class="mat-row" *matNoDataRow>
-                <td class="mat-cell muted" [attr.colspan]="userColumns.length">Nessun utente.</td>
-              </tr>
-            </table>
-          </mat-card-content>
-        </mat-card>
-
-
+                </mat-card-header>
+                <mat-card-content>
+                  <div class="actions">
+                    <button mat-flat-button (click)="newUser()" data-testid="new-user">
+                      <mat-icon>person_add</mat-icon>Nuovo utente
+                    </button>
+                  </div>
+                  @if (usersError()) {
+                    <div class="banner error" role="alert">{{ usersError() }}</div>
+                  }
+                  <table mat-table [dataSource]="users()" class="full-width">
+                    <ng-container matColumnDef="user">
+                      <th mat-header-cell *matHeaderCellDef>Utente</th>
+                      <td mat-cell *matCellDef="let u">
+                        <strong>{{ u.firstName }} {{ u.lastName }}</strong>
+                        <div class="muted">{{ u.username }} · {{ u.email }}</div>
+                      </td>
+                    </ng-container>
+                    <ng-container matColumnDef="role">
+                      <th mat-header-cell *matHeaderCellDef>Ruoli</th>
+                      <td mat-cell *matCellDef="let u">
+                        <mat-select
+                          multiple
+                          [value]="u.roles"
+                          (selectionChange)="setRoles(u, $event.value)"
+                          class="role"
+                          aria-label="Ruoli"
+                        >
+                          @for (role of roleOptions(); track role) {
+                            <mat-option [value]="role">{{ roleLabel(role) }}</mat-option>
+                          }
+                        </mat-select>
+                      </td>
+                    </ng-container>
+                    <ng-container matColumnDef="enabled">
+                      <th mat-header-cell *matHeaderCellDef>Attivo</th>
+                      <td mat-cell *matCellDef="let u">
+                        <mat-slide-toggle
+                          [checked]="u.enabled"
+                          (change)="setEnabled(u, $event.checked)"
+                          aria-label="Attivo"
+                        />
+                      </td>
+                    </ng-container>
+                    <ng-container matColumnDef="actions">
+                      <th mat-header-cell *matHeaderCellDef></th>
+                      <td mat-cell *matCellDef="let u">
+                        <button
+                          mat-icon-button
+                          (click)="resetPassword(u)"
+                          matTooltip="Nuova password provvisoria"
+                          aria-label="Nuova password provvisoria"
+                        >
+                          <mat-icon>key</mat-icon>
+                        </button>
+                      </td>
+                    </ng-container>
+                    <tr mat-header-row *matHeaderRowDef="userColumns"></tr>
+                    <tr mat-row *matRowDef="let row; columns: userColumns"></tr>
+                    <tr class="mat-row" *matNoDataRow>
+                      <td class="mat-cell muted" [attr.colspan]="userColumns.length">
+                        Nessun utente.
+                      </td>
+                    </tr>
+                  </table>
+                </mat-card-content>
+              </mat-card>
             </div>
           </mat-tab>
           <mat-tab label="Ruoli">
             <div class="tab-body">
-        <mat-card appearance="outlined" data-testid="roles-section">
-          <mat-card-header>
-            <mat-card-title>Ruoli</mat-card-title>
-            <mat-card-subtitle
-              >Ruoli propri dell'azienda: combinazioni di permessi che si aggiungono al ruolo
-              base dell'utente</mat-card-subtitle
-            >
-          </mat-card-header>
-          <mat-card-content>
-            <div class="actions">
-              <button mat-flat-button (click)="editRole(null)" data-testid="new-role">
-                <mat-icon>add</mat-icon>Nuovo ruolo
-              </button>
-            </div>
-            @if (rolesError()) {
-              <div class="banner error" role="alert">{{ rolesError() }}</div>
-            }
-            @if (roles().length === 0) {
-              <p class="muted">Nessun ruolo personalizzato.</p>
-            } @else {
-              <table mat-table [dataSource]="roles()" class="full-width">
-                <ng-container matColumnDef="name">
-                  <th mat-header-cell *matHeaderCellDef>Ruolo</th>
-                  <td mat-cell *matCellDef="let r">
-                    <strong>{{ r.name }}</strong>
-                  </td>
-                </ng-container>
-                <ng-container matColumnDef="permissions">
-                  <th mat-header-cell *matHeaderCellDef>Permessi</th>
-                  <td mat-cell *matCellDef="let r">
-                    <span class="muted">{{ permissionsSummary(r) }}</span>
-                  </td>
-                </ng-container>
-                <ng-container matColumnDef="actions">
-                  <th mat-header-cell *matHeaderCellDef></th>
-                  <td mat-cell *matCellDef="let r">
-                    <button mat-icon-button (click)="editRole(r)" aria-label="Modifica ruolo">
-                      <mat-icon>edit</mat-icon>
+              <mat-card appearance="outlined" data-testid="roles-section">
+                <mat-card-header>
+                  <mat-card-title>Ruoli</mat-card-title>
+                  <mat-card-subtitle
+                    >Ruoli propri dell'azienda: combinazioni di permessi che si aggiungono al ruolo
+                    base dell'utente</mat-card-subtitle
+                  >
+                </mat-card-header>
+                <mat-card-content>
+                  <div class="actions">
+                    <button mat-flat-button (click)="editRole(null)" data-testid="new-role">
+                      <mat-icon>add</mat-icon>Nuovo ruolo
                     </button>
-                    <button mat-icon-button (click)="deleteRole(r)" aria-label="Elimina ruolo">
-                      <mat-icon>delete</mat-icon>
-                    </button>
-                  </td>
-                </ng-container>
-                <tr mat-header-row *matHeaderRowDef="roleColumns"></tr>
-                <tr mat-row *matRowDef="let row; columns: roleColumns"></tr>
-              </table>
-            }
-          </mat-card-content>
-        </mat-card>
-
-
+                  </div>
+                  @if (rolesError()) {
+                    <div class="banner error" role="alert">{{ rolesError() }}</div>
+                  }
+                  @if (roles().length === 0) {
+                    <p class="muted">Nessun ruolo personalizzato.</p>
+                  } @else {
+                    <table mat-table [dataSource]="roles()" class="full-width">
+                      <ng-container matColumnDef="name">
+                        <th mat-header-cell *matHeaderCellDef>Ruolo</th>
+                        <td mat-cell *matCellDef="let r">
+                          <strong>{{ r.name }}</strong>
+                        </td>
+                      </ng-container>
+                      <ng-container matColumnDef="permissions">
+                        <th mat-header-cell *matHeaderCellDef>Permessi</th>
+                        <td mat-cell *matCellDef="let r">
+                          <span class="muted">{{ permissionsSummary(r) }}</span>
+                        </td>
+                      </ng-container>
+                      <ng-container matColumnDef="actions">
+                        <th mat-header-cell *matHeaderCellDef></th>
+                        <td mat-cell *matCellDef="let r">
+                          <button mat-icon-button (click)="editRole(r)" aria-label="Modifica ruolo">
+                            <mat-icon>edit</mat-icon>
+                          </button>
+                          <button
+                            mat-icon-button
+                            (click)="deleteRole(r)"
+                            aria-label="Elimina ruolo"
+                          >
+                            <mat-icon>delete</mat-icon>
+                          </button>
+                        </td>
+                      </ng-container>
+                      <tr mat-header-row *matHeaderRowDef="roleColumns"></tr>
+                      <tr mat-row *matRowDef="let row; columns: roleColumns"></tr>
+                    </table>
+                  }
+                </mat-card-content>
+              </mat-card>
             </div>
           </mat-tab>
           <mat-tab label="Registro">
             <div class="tab-body">
-        <mat-card appearance="outlined">
-          <mat-card-header
-            ><mat-card-title>Registro delle operazioni</mat-card-title></mat-card-header
-          >
-          <mat-card-content>
-            @for (entry of audit(); track entry.id) {
-              <div class="audit">
-                <span class="muted">{{ entry.createdAt | date: 'd MMM y, HH:mm' }}</span>
-                <strong>{{ actionLabel(entry.action) }}</strong>
-                <span>{{ summary(entry) }}</span>
-                <span class="muted">· {{ entry.actorName }}</span>
-              </div>
-            } @empty {
-              <p class="muted">Nessuna operazione registrata.</p>
-            }
-          </mat-card-content>
-        </mat-card>
-
+              <mat-card appearance="outlined">
+                <mat-card-header
+                  ><mat-card-title>Registro delle operazioni</mat-card-title></mat-card-header
+                >
+                <mat-card-content>
+                  @for (entry of audit(); track entry.id) {
+                    <div class="audit">
+                      <span class="muted">{{ entry.createdAt | date: 'd MMM y, HH:mm' }}</span>
+                      <strong>{{ actionLabel(entry.action) }}</strong>
+                      <span>{{ summary(entry) }}</span>
+                      <span class="muted">· {{ entry.actorName }}</span>
+                    </div>
+                  } @empty {
+                    <p class="muted">Nessuna operazione registrata.</p>
+                  }
+                </mat-card-content>
+              </mat-card>
             </div>
           </mat-tab>
         </mat-tab-group>
@@ -457,6 +464,7 @@ import { PERMISSION_LABELS } from '../../core/profilo/profilo.service';
   `,
 })
 export class DettaglioTenantPage {
+  readonly base = inject(CONSOLE_BASE);
   /** Id dell'azienda (parametro di rotta). */
   readonly id = input.required<string>();
 
@@ -539,7 +547,7 @@ export class DettaglioTenantPage {
     try {
       await this.api.deleteTenant(t.id, t.name);
       this.snack.open('Azienda eliminata definitivamente', undefined, { duration: 3000 });
-      await this.router.navigate(['/console']);
+      await this.router.navigate([this.base]);
     } catch (e) {
       this.snack.open((e as Error).message, 'OK');
     }
@@ -616,12 +624,21 @@ export class DettaglioTenantPage {
   async editRole(role: RuoloAzienda | null): Promise<void> {
     const t = this.tenant()!;
     const ref = this.dialog.open(RuoloDialog, {
-      data: { tenantId: t.id, tenantName: t.name, permissions: this.catalog()?.permissions ?? [], role },
+      data: {
+        tenantId: t.id,
+        tenantName: t.name,
+        permissions: this.catalog()?.permissions ?? [],
+        role,
+      },
     });
     if (await firstValueFrom(ref.afterClosed())) {
-      this.snack.open(role ? 'Ruolo salvato: gli utenti che lo hanno rientrano' : 'Ruolo creato', undefined, {
-        duration: 2500,
-      });
+      this.snack.open(
+        role ? 'Ruolo salvato: gli utenti che lo hanno rientrano' : 'Ruolo creato',
+        undefined,
+        {
+          duration: 2500,
+        },
+      );
       await Promise.all([this.loadRoles(), this.loadUsers(), this.loadAudit()]);
     }
   }
@@ -784,5 +801,7 @@ export class DettaglioTenantPage {
 /** Ruoli di una voce di registro: `roles` (lista) o, nelle voci precedenti alla 5.12, `role`. */
 function auditRoles(details: Record<string, unknown>): string {
   const roles = details['roles'];
-  return Array.isArray(roles) ? rolesLabel(roles as string[]) : roleLabel(details['role'] as string);
+  return Array.isArray(roles)
+    ? rolesLabel(roles as string[])
+    : roleLabel(details['role'] as string);
 }

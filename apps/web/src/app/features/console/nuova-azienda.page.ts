@@ -15,6 +15,7 @@ import { uuidv7 } from '../../shared/uuid';
 import { Catalog, ConsoleApiService } from './console-api.service';
 import { PasswordDialog } from './dialogs';
 import { FEATURE_LABELS, endOfDayIso, slugify } from './console-labels';
+import { CONSOLE_BASE } from './console-base';
 
 /** Nuova azienda: una pagina con sezioni (azienda, dati fiscali, indirizzo, referente, licenza). */
 @Component({
@@ -34,7 +35,7 @@ import { FEATURE_LABELS, endOfDayIso, slugify } from './console-labels';
   providers: [provideNativeDateAdapter()],
   template: `
     <div class="page">
-      <a mat-button routerLink="/console"><mat-icon>arrow_back</mat-icon>Aziende</a>
+      <a mat-button [routerLink]="base"><mat-icon>arrow_back</mat-icon>Aziende</a>
       <div class="page-header">
         <h1>Nuova azienda</h1>
       </div>
@@ -83,7 +84,14 @@ import { FEATURE_LABELS, endOfDayIso, slugify } from './console-labels';
                 <mat-card-content class="fields">
                   <mat-form-field class="c3">
                     <mat-label>Partita IVA</mat-label>
-                    <input matInput name="vat" [(ngModel)]="vatNumber" required maxlength="11" pattern="[0-9]{11}" />
+                    <input
+                      matInput
+                      name="vat"
+                      [(ngModel)]="vatNumber"
+                      required
+                      maxlength="11"
+                      pattern="[0-9]{11}"
+                    />
                   </mat-form-field>
                   <mat-form-field class="c3">
                     <mat-label>Codice fiscale</mat-label>
@@ -91,7 +99,14 @@ import { FEATURE_LABELS, endOfDayIso, slugify } from './console-labels';
                   </mat-form-field>
                   <mat-form-field>
                     <mat-label>Email dell'azienda</mat-label>
-                    <input matInput type="email" name="email" [(ngModel)]="email" required maxlength="255" />
+                    <input
+                      matInput
+                      type="email"
+                      name="email"
+                      [(ngModel)]="email"
+                      required
+                      maxlength="255"
+                    />
                   </mat-form-field>
                   <mat-form-field class="c2">
                     <mat-label>Codice SDI</mat-label>
@@ -114,7 +129,14 @@ import { FEATURE_LABELS, endOfDayIso, slugify } from './console-labels';
                   </mat-form-field>
                   <mat-form-field class="c2">
                     <mat-label>CAP</mat-label>
-                    <input matInput name="postalCode" [(ngModel)]="postalCode" required pattern="[0-9]{5}" maxlength="5" />
+                    <input
+                      matInput
+                      name="postalCode"
+                      [(ngModel)]="postalCode"
+                      required
+                      pattern="[0-9]{5}"
+                      maxlength="5"
+                    />
                   </mat-form-field>
                   <mat-form-field class="c4">
                     <mat-label>Città</mat-label>
@@ -122,11 +144,25 @@ import { FEATURE_LABELS, endOfDayIso, slugify } from './console-labels';
                   </mat-form-field>
                   <mat-form-field class="c3">
                     <mat-label>Provincia</mat-label>
-                    <input matInput name="province" [(ngModel)]="province" required pattern="[A-Za-z]{2}" maxlength="2" />
+                    <input
+                      matInput
+                      name="province"
+                      [(ngModel)]="province"
+                      required
+                      pattern="[A-Za-z]{2}"
+                      maxlength="2"
+                    />
                   </mat-form-field>
                   <mat-form-field class="c3">
                     <mat-label>Paese</mat-label>
-                    <input matInput name="country" [(ngModel)]="country" required pattern="[A-Za-z]{2}" maxlength="2" />
+                    <input
+                      matInput
+                      name="country"
+                      [(ngModel)]="country"
+                      required
+                      pattern="[A-Za-z]{2}"
+                      maxlength="2"
+                    />
                   </mat-form-field>
                 </mat-card-content>
               </mat-card>
@@ -144,15 +180,34 @@ import { FEATURE_LABELS, endOfDayIso, slugify } from './console-labels';
                 <mat-card-content class="fields">
                   <mat-form-field class="c3">
                     <mat-label>Nome</mat-label>
-                    <input matInput name="firstName" [(ngModel)]="firstName" required maxlength="100" />
+                    <input
+                      matInput
+                      name="firstName"
+                      [(ngModel)]="firstName"
+                      required
+                      maxlength="100"
+                    />
                   </mat-form-field>
                   <mat-form-field class="c3">
                     <mat-label>Cognome</mat-label>
-                    <input matInput name="lastName" [(ngModel)]="lastName" required maxlength="100" />
+                    <input
+                      matInput
+                      name="lastName"
+                      [(ngModel)]="lastName"
+                      required
+                      maxlength="100"
+                    />
                   </mat-form-field>
                   <mat-form-field>
                     <mat-label>Email</mat-label>
-                    <input matInput type="email" name="contactEmail" [(ngModel)]="contactEmail" required maxlength="255" />
+                    <input
+                      matInput
+                      type="email"
+                      name="contactEmail"
+                      [(ngModel)]="contactEmail"
+                      required
+                      maxlength="255"
+                    />
                   </mat-form-field>
                   <mat-form-field class="c3">
                     <mat-label>Telefono</mat-label>
@@ -174,12 +229,25 @@ import { FEATURE_LABELS, endOfDayIso, slugify } from './console-labels';
                   </mat-form-field>
                   <mat-form-field class="c3">
                     <mat-label>Utenti acquistati</mat-label>
-                    <input matInput type="number" name="maxUsers" [(ngModel)]="maxUsers" required min="1" />
+                    <input
+                      matInput
+                      type="number"
+                      name="maxUsers"
+                      [(ngModel)]="maxUsers"
+                      required
+                      min="1"
+                    />
                     <mat-hint>Include l'account admin</mat-hint>
                   </mat-form-field>
                   <mat-form-field>
                     <mat-label>Scadenza</mat-label>
-                    <input matInput name="validUntil" [matDatepicker]="picker" [(ngModel)]="validUntil" [min]="tomorrow" />
+                    <input
+                      matInput
+                      name="validUntil"
+                      [matDatepicker]="picker"
+                      [(ngModel)]="validUntil"
+                      [min]="tomorrow"
+                    />
                     <mat-datepicker-toggle matIconSuffix [for]="picker" />
                     <mat-datepicker #picker />
                     <mat-hint>Vuoto = senza scadenza</mat-hint>
@@ -197,7 +265,13 @@ import { FEATURE_LABELS, endOfDayIso, slugify } from './console-labels';
                   @if (features.has('aiAssistant')) {
                     <mat-form-field class="c3">
                       <mat-label>Richieste AI al mese</mat-label>
-                      <input matInput type="number" name="aiQuota" [(ngModel)]="aiQuotaMonthly" min="0" />
+                      <input
+                        matInput
+                        type="number"
+                        name="aiQuota"
+                        [(ngModel)]="aiQuotaMonthly"
+                        min="0"
+                      />
                     </mat-form-field>
                   }
                 </mat-card-content>
@@ -209,7 +283,7 @@ import { FEATURE_LABELS, endOfDayIso, slugify } from './console-labels';
             <div class="banner error" role="alert">{{ error() }}</div>
           }
           <div class="bar">
-            <a mat-button routerLink="/console">Annulla</a>
+            <a mat-button [routerLink]="base">Annulla</a>
             <button
               mat-flat-button
               type="submit"
@@ -260,6 +334,7 @@ import { FEATURE_LABELS, endOfDayIso, slugify } from './console-labels';
   `,
 })
 export class NuovaAziendaPage {
+  readonly base = inject(CONSOLE_BASE);
   private readonly api = inject(ConsoleApiService);
   private readonly router = inject(Router);
   private readonly dialog = inject(MatDialog);
@@ -369,7 +444,7 @@ export class NuovaAziendaPage {
         },
         disableClose: true,
       });
-      await this.router.navigate(['/console/aziende', created.tenant.id]);
+      await this.router.navigate([this.base, 'aziende', created.tenant.id]);
     } catch (e) {
       this.error.set((e as Error).message);
       this.saving.set(false);
