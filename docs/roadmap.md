@@ -45,3 +45,4 @@ le funzionalità si definiscono qui, una alla volta. Per ognuna si scrive prima 
 | PR | Contenuto | Migr. | Stato |
 |----|-----------|-------|-------|
 | 1.1 | Scegliere il verticale e scriverlo in un ADR ([ADR 0030](decisioni/0030-verticale-edilizia.md)) | — | ✅ |
+| 1.2 | [Anagrafica azienda](moduli/anagrafica-azienda.md) 🔐 | V2 | ⬜ |
