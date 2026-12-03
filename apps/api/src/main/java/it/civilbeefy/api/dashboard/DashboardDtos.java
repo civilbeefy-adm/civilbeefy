@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -19,7 +20,7 @@ public final class DashboardDtos {
     }
 
     public record CostoInput(@NotNull LocalDate incurredOn,
-                             @NotNull @DecimalMin(value = "0.01") BigDecimal amountEur,
+                             @NotNull @DecimalMin(value = "0.01") @Digits(integer = 10, fraction = 2) BigDecimal amountEur,
                              @NotBlank @Size(max = 60) String category,
                              @Size(max = 500) String description,
                              UUID tenantId) {

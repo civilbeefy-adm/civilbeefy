@@ -16,6 +16,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import it.civilbeefy.api.JwtDiTest;
 import it.civilbeefy.api.TestIntegrazioneBase;
 import it.civilbeefy.api.allegati.ArchivioAllegati;
+import it.civilbeefy.api.contratti.ArchivioContratti;
 import it.civilbeefy.api.tenant.ContestoWorker;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,6 +39,7 @@ class DashboardApiTest extends TestIntegrazioneBase {
     @Autowired JdbcTemplate jdbc;
     @Autowired ObjectMapper json;
     @MockitoBean ArchivioAllegati archivio;
+    @MockitoBean ArchivioContratti archivioContratti;
 
     JwtRequestPostProcessor admin() {
         return jwt().jwt(j -> j.issuer(PiattaformaApiTest.ISSUER).subject("adm-1").claim("name", "Ada Admin")
@@ -109,6 +111,48 @@ class DashboardApiTest extends TestIntegrazioneBase {
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/platform/dashboard?period=week").with(admin())).andExpect(status().isBadRequest());
         mvc.perform(get("/api/platform/dashboard?period=month&n=13").with(admin())).andExpect(status().isBadRequest());
+        // Anno fuori intervallo e importi che non stanno in NUMERIC(12,2): 400, mai 500.
+        mvc.perform(get("/api/platform/dashboard?period=year&year=999999999").with(admin()))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put("/api/platform/costs/" + UUID.randomUUID()).with(admin())
+                        .contentType(MediaType.APPLICATION_JSON).content(cost("2026-03-01", "12345678901", "server", null)))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put("/api/platform/costs/" + UUID.randomUUID()).with(admin())
+                        .contentType(MediaType.APPLICATION_JSON).content(cost("2026-03-01", "1.234", "server", null)))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put("/api/platform/costs/" + UUID.randomUUID()).with(admin())
+                        .contentType(MediaType.APPLICATION_JSON).content(cost("+999999-01-01", "5", "server", null)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void permanentlyDeletingACompanyKeepsItsCostsAsGeneralOnes() throws Exception {
+        UUID company = newCompany();
+        UUID costId = UUID.randomUUID();
+        mvc.perform(put("/api/platform/costs/" + costId).with(admin()).contentType(MediaType.APPLICATION_JSON)
+                .content(cost("2033-04-01", "80", "server", company))).andExpect(status().isOk());
+        mvc.perform(put("/api/platform/tenants/{id}", company).with(admin()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Rossi S.r.l.\",\"status\":\"archived\"}")).andExpect(status().isOk());
+        mvc.perform(delete("/api/platform/tenants/{id}", company).with(admin()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"confirmName\":\"Rossi S.r.l.\"}")).andExpect(status().isNoContent());
+        assertThat(countAsPlatform("select count(*) from platform_costs where id = ? and tenant_id is null", costId))
+                .isEqualTo(1);
+        mvc.perform(get("/api/platform/dashboard?period=year&year=2033").with(admin()))
+                .andExpect(jsonPath("$.costs.current").value(80))
+                .andExpect(jsonPath("$.generalCosts").value(80));
+    }
+
+    @Test
+    void aCompanyArchivedTwiceCountsAsLostOnce() throws Exception {
+        UUID company = newCompany();
+        for (String s : new String[] {"archived", "active", "archived"}) {
+            mvc.perform(put("/api/platform/tenants/{id}", company).with(admin()).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"name\":\"Rossi S.r.l.\",\"status\":\"" + s + "\"}")).andExpect(status().isOk());
+        }
+        int year = java.time.LocalDate.now().getYear();
+        long before = countAsPlatform("select count(distinct tenant_id) from platform_audit where action = 'tenant.archive'");
+        mvc.perform(get("/api/platform/dashboard?period=year&year=" + year).with(admin()))
+                .andExpect(jsonPath("$.lostClients.current").value(before));
     }
 
     @Test

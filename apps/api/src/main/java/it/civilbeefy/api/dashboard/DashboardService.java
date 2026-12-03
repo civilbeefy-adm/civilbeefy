@@ -43,6 +43,8 @@ public class DashboardService {
 
     private static final String WORKER = "platform-admin";
     private static final int GIORNI_SCADENZA_LICENZE = 90;
+    private static final int MIN_ANNO = 2000;
+    private static final int MAX_ANNO = 2100;
 
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
@@ -61,6 +63,7 @@ public class DashboardService {
 
     /** {@code n}: mese 1-12 o trimestre 1-4; ignorato per l'anno. */
     static PeriodoDto period(String type, int year, int n) {
+        checkYear(year);
         LocalDate from;
         LocalDate to;
         switch (type) {
@@ -83,9 +86,14 @@ public class DashboardService {
         return new PeriodoDto(type, from, to, from.minusYears(1), to.minusYears(1));
     }
 
+    /** Stesso intervallo accettato dalla pagina: fuori da qui {@code LocalDate} o PostgreSQL darebbero un 500. */
+    private static void checkYear(int year) {
+        requireRange(year, MIN_ANNO, MAX_ANNO);
+    }
+
     private static void requireRange(int n, int min, int max) {
         if (n < min || n > max) {
-            throw new PiattaformaException(HttpStatus.BAD_REQUEST, "Numero di periodo non valido: " + n);
+            throw new PiattaformaException(HttpStatus.BAD_REQUEST, "Valore non valido: " + n);
         }
     }
 
@@ -161,6 +169,7 @@ public class DashboardService {
 
     /** Upsert idempotente: lo stesso corpo ripetuto lascia lo stesso stato. */
     public CostoDto saveCost(UUID id, CostoInput input, AmministratorePiattaforma admin) {
+        checkYear(input.incurredOn().getYear());
         return asPlatform(() -> {
             if (input.tenantId() != null) {
                 Integer found = jdbc.queryForObject("SELECT count(*) FROM tenants WHERE id = ?", Integer.class,
@@ -244,7 +253,7 @@ public class DashboardService {
         long newPrev = count("SELECT count(*) FROM tenants WHERE kind = 'customer' AND created_at >= ? AND created_at < ?",
                 p.previousFrom(), p.previousTo());
         String lost = """
-                SELECT count(*) FROM platform_audit a JOIN tenants t ON t.id = a.tenant_id
+                SELECT count(DISTINCT a.tenant_id) FROM platform_audit a JOIN tenants t ON t.id = a.tenant_id
                 WHERE a.action = 'tenant.archive' AND t.kind = 'customer' AND a.created_at >= ? AND a.created_at < ?
                 """;
         long lostNow = count(lost, p.from(), p.to());

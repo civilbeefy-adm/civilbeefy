@@ -503,8 +503,11 @@ export class ConsoleApiService {
     const a = document.createElement('a');
     a.href = url;
     a.download = what === 'clients' ? 'clienti.csv' : 'costi.csv';
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(url);
+    a.remove();
+    // Revocare subito può interrompere il download in alcuni browser e WebView.
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }
 
   costs(filter: FiltroCosti): Promise<Pagina<Costo>> {

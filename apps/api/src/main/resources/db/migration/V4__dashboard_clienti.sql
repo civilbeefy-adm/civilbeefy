@@ -3,6 +3,7 @@
 --
 -- Costi dell'attività inseriti a mano. Tabella visibile SOLO alla piattaforma
 -- (app.worker = 'platform-admin'): nessuna policy per le aziende. Chiave esterna solo verso tenants.
+-- Eliminando un'azienda i suoi costi restano e diventano generali (SET NULL): i totali storici non cambiano.
 -- =====================================================================
 
 CREATE TABLE platform_costs (
@@ -11,7 +12,7 @@ CREATE TABLE platform_costs (
     amount_eur   NUMERIC(12, 2) NOT NULL CHECK (amount_eur > 0),
     category     TEXT          NOT NULL,
     description  TEXT,
-    tenant_id    UUID          REFERENCES tenants (id) ON DELETE CASCADE,   -- vuoto = costo generale
+    tenant_id    UUID          REFERENCES tenants (id) ON DELETE SET NULL,  -- vuoto = costo generale
     created_at   TIMESTAMPTZ   NOT NULL DEFAULT now(),
     created_by   TEXT          NOT NULL,
     updated_at   TIMESTAMPTZ   NOT NULL DEFAULT now(),

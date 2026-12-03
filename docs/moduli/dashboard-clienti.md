@@ -23,6 +23,11 @@ costi e margine dell'attività, per decidere e per accorgersi in tempo di scaden
   `tenant_id` (facoltativo: vuoto = costo generale, altrimenti attribuito a quell'azienda; chiave
   esterna solo verso `tenants`), `created_at`, `created_by`, `updated_at`, `updated_by`.
   RLS solo per la piattaforma, nessuna policy per le aziende.
+- Eliminando definitivamente un'azienda, i suoi costi non si cancellano: `tenant_id` torna vuoto (`ON DELETE SET NULL`)
+  e diventano costi generali, così i totali storici non cambiano.
+- Limite noto: i clienti «persi» si ricavano da `tenant.archive` in `platform_audit`, che si cancella con l'azienda
+  (`ON DELETE CASCADE`): dopo l'eliminazione definitiva quel cliente non conta più tra i persi del suo periodo.
+- Anno accettato dall'API: 2000-2100 (come la pagina), altrimenti 400.
 - Nessuna altra tabella nella prima versione.
 - `platform_audit.tenant_id` diventa facoltativo (migrazione `V4`), per registrare costi generali ed esportazioni.
 

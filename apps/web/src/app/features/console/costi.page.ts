@@ -14,6 +14,12 @@ import { euro } from '../../shared/euro';
 import { uuidv7 } from '../../shared/uuid';
 import { Costo, ConsoleApiService, RiepilogoTenant } from './console-api.service';
 
+/** Data di oggi nel fuso del browser (`toISOString` darebbe quella UTC: ieri, dopo mezzanotte in Italia). */
+function oggiLocale(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 /** Costi dell'attività inseriti a mano: generali o attribuiti a un'azienda. Console solo online. */
 @Component({
   selector: 'app-console-costi',
@@ -192,7 +198,7 @@ export class CostiPage {
 
   private emptyForm() {
     return {
-      incurredOn: new Date().toISOString().slice(0, 10),
+      incurredOn: oggiLocale(),
       amountEur: null as number | null,
       category: '',
       description: '',
