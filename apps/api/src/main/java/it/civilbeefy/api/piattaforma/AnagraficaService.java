@@ -104,6 +104,11 @@ class AnagraficaService {
      */
     void salvaContatto(UUID tenantId, UUID id, ContattoInput c) {
         require(ValidatoriFiscali.emailValida(c.email().trim()), "Email del referente non valida");
+        Integer elsewhere = jdbc.queryForObject(
+                "SELECT count(*) FROM tenant_contacts WHERE id = ? AND tenant_id <> ?", Integer.class, id, tenantId);
+        if (elsewhere != null && elsewhere > 0) {
+            throw new PiattaformaException(HttpStatus.CONFLICT, "Identificativo del referente già usato");
+        }
         boolean wasPrimary = Boolean.TRUE.equals(jdbc.query(
                 "SELECT is_primary FROM tenant_contacts WHERE id = ? AND tenant_id = ?",
                 rs -> rs.next() ? rs.getBoolean(1) : null, id, tenantId));

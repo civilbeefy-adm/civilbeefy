@@ -165,6 +165,7 @@ export class ElencoTenantPage {
   readonly total = signal(0);
   size = 20;
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
+  private requestId = 0;
 
   constructor() {
     void this.api
@@ -175,6 +176,7 @@ export class ElencoTenantPage {
   }
 
   async load(): Promise<void> {
+    const request = ++this.requestId;
     try {
       const result = await this.api.tenants({
         page: this.page(),
@@ -183,11 +185,16 @@ export class ElencoTenantPage {
         status: this.status(),
         sort: 'name,asc',
       });
+      if (request !== this.requestId) {
+        return; // risposta superata da una richiesta più recente
+      }
       this.tenants.set(result.content);
       this.total.set(result.totalElements);
       this.error.set(null);
     } catch (e) {
-      this.error.set((e as Error).message);
+      if (request === this.requestId) {
+        this.error.set((e as Error).message);
+      }
     } finally {
       this.loading.set(false);
     }

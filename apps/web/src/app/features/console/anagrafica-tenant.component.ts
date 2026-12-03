@@ -194,10 +194,18 @@ export class AnagraficaTenantComponent {
   sdiCode = '';
   pecValue = '';
   notes = '';
+  private loadedKey = '';
 
   constructor() {
     effect(() => {
-      const profile = this.tenant().profile;
+      const { id, profile } = this.tenant();
+      // Si reinizializza solo se cambia azienda o il profilo salvato: ricaricare la scheda dopo altre modifiche
+      // (referenti, stato, licenza) non deve buttare via ciò che si sta digitando.
+      const key = `${id}|${JSON.stringify(profile)}`;
+      if (key === this.loadedKey) {
+        return;
+      }
+      this.loadedKey = key;
       this.p = { ...(profile ?? VUOTO) };
       this.taxCode = profile?.taxCode ?? '';
       this.sdiCode = profile?.sdiCode ?? '';

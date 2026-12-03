@@ -219,7 +219,10 @@ S3_RELEASES_BUCKET=<bucket dei rilasci>   # facoltativo: app Android e Windows p
 
 poi `docker compose up -d` nella cartella `/opt/civilbeefy`. Il bucket va creato a mano dal
 fornitore scelto, con accesso privato: l'API non vi accede mai direttamente, solo con URL firmati
-di breve durata (nessun byte passa dall'API).
+di breve durata (nessun byte passa dall'API). Unica eccezione: l'**eliminazione definitiva di
+un'azienda** dalla console (ADR 0031) lista e cancella gli oggetti con prefisso `<tenant_id>/`, quindi
+la chiave `S3_ACCESS_KEY` deve avere anche `s3:ListBucket` e `s3:DeleteObject` sul bucket degli
+allegati; senza, l'eliminazione si ferma con un errore prima di toccare utenti e database.
 
 **CORS del bucket (obbligatorio)**: poiché il caricamento e lo scarico avvengono **direttamente dal
 browser (o dall'app) verso il bucket**, il bucket deve ammettere le origini dell'app. Senza, il

@@ -419,6 +419,7 @@ class PiattaformaApiTest extends TestIntegrazioneBase {
         /** Ruoli personalizzati per nome completo ({@code <sigla>.<nome>}), con i permessi. */
         final Map<String, Set<String>> roles = new ConcurrentHashMap<>();
         final List<String> sessionsClosedFor = new ArrayList<>();
+        volatile boolean failCreate;
 
         @Override
         public List<UtenteTenant> listUsers(UUID tenantId, String slug) {
@@ -432,6 +433,9 @@ class PiattaformaApiTest extends TestIntegrazioneBase {
 
         @Override
         public UtenteTenant createUser(UUID tenantId, String slug, NuovoUtenteTenant u, String temporaryPassword) {
+            if (failCreate) {
+                throw new AmministrazioneIdentitaException(AmministrazioneIdentitaException.Kind.UNAVAILABLE, "Provider non raggiungibile");
+            }
             requireAssignable(slug, u.roles());
             UtenteTenant user = new UtenteTenant(UUID.randomUUID().toString(), u.username(), u.email(), u.firstName(),
                     u.lastName(), true, u.roles(), Instant.now());

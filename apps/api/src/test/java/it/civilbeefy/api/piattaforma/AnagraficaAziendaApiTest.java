@@ -56,6 +56,7 @@ class AnagraficaAziendaApiTest extends TestIntegrazioneBase {
     void setUp() {
         identity.users.clear();
         identity.roles.clear();
+        identity.failCreate = false;
     }
 
     JwtRequestPostProcessor admin() {
@@ -148,6 +149,30 @@ class AnagraficaAziendaApiTest extends TestIntegrazioneBase {
         mvc.perform(post("/api/platform/tenants").with(admin()).contentType(MediaType.APPLICATION_JSON)
                         .content(PiattaformaApiTest.newTenantJson(id, "x-" + id.toString().substring(0, 8), 2, profile, contacts)))
                 .andExpect(status().is(expected));
+    }
+
+    @Test
+    void ifTheIdentityProviderFailsTheCompanyIsNotCreated() throws Exception {
+        identity.failCreate = true;
+        UUID id = UUID.randomUUID();
+        mvc.perform(post("/api/platform/tenants").with(admin()).contentType(MediaType.APPLICATION_JSON)
+                        .content(PiattaformaApiTest.newTenantJson(id, "ko-" + id.toString().substring(0, 8), 2)))
+                .andExpect(status().is5xxServerError());
+        assertThat(countAsPlatform("select count(*) from tenants where id = ?", id)).isZero();
+        assertThat(countAsPlatform("select count(*) from tenant_profiles where tenant_id = ?", id)).isZero();
+        assertThat(countAsPlatform("select count(*) from tenant_contacts where tenant_id = ?", id)).isZero();
+    }
+
+    @Test
+    void aContactIdOfAnotherCompanyIsRejectedWithoutTouchingThePrimary() throws Exception {
+        UUID a = newCompany(2);
+        UUID b = newCompany(2);
+        UUID contactOfB = ContestoWorker.callAs("platform-admin", () -> jdbc.queryForObject(
+                "select id from tenant_contacts where tenant_id = ?", UUID.class, b));
+        String body = "{\"firstName\":\"X\",\"lastName\":\"Y\",\"email\":\"x@y.example\",\"primary\":true}";
+        mvc.perform(put("/api/platform/tenants/{id}/contacts/{c}", a, contactOfB).with(admin())
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isConflict());
+        assertThat(countAsPlatform("select count(*) from tenant_contacts where tenant_id = ? and is_primary", a)).isEqualTo(1);
     }
 
     @Test

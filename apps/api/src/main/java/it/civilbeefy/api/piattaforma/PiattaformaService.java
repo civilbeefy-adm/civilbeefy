@@ -148,7 +148,7 @@ public class PiattaformaService {
                             rs.getTimestamp("created_at").toInstant()), rowArgs.toArray());
             return new Pagina(total == null ? 0 : total, rows);
         });
-        List<TenantRiepilogoDto> content = result.rows().stream()
+        List<TenantRiepilogoDto> content = result.rows().parallelStream()
                 .map(r -> new TenantRiepilogoDto(r.id(), r.name(), r.slug(), r.status(), r.vat(), r.maxUsers(),
                         usedUsers(r.id()), r.createdAt()))
                 .toList();
@@ -224,10 +224,14 @@ public class PiattaformaService {
                     List.of(Ruolo.ADMIN.code())), password);
         } catch (RuntimeException e) {
             // Niente aziende a metà: senza account amministratore l'azienda non nasce.
-            asPlatform(() -> {
-                jdbc.update("DELETE FROM tenants WHERE id = ?", input.id());
-                return null;
-            });
+            try {
+                asPlatform(() -> {
+                    jdbc.update("DELETE FROM tenants WHERE id = ?", input.id());
+                    return null;
+                });
+            } catch (RuntimeException compensation) {
+                e.addSuppressed(compensation);
+            }
             throw e;
         }
         asPlatform(() -> {
@@ -312,8 +316,10 @@ public class PiattaformaService {
         if (!tenant.getName().equals(confirm.confirmName().trim())) {
             throw new PiattaformaException(HttpStatus.BAD_REQUEST, "La ragione sociale digitata non corrisponde");
         }
-        identity.eliminaAzienda(id, tenant.getSlug());
+        // Prima i file (il passo che più facilmente fallisce per i permessi), poi gli utenti: un errore qui
+        // lascia l'azienda archiviata con i suoi utenti e l'operazione si può ripetere.
         archivio.eliminaTutti(id);
+        identity.eliminaAzienda(id, tenant.getSlug());
         asPlatform(() -> {
             jdbc.update("""
                     INSERT INTO tenant_deletions (tenant_id, name, deleted_by, deleted_by_name)
@@ -357,10 +363,14 @@ public class PiattaformaService {
     public TenantDto updateLicense(UUID id, LicenzaInput input, AmministratorePiattaforma admin) {
         validateFeatures(input.features());
         asPlatform(() -> requireTenant(id));
-        int existing = identity.countUsers(id);
-        if (input.maxUsers() < existing) {
-            throw new PiattaformaException(HttpStatus.CONFLICT, "Gli utenti esistenti sono " + existing
-                    + ": disattivane prima di impostare un numero inferiore (" + input.maxUsers() + ")");
+        Licenza current = asPlatform(() -> currentLicense(id));
+        if (current == null || input.maxUsers() < current.getMaxUsers()) {
+            // Il controllo serve solo quando si riduce il numero acquistato: le altre modifiche non dipendono da Keycloak.
+            int existing = identity.countUsers(id);
+            if (input.maxUsers() < existing) {
+                throw new PiattaformaException(HttpStatus.CONFLICT, "Gli utenti esistenti sono " + existing
+                        + ": disattivane prima di impostare un numero inferiore (" + input.maxUsers() + ")");
+            }
         }
         return asPlatform(() -> {
             Tenant tenant = requireTenant(id);

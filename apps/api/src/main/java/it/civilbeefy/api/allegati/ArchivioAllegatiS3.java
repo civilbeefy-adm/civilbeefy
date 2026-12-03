@@ -36,8 +36,14 @@ class ArchivioAllegatiS3 implements ArchivioAllegati {
             List<ObjectIdentifier> keys = page.contents().stream()
                     .map(S3Object::key).map(k -> ObjectIdentifier.builder().key(k).build()).toList();
             if (!keys.isEmpty()) {
-                client().deleteObjects(DeleteObjectsRequest.builder().bucket(bucket)
+                var result = client().deleteObjects(DeleteObjectsRequest.builder().bucket(bucket)
                         .delete(Delete.builder().objects(keys).quiet(true).build()).build());
+                // DeleteObjects risponde 200 anche se alcune chiavi falliscono: non si può dare l'azienda per cancellata.
+                if (result.hasErrors() && !result.errors().isEmpty()) {
+                    var first = result.errors().get(0);
+                    throw new IllegalStateException("Cancellazione dei file non riuscita (" + result.errors().size()
+                            + " oggetti, es. " + first.code() + "): controlla i permessi s3:ListBucket e s3:DeleteObject");
+                }
             }
         }
     }
