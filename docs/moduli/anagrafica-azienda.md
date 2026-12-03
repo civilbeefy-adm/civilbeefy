@@ -1,6 +1,6 @@
 # Modulo Anagrafica azienda (console di piattaforma)
 
-> Stato: bozza da confermare. Voce **1.2** di [roadmap.md](../roadmap.md). Riguarda solo la console
+> Stato: confermato (tranne il punto aperto sul registro). Voce **1.2** di [roadmap.md](../roadmap.md). Riguarda solo la console
 > `/console` (ADR 0010): i dati delle aziende clienti **come clienti commerciali**, non i loro dati
 > di lavoro.
 
@@ -26,11 +26,13 @@ Chiavi esterne solo verso `tenants`, mai verso tabelle di dominio.
 ## Regole
 - **P.IVA** obbligatoria e univoca tra le aziende; formato e cifra di controllo validati.
 - **Codice fiscale**, **codice SDI** (7 caratteri) e **PEC** (indirizzo email valido): formati
-  validati. *Da confermare:* almeno uno tra SDI e PEC è obbligatorio.
+  validati. **Almeno uno tra SDI e PEC è obbligatorio.**
 - **Referenti:** almeno uno per azienda e **uno solo principale**. Non si può eliminare l'ultimo
   referente né l'unico principale senza indicarne un altro.
-- **Utenti:** il numero acquistato (`max_users`) è obbligatorio alla creazione; il limite è già
-  applicato alla creazione degli utenti dell'azienda.
+- **Utenti:** il numero acquistato (`max_users`) è obbligatorio alla creazione e **modificabile**
+  in qualsiasi momento dalla scheda azienda. Il limite è già applicato alla creazione degli utenti
+  dell'azienda; non si può impostare un valore inferiore agli utenti già esistenti (da disattivare
+  prima). Ogni modifica va nel registro.
 - **Account amministratore:** alla creazione dell'azienda si crea l'utente di ruolo `admin` nel
   realm delle aziende con i dati del **referente principale** (nome, cognome, email), già collegato
   al `tenant_id`. La console mostra **una sola volta** la password provvisoria (si cambia al primo
