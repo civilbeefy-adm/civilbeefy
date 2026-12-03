@@ -20,6 +20,7 @@ import it.civilbeefy.api.DatiDiTest;
 import it.civilbeefy.api.JwtDiTest;
 import it.civilbeefy.api.TestIntegrazioneBase;
 import it.civilbeefy.api.allegati.ArchivioAllegati;
+import it.civilbeefy.api.contratti.ArchivioContratti;
 import it.civilbeefy.api.licenze.LicenzaRepository;
 import it.civilbeefy.api.piattaforma.PiattaformaApiTest.IdentitaFinta;
 import it.civilbeefy.api.tenant.ContestoTenant;
@@ -51,6 +52,7 @@ class AnagraficaAziendaApiTest extends TestIntegrazioneBase {
     @Autowired JdbcTemplate jdbc;
     @Autowired ObjectMapper json;
     @MockitoBean ArchivioAllegati archivio;
+    @MockitoBean ArchivioContratti archivioContratti;
 
     @BeforeEach
     void setUp() {
@@ -251,6 +253,7 @@ class AnagraficaAziendaApiTest extends TestIntegrazioneBase {
         mvc.perform(delete("/api/platform/tenants/{id}", id).with(admin()).contentType(MediaType.APPLICATION_JSON)
                 .content(confirm)).andExpect(status().isNoContent());
         verify(archivio).eliminaTutti(id);
+        verify(archivioContratti).eliminaTutti(id);
         assertThat(identity.users.get(id)).isNull();
         assertThat(countAsPlatform("select count(*) from tenants where id = ?", id)).isZero();
         assertThat(countAsPlatform("select count(*) from tenant_profiles where tenant_id = ?", id)).isZero();

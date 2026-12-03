@@ -51,6 +51,7 @@ const api = {
   users: () => Promise.resolve([]),
   roles: () => Promise.resolve([]),
   audit: () => Promise.resolve([]),
+  contracts: () => Promise.resolve([]),
 };
 
 describe('Pagine della console', () => {
@@ -74,7 +75,7 @@ describe('Pagine della console', () => {
     expect(el.querySelector('[data-testid="tenant-name"]')?.textContent).toContain('Rossi S.r.l.');
     expect(el.querySelector('.meta')?.textContent).toContain('P.IVA 12345678903');
     const labels = [...el.querySelectorAll('[role="tab"]')].map((t) => t.textContent?.trim());
-    expect(labels).toEqual(['Azienda', 'Anagrafica', 'Utenti (0)', 'Ruoli', 'Registro']);
+    expect(labels).toEqual(['Azienda', 'Anagrafica', 'Contratti', 'Utenti (0)', 'Ruoli', 'Registro']);
   });
 
   it('la nuova azienda è una pagina con le sezioni e non si invia se vuota', async () => {

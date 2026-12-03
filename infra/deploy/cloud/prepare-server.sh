@@ -31,6 +31,9 @@ s3_access_key="${9:-}"
 s3_secret_key="${10:-}"
 s3_force_path_style="${11:-false}"
 s3_releases_bucket="${12:-}"
+s3_amministrazione_bucket="${13:-}"
+s3_amministrazione_access_key="${14:-}"
+s3_amministrazione_secret_key="${15:-}"
 
 export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 # Attende gli aggiornamenti automatici già in corso (macchina appena creata) invece di fallire.
@@ -132,6 +135,9 @@ S3_ACCESS_KEY=$s3_access_key
 S3_SECRET_KEY=$s3_secret_key
 S3_FORCE_PATH_STYLE=$s3_force_path_style
 S3_RELEASES_BUCKET=$s3_releases_bucket
+S3_AMMINISTRAZIONE_BUCKET=$s3_amministrazione_bucket
+S3_AMMINISTRAZIONE_ACCESS_KEY=$s3_amministrazione_access_key
+S3_AMMINISTRAZIONE_SECRET_KEY=$s3_amministrazione_secret_key
 EOF
   chown "$app_user:$app_user" "$env_file"
   chmod 600 "$env_file"
@@ -153,6 +159,9 @@ ensure_env S3_ACCESS_KEY "$s3_access_key"
 ensure_env S3_SECRET_KEY "$s3_secret_key"
 ensure_env S3_FORCE_PATH_STYLE "$s3_force_path_style"
 ensure_env S3_RELEASES_BUCKET "$s3_releases_bucket"
+ensure_env S3_AMMINISTRAZIONE_BUCKET "$s3_amministrazione_bucket"
+ensure_env S3_AMMINISTRAZIONE_ACCESS_KEY "$s3_amministrazione_access_key"
+ensure_env S3_AMMINISTRAZIONE_SECRET_KEY "$s3_amministrazione_secret_key"
 
 # Per il registro delle immagini e per le voci S3 il valore ricevuto dal workflow è autoritativo; così il rinnovo di una secret
 # viene applicato alle installazioni esistenti senza modificare le altre impostazioni del .env.
@@ -173,6 +182,9 @@ set_env S3_ACCESS_KEY "$s3_access_key"
 set_env S3_SECRET_KEY "$s3_secret_key"
 set_env S3_FORCE_PATH_STYLE "$s3_force_path_style"
 set_env S3_RELEASES_BUCKET "$s3_releases_bucket"
+set_env S3_AMMINISTRAZIONE_BUCKET "$s3_amministrazione_bucket"
+set_env S3_AMMINISTRAZIONE_ACCESS_KEY "$s3_amministrazione_access_key"
+set_env S3_AMMINISTRAZIONE_SECRET_KEY "$s3_amministrazione_secret_key"
 endgroup
 
 group "7. Backup giornaliero del database"

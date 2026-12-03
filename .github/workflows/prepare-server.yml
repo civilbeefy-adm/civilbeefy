@@ -75,12 +75,18 @@ jobs:
           S3_BUCKET: ${{ secrets.S3_BUCKET }}
           S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
           S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
+          # Bucket dell'amministrazione (contratti, ADR 0032): chiavi valide solo per quel bucket.
+          # Facoltativo: vuoto = la funzione Contratti della console è spenta (503).
+          S3_AMMINISTRAZIONE_BUCKET: ${{ secrets.S3_AMMINISTRAZIONE_BUCKET }}
+          S3_AMMINISTRAZIONE_ACCESS_KEY: ${{ secrets.S3_AMMINISTRAZIONE_ACCESS_KEY }}
+          S3_AMMINISTRAZIONE_SECRET_KEY: ${{ secrets.S3_AMMINISTRAZIONE_SECRET_KEY }}
         run: |
           ssh server "sudo -n true" ||
             { echo "::error::L'utente $SSH_USER deve poter usare sudo senza password (docs/deploy-vps.md, passo 3)."; exit 1; }
           ssh server sudo bash -s "$APP_DIR" "$DOMAIN" "$ACME_EMAIL" "$REGISTRY" "$SSH_USER" \
             "$S3_ENDPOINT" "$S3_REGION" "$S3_BUCKET" "$S3_ACCESS_KEY" "$S3_SECRET_KEY" "$S3_FORCE_PATH_STYLE" \
             "$S3_RELEASES_BUCKET" \
+            "$S3_AMMINISTRAZIONE_BUCKET" "$S3_AMMINISTRAZIONE_ACCESS_KEY" "$S3_AMMINISTRAZIONE_SECRET_KEY" \
             < infra/deploy/cloud/prepare-server.sh | tee prepare.log
           if grep -qx 'reboot-required' prepare.log; then
             echo "reboot=true" >> "$GITHUB_ENV"

@@ -154,12 +154,14 @@ services:
       MINIO_ROOT_USER: ${S3_ACCESS_KEY:-civil-beefy}
       MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-sviluppo-locale-non-usare-in-produzione}
       S3_BUCKET: ${S3_BUCKET:-civil-beefy-dev}
+      S3_AMMINISTRAZIONE_BUCKET: ${S3_AMMINISTRAZIONE_BUCKET:-civil-beefy-admin-dev}
     entrypoint: ["sh", "-c"]
     command:
       - |
         mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"
         mc mb --ignore-existing "local/$$S3_BUCKET"
-        echo "Bucket $$S3_BUCKET pronto"
+        mc mb --ignore-existing "local/$$S3_AMMINISTRAZIONE_BUCKET"
+        echo "Bucket $$S3_BUCKET e $$S3_AMMINISTRAZIONE_BUCKET pronti"
 
   # ------------------------------------------------------------------ profilo "app"
 
@@ -203,6 +205,10 @@ services:
       S3_BUCKET: ${S3_BUCKET:-civil-beefy-dev}
       S3_ACCESS_KEY: ${S3_ACCESS_KEY:-civil-beefy}
       S3_SECRET_KEY: ${S3_SECRET_KEY:-sviluppo-locale-non-usare-in-produzione}
+      # Contratti della console (ADR 0032): bucket dedicato sullo stesso MinIO.
+      S3_AMMINISTRAZIONE_BUCKET: ${S3_AMMINISTRAZIONE_BUCKET:-civil-beefy-admin-dev}
+      S3_AMMINISTRAZIONE_ACCESS_KEY: ${S3_AMMINISTRAZIONE_ACCESS_KEY:-civil-beefy}
+      S3_AMMINISTRAZIONE_SECRET_KEY: ${S3_AMMINISTRAZIONE_SECRET_KEY:-sviluppo-locale-non-usare-in-produzione}
     ports:
       - "8080:8080"
 

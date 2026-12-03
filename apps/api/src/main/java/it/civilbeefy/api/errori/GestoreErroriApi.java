@@ -89,6 +89,11 @@ public class GestoreErroriApi {
         return ProblemDetail.forStatusAndDetail(e.status(), e.getMessage());
     }
 
+    @ExceptionHandler(it.civilbeefy.api.contratti.ContrattoException.class)
+    ProblemDetail contract(it.civilbeefy.api.contratti.ContrattoException e) {
+        return ProblemDetail.forStatusAndDetail(e.status(), e.getMessage());
+    }
+
     @ExceptionHandler(it.civilbeefy.api.identita.AmministrazioneIdentitaException.class)
     ProblemDetail identity(it.civilbeefy.api.identita.AmministrazioneIdentitaException e) {
         HttpStatus status = switch (e.kind()) {

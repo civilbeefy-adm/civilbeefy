@@ -24,3 +24,10 @@ civil-beefy:
       bucket: test-bucket
       access-key: test-access-key
       secret-key: test-secret-key
+  contracts:
+    s3:
+      # Mai contattato: nei test l'archivio dei contratti è simulato.
+      endpoint: http://localhost:0/test-s3
+      bucket: test-bucket-admin
+      access-key: test-access-key
+      secret-key: test-secret-key

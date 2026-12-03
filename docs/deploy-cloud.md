@@ -215,6 +215,9 @@ S3_ACCESS_KEY=<chiave di accesso>
 S3_SECRET_KEY=<chiave segreta>
 S3_FORCE_PATH_STYLE=false   # true solo per un archivio self-hosted (es. un altro MinIO in produzione)
 S3_RELEASES_BUCKET=<bucket dei rilasci>   # facoltativo: app Android e Windows per /app-desktop (ADR 0024); il token S3_* deve leggerlo
+S3_AMMINISTRAZIONE_BUCKET=<bucket amministrazione>   # facoltativo: contratti delle aziende nella console (ADR 0032)
+S3_AMMINISTRAZIONE_ACCESS_KEY=<chiave di accesso solo di quel bucket>
+S3_AMMINISTRAZIONE_SECRET_KEY=<chiave segreta solo di quel bucket>
 ```
 
 poi `docker compose up -d` nella cartella `/opt/civilbeefy`. Il bucket va creato a mano dal
@@ -223,6 +226,18 @@ di breve durata (nessun byte passa dall'API). Unica eccezione: l'**eliminazione 
 un'azienda** dalla console (ADR 0031) lista e cancella gli oggetti con prefisso `<tenant_id>/`, quindi
 la chiave `S3_ACCESS_KEY` deve avere anche `s3:ListBucket` e `s3:DeleteObject` sul bucket degli
 allegati; senza, l'eliminazione si ferma con un errore prima di toccare utenti e database.
+
+**Bucket dell'amministrazione (contratti, ADR 0032)**: un terzo bucket, **privato**, nello stesso account
+(endpoint e regione sono quelli delle altre `S3_*`), con una coppia di chiavi **valide solo per quel
+bucket** (lettura, scrittura, `s3:ListBucket` ed eliminazione). Le chiavi degli allegati non lo toccano. Le
+tre variabili `S3_AMMINISTRAZIONE_*` arrivano dai secret dell'environment `production` tramite il workflow
+**Prepara server** (`S3_AMMINISTRAZIONE_BUCKET`, `S3_AMMINISTRAZIONE_ACCESS_KEY`, `S3_AMMINISTRAZIONE_SECRET_KEY`).
+Senza `S3_AMMINISTRAZIONE_BUCKET` la scheda *Contratti* della console risponde 503. I file si caricano e
+si scaricano dal browser dell'amministratore con URL firmati di 10 minuti, quindi **anche questo bucket
+richiede la regola CORS** qui sotto, ma solo con l'origine `https://<dominio>` (metodi `PUT` e `GET`; il
+`PUT` invia le intestazioni `x-amz-checksum-sha256` e `Content-Type`, da ammettere in `AllowedHeaders`). Il bucket
+rientra nel piano di backup (contiene contratti firmati) e l'eliminazione definitiva di un'azienda ne cancella
+il prefisso `contratti/<tenant_id>/` **prima** di toccare utenti e database.
 
 **CORS del bucket (obbligatorio)**: poiché il caricamento e lo scarico avvengono **direttamente dal
 browser (o dall'app) verso il bucket**, il bucket deve ammettere le origini dell'app. Senza, il

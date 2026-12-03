@@ -128,6 +128,19 @@ civil-beefy:
       secret-key: ${S3_SECRET_KEY:}
       force-path-style: ${S3_FORCE_PATH_STYLE:true}
     presigned-url-duration: ${RELEASES_PRESIGNED_URL_DURATION:PT10M}
+  contracts:
+    # Documenti amministrativi (ADR 0032): bucket dedicato con chiavi valide solo per quel bucket. Stesso
+    # account S3: endpoint, regione e path-style sono quelli delle altre S3_*. Senza S3_AMMINISTRAZIONE_BUCKET
+    # la funzione è spenta (gli endpoint dei contratti rispondono 503).
+    s3:
+      endpoint: ${S3_ENDPOINT:}
+      region: ${S3_REGION:us-east-1}
+      bucket: ${S3_AMMINISTRAZIONE_BUCKET:}
+      access-key: ${S3_AMMINISTRAZIONE_ACCESS_KEY:}
+      secret-key: ${S3_AMMINISTRAZIONE_SECRET_KEY:}
+      force-path-style: ${S3_FORCE_PATH_STYLE:true}
+    max-size-bytes: ${CONTRACTS_MAX_SIZE_BYTES:52428800}
+    presigned-url-duration: ${CONTRACTS_PRESIGNED_URL_DURATION:PT10M}
 
 ---
 spring:
@@ -175,6 +188,13 @@ civil-beefy:
       access-key: ${S3_ACCESS_KEY:civil-beefy}
       # Solo sviluppo locale (stesso valore di infra/docker/compose.yml); in produzione dal .env.
       secret-key: ${S3_SECRET_KEY:sviluppo-locale-non-usare-in-produzione}
+  contracts:
+    # MinIO locale: bucket e credenziali del container di sviluppo (infra/docker/compose.yml).
+    s3:
+      endpoint: ${S3_ENDPOINT:http://localhost:9000}
+      bucket: ${S3_AMMINISTRAZIONE_BUCKET:civil-beefy-admin-dev}
+      access-key: ${S3_AMMINISTRAZIONE_ACCESS_KEY:civil-beefy}
+      secret-key: ${S3_AMMINISTRAZIONE_SECRET_KEY:sviluppo-locale-non-usare-in-produzione}
 
 ---
 spring:

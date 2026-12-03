@@ -197,6 +197,10 @@ services:
       S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-false}
       # Pacchetti dell'app (ADR 0024): bucket dedicato, stesso account e stesse chiavi. Vuoto = senza download dell'APK.
       S3_RELEASES_BUCKET: ${S3_RELEASES_BUCKET:-}
+      # Bucket dell'amministrazione (contratti, ADR 0032): chiavi dedicate, facoltativo.
+      S3_AMMINISTRAZIONE_BUCKET: ${S3_AMMINISTRAZIONE_BUCKET:-}
+      S3_AMMINISTRAZIONE_ACCESS_KEY: ${S3_AMMINISTRAZIONE_ACCESS_KEY:-}
+      S3_AMMINISTRAZIONE_SECRET_KEY: ${S3_AMMINISTRAZIONE_SECRET_KEY:-}
 
   web:
     image: ${IMAGE_REGISTRY:?impostare IMAGE_REGISTRY nel .env}/civil-beefy-web:${IMAGE_TAG:-latest}

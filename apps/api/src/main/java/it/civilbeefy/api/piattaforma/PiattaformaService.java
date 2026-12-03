@@ -17,6 +17,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import it.civilbeefy.api.accesso.Permesso;
 import it.civilbeefy.api.accesso.Ruolo;
 import it.civilbeefy.api.allegati.ArchivioAllegati;
+import it.civilbeefy.api.contratti.ContrattoService;
 import it.civilbeefy.api.condiviso.PaginaDto;
 import it.civilbeefy.api.identita.AmministrazioneIdentitaException;
 import it.civilbeefy.api.piattaforma.AnagraficaDtos.ConfermaEliminazione;
@@ -79,10 +80,13 @@ public class PiattaformaService {
     private final Clock clock;
     private final AnagraficaService anagrafica;
     private final ArchivioAllegati archivio;
+    private final ContrattoService contratti;
 
     public PiattaformaService(TenantRepository tenants, LicenzaRepository licenses, AmministrazioneIdentita identity,
                            AccessoTenantService tenantAccess, JdbcTemplate jdbc, TransactionTemplate tx,
-                           ObjectMapper json, Clock clock, AnagraficaService anagrafica, ArchivioAllegati archivio) {
+                           ObjectMapper json, Clock clock, AnagraficaService anagrafica, ArchivioAllegati archivio,
+                           ContrattoService contratti) {
+        this.contratti = contratti;
         this.anagrafica = anagrafica;
         this.archivio = archivio;
         this.tenants = tenants;
@@ -284,7 +288,7 @@ public class PiattaformaService {
 
     /**
      * Eliminazione definitiva (fine rapporto): solo per aziende archiviate e con la ragione sociale digitata.
-     * Ordine (ADR 0031): utenti e ruoli nel provider di identità, file in S3, poi il database; la voce minima in
+     * Ordine (ADR 0031 e 0032): file in S3 (allegati e contratti), utenti e ruoli nel provider di identità, poi il database; la voce minima in
      * {@code tenant_deletions} sopravvive. Ripetibile: dopo l'eliminazione un nuovo {@code DELETE} non ha effetti.
      */
     public void deleteTenant(UUID id, ConfermaEliminazione confirm, AmministratorePiattaforma admin) {
@@ -305,6 +309,8 @@ public class PiattaformaService {
         }
         // Prima i file (il passo che più facilmente fallisce per i permessi), poi gli utenti: un errore qui
         // lascia l'azienda archiviata con i suoi utenti e l'operazione si può ripetere.
+        // I contratti stanno in un bucket separato (ADR 0032): passo dedicato, prima del database.
+        contratti.eliminaFile(id, Boolean.TRUE.equals(asPlatform(() -> contratti.haFile(id))));
         archivio.eliminaTutti(id);
         identity.eliminaAzienda(id, tenant.getSlug());
         asPlatform(() -> {
@@ -503,11 +509,11 @@ public class PiattaformaService {
 
     // --- Dettagli ---------------------------------------------------------------------------------
 
-    private <T> T asPlatform(java.util.function.Supplier<T> work) {
+    <T> T asPlatform(java.util.function.Supplier<T> work) {
         return ContestoWorker.callAs(WORKER, () -> tx.execute(status -> work.get()));
     }
 
-    private Tenant requireTenant(UUID id) {
+    Tenant requireTenant(UUID id) {
         return tenants.findById(id).orElseThrow(PiattaformaException::tenantNotFound);
     }
 
@@ -515,7 +521,7 @@ public class PiattaformaService {
         return licenses.findByTenantIdOrderByValidFromDesc(tenantId).stream().findFirst().orElse(null);
     }
 
-    private void audit(UUID tenantId, AmministratorePiattaforma admin, String action, Map<String, Object> details) {
+    void audit(UUID tenantId, AmministratorePiattaforma admin, String action, Map<String, Object> details) {
         try {
             jdbc.update("""
                     INSERT INTO platform_audit (id, tenant_id, actor_id, actor_name, action, details)
