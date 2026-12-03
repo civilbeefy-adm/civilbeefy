@@ -36,20 +36,12 @@ il numero reale è il prossimo libero segnalato dall'hook `SessionStart`
 | 0.3 | Primo tenant e prima licenza dalla console di piattaforma; privilegi di `civil_beefy_app` ([database.md](database.md)) | — | ⬜ |
 | 0.4 | ESLint e Prettier nella CI web, budget sulla dimensione del bundle | — | ⬜ |
 
-## Fase 1 — Verticale: imprese edili e cantieri
+## Fase 1 — Funzionalità dell'applicativo (verticale: imprese edili e di cantiere)
 
-Scelta registrata in [ADR 0030](decisioni/0030-verticale-edilizia.md). I moduli sono in ordine di
-dipendenza: ogni voce usa quelle sopra.
+Scelta del verticale: [ADR 0030](decisioni/0030-verticale-edilizia.md). L'applicazione parte vuota:
+le funzionalità si definiscono qui, una alla volta. Per ognuna si scrive prima un file in
+[moduli/](moduli/) dal [modello](moduli/_modello.md), si conferma, e solo dopo si apre la PR.
 
 | PR | Contenuto | Migr. | Stato |
 |----|-----------|-------|-------|
 | 1.1 | Scegliere il verticale e scriverlo in un ADR ([ADR 0030](decisioni/0030-verticale-edilizia.md)) | — | ✅ |
-| 1.2 | [Clienti](moduli/clienti.md) 🔐 | V2 | ⬜ |
-| 1.3 | [Fornitori](moduli/fornitori.md) | V3 | ⬜ |
-| 1.4 | [Risorse (personale e mezzi)](moduli/risorse.md) 🔐 | V4 | ⬜ |
-| 1.5 | [Commesse (cantieri)](moduli/commesse.md) | V5 | ⬜ |
-| 1.6 | [Assegnazioni](moduli/assegnazioni.md) | V6 | ⬜ |
-| 1.7 | [Lavorazioni](moduli/lavorazioni.md) | V7 | ⬜ |
-| 1.8 | [Rapportini](moduli/rapportini.md) 🔐 | V8 | ⬜ |
-| 1.9 | [Riepilogo ore](moduli/riepilogo-ore.md) | — | ⬜ |
-| 1.10 | [Costi di manodopera](moduli/costi-manodopera.md) 🔐 | V9 | ⬜ |

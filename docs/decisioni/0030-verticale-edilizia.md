@@ -2,16 +2,14 @@
 
 ## Contesto
 Il repository è una base multi-tenant senza dominio (tenant, identità, console, sincronizzazione,
-notifiche, allegati, assistente). Serve scegliere il verticale su cui costruire i moduli.
+notifiche, allegati, assistente). Serve scegliere il verticale su cui costruire le funzionalità.
 
 ## Decisione
-Il prodotto è rivolto a **imprese edili e di cantiere**. I moduli, in ordine di dipendenza, sono:
-clienti, fornitori, risorse (personale e mezzi), commesse, assegnazioni, lavorazioni, rapportini,
-riepilogo ore, costi di manodopera. Ogni modulo è descritto in `docs/moduli/` e costruito con il
-ricettario di `CLAUDE.md`, una pull request per modulo.
+Il prodotto è rivolto a **imprese edili e di cantiere**. Le funzionalità non sono fissate in
+anticipo: si definiscono una alla volta con il titolare del prodotto, ognuna con un file in
+`docs/moduli/` confermato prima del codice e implementata con il ricettario di `CLAUDE.md`, una
+pull request per funzionalità.
 
 ## Conseguenze
-- La prima entità (clienti) è anche la verifica del ricettario sul codice reale.
-- Ore e costi del personale sono dati riservati: permessi separati e `/security-review`.
-- Il rapportino è il modulo che deve funzionare offline in cantiere.
-- Funzioni fuori dal primo giro: computo metrico, SAL, sicurezza del cantiere, fatturazione.
+- La roadmap elenca solo ciò che è stato definito e confermato.
+- La prima funzionalità serve anche a verificare il ricettario sul codice reale.
