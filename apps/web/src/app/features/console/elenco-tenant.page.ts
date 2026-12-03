@@ -3,18 +3,15 @@ import { Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
-import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTableModule } from '@angular/material/table';
-import { Router, RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
-import { Catalog, ConsoleApiService, RiepilogoTenant } from './console-api.service';
+import { RouterLink } from '@angular/router';
+import { ConsoleApiService, RiepilogoTenant } from './console-api.service';
 import { STATUS_LABELS } from './console-labels';
-import { NuovoTenantDialog, PasswordDialog } from './dialogs';
 
 /** Elenco delle aziende con licenza e stato. */
 @Component({
@@ -37,9 +34,9 @@ import { NuovoTenantDialog, PasswordDialog } from './dialogs';
       <div class="page-header">
         <h1>Aziende</h1>
         <span class="spacer"></span>
-        <button mat-flat-button (click)="create()" [disabled]="!catalog()" data-testid="new-tenant">
+        <a mat-flat-button routerLink="/console/aziende/nuova" data-testid="new-tenant">
           <mat-icon>add_business</mat-icon>Nuova azienda
-        </button>
+        </a>
       </div>
       @if (error()) {
         <div class="banner error" role="alert">{{ error() }}</div>
@@ -151,12 +148,9 @@ import { NuovoTenantDialog, PasswordDialog } from './dialogs';
 })
 export class ElencoTenantPage {
   private readonly api = inject(ConsoleApiService);
-  private readonly dialog = inject(MatDialog);
-  private readonly router = inject(Router);
 
   readonly columns = ['name', 'vat', 'status', 'users'];
   readonly tenants = signal<RiepilogoTenant[]>([]);
-  readonly catalog = signal<Catalog | null>(null);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
   readonly q = signal('');
@@ -168,10 +162,6 @@ export class ElencoTenantPage {
   private requestId = 0;
 
   constructor() {
-    void this.api
-      .catalog()
-      .then((c) => this.catalog.set(c))
-      .catch((e: Error) => this.error.set(e.message));
     void this.load();
   }
 
@@ -217,22 +207,6 @@ export class ElencoTenantPage {
     this.page.set(event.pageIndex);
     this.size = event.pageSize;
     void this.load();
-  }
-
-  async create(): Promise<void> {
-    const ref = this.dialog.open(NuovoTenantDialog, { data: { catalog: this.catalog() } });
-    const created = await firstValueFrom(ref.afterClosed());
-    if (created) {
-      // La password dell'account amministratore si vede una sola volta, subito dopo la creazione.
-      this.dialog.open(PasswordDialog, {
-        data: {
-          username: created.admin.user.username,
-          password: created.admin.temporaryPassword,
-        },
-        disableClose: true,
-      });
-      await this.router.navigate(['/console/aziende', created.tenant.id]);
-    }
   }
 
   statusLabel(status: string): string {
