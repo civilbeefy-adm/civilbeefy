@@ -2,16 +2,45 @@ import { DatePipe } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { provideNativeDateAdapter } from '@angular/material/core';
+import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { Contratto, ContrattoInput, VersioneContratto } from './console-api.service';
 
+/** `yyyy-MM-dd` dell'API come data locale (senza scarti di fuso orario). */
+function giorno(iso: string | null | undefined): Date | null {
+  if (!iso) {
+    return null;
+  }
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+/** Data locale scelta nel calendario come `yyyy-MM-dd`; `null` se vuota o non valida. */
+function dataIso(date: Date | null): string | null {
+  if (!date || Number.isNaN(date.getTime())) {
+    return null;
+  }
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  const dd = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${mm}-${dd}`;
+}
+
 /** Nuovo contratto o modifica dei dati: le date sono facoltative e solo informative. */
 @Component({
   selector: 'app-console-contratto',
-  imports: [FormsModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule],
+  imports: [
+    FormsModule,
+    MatButtonModule,
+    MatDatepickerModule,
+    MatDialogModule,
+    MatFormFieldModule,
+    MatInputModule,
+  ],
+  providers: [provideNativeDateAdapter()],
   template: `
     <h2 mat-dialog-title>{{ data.contratto ? 'Modifica contratto' : 'Nuovo contratto' }}</h2>
     <form (ngSubmit)="ref.close(value())" #form="ngForm">
@@ -23,15 +52,27 @@ import { Contratto, ContrattoInput, VersioneContratto } from './console-api.serv
         <div class="row">
           <mat-form-field>
             <mat-label>Firma</mat-label>
-            <input matInput type="date" name="signedOn" [(ngModel)]="signedOn" />
+            <input matInput name="signedOn" [matDatepicker]="signedOnPicker" [(ngModel)]="signedOn" />
+            <mat-datepicker-toggle matIconSuffix [for]="signedOnPicker" />
+            <mat-datepicker #signedOnPicker />
           </mat-form-field>
           <mat-form-field>
             <mat-label>Decorrenza</mat-label>
-            <input matInput type="date" name="startsOn" [(ngModel)]="startsOn" />
+            <input matInput name="startsOn" [matDatepicker]="startsOnPicker" [(ngModel)]="startsOn" />
+            <mat-datepicker-toggle matIconSuffix [for]="startsOnPicker" />
+            <mat-datepicker #startsOnPicker />
           </mat-form-field>
           <mat-form-field>
             <mat-label>Scadenza</mat-label>
-            <input matInput type="date" name="endsOn" [(ngModel)]="endsOn" [min]="startsOn" />
+            <input
+              matInput
+              name="endsOn"
+              [matDatepicker]="endsOnPicker"
+              [(ngModel)]="endsOn"
+              [min]="startsOn"
+            />
+            <mat-datepicker-toggle matIconSuffix [for]="endsOnPicker" />
+            <mat-datepicker #endsOnPicker />
             <mat-hint>Vuota = a tempo indeterminato</mat-hint>
           </mat-form-field>
         </div>
@@ -82,22 +123,22 @@ export class ContrattoDialog {
   readonly ref = inject<MatDialogRef<ContrattoDialog, ContrattoInput>>(MatDialogRef);
 
   title = this.data.contratto?.title ?? '';
-  signedOn = this.data.contratto?.signedOn ?? '';
-  startsOn = this.data.contratto?.startsOn ?? '';
-  endsOn = this.data.contratto?.endsOn ?? '';
+  signedOn: Date | null = giorno(this.data.contratto?.signedOn);
+  startsOn: Date | null = giorno(this.data.contratto?.startsOn);
+  endsOn: Date | null = giorno(this.data.contratto?.endsOn);
   notes = this.data.contratto?.notes ?? '';
 
   /** La scadenza non può precedere la decorrenza (lo controlla anche il server). */
   dateErrate(): boolean {
-    return !!this.startsOn && !!this.endsOn && this.endsOn < this.startsOn;
+    return !!this.startsOn && !!this.endsOn && this.endsOn.getTime() < this.startsOn.getTime();
   }
 
   value(): ContrattoInput {
     return {
       title: this.title.trim(),
-      signedOn: this.signedOn || null,
-      startsOn: this.startsOn || null,
-      endsOn: this.endsOn || null,
+      signedOn: dataIso(this.signedOn),
+      startsOn: dataIso(this.startsOn),
+      endsOn: dataIso(this.endsOn),
       notes: this.notes.trim() || null,
     };
   }
