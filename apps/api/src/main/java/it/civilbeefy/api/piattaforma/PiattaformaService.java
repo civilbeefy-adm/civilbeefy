@@ -165,10 +165,6 @@ public class PiattaformaService {
         }
     }
 
-    public TenantDto getTenant(UUID id) {
-        return asPlatform(() -> toDto(requireTenant(id), currentLicense(id)));
-    }
-
     public SchedaTenantDto getScheda(UUID id) {
         return asPlatform(() -> scheda(requireTenant(id)));
     }
@@ -204,18 +200,14 @@ public class PiattaformaService {
             tenants.flush();
             licenses.flush();
             anagrafica.salvaProfilo(tenant.getId(), profile);
-            ContattoInput principale = null;
             for (ContattoInput c : contacts) {
                 anagrafica.salvaContatto(tenant.getId(), UUID.randomUUID(), c);
-                if (c.primary()) {
-                    principale = c;
-                }
             }
             audit(tenant.getId(), admin, "tenant.create", Map.of("name", tenant.getName(), "slug", tenant.getSlug(),
                     "vatNumber", profile.vatNumber(), "contacts", contacts.size(), "license", licenseDetails(license)));
-            return principale;
+            return null;
         });
-        ContattoDto principale = asPlatform(() -> anagrafica.contattoPrincipale(input.id()));
+        ContattoInput principale = contacts.stream().filter(ContattoInput::primary).findFirst().orElseThrow();
         String password = PasswordTemporanee.generate();
         UtenteTenant user;
         try {
@@ -249,27 +241,22 @@ public class PiattaformaService {
             ProfiloDto before = anagrafica.profilo(id);
             anagrafica.salvaProfilo(id, profile);
             ProfiloDto after = anagrafica.profilo(id);
+            // Nel registro solo i nomi dei campi cambiati, mai i valori.
             Map<String, Object> changes = new LinkedHashMap<>();
             if (before == null) {
                 changes.put("created", true);
             } else {
-                record Campo(String name, Object from, Object to) {
-                }
-                java.util.stream.Stream.of(
-                        new Campo("vatNumber", before.vatNumber(), after.vatNumber()),
-                        new Campo("taxCode", before.taxCode(), after.taxCode()),
-                        new Campo("email", before.email(), after.email()),
-                        new Campo("sdiCode", before.sdiCode(), after.sdiCode()),
-                        new Campo("pec", before.pec(), after.pec()),
-                        new Campo("street", before.street(), after.street()),
-                        new Campo("postalCode", before.postalCode(), after.postalCode()),
-                        new Campo("city", before.city(), after.city()),
-                        new Campo("province", before.province(), after.province()),
-                        new Campo("country", before.country(), after.country()))
-                        .filter(c -> !java.util.Objects.equals(c.from(), c.to()))
-                        .forEach(c -> changes.put(c.name(), "modificato"));
+                Map<String, Object> was = json.convertValue(before, new TypeReference<>() {
+                });
+                Map<String, Object> now = json.convertValue(after, new TypeReference<>() {
+                });
+                now.forEach((field, value) -> {
+                    if (!java.util.Objects.equals(was.get(field), value)) {
+                        changes.put(field, "modificato");
+                    }
+                });
             }
-            if (!changes.isEmpty() || !java.util.Objects.equals(before == null ? null : before.notes(), after.notes())) {
+            if (!changes.isEmpty()) {
                 audit(id, admin, "profile.update", changes);
             }
             return after;

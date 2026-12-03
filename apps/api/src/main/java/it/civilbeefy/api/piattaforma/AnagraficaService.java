@@ -94,10 +94,6 @@ class AnagraficaService {
                 rs.getString(4), rs.getString(5), rs.getString(6), rs.getBoolean(7)), tenantId);
     }
 
-    ContattoDto contattoPrincipale(UUID tenantId) {
-        return contatti(tenantId).stream().filter(ContattoDto::primary).findFirst().orElseThrow();
-    }
-
     /**
      * Upsert idempotente. Un referente nuovo come principale sostituisce il precedente; togliere il
      * ruolo di principale all'unico principale senza indicarne un altro è un conflitto.
