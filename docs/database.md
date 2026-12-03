@@ -32,9 +32,10 @@ quando Flyway gira. Per questo `db-init` deve completarsi prima dell'avvio dell'
 |---------|-----------|------------|
 | `tenants` | le aziende clienti (e il tenant demo) | ogni azienda vede solo la propria riga; la console di piattaforma le vede tutte |
 | `licenses` | piano, numero massimo di utenti, scadenza, funzioni incluse, quota mensile AI, firma delle licenze offline | come `tenants` |
-| `platform_audit` | registro delle operazioni della console di piattaforma (chi, quando, su quale azienda; mai password) | solo console di piattaforma |
+| `platform_audit` | registro delle operazioni della console di piattaforma (chi, quando, su quale azienda, se riguarda un'azienda; mai password) | solo console di piattaforma |
 | `tenant_profiles` | anagrafica fiscale dell'azienda: P.IVA (univoca), codice fiscale, email, SDI o PEC, indirizzo, note | solo console di piattaforma (`app.worker = 'platform-admin'`), nessuna policy per le aziende |
 | `tenant_contacts` | referenti dell'azienda (persone fisiche), uno solo principale | come `tenant_profiles` |
+| `platform_costs` | costi dell'attività inseriti a mano: data, importo, categoria, descrizione, azienda facoltativa (vuota = costo generale) | come `tenant_profiles` |
 | `tenant_deletions` | voce minima delle aziende eliminate definitivamente: id, ragione sociale, data e autore; senza chiave esterna, sopravvive alla cancellazione | come `tenant_profiles` |
 | `app_users` | rubrica degli utenti di ogni azienda, ricavata dai claim del token a ogni accesso | il proprio tenant |
 | `audit_utenti` | registro delle operazioni dell'amministratore dell'azienda sugli utenti (mai password) | il proprio tenant |

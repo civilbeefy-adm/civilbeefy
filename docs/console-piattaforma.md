@@ -57,6 +57,14 @@ sua. L'utente è già collegato all'azienda: niente `tenant_id` da copiare.
 
 **Scheda azienda** — intestazione con nome, stato e sigla/P.IVA; il menu *Azioni* contiene sospendi/riattiva, archivia ed elimina definitivamente. Il contenuto è in schede: *Azienda* (dati e licenza), *Anagrafica* (dati fiscali e referenti), *Utenti*, *Ruoli*, *Registro*.
 
+**Dashboard clienti e costi** — voci *Dashboard* e *Costi* nella barra della console
+([modulo](moduli/dashboard-clienti.md)). La dashboard mostra, per mese, trimestre o anno e con il
+confronto sullo stesso periodo dell'anno prima: clienti per stato, nuovi e persi, utenti usati e acquistati,
+costi (generali e attribuiti, per categoria e per mese), licenze in scadenza entro 90 giorni e la tabella per
+cliente; *Clienti CSV* e *Costi CSV* esportano i dati (ogni esportazione va nel registro). I costi si
+inseriscono a mano in *Costi*: data, importo, categoria, descrizione e azienda facoltativa (vuota = costo
+generale). Ricavi, incassi, ritardi e contratti in scadenza arriveranno con i moduli Condizioni economiche e Contratto.
+
 **Altre operazioni**
 
 | Cosa | Dove |
