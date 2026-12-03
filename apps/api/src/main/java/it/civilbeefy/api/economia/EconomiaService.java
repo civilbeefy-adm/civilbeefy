@@ -136,15 +136,15 @@ public class EconomiaService {
     /** Crea o corregge a mano una scadenza (upsert idempotente); {@code true} se l'ha creata. */
     public boolean salvaScadenza(UUID tenantId, UUID id, ScadenzaInput in, String adminId) {
         require(in.periodMonth().getDayOfMonth() == 1, "Il mese di competenza è il primo giorno del mese");
-        String status = in.status() == null ? "open" : in.status();
         BigDecimal net = money(in.amountNet());
         BigDecimal vat = percent(in.vatRate(), 22);
         BigDecimal gross = lordo(net, vat);
-        List<Map<String, Object>> rows = jdbc.queryForList("""
-                SELECT period_month, COALESCE((SELECT sum(r.amount) FROM tenant_payment_receipts r WHERE r.due_id = d.id), 0) AS received
-                FROM tenant_payment_dues d WHERE d.id = ? AND d.tenant_id = ? FOR UPDATE
-                """, id, tenantId);
+        // Prima il lock, poi la somma in un'istruzione a parte: con READ COMMITTED lo snapshot dell'istruzione che
+        // blocca non vedrebbe gli incassi confermati mentre attendeva.
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                "SELECT period_month, status FROM tenant_payment_dues WHERE id = ? AND tenant_id = ? FOR UPDATE", id, tenantId);
         if (rows.isEmpty()) {
+            String status = in.status() == null ? "open" : in.status();
             try {
                 jdbc.update("""
                         INSERT INTO tenant_payment_dues (id, tenant_id, period_month, due_on, users_billed, amount_net,
@@ -153,11 +153,13 @@ public class EconomiaService {
                         """, id, tenantId, in.periodMonth(), in.dueOn(), in.usersBilled(), net, vat, gross, status,
                         blankToNull(in.notes()), adminId, adminId);
             } catch (DuplicateKeyException e) {
-                throw conflict("Esiste già una scadenza per questo mese");
+                throw conflict("Esiste già una scadenza per questo mese, o l'identificativo è già in uso");
             }
             return true;
         }
-        BigDecimal received = (BigDecimal) rows.get(0).get("received");
+        String status = in.status() == null ? (String) rows.get(0).get("status") : in.status();
+        BigDecimal received = jdbc.queryForObject(
+                "SELECT COALESCE(sum(amount), 0) FROM tenant_payment_receipts WHERE due_id = ?", BigDecimal.class, id);
         require(((java.sql.Date) rows.get(0).get("period_month")).toLocalDate().equals(in.periodMonth()),
                 "Il mese di competenza non si modifica");
         if (received.compareTo(gross) > 0) {
@@ -276,18 +278,19 @@ public class EconomiaService {
     private record Scadenza(BigDecimal gross, BigDecimal received, boolean cancelled) {
     }
 
-    /** Blocca la riga (incassi concorrenti sulla stessa scadenza si accodano) e legge lordo e incassato. */
+    /**
+     * Blocca la riga (incassi concorrenti sulla stessa scadenza si accodano) e solo dopo legge lordo e incassato, in
+     * un'istruzione nuova: con READ COMMITTED vede gli incassi confermati durante l'attesa.
+     */
     private Scadenza bloccaScadenza(UUID tenantId, UUID dueId) {
-        List<Scadenza> rows = jdbc.query("""
-                SELECT amount_gross, status,
-                       COALESCE((SELECT sum(r.amount) FROM tenant_payment_receipts r WHERE r.due_id = d.id), 0) AS received
-                FROM tenant_payment_dues d WHERE d.id = ? AND d.tenant_id = ? FOR UPDATE OF d
-                """, (rs, n) -> new Scadenza(rs.getBigDecimal("amount_gross"), rs.getBigDecimal("received"),
-                "cancelled".equals(rs.getString("status"))), dueId, tenantId);
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                "SELECT amount_gross, status FROM tenant_payment_dues WHERE id = ? AND tenant_id = ? FOR UPDATE", dueId, tenantId);
         if (rows.isEmpty()) {
             throw new EconomiaException(HttpStatus.NOT_FOUND, "Scadenza non trovata");
         }
-        return rows.get(0);
+        BigDecimal received = jdbc.queryForObject(
+                "SELECT COALESCE(sum(amount), 0) FROM tenant_payment_receipts WHERE due_id = ?", BigDecimal.class, dueId);
+        return new Scadenza((BigDecimal) rows.get(0).get("amount_gross"), received, "cancelled".equals(rows.get(0).get("status")));
     }
 
     private Optional<IncassoDto> incasso(UUID tenantId, UUID id) {

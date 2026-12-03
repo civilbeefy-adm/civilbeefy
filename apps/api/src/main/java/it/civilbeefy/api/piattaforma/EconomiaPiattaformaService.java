@@ -154,7 +154,7 @@ public class EconomiaPiattaformaService {
         LocalDate today = oggi();
         YearMonth end = parse(to, YearMonth.from(today));
         YearMonth start = parse(from, end.minusMonths(11));
-        if (start.isAfter(end) || start.plusMonths(MESI_MASSIMI_RIEPILOGO).isBefore(end)) {
+        if (start.isAfter(end) || start.plusMonths(MESI_MASSIMI_RIEPILOGO).isBefore(end.plusMonths(1))) {
             throw new PiattaformaException(HttpStatus.BAD_REQUEST,
                     "Periodo non valido: al più " + MESI_MASSIMI_RIEPILOGO + " mesi");
         }

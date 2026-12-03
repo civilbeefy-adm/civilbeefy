@@ -323,6 +323,7 @@ public class PiattaformaService {
                            OR EXISTS (SELECT 1 FROM tenant_payment_dues WHERE tenant_id = t.id))
                     ON CONFLICT (tenant_id) DO NOTHING
                     """, id);
+            jdbc.update("DELETE FROM tenant_billing_state WHERE tenant_id = ?", id);
             jdbc.update("""
                     INSERT INTO tenant_deletions (tenant_id, name, deleted_by, deleted_by_name)
                     VALUES (?, ?, ?, ?) ON CONFLICT (tenant_id) DO NOTHING

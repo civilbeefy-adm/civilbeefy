@@ -109,8 +109,13 @@ class EconomiaApiTest extends TestIntegrazioneBase {
         return ContestoWorker.callAs("platform-admin", () -> jdbc.queryForObject(sql, Long.class, args));
     }
 
+    /** Stesso fuso del servizio: altrimenti, vicino a mezzanotte, le date dei test e del servizio divergono. */
+    static LocalDate oggi() {
+        return LocalDate.now(java.time.ZoneId.of("Europe/Rome"));
+    }
+
     static LocalDate thisMonth() {
-        return LocalDate.now(java.time.ZoneId.of("Europe/Rome")).withDayOfMonth(1);
+        return oggi().withDayOfMonth(1);
     }
 
     UUID putDue(UUID t, LocalDate month, LocalDate dueOn, String net) throws Exception {
@@ -221,34 +226,34 @@ class EconomiaApiTest extends TestIntegrazioneBase {
     void multipleReceiptsExcessIsRejectedAndReversalsRestoreTheBalance() throws Exception {
         UUID id = newCompany(3);
         LocalDate month = thisMonth().plusMonths(1);
-        UUID due = putDue(id, month, LocalDate.now().plusDays(10), "100");   // lordo 122,00
+        UUID due = putDue(id, month, oggi().plusDays(10), "100");   // lordo 122,00
         mvc.perform(get(base(id)).with(admin())).andExpect(jsonPath("$.dues[0].state").value("to_collect"))
                 .andExpect(jsonPath("$.summary.toCollect").value(122.0));
         UUID r1 = UUID.randomUUID();
         UUID r2 = UUID.randomUUID();
         String path = base(id) + "/dues/" + due + "/receipts/";
-        mvc.perform(json(put(path + r1), receipt(LocalDate.now(), "50"))).andExpect(status().isOk())
+        mvc.perform(json(put(path + r1), receipt(oggi(), "50"))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.dues[0].state").value("partial")).andExpect(jsonPath("$.dues[0].balance").value(72.0));
         // Ripetuto: nessun duplicato; stesso id con altri dati: conflitto.
-        mvc.perform(json(put(path + r1), receipt(LocalDate.now(), "50"))).andExpect(status().isOk());
-        mvc.perform(json(put(path + r1), receipt(LocalDate.now(), "51"))).andExpect(status().isConflict());
+        mvc.perform(json(put(path + r1), receipt(oggi(), "50"))).andExpect(status().isOk());
+        mvc.perform(json(put(path + r1), receipt(oggi(), "51"))).andExpect(status().isConflict());
         assertThat(countAsPlatform("select count(*) from tenant_payment_receipts where due_id = ?", due)).isEqualTo(1);
         // Un eccesso è rifiutato; il saldo esatto chiude la scadenza.
-        mvc.perform(json(put(path + UUID.randomUUID()), receipt(LocalDate.now(), "72.01"))).andExpect(status().isConflict());
-        mvc.perform(json(put(path + r2), receipt(LocalDate.now(), "72"))).andExpect(status().isOk())
+        mvc.perform(json(put(path + UUID.randomUUID()), receipt(oggi(), "72.01"))).andExpect(status().isConflict());
+        mvc.perform(json(put(path + r2), receipt(oggi(), "72"))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.dues[0].state").value("paid")).andExpect(jsonPath("$.dues[0].receipts.length()").value(2));
-        mvc.perform(json(put(path + UUID.randomUUID()), receipt(LocalDate.now(), "0"))).andExpect(status().isBadRequest());
+        mvc.perform(json(put(path + UUID.randomUUID()), receipt(oggi(), "0"))).andExpect(status().isBadRequest());
         // Né l'importo si abbassa sotto l'incassato, né si annulla una scadenza con incassi.
-        mvc.perform(json(put(base(id) + "/dues/" + due), due(month, LocalDate.now().plusDays(10), "50")))
+        mvc.perform(json(put(base(id) + "/dues/" + due), due(month, oggi().plusDays(10), "50")))
                 .andExpect(status().isConflict());
         mvc.perform(json(put(base(id) + "/dues/" + due), """
                 {"periodMonth":"%s","dueOn":"%s","usersBilled":3,"amountNet":100,"vatRate":22,"status":"cancelled"}
-                """.formatted(month, LocalDate.now().plusDays(10)))).andExpect(status().isConflict());
+                """.formatted(month, oggi().plusDays(10)))).andExpect(status().isConflict());
         // Storno: serve il motivo, annulla per intero, una volta sola, e non si storna uno storno.
         UUID s = UUID.randomUUID();
         String rev = path + r2 + "/reversal/";
-        mvc.perform(json(put(rev + s), "{\"receivedOn\":\"%s\"}".formatted(LocalDate.now()))).andExpect(status().isBadRequest());
-        String reason = "{\"receivedOn\":\"%s\",\"notes\":\"Bonifico respinto\"}".formatted(LocalDate.now());
+        mvc.perform(json(put(rev + s), "{\"receivedOn\":\"%s\"}".formatted(oggi()))).andExpect(status().isBadRequest());
+        String reason = "{\"receivedOn\":\"%s\",\"notes\":\"Bonifico respinto\"}".formatted(oggi());
         mvc.perform(json(put(rev + s), reason)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.dues[0].state").value("partial")).andExpect(jsonPath("$.dues[0].balance").value(72.0));
         mvc.perform(json(put(rev + s), reason)).andExpect(status().isOk());
@@ -261,7 +266,7 @@ class EconomiaApiTest extends TestIntegrazioneBase {
                 () -> jdbc.update("delete from tenant_payment_receipts where id = ?", r1))).hasMessageContaining("registro");
         // Una scadenza di un'altra azienda non si tocca.
         UUID other = newCompany(1);
-        mvc.perform(json(put(base(other) + "/dues/" + due + "/receipts/" + UUID.randomUUID()), receipt(LocalDate.now(), "1")))
+        mvc.perform(json(put(base(other) + "/dues/" + due + "/receipts/" + UUID.randomUUID()), receipt(oggi(), "1")))
                 .andExpect(status().isNotFound());
         // Registro: chi, quando, azienda, importo (mai altri dati).
         assertThat(countAsPlatform("select count(*) from platform_audit where tenant_id = ? and action in ('receipt.create', 'receipt.reverse')", id))
@@ -272,22 +277,22 @@ class EconomiaApiTest extends TestIntegrazioneBase {
     void lateDuesAreComputedNotStoredAndCancelledOnesAreIgnored() throws Exception {
         UUID id = newCompany(3);
         LocalDate month = thisMonth().minusMonths(1);
-        UUID late = putDue(id, month, LocalDate.now().minusDays(4), "100");
+        UUID late = putDue(id, month, oggi().minusDays(4), "100");
         mvc.perform(get(base(id)).with(admin())).andExpect(jsonPath("$.dues[0].state").value("overdue"))
                 .andExpect(jsonPath("$.dues[0].daysOverdue").value(4)).andExpect(jsonPath("$.summary.overdue").value(122.0));
         // Stesso mese: una sola scadenza.
-        mvc.perform(json(put(base(id) + "/dues/" + UUID.randomUUID()), due(month, LocalDate.now(), "1")))
+        mvc.perform(json(put(base(id) + "/dues/" + UUID.randomUUID()), due(month, oggi(), "1")))
                 .andExpect(status().isConflict());
         // Correzione a mano (importo) e annullamento, con registro.
-        mvc.perform(json(put(base(id) + "/dues/" + late), due(month, LocalDate.now().minusDays(4), "80")))
+        mvc.perform(json(put(base(id) + "/dues/" + late), due(month, oggi().minusDays(4), "80")))
                 .andExpect(jsonPath("$.dues[0].amountGross").value(97.6));
         mvc.perform(json(put(base(id) + "/dues/" + late), """
                 {"periodMonth":"%s","dueOn":"%s","usersBilled":3,"amountNet":80,"vatRate":22,"status":"cancelled"}
-                """.formatted(month, LocalDate.now().minusDays(4)))).andExpect(status().isOk())
+                """.formatted(month, oggi().minusDays(4)))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.dues[0].state").value("cancelled")).andExpect(jsonPath("$.summary.overdue").value(0.0));
-        mvc.perform(json(put(base(id) + "/dues/" + late + "/receipts/" + UUID.randomUUID()), receipt(LocalDate.now(), "1")))
+        mvc.perform(json(put(base(id) + "/dues/" + late + "/receipts/" + UUID.randomUUID()), receipt(oggi(), "1")))
                 .andExpect(status().isConflict());
-        mvc.perform(json(put(base(id) + "/dues/" + UUID.randomUUID()), due(month.plusDays(1), LocalDate.now(), "1")))
+        mvc.perform(json(put(base(id) + "/dues/" + UUID.randomUUID()), due(month.plusDays(1), oggi(), "1")))
                 .andExpect(status().isBadRequest());
         mvc.perform(json(put(base(id) + "/billing"), "{\"autoSuspendDays\":45}")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.billing.autoSuspendDays").value(45));
@@ -300,8 +305,8 @@ class EconomiaApiTest extends TestIntegrazioneBase {
     void summaryForTheDashboardAndHistoryKeptAfterPermanentDeletion() throws Exception {
         UUID id = newCompany(3);
         LocalDate month = thisMonth().minusMonths(1);
-        UUID due = putDue(id, month, LocalDate.now().minusDays(2), "100");
-        mvc.perform(json(put(base(id) + "/dues/" + due + "/receipts/" + UUID.randomUUID()), receipt(LocalDate.now(), "22")))
+        UUID due = putDue(id, month, oggi().minusDays(2), "100");
+        mvc.perform(json(put(base(id) + "/dues/" + due + "/receipts/" + UUID.randomUUID()), receipt(oggi(), "22")))
                 .andExpect(status().isOk());
         mvc.perform(json(put(base(id) + "/pricing/" + UUID.randomUUID()), pricing(month, "10", 0, "0"))).andExpect(status().isOk());
         String row = "$.months[?(@.month=='%s')].tenants[?(@.tenantId=='%s')]".formatted(month.toString().substring(0, 7), id);
@@ -338,12 +343,26 @@ class EconomiaApiTest extends TestIntegrazioneBase {
     }
 
     @Test
+    void editingADueWithoutStatusKeepsItCancelled() throws Exception {
+        UUID id = newCompany(3);
+        LocalDate month = thisMonth().minusMonths(1);
+        UUID due = putDue(id, month, oggi().minusDays(4), "80");
+        mvc.perform(json(put(base(id) + "/dues/" + due), """
+                {"periodMonth":"%s","dueOn":"%s","usersBilled":3,"amountNet":80,"vatRate":22,"status":"cancelled"}
+                """.formatted(month, oggi()))).andExpect(status().isOk());
+        mvc.perform(json(put(base(id) + "/dues/" + due), due(month, oggi(), "80").replace("}", ",\"notes\":\"x\"}")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.dues[0].state").value("cancelled"));
+    }
+
+    @Test
     void anActiveCompanyWithoutEconomicDataLeavesNoHolderAfterDeletion() throws Exception {
         UUID id = newCompany(3);
+        mvc.perform(json(put(base(id) + "/billing"), "{\"autoSuspendDays\":10}")).andExpect(status().isOk());
         mvc.perform(json(put("/api/platform/tenants/" + id), "{\"name\":\"Rossi S.r.l.\",\"status\":\"archived\"}"))
                 .andExpect(status().isOk());
         mvc.perform(json(delete("/api/platform/tenants/" + id), "{\"confirmName\":\"Rossi S.r.l.\"}"))
                 .andExpect(status().isNoContent());
         assertThat(countAsPlatform("select count(*) from tenant_economic_holders where tenant_id = ?", id)).isZero();
+        assertThat(countAsPlatform("select count(*) from tenant_billing_state where tenant_id = ?", id)).isZero();
     }
 }
