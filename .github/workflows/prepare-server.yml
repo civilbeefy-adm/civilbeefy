@@ -33,7 +33,6 @@ jobs:
       APP_DIR: ${{ vars.OCI_APP_DIR || '/opt/civilbeefy' }}
       DOMAIN: ${{ vars.APP_DOMAIN }}
       ACME_EMAIL: ${{ vars.ACME_EMAIL }}
-      REGISTRY: ghcr.io/${{ github.repository_owner }}
       SSH_USER: ${{ secrets.OCI_SSH_USER }}
       S3_ENDPOINT: ${{ vars.S3_ENDPOINT }}
       S3_REGION: ${{ vars.S3_REGION }}
@@ -44,6 +43,10 @@ jobs:
       # Bucket dei pacchetti dell'app (ADR 0024). Facoltativo: vuoto = niente download dell'APK.
       S3_RELEASES_BUCKET: ${{ secrets.S3_RELEASES_BUCKET }}
     steps:
+      # Registro delle immagini = ghcr.io/<proprietario del repository>, sempre minuscolo.
+      - name: Registro delle immagini
+        run: echo "REGISTRY=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_ENV"
+
       - name: Configurazione
         run: |
           missing=""

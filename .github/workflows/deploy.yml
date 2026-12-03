@@ -51,8 +51,12 @@ jobs:
       cancel-in-progress: false
     env:
       APP_DIR: ${{ vars.OCI_APP_DIR || '/opt/civilbeefy' }}
-      REGISTRY: ghcr.io/${{ github.repository_owner }}
     steps:
+      # Il registro è quello del repository (ghcr.io/<proprietario>): niente da configurare. I nomi
+      # delle immagini sono sempre minuscoli, anche se il proprietario ha le maiuscole.
+      - name: Registro delle immagini
+        run: echo "REGISTRY=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_ENV"
+
       - name: Versione da installare
         id: version
         env:
@@ -152,6 +156,7 @@ jobs:
           ssh server "set -e
             cd '$APP_DIR'
             if grep -q '^IMAGE_TAG=' .env; then sed -i 's/^IMAGE_TAG=.*/IMAGE_TAG=$TAG/' .env; else echo 'IMAGE_TAG=$TAG' >> .env; fi
+            if grep -q '^IMAGE_REGISTRY=' .env; then sed -i 's|^IMAGE_REGISTRY=.*|IMAGE_REGISTRY=$REGISTRY|' .env; else echo 'IMAGE_REGISTRY=$REGISTRY' >> .env; fi
             docker compose pull --quiet || { docker logout ghcr.io; exit 1; }
             docker logout ghcr.io
             docker compose up -d --remove-orphans

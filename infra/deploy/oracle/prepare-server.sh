@@ -154,7 +154,7 @@ ensure_env S3_SECRET_KEY "$s3_secret_key"
 ensure_env S3_FORCE_PATH_STYLE "$s3_force_path_style"
 ensure_env S3_RELEASES_BUCKET "$s3_releases_bucket"
 
-# Per le voci S3 il valore ricevuto dal workflow è autoritativo; così il rinnovo di una secret
+# Per il registro delle immagini e per le voci S3 il valore ricevuto dal workflow è autoritativo; così il rinnovo di una secret
 # viene applicato alle installazioni esistenti senza modificare le altre impostazioni del .env.
 set_env() {
   local name="$1"
@@ -165,6 +165,7 @@ set_env() {
     printf '%s=%s\n' "$name" "$value" >> "$env_file"
   fi
 }
+set_env IMAGE_REGISTRY "$registry"
 set_env S3_ENDPOINT "$s3_endpoint"
 set_env S3_REGION "$s3_region"
 set_env S3_BUCKET "$s3_bucket"
