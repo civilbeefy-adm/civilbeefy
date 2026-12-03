@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Hook SessionStart: stampa il contesto minimo di una sessione di lavoro (PR 0.6 della roadmap).
+# Hook SessionStart: stampa il contesto minimo di una sessione di lavoro.
 #
 # Quello che stampa finisce nel contesto del modello a ogni avvio di sessione: resta quindi
 # deliberatamente sotto le ~10 righe. Niente installazioni, niente fetch, niente scritture:

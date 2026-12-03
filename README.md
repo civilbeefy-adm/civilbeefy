@@ -16,7 +16,7 @@ assistente AI, app desktop e mobile, infrastruttura e documentazione. **Non cont
 una copia della base di un progetto precedente, senza il suo storico.
 
 Visione e scelte tecniche: [docs/architettura.md](docs/architettura.md) e [docs/decisioni/](docs/decisioni/).
-Lavoro da fare, diviso in pull request: [docs/roadmap.md](docs/roadmap.md).
+Lavoro da fare, diviso in pull request: [docs/roadmap.md](docs/roadmap.md); un file per modulo in [docs/moduli/](docs/moduli/).
 Database (utenti, tabelle, contenuto): [docs/database.md](docs/database.md).
 Mappa del codice e ricettario per aggiungere un'entità: [CLAUDE.md](CLAUDE.md).
 
@@ -35,6 +35,7 @@ civil-beefy/
 ├── docs/
 │   ├── architettura.md
 │   ├── roadmap.md       # lavoro da fare, una voce = una pull request
+│   ├── moduli/          # un file piccolo per modulo (scopo, entità, permessi, schermate)
 │   └── decisioni/       # ADR
 ├── .claude/
 │   ├── hooks/           # hook SessionStart: contesto della sessione (branch, PR, roadmap, Flyway)
