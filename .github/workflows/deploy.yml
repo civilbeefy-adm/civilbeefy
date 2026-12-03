@@ -195,7 +195,7 @@ jobs:
   # Solo se il deploy è riuscito. Avvia le due pubblicazioni con workflow_dispatch (l'unico evento che
   # il GITHUB_TOKEN può far partire) usando il file del ramo principale e costruendo il commit installato.
   pubblica-app:
-    if: false
+    if: ${{ false }}
     needs: deploy
     runs-on: ubuntu-latest
     permissions:
