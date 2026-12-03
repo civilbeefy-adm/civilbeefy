@@ -1,7 +1,6 @@
 # Modulo Contratto (console di piattaforma)
 
-> Stato: bozza con le risposte del titolare (si considera confermata con l'approvazione di questa
-> PR). Voce **1.3** di [roadmap.md](../roadmap.md). Riguarda solo la console `/console` (ADR 0010): il contratto commerciale di un'azienda cliente. Le aziende **non lo vedono mai**.
+> Stato: confermato dal titolare. Voce **1.3** di [roadmap.md](../roadmap.md). Riguarda solo la console `/console` (ADR 0010): il contratto commerciale di un'azienda cliente. Le aziende **non lo vedono mai**.
 
 **Scopo.** Chi gestisce la piattaforma (i due amministratori) conserva per ogni azienda cliente il
 contratto firmato (anche in più versioni) con titolo, note e date informative. Le condizioni economiche (prezzo, quota mensile, pagamenti) sono un modulo successivo e
@@ -22,7 +21,7 @@ separato.
 - Variabili nuove `S3_AMMINISTRAZIONE_*` (decisione del titolare): `S3_AMMINISTRAZIONE_BUCKET` e
   una coppia di chiavi **valide solo per quel bucket** (`S3_AMMINISTRAZIONE_ACCESS_KEY`,
   `S3_AMMINISTRAZIONE_SECRET_KEY`; lettura, scrittura, eliminazione), come per i rilasci: le chiavi
-  degli allegati non lo toccano. Endpoint e regione come le altre `S3_*` se lo stesso account. Da aggiornare quando si arriva al codice: `infra/deploy/cloud/.env.example`,
+  degli allegati non lo toccano. Stesso account S3 degli allegati: endpoint e regione sono quelli delle altre `S3_*` (confermato dal titolare), non servono variabili in più. Da aggiornare quando si arriva al codice: `infra/deploy/cloud/.env.example`,
   `compose.yml`, `prepare-server.sh`, workflow `prepare-server.yml`, `docs/deploy-cloud.md`.
 
 ## Entità e campi (proposta)
