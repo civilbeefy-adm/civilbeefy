@@ -1,6 +1,6 @@
 # Modulo Condizioni economiche e pagamenti (console di piattaforma)
 
-> Stato: **bozza con le risposte del titolare**, in attesa della conferma finale. Voce **1.4** di [roadmap.md](../roadmap.md). Riguarda solo la console `/console` (ADR 0010): a quanto è stato venduto il prodotto a un'azienda cliente, con quale quota mensile, e come vanno i pagamenti. Le aziende **non lo vedono mai**, nemmeno indirettamente.
+> Stato: **bozza con le risposte del titolare**, in attesa della conferma finale. Voce **1.5** di [roadmap.md](../roadmap.md). Riguarda solo la console `/console` (ADR 0010): a quanto è stato venduto il prodotto a un'azienda cliente, con quale quota mensile, e come vanno i pagamenti. Le aziende **non lo vedono mai**, nemmeno indirettamente.
 
 **Scopo.** I due amministratori della piattaforma registrano per ogni azienda cliente le condizioni
 economiche (prezzo di vendita, tariffa per utente, sconti, mesi gratuiti), seguono l'andamento dei
@@ -125,7 +125,7 @@ un campo `pricing_model` quando servono); esportazioni contabili.
 
 ## Note e dipendenze
 Dipende da 1.2 (console, `platform_audit`, stato azienda, `licenses.max_users`, eliminazione
-definitiva); non dipende dal contratto (1.3). Dati finanziari riservati: voce 🔐, `/security-review` e
+definitiva); non dipende dal contratto (1.3). Ha il numero 1.5 ma va fatto **prima** della dashboard clienti (1.4), che ne legge i dati: l'ordine di lavoro lo decide il titolare. Dati finanziari riservati: voce 🔐, `/security-review` e
 livello pieno di `/code-review` (RLS nuova su dati sensibili e pagamenti). Stesso database: entra nel
 backup esistente. **Punti tecnici da risolvere nel piano di implementazione**: (1) email ai
 **amministratori della piattaforma**: `email_deliveries` e `NotificaService` sono per tenant, mentre
