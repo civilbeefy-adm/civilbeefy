@@ -19,7 +19,7 @@ import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.sli
  *   dominio          (vuoto nella base: i moduli di un verticale si aggiungono qui sotto,
  *                    nel layer DOMINIO)
  *        ↓
- *   trasversali      notifiche, allegati, ia, osservabilita, rilasci, contratti
+ *   trasversali      notifiche, allegati, ia, osservabilita, rilasci, contratti, economia
  *        ↓
  *   sicurezza        accesso, licenze, identita
  *        ↓
@@ -57,7 +57,7 @@ class ArchitetturaModulareTest {
             .layer(TRASVERSALI).definedBy(
                     "it.civilbeefy.api.notifiche..", "it.civilbeefy.api.allegati..",
                     "it.civilbeefy.api.ia..", "it.civilbeefy.api.osservabilita..",
-                    "it.civilbeefy.api.rilasci..", "it.civilbeefy.api.contratti..")
+                    "it.civilbeefy.api.rilasci..", "it.civilbeefy.api.contratti..", "it.civilbeefy.api.economia..")
             .layer(SICUREZZA).definedBy("it.civilbeefy.api.accesso..", "it.civilbeefy.api.licenze..",
                     "it.civilbeefy.api.identita..")
             .layer(FONDAMENTA).definedBy("it.civilbeefy.api.tenant..", "it.civilbeefy.api.condiviso..")

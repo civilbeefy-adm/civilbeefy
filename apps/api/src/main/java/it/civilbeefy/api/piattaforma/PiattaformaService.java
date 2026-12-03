@@ -314,6 +314,15 @@ public class PiattaformaService {
         archivio.eliminaTutti(id);
         identity.eliminaAzienda(id, tenant.getSlug());
         asPlatform(() -> {
+            // Lo storico economico resta (ADR 0033): ragione sociale e P.IVA per renderlo leggibile.
+            jdbc.update("""
+                    INSERT INTO tenant_economic_holders (tenant_id, name, vat_number)
+                    SELECT t.id, t.name, (SELECT p.vat_number FROM tenant_profiles p WHERE p.tenant_id = t.id)
+                    FROM tenants t WHERE t.id = ?
+                      AND (EXISTS (SELECT 1 FROM tenant_pricing WHERE tenant_id = t.id)
+                           OR EXISTS (SELECT 1 FROM tenant_payment_dues WHERE tenant_id = t.id))
+                    ON CONFLICT (tenant_id) DO NOTHING
+                    """, id);
             jdbc.update("""
                     INSERT INTO tenant_deletions (tenant_id, name, deleted_by, deleted_by_name)
                     VALUES (?, ?, ?, ?) ON CONFLICT (tenant_id) DO NOTHING
@@ -515,6 +524,12 @@ public class PiattaformaService {
 
     Tenant requireTenant(UUID id) {
         return tenants.findById(id).orElseThrow(PiattaformaException::tenantNotFound);
+    }
+
+    /** Utenti acquistati (licenza più recente), o {@code null} se l'azienda non ha licenze. */
+    Integer utentiAcquistati(UUID tenantId) {
+        Licenza license = currentLicense(tenantId);
+        return license == null ? null : license.getMaxUsers();
     }
 
     private Licenza currentLicense(UUID tenantId) {

@@ -38,6 +38,11 @@ quando Flyway gira. Per questo `db-init` deve completarsi prima dell'avvio dell'
 | `tenant_contracts` | contratti delle aziende: titolo, date informative (firma, decorrenza, scadenza), note | come `tenant_profiles` |
 | `tenant_contract_files` | versioni del file di un contratto (chiave S3, nome, dimensione, SHA-256, autore); il file sta nel bucket dell'amministrazione, mai nel database | come `tenant_profiles` |
 | `tenant_deletions` | voce minima delle aziende eliminate definitivamente: id, ragione sociale, data e autore; senza chiave esterna, sopravvive alla cancellazione | come `tenant_profiles` |
+| `tenant_pricing` | condizioni economiche dell'azienda, una riga per decorrenza (tariffa mensile per utente, IVA, sconto, mesi gratuiti, giorno di scadenza, prezzo di vendita); immutabile | come `tenant_profiles`; **senza chiave esterna** verso `tenants` ([ADR 0033](decisioni/0033-storico-economico-senza-chiavi-esterne.md)) |
+| `tenant_payment_dues` | scadenze mensili (utenti fatturati, netto, IVA, lordo, annullata o aperta); lo stato di pagamento si calcola | come `tenant_pricing` |
+| `tenant_payment_receipts` | incassi (lordi) e storni (importo negativo con `reverses_id` e motivo); immutabile | come `tenant_pricing` |
+| `tenant_billing_state` | soglia di sospensione automatica per ritardo e date di sospensione/riattivazione | come `tenant_pricing` |
+| `tenant_economic_holders` | ragione sociale e P.IVA delle aziende eliminate che hanno dati economici, per leggere lo storico | come `tenant_pricing` |
 | `app_users` | rubrica degli utenti di ogni azienda, ricavata dai claim del token a ogni accesso | il proprio tenant |
 | `audit_utenti` | registro delle operazioni dell'amministratore dell'azienda sugli utenti (mai password) | il proprio tenant |
 | `notifications` | notifiche e comunicazioni ai dipendenti | il proprio tenant |

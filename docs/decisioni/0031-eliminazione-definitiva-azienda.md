@@ -1,6 +1,6 @@
 # ADR 0031 — Eliminazione definitiva di un'azienda
 
-- **Stato**: accettata
+- **Stato**: accettata (estesa dall'[ADR 0033](0033-storico-economico-senza-chiavi-esterne.md): resta anche lo storico economico)
 - **Data**: 2026-12-03
 
 ## Contesto
