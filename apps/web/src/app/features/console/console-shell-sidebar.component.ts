@@ -11,6 +11,7 @@ import { RouterLink, RouterOutlet } from '@angular/router';
 import { map } from 'rxjs';
 import { LogoComponent } from '../../core/branding/logo.component';
 import { SelettoreTemaComponent } from '../../core/tema/selettore-tema.component';
+import { SelettoreVersioneComponent } from './selettore-versione.component';
 import { ConsoleAuthService } from './console-auth.service';
 import { navigazioneConsole } from './console-nav';
 
@@ -29,6 +30,7 @@ import { navigazioneConsole } from './console-nav';
     RouterLink,
     RouterOutlet,
     SelettoreTemaComponent,
+    SelettoreVersioneComponent,
   ],
   template: `
     <mat-sidenav-container class="contenitore">
@@ -66,6 +68,7 @@ import { navigazioneConsole } from './console-nav';
             <mat-icon>shield_person</mat-icon>
             <span>{{ auth.name() }}</span>
           </div>
+          <app-selettore-versione />
           <div class="azioni">
             <app-selettore-tema />
             <button mat-button (click)="auth.logout()" data-testid="console-logout">

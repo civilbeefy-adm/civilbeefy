@@ -6,6 +6,7 @@ import { RouterLink, RouterOutlet } from '@angular/router';
 import { BrandingService } from '../../core/branding/branding.service';
 import { LogoComponent } from '../../core/branding/logo.component';
 import { SelettoreTemaComponent } from '../../core/tema/selettore-tema.component';
+import { SelettoreVersioneComponent } from './selettore-versione.component';
 import { ConsoleAuthService } from './console-auth.service';
 
 /** Cornice della console di piattaforma: separata dall'app delle aziende. */
@@ -20,6 +21,7 @@ import { ConsoleAuthService } from './console-auth.service';
     RouterLink,
     RouterOutlet,
     SelettoreTemaComponent,
+    SelettoreVersioneComponent,
   ],
   template: `
     <mat-toolbar class="topbar">
@@ -43,6 +45,7 @@ import { ConsoleAuthService } from './console-auth.service';
       <span class="admin" data-testid="console-admin"
         ><mat-icon>shield_person</mat-icon>{{ auth.name() }}</span
       >
+      <app-selettore-versione />
       <app-selettore-tema />
       <button mat-button (click)="auth.logout()" data-testid="console-logout">
         <mat-icon>logout</mat-icon>Esci

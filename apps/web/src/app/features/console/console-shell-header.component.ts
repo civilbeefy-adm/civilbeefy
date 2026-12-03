@@ -9,6 +9,7 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { LogoComponent } from '../../core/branding/logo.component';
 import { SelettoreTemaComponent } from '../../core/tema/selettore-tema.component';
+import { SelettoreVersioneComponent } from './selettore-versione.component';
 import { ConsoleAuthService } from './console-auth.service';
 import { iniziali, navigazioneConsole } from './console-nav';
 
@@ -28,6 +29,7 @@ import { iniziali, navigazioneConsole } from './console-nav';
     RouterLink,
     RouterOutlet,
     SelettoreTemaComponent,
+    SelettoreVersioneComponent,
   ],
   template: `
     <header class="testata">
@@ -37,6 +39,7 @@ import { iniziali, navigazioneConsole } from './console-nav';
           <span class="area">Console di piattaforma</span>
         </a>
         <span class="spacer"></span>
+        <app-selettore-versione />
         <app-selettore-tema />
         <button
           mat-button
@@ -69,8 +72,7 @@ import { iniziali, navigazioneConsole } from './console-nav';
             [active]="attiva(v)"
             [attr.data-testid]="v.testid"
           >
-            <mat-icon class="icona-scheda">{{ v.icona }}</mat-icon
-            >{{ v.etichetta }}
+            <mat-icon class="icona-scheda">{{ v.icona }}</mat-icon>{{ v.etichetta }}
           </a>
         }
       </nav>
