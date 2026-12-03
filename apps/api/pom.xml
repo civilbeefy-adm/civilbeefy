@@ -82,7 +82,7 @@
                  firmati. Nessun SDK proprietario di un fornitore: l'archivio deve restare sostituibile. -->
             <groupId>software.amazon.awssdk</groupId>
             <artifactId>s3</artifactId>
-            <version>2.29.52</version>
+            <version>2.59.13</version>
         </dependency>
 
         <dependency>
