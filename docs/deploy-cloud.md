@@ -1,7 +1,7 @@
-# Installare Civil Beefy su Oracle Cloud (Always Free)
+# Installare Civil Beefy su un server cloud
 
 Risultato: Civil Beefy raggiungibile da chiunque su `https://<tuo-dominio>`, con HTTPS automatico,
-e rilasci con un clic da GitHub. Tutto nel piano gratuito di Oracle Cloud.
+e rilasci con un clic da GitHub. Vale per qualsiasi fornitore cloud o VPS (Aruba, OVH, Hetzner…).
 
 ```
 Internet ──HTTPS──▶ Caddy ──┬── /       ▶ web (Angular, nginx)
@@ -9,43 +9,25 @@ Internet ──HTTPS──▶ Caddy ──┬── /       ▶ web (Angular, ng
                             └── /sso/*  ▶ keycloak (login) ───┴──▶ PostgreSQL
 ```
 
-Tutto gira su una sola macchina virtuale con Docker; i file sono in `infra/deploy/oracle/`.
-Su un VPS di un altro fornitore (Aruba, OVH, Hetzner…) gli stessi file e lo stesso workflow
-funzionano uguali: guida [deploy-vps.md](deploy-vps.md).
+Tutto gira su una sola macchina virtuale con Docker; i file sono in `infra/deploy/cloud/`.
+Per un VPS preparato con il workflow **Prepara server** vedi anche [deploy-vps.md](deploy-vps.md).
 Rilasci: a ogni merge su `main` il workflow **Release immagini** pubblica le immagini su GitHub
 (GHCR); il workflow **Deploy**, avviato a mano, le installa sulla macchina.
 
-## 0. Cosa è gratuito e a cosa fare attenzione
+## 0. Requisiti della macchina
 
-- **Always Free**: macchine **Ampere A1** (ARM) fino a 4 CPU e 24 GB di RAM in totale, 200 GB di
-  disco, 10 TB al mese di traffico in uscita. Per Civil Beefy bastano **2 CPU e 12 GB**.
-- **Macchine inattive**: sugli account solo gratuiti Oracle può recuperare le macchine Always Free
-  poco usate (CPU sotto il 20% per 7 giorni). Per evitarlo puoi passare l'account a
-  *Pay As You Go*: le risorse Always Free restano gratuite. In quel caso imposta subito un
-  **budget con avviso** (Billing → Budgets, es. 1 €) per non avere sorprese.
-- **«Out of capacity»** creando una macchina A1: è frequente; riprova più tardi o scegli un altro
-  *availability domain*.
+- Ubuntu 24.04 (amd64 o arm64), almeno **2 CPU e 4 GB di RAM** (meglio 8), 50 GB di disco.
+- Un **indirizzo IP pubblico fisso**: così non cambia se ricrei la macchina.
+- Accesso SSH con chiave (il fornitore la genera o la carichi tu).
 
 ## 1. Creare la macchina virtuale
 
-Console Oracle Cloud → **Compute → Instances → Create instance**:
-
-1. **Image**: *Canonical Ubuntu 24.04* (la versione per aarch64 viene scelta da sola con la shape ARM).
-2. **Shape**: *Ampere* → `VM.Standard.A1.Flex`, **2 OCPU, 12 GB** di memoria.
-3. **Networking**: crea una nuova VCN con *subnet pubblica* e lascia attivo *Assign a public IPv4 address*.
-4. **SSH keys**: *Generate a key pair for me* e **scarica la chiave privata** (oppure carica la tua chiave pubblica).
-5. **Boot volume**: 50–100 GB.
-6. **Create**. Dopo qualche minuto la macchina è *Running*: annota l'**indirizzo IP pubblico**.
-
-Consigliato: rendi l'IP fisso, così non cambia se ricrei la macchina
-(*Networking → IP management → Reserved public IPs*, poi assegnalo alla VNIC della macchina).
+Dal pannello del fornitore cloud crea una macchina con i requisiti del passo 0, assegna l'IP
+pubblico e annotalo.
 
 ## 2. Aprire le porte 80 e 443
 
-Servono due passaggi: il firewall di Oracle e quello della macchina.
-
-**Nella console**: *Networking → Virtual cloud networks →* la tua VCN *→ Security Lists → Default
-Security List → Add Ingress Rules*, con *Source CIDR* `0.0.0.0/0`:
+Dal firewall del fornitore (security group, regole di rete…) apri in ingresso, da `0.0.0.0/0`:
 
 | Protocollo | Porta di destinazione | Perché |
 |------------|-----------------------|--------|
@@ -53,15 +35,9 @@ Security List → Add Ingress Rules*, con *Source CIDR* `0.0.0.0/0`:
 | TCP | 443 | Civil Beefy |
 | UDP | 443 | HTTP/3 (facoltativo) |
 
-**Sulla macchina** (le immagini Ubuntu di Oracle bloccano tutto tranne SSH):
-
-```bash
-ssh -i <chiave-privata> ubuntu@<IP-pubblico>
-sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 80 -j ACCEPT
-sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 443 -j ACCEPT
-sudo iptables -I INPUT 6 -m state --state NEW -p udp --dport 443 -j ACCEPT
-sudo netfilter-persistent save
-```
+Se la macchina ha un firewall proprio, apri le stesse porte anche lì (il workflow **Prepara
+server** configura `ufw`; altrimenti, per esempio con `iptables`:
+`sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 443 -j ACCEPT`, e così per la 80).
 
 ## 3. Un nome a dominio
 
@@ -76,9 +52,8 @@ Verifica dal tuo PC: `nslookup <dominio>` deve restituire l'IP della macchina.
 
 ## 4. Preparare la macchina
 
-> Il workflow **Prepara server** ([deploy-vps.md](deploy-vps.md#6-prepara-server)) è pensato per i
-> VPS e usa il firewall `ufw`: sulle immagini Oracle, che hanno già regole `iptables` proprie, segui
-> invece i passi qui sotto.
+> Con il workflow **Prepara server** ([deploy-vps.md](deploy-vps.md#6-prepara-server)) il
+> passo è automatico; qui sotto c'è la procedura a mano.
 
 Sempre collegato in SSH:
 
@@ -102,7 +77,7 @@ cd /opt/civilbeefy
 nano .env
 ```
 
-Incolla il contenuto di [`infra/deploy/oracle/.env.example`](../infra/deploy/oracle/.env.example) e
+Incolla il contenuto di [`infra/deploy/cloud/.env.example`](../infra/deploy/cloud/.env.example) e
 compila: `APP_DOMAIN` (il dominio del passo 3), `ACME_EMAIL` (la tua email) e le **quattro password**,
 ognuna generata con:
 
@@ -136,12 +111,12 @@ Su GitHub: repository → **Settings → Environments → New environment** → 
 
 | Tipo | Nome | Valore |
 |------|------|--------|
-| Secret | `OCI_SSH_HOST` | IP pubblico della macchina |
-| Secret | `OCI_SSH_USER` | `ubuntu` |
-| Secret | `OCI_SSH_PRIVATE_KEY` | contenuto **intero** del file `civilbeefy-deploy` (chiave privata) |
-| Secret | `OCI_SSH_KNOWN_HOSTS` | la riga stampata da `ssh-keyscan` |
+| Secret | `CLOUD_SSH_HOST` | IP pubblico della macchina |
+| Secret | `CLOUD_SSH_USER` | `ubuntu` |
+| Secret | `CLOUD_SSH_PRIVATE_KEY` | contenuto **intero** del file `civilbeefy-deploy` (chiave privata) |
+| Secret | `CLOUD_SSH_KNOWN_HOSTS` | la riga stampata da `ssh-keyscan` |
 | Variable | `APP_DOMAIN` | il dominio, es. `civilbeefy.duckdns.org` |
-| Variable | `OCI_APP_DIR` | facoltativa, default `/opt/civilbeefy` |
+| Variable | `CLOUD_APP_DIR` | facoltativa, default `/opt/civilbeefy` |
 
 Se il piano GitHub lo consente (repository pubblico o Enterprise): in *Deployment protection rules*
 attiva **Required reviewers** (te stesso), così ogni
@@ -179,6 +154,20 @@ link configurabili con `LEGAL_PRIVACY_URL` e `LEGAL_TERMS_URL` nel `.env`).
 Per più aziende clienti servirà un'area di amministrazione dei tenant (non ancora disponibile):
 per ora ogni azienda richiede una riga in `tenants` e una licenza.
 
+## Installazione pulita (go-live)
+
+Per ripartire da zero, con database vuoto e **nessun utente** in Keycloak:
+
+1. Actions → **Reinstalla da zero** → *Run workflow*, scrivendo il dominio (`APP_DOMAIN`) come
+   conferma. Il workflow salva un dump in `backup/` sulla macchina, ferma i servizi, cancella il
+   volume del database (app **e** Keycloak: aziende, licenze, utenti) e imposta
+   `POSTGRES_USER=civil_beefy` e `DEMO_ENABLED=false` nel `.env`.
+   Restano i certificati HTTPS, il `.env`, le immagini e gli allegati nel bucket S3 (da svuotare a mano se serve).
+2. Actions → **Deploy** → *Run workflow*: PostgreSQL crea il database `civil_beefy`, Flyway applica
+   le migrazioni e Keycloak reimporta i realm (senza utenti).
+3. Passo 7: accedi a `/sso/admin` con `KEYCLOAK_ADMIN`, crea l'amministratore della piattaforma e
+   da lì le aziende clienti.
+
 ## 8. Rilasci successivi e ritorno indietro
 
 - **Nuova versione**: merge su `main` → attendi *Release immagini* verde → **Deploy → Run workflow**.
@@ -190,7 +179,7 @@ per ora ogni azienda richiede una riga in `tenants` e una licenza.
 ## 9. Email delle notifiche (facoltativo)
 
 Servono un servizio SMTP e un mittente verificato. Gratuiti: **Brevo** (300 email al giorno) oppure
-**OCI Email Delivery** (incluso in Oracle Cloud). Nel `.env` della macchina:
+il servizio email del tuo fornitore cloud. Nel `.env` della macchina:
 
 ```
 EMAIL_ENABLED=true
@@ -264,7 +253,7 @@ e aggiungi la riga:
 0 3 * * * cd /opt/civilbeefy && docker compose exec -T db pg_dumpall -U civil_beefy | gzip > backup/db-$(date +\%F).sql.gz && find backup -name 'db-*.sql.gz' -mtime +14 -delete
 ```
 
-Per una copia fuori dalla macchina: Object Storage di Oracle (20 GB gratuiti) con `oci os object put`.
+Per una copia fuori dalla macchina usa l'archivio a oggetti del fornitore cloud (o lo stesso bucket S3 degli allegati, in un prefisso a parte).
 
 ## 12. Comandi utili sulla macchina
 
@@ -303,7 +292,6 @@ Alternative gratuite, utili più avanti:
 | Il sito non risponde | Porte del passo 2 (security list **e** iptables); `docker compose ps` sulla macchina. |
 | Errore di certificato nei primi minuti | Caddy sta ottenendo il certificato: attendi; `docker compose logs caddy`. Serve che il dominio punti già all'IP e che la porta 80 sia aperta. |
 | Deploy: «Immagine … non trovata» | *Release immagini* non è ancora terminato (o è fallito) per quel commit. |
-| Deploy: errore SSH «Host key verification failed» | `OCI_SSH_KNOWN_HOSTS` non corrisponde: ripeti `ssh-keyscan` (es. dopo aver ricreato la macchina). |
+| Deploy: errore SSH «Host key verification failed» | `CLOUD_SSH_KNOWN_HOSTS` non corrisponde: ripeti `ssh-keyscan` (es. dopo aver ricreato la macchina). |
 | Login: «Invalid parameter: redirect_uri» | `APP_DOMAIN` nel `.env` diverso dall'indirizzo con cui apri il sito. |
 | Dopo l'accesso: «Nessuna azienda associata» o errore 403 | L'utente non ha l'attributo `tenant_id` o l'azienda non esiste (`DEMO_ENABLED=true` per quella demo). |
-| Deploy: l'API non parte, `database "civil_beefy" does not exist` | Il volume dati nasce con il vecchio nome `gestionale`. `db-init` lo rinomina in `civil_beefy` e **ne azzera lo schema** (una tantum, i dati dell'azienda si perdono; il database di Keycloak non cambia). Rilancia Deploy. |

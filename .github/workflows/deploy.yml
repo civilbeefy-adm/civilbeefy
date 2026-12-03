@@ -1,7 +1,7 @@
 name: Deploy
 
 # Installa una versione di Civil Beefy sulla macchina di produzione, via SSH: qualsiasi server
-# Linux con Docker (VPS come Aruba o OVH, oppure Oracle Cloud). I nomi OCI_* sono storici.
+# Linux con Docker (VPS o macchina cloud).
 #
 # Quando parte:
 #   - a mano: Actions → Deploy → Run workflow. È il modo normale: avviarlo È l'approvazione
@@ -12,11 +12,11 @@ name: Deploy
 # Dopo un deploy riuscito (quindi già approvato) il job "pubblica-app" avvia Pubblica APK e Pubblica
 # desktop per lo stesso commit (ADR 0024): l'app nello storage S3 resta allineata al server installato,
 # anche in un ritorno indietro. Sono esecuzioni separate: una build lenta o fallita non rende rosso il deploy.
-# Guide: docs/deploy-vps.md (VPS), docs/deploy-oracle-cloud.md (Oracle Cloud)
+# Guide: docs/deploy-vps.md (VPS), docs/deploy-cloud.md (cloud)
 #
 # Configurazione nell'environment GitHub "production" (Settings → Environments):
-#   secrets:   OCI_SSH_HOST, OCI_SSH_USER, OCI_SSH_PRIVATE_KEY, OCI_SSH_KNOWN_HOSTS
-#   variables: APP_DOMAIN, OCI_APP_DIR (facoltativa, default /opt/civilbeefy)
+#   secrets:   CLOUD_SSH_HOST, CLOUD_SSH_USER, CLOUD_SSH_PRIVATE_KEY, CLOUD_SSH_KNOWN_HOSTS
+#   variables: APP_DOMAIN, CLOUD_APP_DIR (facoltativa, default /opt/civilbeefy)
 #   protezione: Deployment branches = main (Required reviewers se disponibili nel piano GitHub)
 
 on:
@@ -50,7 +50,7 @@ jobs:
       group: production
       cancel-in-progress: false
     env:
-      APP_DIR: ${{ vars.OCI_APP_DIR || '/opt/civilbeefy' }}
+      APP_DIR: ${{ vars.CLOUD_APP_DIR || '/opt/civilbeefy' }}
     steps:
       # Il registro è quello del repository (ghcr.io/<proprietario>): niente da configurare. I nomi
       # delle immagini sono sempre minuscoli, anche se il proprietario ha le maiuscole.
@@ -96,10 +96,10 @@ jobs:
 
       - uses: ./.github/actions/ssh-server
         with:
-          host: ${{ secrets.OCI_SSH_HOST }}
-          user: ${{ secrets.OCI_SSH_USER }}
-          private-key: ${{ secrets.OCI_SSH_PRIVATE_KEY }}
-          known-hosts: ${{ secrets.OCI_SSH_KNOWN_HOSTS }}
+          host: ${{ secrets.CLOUD_SSH_HOST }}
+          user: ${{ secrets.CLOUD_SSH_USER }}
+          private-key: ${{ secrets.CLOUD_SSH_PRIVATE_KEY }}
+          known-hosts: ${{ secrets.CLOUD_SSH_KNOWN_HOSTS }}
 
       - name: Controlla la macchina
         env:
@@ -131,7 +131,7 @@ jobs:
           # (importa i realm nuovi e rilegge il tema solo all'avvio).
           fingerprint="cd '$APP_DIR/keycloak' && find realm themes setup -type f -print0 2> /dev/null | sort -z | xargs -0 -r sha256sum | sha256sum"
           before=$(ssh server "$fingerprint")
-          scp infra/deploy/oracle/compose.yml infra/deploy/oracle/Caddyfile server:"$APP_DIR/"
+          scp infra/deploy/cloud/compose.yml infra/deploy/cloud/Caddyfile server:"$APP_DIR/"
           # Solo i realm di prodotto (mai gli utenti demo di infra/keycloak/dev); via i file non più usati.
           ssh server "rm -f '$APP_DIR'/keycloak/realm/*.json"
           scp infra/keycloak/realm/*.json server:"$APP_DIR/keycloak/realm/"

@@ -1,7 +1,7 @@
 name: Release
 
 # A ogni push su main costruisce e pubblica su GHCR le immagini di API e web per amd64 e arm64
-# (VPS x86 o Oracle Cloud Ampere A1), con le etichette:
+# (server amd64 o arm64), con le etichette:
 #   sha-<commit completo>  → usata dal workflow Deploy: ogni commit di main ha una coppia coerente
 #   latest                 → ultima versione di main
 # L'app per Windows e Android non è qui: la pubblicano nello storage S3 dei rilasci "Pubblica

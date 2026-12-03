@@ -10,7 +10,7 @@ di comandi da copiare. Con il passaggio a un VPS (Aruba) servono:
 
 - a ogni rilascio, che parta **tutto** (build, immagini, installer desktop) e alla fine il deploy,
   **approvato da una persona**;
-- una pipeline di infrastruttura utile anche fuori da Oracle Cloud: la creazione della macchina dai
+- una pipeline di infrastruttura utile anche per ogni fornitore: la creazione della macchina dai
   pannelli dei VPS non è automatizzabile in modo uniforme, la sua configurazione sì.
 
 ## Decisione
@@ -66,8 +66,7 @@ precedenti e aspetta un commento `/deploy` o `/annulla` di chi ha accesso in scr
   lascia la produzione alla versione precedente; la richiesta scade dopo 30 giorni.
 - Le password di produzione nascono sulla macchina e non passano mai da GitHub; per leggerle serve
   l'accesso SSH.
-- Prepara server non è pensato per le immagini Oracle (regole `iptables` proprie): lì valgono la
-  guida Oracle.
+- Prepara server configura `ufw`: su immagini con regole `iptables` proprie vale la guida cloud.
 
 ## Alternative scartate
 

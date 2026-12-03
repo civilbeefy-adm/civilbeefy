@@ -11,7 +11,7 @@ sostituito, perché lo usano configurazioni, token e installazioni esistenti.
 - Android: stesso progetto Tauri (src-tauri/gen/android, versionato perché contiene la firma), APK firmato prodotto da android.yml (ADR 0011). Niente Capacitor. Le differenze di piattaforma stanno in tauri.android.conf.json e in CSS (env(safe-area-inset-*)), mai in una build Angular separata. Dopo un Deploy riuscito, pubblica-apk.yml (avviato dal job `pubblica-app` di deploy.yml per lo stesso commit) carica l'APK nel bucket S3 dei rilasci (ADR 0024, secret `S3_RELEASES_*` nell'environment `production`): non sta nell'immagine web, la pagina /app-desktop lo scarica con un URL firmato da `GET /api/releases/android`. L'APK è facoltativo, così una build Android fallita non toglie il download di Windows.
 - Identità: Keycloak 26 (OIDC), realm versionato in infra/keycloak/realm; utenti demo solo in infra/keycloak/dev. Frontend con oidc-client-ts (Authorization Code + PKCE).
 - Infrastruttura locale: infra/docker/compose.yml (compatibile con Docker e Podman).
-- Infrastruttura cloud: un server Linux (VPS) creato dal pannello del fornitore e configurato dal workflow Prepara server. Terraform per Oracle Cloud è stato rimosso (ADR 0007, superata).
+- Infrastruttura cloud: un server Linux (VPS) creato dal pannello del fornitore e configurato dal workflow Prepara server. Terraform è stato rimosso (ADR 0007, superata).
 - AI: modulo `ia/` in apps/api, provider-agnostico. Assistente chat nel frontend in `features/assistente`.
 - Multi-tenant: ogni tenant è un'azienda cliente oppure un tenant demo. Un'unica istanza serve più tenant, con Row Level Security su PostgreSQL.
 
@@ -24,8 +24,8 @@ sostituito, perché lo usano configurazioni, token e installazioni esistenti.
 - Il repository del progetto è `<owner>/civil-beefy`, privato. Se il repository non esiste ancora, crealo solo quando l'utente lo chiede esplicitamente nel task.
 - Le modifiche si fanno su branch dedicati (`feat/…`, `fix/…`, `chore/…`), non direttamente su `main`.
 - Per integrare il lavoro apri una pull request con `gh pr create`: titolo in stile Conventional Commits, descrizione con cosa cambia, perché, e come è stato testato.
-- La CI deve passare prima di proporre la merge. Nessuna installazione in produzione senza approvazione umana: `release-images.yml` (solo da `main`, amd64 e arm64) pubblica le immagini (non l'app: vedi sopra), poi il job `approvazione` apre un'issue e aspetta `/deploy` da chi ha accesso in scrittura (`.github/scripts/attendi-approvazione.sh`, al massimo 30 minuti) prima del job `deploy`; Deploy si può sempre avviare a mano (repository privato: i Required reviewers degli environment richiedono GitHub Enterprise). La variabile `AUTO_DEPLOY` (deploy automatico in attesa di approvazione) si attiva solo se l'environment `production` ha i Required reviewers. Produzione su un server Linux via SSH (VPS come Aruba o Oracle Cloud; file in `infra/deploy/oracle`, guide `docs/deploy-vps.md` e `docs/deploy-oracle-cloud.md`, ADR 0002 e 0009). Il server si prepara con il workflow Prepara server (`infra/deploy/oracle/prepare-server.sh`, idempotente).
-- Ogni modifica che richiede nuove variabili di produzione aggiorna `infra/deploy/oracle/.env.example`, `infra/deploy/oracle/compose.yml` e `docs/deploy-oracle-cloud.md`. I segreti di produzione stanno solo nel `.env` della macchina e negli environment GitHub.
+- La CI deve passare prima di proporre la merge. Nessuna installazione in produzione senza approvazione umana: `release-images.yml` (solo da `main`, amd64 e arm64) pubblica le immagini (non l'app: vedi sopra), poi il job `approvazione` apre un'issue e aspetta `/deploy` da chi ha accesso in scrittura (`.github/scripts/attendi-approvazione.sh`, al massimo 30 minuti) prima del job `deploy`; Deploy si può sempre avviare a mano (repository privato: i Required reviewers degli environment richiedono GitHub Enterprise). La variabile `AUTO_DEPLOY` (deploy automatico in attesa di approvazione) si attiva solo se l'environment `production` ha i Required reviewers. Produzione su un server Linux via SSH (VPS o macchina cloud; file in `infra/deploy/cloud`, guide `docs/deploy-vps.md` e `docs/deploy-cloud.md`, ADR 0002 e 0009). Il server si prepara con il workflow Prepara server (`infra/deploy/cloud/prepare-server.sh`, idempotente).
+- Ogni modifica che richiede nuove variabili di produzione aggiorna `infra/deploy/cloud/.env.example`, `infra/deploy/cloud/compose.yml` e `docs/deploy-cloud.md`. I segreti di produzione stanno solo nel `.env` della macchina e negli environment GitHub.
 
 ## Prodotto e lavoro da fare
 
@@ -44,7 +44,7 @@ in `docs/roadmap.md`: è la fonte di verità, va aggiornata nella stessa PR che 
 | `apps/web/src/app/features/` | una cartella per pagina (per una nuova entità parti da una pagina esistente, ad esempio `features/utenti/`) |
 | `apps/web/src/app/db/db-locale.ts` | schema Dexie (IndexedDB) |
 | `infra/docker/` | compose per lo sviluppo, Dockerfile web, nginx |
-| `infra/deploy/oracle/` | compose di produzione, `.env.example`, `prepare-server.sh`, Caddyfile |
+| `infra/deploy/cloud/` | compose di produzione, `.env.example`, `prepare-server.sh`, Caddyfile |
 | `docs/decisioni/` | ADR: leggi quello pertinente prima di cambiare una scelta architetturale |
 
 ## Ricettario

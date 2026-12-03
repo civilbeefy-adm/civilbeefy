@@ -188,7 +188,7 @@ nella outbox: la outbox non carica mai byte. I metadati si sincronizzano come og
 (`attachments` in `GET /api/sync/changes`, tabella `attachments`); i byte si scaricano su richiesta
 e restano in `fileCache`, limitata a 100 MB (esce il file aperto meno di recente; i file in attesa
 di invio non escono mai). Le tre tabelle si svuotano all'uscita (`DatiLocaliService.clear()`). Il
-bucket deve ammettere l'origine dell'app con una regola CORS (`docs/deploy-oracle-cloud.md`, §10).
+bucket deve ammettere l'origine dell'app con una regola CORS (`docs/deploy-cloud.md`, §10).
 
 ## Identità e profilazione
 
@@ -230,10 +230,10 @@ amministratore ── realm "piattaforma" (password + OTP) ──▶ /console �
 
 ## Installazione e rilasci
 
-Dettagli: [ADR 0002](decisioni/0002-deploy-target.md), [guida VPS](deploy-vps.md) e [guida Oracle Cloud](deploy-oracle-cloud.md).
+Dettagli: [ADR 0002](decisioni/0002-deploy-target.md), [guida VPS](deploy-vps.md) e [guida cloud](deploy-cloud.md).
 
-- Produzione su un server Linux con Docker Compose, raggiunto via SSH: un VPS (es. Aruba, x86) o
-  una macchina Oracle Cloud Always Free (Ampere A1, arm64). Stessi file e stesso workflow:
+- Produzione su un server Linux con Docker Compose, raggiunto via SSH: un VPS o una
+  macchina cloud (amd64 o arm64). Stessi file e stesso workflow:
   Caddy (HTTPS automatico) → web, `/api` → API, `/sso` → Keycloak; PostgreSQL per app e Keycloak.
 - A ogni push su `main`, *Release immagini* costruisce le immagini di API e
   web per amd64 e arm64 (`sha-<commit>`), poi richiama *Deploy* per lo stesso commit, che attende
