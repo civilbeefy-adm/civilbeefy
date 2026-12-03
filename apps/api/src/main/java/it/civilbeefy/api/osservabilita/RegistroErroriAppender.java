@@ -56,7 +56,7 @@ public class RegistroErroriAppender extends AppenderBase<ILoggingEvent> {
             if (proxy instanceof ThrowableProxy tp && !GIA_REGISTRATE.add(tp.getThrowable())) {
                 return;
             }
-            String modello = SanificatoreLog.maschera(event.getMessage());
+            String modello = SanificatoreLog.modello(event.getLoggerName(), event.getMessage(), event.getArgumentArray());
             String impronta = SanificatoreLog.impronta(event.getLoggerName(), modello, proxy);
             if (!consentito(impronta, event.getTimeStamp() / 60_000)) {
                 SCARTATI_TETTO.incrementAndGet();
@@ -65,7 +65,7 @@ public class RegistroErroriAppender extends AppenderBase<ILoggingEvent> {
             Map<String, String> mdc = event.getMDCPropertyMap();
             ErroreRegistrato errore = new ErroreRegistrato(Instant.ofEpochMilli(event.getTimeStamp()),
                     event.getLevel().isGreaterOrEqual(Level.ERROR) ? "ERROR" : "WARN", event.getLoggerName(), modello,
-                    proxy == null ? null : proxy.getClassName(), SanificatoreLog.stackTrace(proxy), impronta,
+                    proxy == null ? null : SanificatoreLog.radice(proxy).getClassName(), SanificatoreLog.stackTrace(proxy), impronta,
                     SanificatoreLog.uuidOppureNull(mdc.get(ContestoLogRichiestaFilter.TENANT_ID_MDC_KEY)),
                     SanificatoreLog.requestIdOppureNull(mdc.get(ContestoLogRichiestaFilter.REQUEST_ID_MDC_KEY)));
             if (!CODA.offer(errore)) {
@@ -80,7 +80,10 @@ public class RegistroErroriAppender extends AppenderBase<ILoggingEvent> {
     /** Tetto di righe al minuto per la stessa impronta. */
     static boolean consentito(String impronta, long minuto) {
         if (CONTEGGI.size() > MAX_IMPRONTE) {
-            CONTEGGI.clear();
+            CONTEGGI.values().removeIf(v -> v[0] < minuto);
+            if (CONTEGGI.size() > MAX_IMPRONTE) {
+                return false;
+            }
         }
         long[] stato = CONTEGGI.compute(impronta, (k, v) -> {
             if (v == null || v[0] != minuto) {

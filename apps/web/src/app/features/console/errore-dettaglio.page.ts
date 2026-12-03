@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, effect, inject, input, signal } from '@angular/core';
+import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
@@ -88,7 +88,7 @@ export class ErroreDettaglioPage {
   constructor() {
     effect(() => {
       this.fingerprint();
-      void this.load();
+      untracked(() => void this.load());
     });
   }
 

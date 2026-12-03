@@ -79,6 +79,8 @@ public class ScrittoreErrori {
             return lotto.size();
         } catch (RuntimeException e) {
             // Database non raggiungibile: il lotto si perde, restano i log del server. Non si ritenta.
+            // Questo logger sta nel package escluso dalla raccolta: nessun ciclo.
+            LOG.warn("Errori non salvati nella console ({} eventi persi): {}", lotto.size(), e.getClass().getName());
             return 0;
         } finally {
             RegistroErroriAppender.IN_SCRITTURA.remove();

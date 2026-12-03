@@ -43,12 +43,25 @@ public class ContestoLogRichiestaFilter extends OncePerRequestFilter {
         } catch (IOException | ServletException | RuntimeException | Error e) {
             // Eccezione non gestita: si registra qui, con request_id e tenant_id ancora nel MDC (il
             // log di Tomcat arriva dopo, a contesto già tolto: l'appender non lo raccoglie due volte).
-            LOG.error("Eccezione non gestita nella richiesta", e);
+            if (!interruzioneDelClient(e)) {
+                LOG.error("Eccezione non gestita nella richiesta", e);
+            }
             throw e;
         } finally {
             MDC.remove(REQUEST_ID_MDC_KEY);
             MDC.remove(TENANT_ID_MDC_KEY);
         }
+    }
+
+    /** Il client che chiude la connessione (download interrotto) non è un errore del server. */
+    private static boolean interruzioneDelClient(Throwable e) {
+        for (int i = 0; e != null && i < 10; i++, e = e.getCause()) {
+            String name = e.getClass().getSimpleName();
+            if (name.equals("ClientAbortException") || name.equals("AsyncRequestNotUsableException")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String incomingOrNewRequestId(HttpServletRequest request) {
