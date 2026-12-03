@@ -2,14 +2,16 @@ package it.civilbeefy.api.osservabilita;
 
 import java.io.IOException;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 import it.civilbeefy.api.tenant.ContestoTenant;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
-import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
@@ -23,6 +25,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class ContestoLogRichiestaFilter extends OncePerRequestFilter {
 
     public static final String REQUEST_ID_HEADER = "X-Request-Id";
+    private static final Logger LOG = LoggerFactory.getLogger(ContestoLogRichiestaFilter.class);
+    /** Un X-Request-Id in arrivo si accetta solo se corto e con caratteri ammessi. */
+    private static final Pattern REQUEST_ID_AMMESSO = Pattern.compile("[A-Za-z0-9._-]{1,64}");
     static final String REQUEST_ID_MDC_KEY = "request_id";
     static final String TENANT_ID_MDC_KEY = "tenant_id";
 
@@ -35,6 +40,11 @@ public class ContestoLogRichiestaFilter extends OncePerRequestFilter {
         ContestoTenant.current().ifPresent(tenantId -> MDC.put(TENANT_ID_MDC_KEY, tenantId.toString()));
         try {
             chain.doFilter(request, response);
+        } catch (IOException | ServletException | RuntimeException | Error e) {
+            // Eccezione non gestita: si registra qui, con request_id e tenant_id ancora nel MDC (il
+            // log di Tomcat arriva dopo, a contesto già tolto: l'appender non lo raccoglie due volte).
+            LOG.error("Eccezione non gestita nella richiesta", e);
+            throw e;
         } finally {
             MDC.remove(REQUEST_ID_MDC_KEY);
             MDC.remove(TENANT_ID_MDC_KEY);
@@ -43,6 +53,6 @@ public class ContestoLogRichiestaFilter extends OncePerRequestFilter {
 
     private static String incomingOrNewRequestId(HttpServletRequest request) {
         String incoming = request.getHeader(REQUEST_ID_HEADER);
-        return StringUtils.hasText(incoming) ? incoming : UUID.randomUUID().toString();
+        return incoming != null && REQUEST_ID_AMMESSO.matcher(incoming).matches() ? incoming : UUID.randomUUID().toString();
     }
 }

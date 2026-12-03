@@ -110,6 +110,7 @@ Il database locale contiene dati personali. Per non lasciarli a chi usa lo stess
 | Sessione: scade dopo **30 minuti** di inattività, al massimo **10 ore** | realm `civil-beefy` |
 | **Registro degli accessi** (login riusciti e falliti, IP) conservato **90 giorni**; registro delle operazioni degli amministratori | realm `civil-beefy` (eventi) |
 | Amministrazione della piattaforma con account separati, **OTP obbligatoria**, nessun accesso ai dati di dominio delle aziende, **registro delle operazioni** (`platform_audit`) | console di piattaforma, ADR 0010 |
+| **Errori dell'API** nella console: solo modello del log, classi e righe dello stack, azienda e identificativo della richiesta; mai valori dei parametri, corpi, intestazioni, token né messaggi delle eccezioni; email e token mascherati; **30 giorni** poi cancellazione automatica | console di piattaforma, ADR 0034 |
 | Sospensione immediata di un'azienda; disattivazione di un utente con chiusura delle sessioni | console di piattaforma |
 | Dischi della macchina **cifrati** dal fornitore cloud | infrastruttura |
 | Nessun segreto nel codice; segreti di produzione solo sulla macchina e nei GitHub Secrets | `CLAUDE.md` |

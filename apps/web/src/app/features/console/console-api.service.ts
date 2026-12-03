@@ -230,6 +230,45 @@ export interface CostoInput {
   tenantId: string | null;
 }
 
+/** Errori uguali (stessa impronta) nel periodo filtrato (voce 1.6). */
+export interface GruppoErrore {
+  fingerprint: string;
+  level: 'WARN' | 'ERROR';
+  logger: string;
+  messageTemplate: string;
+  exceptionClass: string | null;
+  count: number;
+  tenantCount: number;
+  firstAt: string;
+  lastAt: string;
+}
+
+export interface OccorrenzaErrore {
+  id: string;
+  occurredAt: string;
+  level: 'WARN' | 'ERROR';
+  tenantId: string | null;
+  tenantName: string | null;
+  requestId: string | null;
+}
+
+export interface DettaglioGruppoErrore {
+  group: GruppoErrore;
+  stackTrace: string | null;
+  occurrences: Pagina<OccorrenzaErrore>;
+}
+
+export interface FiltroErrori {
+  page: number;
+  size: number;
+  /** Giorni `yyyy-MM-dd`, entrambi compresi. */
+  from?: string;
+  to?: string;
+  level?: string;
+  tenantId?: string;
+  requestId?: string;
+}
+
 export interface FiltroCosti {
   page: number;
   size: number;
@@ -508,6 +547,32 @@ export class ConsoleApiService {
     a.remove();
     // Revocare subito può interrompere il download in alcuni browser e WebView.
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  }
+
+  private errorParams(filter: FiltroErrori): HttpParams {
+    let params = new HttpParams().set('page', filter.page).set('size', filter.size);
+    for (const key of ['from', 'to', 'level', 'tenantId', 'requestId'] as const) {
+      const value = filter[key];
+      if (value) {
+        params = params.set(key, value);
+      }
+    }
+    return params;
+  }
+
+  errorGroups(filter: FiltroErrori): Promise<Pagina<GruppoErrore>> {
+    return this.call(
+      this.http.get<Pagina<GruppoErrore>>(`${this.base}/errors`, { ...this.options(), params: this.errorParams(filter) }),
+    );
+  }
+
+  errorGroup(fingerprint: string, filter: FiltroErrori): Promise<DettaglioGruppoErrore> {
+    return this.call(
+      this.http.get<DettaglioGruppoErrore>(`${this.base}/errors/${encodeURIComponent(fingerprint)}`, {
+        ...this.options(),
+        params: this.errorParams(filter),
+      }),
+    );
   }
 
   costs(filter: FiltroCosti): Promise<Pagina<Costo>> {

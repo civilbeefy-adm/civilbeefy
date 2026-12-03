@@ -57,6 +57,13 @@ sua. L'utente è già collegato all'azienda: niente `tenant_id` da copiare.
 
 **Scheda azienda** — intestazione con nome, stato e sigla/P.IVA; il menu *Azioni* contiene sospendi/riattiva, archivia ed elimina definitivamente. Il contenuto è in schede: *Azienda* (dati e licenza), *Anagrafica* (dati fiscali e referenti), *Contratti*, *Utenti*, *Ruoli*, *Registro*.
 
+**Errori** — voce *Errori* nella barra della console ([modulo](moduli/errori.md), [ADR 0034](decisioni/0034-errori-console-piattaforma.md)).
+Elenca gli avvisi e gli errori dell'API raggruppati per impronta, con livello, testo, numero di occorrenze,
+aziende coinvolte, prima e ultima occorrenza; filtri per periodo, livello, azienda e identificativo della
+richiesta. Aprendo un gruppo si vedono le occorrenze (ora, azienda, richiesta) e lo stack trace. Sola
+lettura (nessuna voce nel registro); si conservano 30 giorni. Non contiene mai valori dei log né messaggi
+delle eccezioni: il dettaglio completo sta nei log del server, da cercare con l'identificativo della richiesta.
+
 **Dashboard clienti e costi** — voci *Dashboard* e *Costi* nella barra della console
 ([modulo](moduli/dashboard-clienti.md)). La dashboard mostra, per mese, trimestre o anno e con il
 confronto sullo stesso periodo dell'anno prima: clienti per stato, nuovi e persi, utenti usati e acquistati,

@@ -64,4 +64,18 @@ class ContestoLogRichiestaFilterTest {
         assertThat(mdcTenant[0]).isEqualTo(tenantId.toString());
         assertThat(MDC.get("tenant_id")).isNull();
     }
+
+    @Test
+    void replacesAnIncomingRequestIdThatIsTooLongOrHasForbiddenCharacters() throws Exception {
+        for (String bad : new String[] {"x".repeat(65), "con spazi", "a\"b<script>"}) {
+            MockHttpServletRequest request = new MockHttpServletRequest();
+            request.addHeader(ContestoLogRichiestaFilter.REQUEST_ID_HEADER, bad);
+            MockHttpServletResponse response = new MockHttpServletResponse();
+
+            filter.doFilter(request, response, new MockFilterChain());
+
+            assertThat(response.getHeader(ContestoLogRichiestaFilter.REQUEST_ID_HEADER)).isNotEqualTo(bad)
+                    .matches("[A-Za-z0-9-]{36}");
+        }
+    }
 }

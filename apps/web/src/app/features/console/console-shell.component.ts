@@ -22,6 +22,7 @@ import { ConsoleAuthService } from './console-auth.service';
       <a mat-button routerLink="/console" data-testid="nav-aziende"><mat-icon>business</mat-icon>Aziende</a>
       <a mat-button routerLink="/console/dashboard" data-testid="nav-dashboard"><mat-icon>monitoring</mat-icon>Dashboard</a>
       <a mat-button routerLink="/console/costi" data-testid="nav-costi"><mat-icon>payments</mat-icon>Costi</a>
+      <a mat-button routerLink="/console/errori" data-testid="nav-errori"><mat-icon>bug_report</mat-icon>Errori</a>
       <span class="spacer"></span>
       <span class="admin" data-testid="console-admin"
         ><mat-icon>shield_person</mat-icon>{{ auth.name() }}</span
