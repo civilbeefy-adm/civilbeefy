@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import { MatDialog } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { of } from 'rxjs';
 import { Contratto, ConsoleApiService, sha256Hex } from './console-api.service';
+import { ContrattoDialog } from './contratti-dialogs';
 import { ContrattiTenantComponent } from './contratti-tenant.component';
 
 const contratto: Contratto = {
@@ -76,5 +77,34 @@ describe('Contratti', () => {
       expect(input.title).toBe('Addendum');
       expect(api.contracts).toHaveBeenCalledTimes(2);
     });
+  });
+});
+
+describe('ContrattoDialog', () => {
+  function create(contratto: Contratto | null) {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: MAT_DIALOG_DATA, useValue: { contratto } },
+        { provide: MatDialogRef, useValue: { close: vi.fn() } },
+      ],
+    });
+    return TestBed.createComponent(ContrattoDialog).componentInstance;
+  }
+
+  it('riporta le date come yyyy-MM-dd senza scarti di fuso', () => {
+    const dialog = create({ ...contratto, endsOn: '2027-01-31' });
+    expect(dialog.value()).toMatchObject({
+      signedOn: '2026-01-10',
+      startsOn: '2026-02-01',
+      endsOn: '2027-01-31',
+    });
+  });
+
+  it('date vuote diventano null e la scadenza non può precedere la decorrenza', () => {
+    const dialog = create(null);
+    expect(dialog.value()).toMatchObject({ signedOn: null, startsOn: null, endsOn: null });
+    dialog.startsOn = new Date(2026, 4, 1);
+    dialog.endsOn = new Date(2026, 3, 30);
+    expect(dialog.dateErrate()).toBe(true);
   });
 });
