@@ -1,0 +1,77 @@
+# Modulo Anagrafica azienda (console di piattaforma)
+
+> Stato: confermato (tranne il punto aperto sul registro). Voce **1.2** di [roadmap.md](../roadmap.md). Riguarda solo la console
+> `/console` (ADR 0010): i dati delle aziende clienti **come clienti commerciali**, non i loro dati
+> di lavoro.
+
+**Scopo.** Chi gestisce la piattaforma (i due amministratori) censisce le aziende che acquistano
+l'applicativo: dati fiscali, referenti, numero di utenti acquistati e account amministratore.
+Contratto, condizioni economiche e dashboard sono moduli successivi.
+
+## Dove stanno i dati
+Nel database principale, con la Row Level Security riservata alla piattaforma
+(`app.worker = 'platform-admin'`, come `tenants` e `licenses`): le aziende non vedono queste tabelle.
+Chiavi esterne solo verso `tenants`, mai verso tabelle di dominio.
+
+## Entità e campi
+- **Azienda** (già esistente, `tenants`): `id` (è il `tenant_id`), `name` = **ragione sociale**,
+  `slug`, `kind`, `status`. Si aggiunge lo stato `archived` al vincolo di `status`.
+- **Profilo azienda** (nuova tabella `tenant_profiles`, una riga per azienda):
+  `tenant_id`, `vat_number` (P.IVA), `tax_code` (codice fiscale), `email`, `sdi_code`, `pec`,
+  indirizzo (`street`, `postal_code`, `city`, `province`, `country`), `notes`.
+- **Referente** (nuova tabella `tenant_contacts`): `id`, `tenant_id`, `first_name`, `last_name`,
+  `email`, `phone`, `job_role` (ruolo in azienda), `is_primary`.
+- **Licenza** (già esistente, `licenses`): `max_users` è il numero di utenti acquistati.
+
+## Regole
+- **P.IVA** obbligatoria e univoca tra le aziende; formato e cifra di controllo validati.
+- **Codice fiscale**, **codice SDI** (7 caratteri) e **PEC** (indirizzo email valido): formati
+  validati. **Almeno uno tra SDI e PEC è obbligatorio.**
+- **Referenti:** almeno uno per azienda e **uno solo principale**. Non si può eliminare l'ultimo
+  referente né l'unico principale senza indicarne un altro.
+- **Utenti:** il numero acquistato (`max_users`) è obbligatorio alla creazione e **modificabile**
+  in qualsiasi momento dalla scheda azienda. Il limite è già applicato alla creazione degli utenti
+  dell'azienda; non si può impostare un valore inferiore agli utenti già esistenti (da disattivare
+  prima). Ogni modifica va nel registro.
+- **Account amministratore:** alla creazione dell'azienda si crea l'utente di ruolo `admin` nel
+  realm delle aziende con i dati del **referente principale** (nome, cognome, email), già collegato
+  al `tenant_id`. La console mostra **una sola volta** la password provvisoria (si cambia al primo
+  accesso). Conta come uno degli utenti acquistati. Cambiare in seguito il referente principale
+  non modifica l'account.
+- **Fine rapporto:**
+  - *Sospendi / riattiva*: gli utenti sono bloccati, i dati restano (già esistente).
+  - *Archivia*: l'azienda sparisce dall'elenco predefinito e resta consultabile; storico, pagamenti e
+    contratti si conservano.
+  - *Elimina definitivamente*: solo per aziende **archiviate**, con conferma digitando la ragione
+    sociale. Cancella i dati dell'azienda, i suoi utenti in Keycloak e i suoi file in S3.
+
+## Ruoli e permessi
+Tutte le operazioni richiedono `platform:admin` (ruolo `platform-admin`, OTP obbligatoria).
+Nessun permesso nuovo: i due amministratori hanno gli stessi poteri.
+
+## Schermate
+- Elenco aziende: ragione sociale, P.IVA, stato, utenti usati / acquistati, filtro per stato
+  (attive, sospese, archiviate), ricerca (ADR 0014).
+- Nuova azienda: dati fiscali, utenti acquistati, referenti (almeno uno, uno principale).
+- Scheda azienda: dati, referenti, licenza, utenti, registro operazioni, azioni (sospendi,
+  archivia, elimina).
+
+## Offline
+Nessuno: la console lavora solo online (`ConsoleApiService`).
+
+## Registro e privacy
+- Ogni modifica scrive in `platform_audit` (mai password).
+- I referenti sono dati personali di persone fisiche: vanno in `docs/privacy-gdpr.md`.
+- **Punto aperto:** `platform_audit.tenant_id` ha `ON DELETE CASCADE`, quindi la cancellazione
+  definitiva cancellerebbe anche il registro. Serve una voce che sopravviva (id, ragione sociale,
+  data e autore della cancellazione, senza altri dati personali) o un cambio alla chiave esterna.
+
+## Fuori scopo (per ora)
+Contratto e documenti, prezzi e pagamenti, dashboard, più amministratori per azienda dalla console
+oltre al primo.
+
+## Fatto quando
+Migrazione `V2` con RLS riservata alla piattaforma sulle tabelle nuove, backend e test di
+integrazione (un'azienda non legge queste tabelle, creazione con referente e account in un'unica
+operazione, `DELETE` ripetuto, eliminazione definitiva), schermate della console, voce in
+`docs/console-piattaforma.md`, `docs/privacy-gdpr.md` e `docs/database.md`.

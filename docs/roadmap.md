@@ -1,51 +1,48 @@
 # Roadmap di Civil Beefy
 
-Questo file è la **fonte di verità** del lavoro da fare: non va tenuto in chat né in una issue. Una
-pull request = una voce di questa tabella. Se una voce non sta in una sessione di lavoro, va spezzata
-qui prima di cominciare.
+Questo file è la **fonte di verità** del lavoro da fare. Una pull request = una voce di questa
+tabella = una sessione. Ogni modulo ha un file piccolo in [moduli/](moduli/) (scopo, entità,
+permessi, schermate, offline, fuori scopo): si conferma **prima** di scrivere il codice, e si
+aggiorna nella stessa PR se le scelte cambiano. Modello: [moduli/_modello.md](moduli/_modello.md).
 
-Il repository contiene la **base** del prodotto, senza entità di dominio. Le voci qui sotto sono il
-punto di partenza: messa in funzione della base e, poi, le entità di dominio del verticale scelto,
-una per pull request, secondo il ricettario di [CLAUDE.md](../CLAUDE.md).
+Se una voce non sta in una sessione di lavoro, va spezzata qui prima di cominciare.
 
 ## Come avviare una sessione di lavoro
 
-1. Una **sessione nuova per ogni pull request**; non si riusa quella di una PR già unita.
-2. Prompt di partenza con il numero della voce e i percorsi, non «trova dove sta»:
-
-   > PR 1.1 della roadmap. Segui il ricettario in CLAUDE.md.
-   > File: nuovo modulo in `apps/api/src/main/java/it/civilbeefy/api/`, nuova migrazione,
-   > `apps/web/src/app/features/`.
-
+1. Una **sessione nuova per ogni pull request**.
+2. Prompt di partenza con il numero della voce, ad esempio: «Voce 1.2 della roadmap, modulo
+   `docs/moduli/clienti.md`. Segui il ricettario in CLAUDE.md.»
 3. Sulle voci grandi: **prima il piano**, poi il codice.
-4. Chiusura: `/code-review` (livello `medium`; `high` o più solo su RLS nuova, permessi, allegati,
-   fatturazione e pagamenti), poi `/simplify`; `/security-review` sulle voci marcate 🔐.
+4. Chiusura: `/code-review` (livello `medium`; `high` solo su RLS nuova, allegati, fatturazione e
+   pagamenti), poi `/simplify`; `/security-review` sulle voci marcate 🔐.
 5. Aggiorna lo **stato** della voce in questo file nella stessa PR.
 
 ## Legenda
 
-Stato: ⬜ da fare · 🟨 in corso · ✅ fatto · ⏸️ in attesa di una decisione esterna · ➡️ superata da
-un'altra voce (non va più fatta come scritto qui, vedi testo della riga).
+Stato: ⬜ da fare · 🟨 in corso · ✅ fatto · ⏸️ in attesa di una decisione esterna.
 
-🔐 = passa da `/security-review` (RLS nuova, allegati, documenti finanziari, dati riservati del
-personale, integrazione con posta esterna). La colonna *Migr.* è il numero Flyway **previsto**:
-è un promemoria contro le collisioni, non una prenotazione; il numero reale è il prossimo libero
-segnalato dall'hook `SessionStart` al momento di aprire la PR ([ADR 0013](decisioni/0013-numerazione-migrazioni.md)).
+🔐 = passa da `/security-review`. La colonna *Migr.* è il numero Flyway **previsto**, un promemoria:
+il numero reale è il prossimo libero segnalato dall'hook `SessionStart`
+([ADR 0013](decisioni/0013-numerazione-migrazioni.md)).
 
 ---
 
-## Fase 0 — Messa in funzione della base
+## Fase 0 — Base in produzione
 
 | PR | Contenuto | Migr. | Stato |
 |----|-----------|-------|-------|
-| 0.1 | Configurare GitHub: secret e variabili dell'environment `production`, protezione di `main`, prima esecuzione verde di CI api, web, desktop e workflow | — | ⬜ |
-| 0.2 | Preparare il server con il workflow *Prepara server* e fare il primo *Deploy* ([docs/deploy-vps.md](deploy-vps.md)) | — | ⬜ |
-| 0.3 | ESLint e Prettier nella CI web, budget sulla dimensione del bundle | — | ⬜ |
-| 0.4 | Creare il realm di produzione, il primo tenant e la prima licenza dalla console di piattaforma ([docs/console-piattaforma.md](console-piattaforma.md)) | — | ⬜ |
+| 0.1 | Environment `production`, server preparato e primo Deploy verde ([deploy-cloud.md](deploy-cloud.md)) | — | ✅ |
+| 0.2 | Installazione pulita e accesso alla console ([accesso-console.md](accesso-console.md)) | — | ✅ |
+| 0.3 | Primo tenant e prima licenza dalla console di piattaforma; privilegi di `civil_beefy_app` ([database.md](database.md)) | — | ⬜ |
+| 0.4 | ESLint e Prettier nella CI web, budget sulla dimensione del bundle | — | ⬜ |
 
-## Fase 1 — Dominio
+## Fase 1 — Funzionalità dell'applicativo (verticale: imprese edili e di cantiere)
+
+Scelta del verticale: [ADR 0030](decisioni/0030-verticale-edilizia.md). L'applicazione parte vuota:
+le funzionalità si definiscono qui, una alla volta. Per ognuna si scrive prima un file in
+[moduli/](moduli/) dal [modello](moduli/_modello.md), si conferma, e solo dopo si apre la PR.
 
 | PR | Contenuto | Migr. | Stato |
 |----|-----------|-------|-------|
-| 1.1 | Scegliere il verticale e scriverlo in un ADR; definire le entità e i ruoli | — | ⬜ |
-| 1.2 | Prima entità di dominio, seguendo il ricettario di CLAUDE.md (migrazione con `add_sync_columns` ed `enable_tenant_rls`, backend, frontend, offline, test di isolamento tra tenant) 🔐 | V2 | ⬜ |
+| 1.1 | Scegliere il verticale e scriverlo in un ADR ([ADR 0030](decisioni/0030-verticale-edilizia.md)) | — | ✅ |
+| 1.2 | [Anagrafica azienda](moduli/anagrafica-azienda.md) 🔐 | V2 | ⬜ |

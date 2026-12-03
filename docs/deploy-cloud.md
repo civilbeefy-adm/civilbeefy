@@ -205,8 +205,7 @@ SMTP e lo stesso `MAIL_FROM`; vuota, l'avviso resta solo nei log.
 
 Gli allegati (ADR 0016) stanno in un archivio compatibile S3, non nel database: serve un bucket e
 le sue credenziali, non MinIO (quello è solo per lo sviluppo locale). Un fornitore europeo è
-preferibile per i dati personali in SaaS (GDPR); va scelto dal titolare del prodotto (vedi la voce
-nella sezione "Decisioni ancora da prendere" di `docs/roadmap.md`). Nel `.env` della macchina:
+preferibile per i dati personali in SaaS (GDPR); va scelto dal titolare del prodotto. Nel `.env` della macchina:
 
 ```
 S3_ENDPOINT=https://s3.eu-west-1.amazonaws.com   # vuoto per AWS S3 reale con l'SDK predefinito

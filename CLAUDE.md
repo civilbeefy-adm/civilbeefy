@@ -32,6 +32,7 @@ sostituito, perché lo usano configurazioni, token e installazioni esistenti.
 Questo repository è la **base** senza dominio: nessuna entità applicativa, solo tenant, identità,
 piattaforma, sincronizzazione, notifiche, allegati e assistente. Il lavoro da fare, diviso in pull request, è
 in `docs/roadmap.md`: è la fonte di verità, va aggiornata nella stessa PR che completa una voce.
+Ogni modulo ha un file in `docs/moduli/` (modello: `_modello.md`): si conferma prima del codice.
 
 ## Mappa del codice
 

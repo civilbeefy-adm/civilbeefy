@@ -10,7 +10,7 @@ propria parte** dei dati. Deve funzionare su web, mobile e desktop, anche **senz
 funzionalità che richiede la rete è una funzionalità incompleta — e servire più aziende clienti da
 un'unica istanza.
 
-Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md).
+Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md), con un file per modulo in [moduli/](moduli/).
 
 ## Panoramica
 
