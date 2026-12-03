@@ -65,7 +65,7 @@ jobs:
             apps/desktop/package-lock.json
 
       # Stessa versione di android.yml (cache di rust-cache legata alla versione di rustc).
-      - uses: dtolnay/rust-toolchain@1.97.0
+      - uses: dtolnay/rust-toolchain@1.120.0
         with:
           targets: aarch64-apple-ios
 

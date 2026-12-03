@@ -129,7 +129,7 @@ jobs:
       # quindi con "stable" ogni nuovo rilascio di Rust invalidava la cache e ricompilava tutto da
       # zero. Aggiornala di tanto in tanto (e a mano, quando serve una versione più recente).
       # Solo arm64: vedi "Build APK".
-      - uses: dtolnay/rust-toolchain@1.97.0
+      - uses: dtolnay/rust-toolchain@1.120.0
         if: steps.cache.outputs.cache-hit != 'true'
         with:
           targets: aarch64-linux-android
