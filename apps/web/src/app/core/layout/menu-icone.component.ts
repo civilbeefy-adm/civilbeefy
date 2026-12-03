@@ -12,6 +12,18 @@ import { contieneRotta, righeGruppo } from './menu.filter';
   imports: [MatIconModule, RouterLink, RouterLinkActive],
   template: `
     <nav class="rail" aria-label="Gruppi del menu">
+      @if (espandibile()) {
+        <button
+          type="button"
+          class="gruppo espandi"
+          aria-label="Espandi il menu"
+          aria-expanded="false"
+          (click)="espandi.emit()"
+          data-testid="espandi-menu"
+        >
+          <mat-icon aria-hidden="true">chevron_right</mat-icon>
+        </button>
+      }
       @for (g of voci(); track g.etichetta) {
         <button
           type="button"
@@ -57,6 +69,20 @@ import { contieneRotta, righeGruppo } from './menu.filter';
     :host {
       display: flex;
       height: 100%;
+      --rail-sfondo: var(--mat-sys-inverse-surface);
+      --rail-testo: var(--mat-sys-inverse-on-surface);
+      --rail-passaggio: color-mix(in srgb, var(--mat-sys-inverse-on-surface) 12%, transparent);
+      --rail-selezione: var(--mat-sys-surface);
+      --rail-selezione-testo: var(--mat-sys-on-surface);
+      --rail-fuoco: var(--mat-sys-inverse-primary);
+    }
+    :host(.primario) {
+      --rail-sfondo: var(--mat-sys-primary);
+      --rail-testo: var(--mat-sys-on-primary);
+      --rail-passaggio: color-mix(in srgb, var(--mat-sys-on-primary) 14%, transparent);
+      --rail-selezione: var(--mat-sys-tertiary);
+      --rail-selezione-testo: var(--mat-sys-on-tertiary);
+      --rail-fuoco: var(--mat-sys-on-primary);
     }
     .rail {
       width: 88px;
@@ -65,8 +91,8 @@ import { contieneRotta, righeGruppo } from './menu.filter';
       gap: 4px;
       padding: 12px 8px;
       overflow-y: auto;
-      background: var(--mat-sys-inverse-surface);
-      color: var(--mat-sys-inverse-on-surface);
+      background: var(--rail-sfondo);
+      color: var(--rail-testo);
     }
     .gruppo {
       display: flex;
@@ -83,14 +109,22 @@ import { contieneRotta, righeGruppo } from './menu.filter';
       cursor: pointer;
     }
     .gruppo:hover {
-      background: color-mix(in srgb, var(--mat-sys-inverse-on-surface) 12%, transparent);
+      background: var(--rail-passaggio);
     }
     .gruppo:focus-visible {
-      outline: 2px solid var(--mat-sys-inverse-primary);
+      outline: 2px solid var(--rail-fuoco);
     }
     .gruppo.aperto {
-      background: var(--mat-sys-surface);
-      color: var(--mat-sys-on-surface);
+      background: var(--rail-selezione);
+      color: var(--rail-selezione-testo);
+    }
+    .espandi {
+      align-self: center;
+      width: 40px;
+      height: 40px;
+      justify-content: center;
+      padding: 0;
+      margin-bottom: 4px;
     }
     /* Gruppo della pagina corrente: barra di accento a sinistra. */
     .gruppo.attivo {
@@ -151,6 +185,9 @@ export class MenuIconeComponent {
   readonly voci = input.required<VoceMenu[]>();
   readonly badgeNotifiche = input(0);
   readonly scelta = output<void>();
+  /** Usata dalla variante A compressa: stesso colore del tema e pulsante per riaprire il menu. */
+  readonly espandibile = input(false);
+  readonly espandi = output<void>();
 
   protected readonly contieneRotta = contieneRotta;
   private readonly router = inject(Router);

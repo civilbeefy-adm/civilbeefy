@@ -147,14 +147,25 @@ type VarianteMenu = 'fisarmonica' | 'barra' | 'icone';
           [mode]="handset() ? 'over' : 'side'"
           [opened]="!handset()"
           class="sidenav"
-          [class.icone]="!handset() && variante() === 'icone'"
+          [class.icone]="!handset() && (variante() === 'icone' || compatto())"
         >
           @if (!handset() && variante() === 'icone') {
             <app-menu-icone [voci]="nav()" [badgeNotifiche]="notifications.badge()" />
+          } @else if (!handset() && compatto()) {
+            <!-- Variante A compressa: diventa la barra di icone della C, nel colore del tema. -->
+            <app-menu-icone
+              class="primario"
+              [voci]="nav()"
+              [badgeNotifiche]="notifications.badge()"
+              [espandibile]="true"
+              (espandi)="compatto.set(false)"
+            />
           } @else {
             <app-menu-fisarmonica
               [voci]="nav()"
               [badgeNotifiche]="notifications.badge()"
+              [comprimibile]="!handset()"
+              (comprimi)="compatto.set(true)"
               (scelta)="handset() && sidenav()?.close()"
             />
           }
@@ -284,6 +295,8 @@ export class ShellComponent {
 
   readonly sidenav = viewChild<MatSidenav>('drawer');
   readonly variante = signal<VarianteMenu>('fisarmonica');
+  /** Variante A ridotta alla barra di icone (solo in memoria, nulla nel browser). */
+  readonly compatto = signal(false);
 
   readonly nav = computed(() =>
     filtraMenu(MENU, { permessi: this.profile.permissions(), funzionalita: this.entitlements.features() }),
