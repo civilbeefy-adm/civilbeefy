@@ -306,3 +306,4 @@ Alternative gratuite, utili più avanti:
 | Deploy: errore SSH «Host key verification failed» | `OCI_SSH_KNOWN_HOSTS` non corrisponde: ripeti `ssh-keyscan` (es. dopo aver ricreato la macchina). |
 | Login: «Invalid parameter: redirect_uri» | `APP_DOMAIN` nel `.env` diverso dall'indirizzo con cui apri il sito. |
 | Dopo l'accesso: «Nessuna azienda associata» o errore 403 | L'utente non ha l'attributo `tenant_id` o l'azienda non esiste (`DEMO_ENABLED=true` per quella demo). |
+| Deploy: l'API non parte, `database "civil_beefy" does not exist` | Il volume dati nasce con il vecchio nome `gestionale`. `db-init` lo rinomina in `civil_beefy` e **ne azzera lo schema** (una tantum, i dati dell'azienda si perdono; il database di Keycloak non cambia). Rilancia Deploy. |
