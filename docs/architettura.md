@@ -219,6 +219,14 @@ di un'azienda è un'unica operazione (DB + account `<sigla>.admin` in Keycloak, 
 provider fallisce); l'eliminazione definitiva cancella utenti e ruoli in Keycloak e file in S3
 (`ArchivioAllegati`) prima del database, e lascia una voce minima ([ADR 0031](decisioni/0031-eliminazione-definitiva-azienda.md)).
 
+**Condizioni economiche** (voce 1.5, [modulo](moduli/condizioni-economiche.md), [ADR 0033](decisioni/0033-storico-economico-senza-chiavi-esterne.md)):
+cinque tabelle (V5) visibili solo a `app.worker = 'platform-admin'` e **senza chiave esterna** verso `tenants`:
+lo storico sopravvive all'eliminazione definitiva (`tenant_economic_holders`). Il modulo `economia/`
+(trasversale) ha regole e SQL (`EconomiaService`: generazione, incassi, storni, stato calcolato, riepilogo);
+`piattaforma/` ha l'orchestrazione con `platform_audit` (`EconomiaPiattaformaService`, `EconomiaController`).
+Condizioni e incassi sono immutabili (trigger). Voce 1.5a: dati e API; processo giornaliero, sospensione ed
+email (1.5b) e schermate (1.5c) seguono.
+
 **Contratto** (voce 1.3, [modulo](moduli/contratto.md), [ADR 0032](decisioni/0032-contratti-bucket-amministrazione.md)):
 `tenant_contracts` e `tenant_contract_files` (V3) sono visibili solo a `app.worker = 'platform-admin'`. Il
 modulo `contratti/` (trasversale) ha i metadati (`ContrattoService`) e l'archivio S3 dedicato

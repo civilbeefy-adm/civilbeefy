@@ -1,6 +1,6 @@
 # Modulo Condizioni economiche e pagamenti (console di piattaforma)
 
-> Stato: **bozza con le risposte del titolare**, in attesa della conferma finale. Voce **1.5** di [roadmap.md](../roadmap.md). Riguarda solo la console `/console` (ADR 0010): a quanto è stato venduto il prodotto a un'azienda cliente, con quale quota mensile, e come vanno i pagamenti. Le aziende **non lo vedono mai**, nemmeno indirettamente.
+> Stato: **confermato dal titolare** (2026-12-03). Voce **1.5**, in tre PR: **1.5a** dati e API (migrazione V5), **1.5b** processo giornaliero, sospensione automatica ed email, **1.5c** schermate. Voce **1.5** di [roadmap.md](../roadmap.md). Riguarda solo la console `/console` (ADR 0010): a quanto è stato venduto il prodotto a un'azienda cliente, con quale quota mensile, e come vanno i pagamenti. Le aziende **non lo vedono mai**, nemmeno indirettamente.
 
 **Scopo.** I due amministratori della piattaforma registrano per ogni azienda cliente le condizioni
 economiche (prezzo di vendita, tariffa per utente, sconti, mesi gratuiti), seguono l'andamento dei
@@ -48,8 +48,8 @@ modulo dashboard, non di questo.
   `created_by` (sub dell'amministratore, oppure `system` se generata dal sistema), `updated_at`,
   `updated_by`.
 - **Incasso** (`tenant_payment_receipts`): `id`, `due_id`, `tenant_id`, `received_on`, `amount`
-  (lordo), `method` (bonifico, carta, contanti, altro), `invoice_ref` (numero di fattura,
-  riferimento testuale), `notes`, `created_at`, `created_by`, `created_by_name`. Un incasso sbagliato
+  (lordo; negativo solo nello storno), `reverses_id` (per lo storno: l'incasso stornato, uno storno al più per incasso), `method` (bonifico, carta, contanti, altro), `invoice_ref` (numero di fattura,
+  riferimento testuale), `notes` (obbligatorie nello storno: è il motivo), `created_at`, `created_by`, `created_by_name`. Un incasso sbagliato
   si **annulla** con uno storno (registrazione di segno opposto con motivo), non si cancella.
 - **Stato per azienda** (`tenant_billing_state`, una riga per azienda): `tenant_id`,
   `auto_suspend_days` (default 30, vuoto = nessuna sospensione automatica), `auto_suspended_at`,
@@ -80,7 +80,7 @@ modulo dashboard, non di questo.
   scadenza: un eccesso è rifiutato (si corregge la scadenza o si apre una nota).
 - **Registro**: ogni operazione (condizione, scadenza, incasso, storno, sospensione automatica) scrive in
   `platform_audit`: chi, quando, azienda, importo; mai altri dati.
-- **Email**: un solo riepilogo al giorno agli amministratori della piattaforma, inviato solo se ci sono
+- **Email** (PR 1.5b): un solo riepilogo al giorno agli amministratori della piattaforma, inviato solo se ci sono
   scadenze entro 7 giorni, nuovi ritardi o sospensioni avvenute. Nessuna email se non c'è nulla.
 - **Collegamento con la licenza e il contratto**: `licenses.max_users` e il prezzo restano dati
   distinti; la scheda mostra gli utenti acquistati accanto alla tariffa. Se `max_users` cambia
@@ -128,9 +128,7 @@ Dipende da 1.2 (console, `platform_audit`, stato azienda, `licenses.max_users`, 
 definitiva); non dipende dal contratto (1.3). Ha il numero 1.5 ma va fatto **prima** della dashboard clienti (1.4), che ne legge i dati: l'ordine di lavoro lo decide il titolare. Dati finanziari riservati: voce 🔐, `/security-review` e
 livello pieno di `/code-review` (RLS nuova su dati sensibili e pagamenti). Stesso database: entra nel
 backup esistente. **Punti tecnici da risolvere nel piano di implementazione**: (1) email ai
-**amministratori della piattaforma**: `email_deliveries` e `NotificaService` sono per tenant, mentre
-gli amministratori stanno nel realm `piattaforma`; serve un canale di invio dedicato e la lettura dei
-loro indirizzi (oggi `AmministrazioneIdentita` gestisce solo il realm delle aziende); (2) processo
+**amministratori della piattaforma**: `email_deliveries` e `NotificaService` sono per tenant. **Risolto**: tabella dedicata `platform_email_outbox` scodata da `InviatoreEmail`; destinatari dalla variabile `CIVIL_BEEFY_PLATFORM_ALERT_EMAILS` (nessuna lettura del realm `piattaforma`); (2) processo
 giornaliero con `ContestoWorker` `platform-admin` e relativa policy RLS (ADR); (3) modifica al flusso
 di eliminazione definitiva (`tenant_economic_holders`).
 

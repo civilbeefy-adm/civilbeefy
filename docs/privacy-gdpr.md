@@ -27,6 +27,14 @@ dell'azienda. Dopo l'eliminazione resta solo la voce minima in `tenant_deletions
 data e autore della cancellazione), senza altri dati personali. L'email dell'account `<sigla>.admin` è
 copiata nel provider di identità e si cancella con l'azienda.
 
+### Condizioni economiche e pagamenti (console di piattaforma)
+
+Prezzi, scadenze e incassi di ogni azienda (`tenant_pricing`, `tenant_payment_*`, ADR 0033) sono dati contabili
+del venditore, visibili solo agli amministratori della piattaforma (RLS riservata). Non contengono dati
+personali, salvo i nomi degli amministratori che li hanno registrati. A differenza degli altri dati dell'azienda
+**non si cancellano con l'eliminazione definitiva** (storico contabile): restano le righe economiche e
+`tenant_economic_holders` (ragione sociale e P.IVA). Il tempo di conservazione va fissato con il consulente.
+
 ### Contratti delle aziende clienti (console di piattaforma)
 
 I contratti firmati (`tenant_contracts`, `tenant_contract_files`, bucket S3 dell'amministrazione, ADR 0032)

@@ -79,6 +79,7 @@ generale). Ricavi, incassi, ritardi e contratti in scadenza arriveranno con i mo
 | Elenco | filtro *Attive e sospese / Archiviate / Tutte*, ricerca per ragione sociale, sigla o P.IVA, utenti usati / acquistati |
 | Fine rapporto: archiviare | *Archivia*: utenti bloccati come per la sospensione, dati conservati, l'azienda esce dall'elenco predefinito; *Riattiva* la riapre |
 | Fine rapporto: eliminare | solo da archiviata, *Elimina definitivamente*: si digita la ragione sociale; cancella dati, utenti in Keycloak, file in S3 e contratti. Resta solo la voce minima in `tenant_deletions` ([ADR 0031](decisioni/0031-eliminazione-definitiva-azienda.md)) |
+| Condizioni economiche, scadenze e incassi (voce 1.5a, solo API per ora) | `GET/PUT /api/platform/tenants/{id}/economics/**`: condizione (tariffa per utente, IVA, sconto, mesi gratuiti: una nuova decorrenza non modifica la precedente), scadenza mensile (generata con `POST /api/platform/economics/generate` o a mano, correggibile), incasso (più incassi per scadenza, un eccesso è rifiutato), storno con motivo, soglia di sospensione. Riepilogo per la dashboard: `GET /api/platform/economics/summary?from=AAAA-MM&to=AAAA-MM`. Le aziende non lo vedono mai. Le schermate arrivano con la voce 1.5c, la sospensione automatica e le email con la 1.5b |
 | Sospendere un'azienda (es. mancato pagamento) | *Sospendi*: tutti i suoi utenti vengono bloccati entro 30 secondi; i dati restano |
 | Riattivarla | *Riattiva* |
 | Chi ha fatto cosa | *Registro delle operazioni* in fondo alla pagina dell'azienda |
