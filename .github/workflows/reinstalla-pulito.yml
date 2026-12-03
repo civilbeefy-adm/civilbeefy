@@ -59,8 +59,9 @@ jobs:
           if [ -n "$db" ]; then
             volume=$(docker inspect "$db" --format '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Name}}{{end}}{{end}}')
             mkdir -p backup
+            # < /dev/null: senza, docker compose exec legge lo script da stdin e lo interrompe.
             dump="backup/prima-reinstallazione-$(date +%F-%H%M).sql.gz"
-            if docker compose exec -T db pg_dumpall -U "$(grep '^POSTGRES_USER=' .env | cut -d= -f2)" 2> /dev/null | gzip > "$dump"; then
+            if docker compose exec -T db pg_dumpall -U "$(grep '^POSTGRES_USER=' .env | cut -d= -f2)" < /dev/null 2> /dev/null | gzip > "$dump"; then
               echo "Dump salvato in $1/$dump"
             else
               rm -f "$dump"
