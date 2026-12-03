@@ -32,8 +32,8 @@ describe('Console di piattaforma', () => {
     const pending = api.tenants();
     const req = http.expectOne('/api/platform/tenants');
     expect(req.request.headers.get('Authorization')).toBe('Bearer token-amministratore');
-    req.flush([]);
-    expect(await pending).toEqual([]);
+    req.flush({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
+    expect((await pending).content).toEqual([]);
   });
 
   it("le chiamate dell'app continuano a usare il token del dipendente", async () => {
@@ -41,6 +41,39 @@ describe('Console di piattaforma', () => {
     const req = http.expectOne('/api/me');
     expect(req.request.headers.get('Authorization')).toBe('Bearer token-dipendente');
     req.flush({});
+    await pending;
+  });
+
+  it("l'elenco passa pagina, ricerca e stato come parametri, senza i vuoti", async () => {
+    const pending = TestBed.inject(ConsoleApiService).tenants({
+      page: 1,
+      size: 20,
+      q: 'rossi',
+      status: '',
+      sort: 'name,asc',
+    });
+    const req = http.expectOne((r) => r.url === '/api/platform/tenants');
+    expect(req.request.params.get('q')).toBe('rossi');
+    expect(req.request.params.get('page')).toBe('1');
+    expect(req.request.params.has('status')).toBe(false);
+    req.flush({ content: [], page: 1, size: 20, totalElements: 0, totalPages: 0 });
+    await pending;
+  });
+
+  it("l'eliminazione definitiva invia la ragione sociale digitata nel corpo", async () => {
+    const pending = TestBed.inject(ConsoleApiService).deleteTenant('t1', 'Rossi S.r.l.');
+    const req = http.expectOne('/api/platform/tenants/t1');
+    expect(req.request.method).toBe('DELETE');
+    expect(req.request.body).toEqual({ confirmName: 'Rossi S.r.l.' });
+    req.flush(null, { status: 204, statusText: 'No Content' });
+    await pending;
+  });
+
+  it("eliminare un referente principale indica il nuovo principale", async () => {
+    const pending = TestBed.inject(ConsoleApiService).deleteContact('t1', 'c1', 'c2');
+    const req = http.expectOne((r) => r.url === '/api/platform/tenants/t1/contacts/c1');
+    expect(req.request.params.get('newPrimary')).toBe('c2');
+    req.flush(null, { status: 204, statusText: 'No Content' });
     await pending;
   });
 

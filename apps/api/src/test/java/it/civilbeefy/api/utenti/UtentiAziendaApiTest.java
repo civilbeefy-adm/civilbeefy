@@ -305,6 +305,10 @@ class UtentiAziendaApiTest extends TestIntegrazioneBase {
         }
 
         @Override
+        public void eliminaAzienda(UUID tenantId, String slug) {
+        }
+
+        @Override
         public List<RuoloAziendale> listRoles(String slug) {
             return roles.entrySet().stream().filter(e -> AmministrazioneIdentita.isRuoloDi(slug, e.getKey()))
                     .map(e -> new RuoloAziendale(e.getKey(), e.getValue().stream().sorted().toList()))

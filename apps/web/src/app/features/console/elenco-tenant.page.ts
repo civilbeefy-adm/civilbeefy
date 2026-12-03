@@ -1,23 +1,31 @@
-import { DatePipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTableModule } from '@angular/material/table';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { Catalog, ConsoleApiService, ConsoleTenant } from './console-api.service';
-import { FEATURE_LABELS, STATUS_LABELS } from './console-labels';
-import { NuovoTenantDialog } from './dialogs';
+import { Catalog, ConsoleApiService, RiepilogoTenant } from './console-api.service';
+import { STATUS_LABELS } from './console-labels';
+import { NuovoTenantDialog, PasswordDialog } from './dialogs';
 
 /** Elenco delle aziende con licenza e stato. */
 @Component({
   selector: 'app-console-tenants',
   imports: [
-    DatePipe,
+    FormsModule,
     MatButtonModule,
+    MatButtonToggleModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatPaginatorModule,
     MatCardModule,
     MatIconModule,
     MatProgressSpinnerModule,
@@ -36,13 +44,35 @@ import { NuovoTenantDialog } from './dialogs';
       @if (error()) {
         <div class="banner error" role="alert">{{ error() }}</div>
       }
+      <div class="filters">
+        <mat-form-field class="search">
+          <mat-label>Cerca</mat-label>
+          <input
+            matInput
+            [ngModel]="q()"
+            (ngModelChange)="search($event)"
+            placeholder="Ragione sociale, sigla o P.IVA"
+            data-testid="search"
+          />
+        </mat-form-field>
+        <mat-button-toggle-group
+          [value]="status()"
+          (change)="setStatus($event.value)"
+          aria-label="Filtra per stato"
+          data-testid="status-filter"
+        >
+          <mat-button-toggle value="">Attive e sospese</mat-button-toggle>
+          <mat-button-toggle value="archived">Archiviate</mat-button-toggle>
+          <mat-button-toggle value="all">Tutte</mat-button-toggle>
+        </mat-button-toggle-group>
+      </div>
       @if (loading()) {
         <mat-spinner diameter="32" />
       } @else {
         <mat-card appearance="outlined">
           <table mat-table [dataSource]="tenants()" class="full-width">
             <ng-container matColumnDef="name">
-              <th mat-header-cell *matHeaderCellDef>Azienda</th>
+              <th mat-header-cell *matHeaderCellDef>Ragione sociale</th>
               <td mat-cell *matCellDef="let t">
                 <a
                   [routerLink]="['/console/aziende', t.id]"
@@ -50,13 +80,12 @@ import { NuovoTenantDialog } from './dialogs';
                   data-testid="tenant-link"
                   >{{ t.name }}</a
                 >
-                <div class="muted">
-                  {{ t.slug }}
-                  @if (t.kind === 'demo') {
-                    · demo
-                  }
-                </div>
+                <div class="muted">{{ t.slug }}</div>
               </td>
+            </ng-container>
+            <ng-container matColumnDef="vat">
+              <th mat-header-cell *matHeaderCellDef>P.IVA</th>
+              <td mat-cell *matCellDef="let t">{{ t.vatNumber ?? '—' }}</td>
             </ng-container>
             <ng-container matColumnDef="status">
               <th mat-header-cell *matHeaderCellDef>Stato</th>
@@ -66,35 +95,28 @@ import { NuovoTenantDialog } from './dialogs';
                 }}</span>
               </td>
             </ng-container>
-            <ng-container matColumnDef="license">
-              <th mat-header-cell *matHeaderCellDef>Licenza</th>
-              <td mat-cell *matCellDef="let t">
-                @if (t.license; as l) {
-                  {{ l.plan }} · fino a {{ l.maxUsers }} utenti
-                  <div class="muted">{{ features(l.features) }}</div>
-                } @else {
-                  <span class="muted">Nessuna licenza</span>
-                }
-              </td>
-            </ng-container>
-            <ng-container matColumnDef="validUntil">
-              <th mat-header-cell *matHeaderCellDef>Scadenza</th>
-              <td mat-cell *matCellDef="let t">
-                @if (t.license?.validUntil; as until) {
-                  <span [class.expired]="isExpired(until)">{{ until | date: 'd MMM y' }}</span>
-                } @else {
-                  <span class="muted">Nessuna</span>
-                }
+            <ng-container matColumnDef="users">
+              <th mat-header-cell *matHeaderCellDef>Utenti usati / acquistati</th>
+              <td mat-cell *matCellDef="let t" data-testid="users-cell">
+                {{ t.usedUsers < 0 ? '—' : t.usedUsers }} / {{ t.maxUsers ?? '—' }}
               </td>
             </ng-container>
             <tr mat-header-row *matHeaderRowDef="columns"></tr>
             <tr mat-row *matRowDef="let row; columns: columns"></tr>
             <tr class="mat-row" *matNoDataRow>
               <td class="mat-cell muted" [attr.colspan]="columns.length">
-                Nessuna azienda: creane una.
+                Nessuna azienda con questi filtri.
               </td>
             </tr>
           </table>
+          <mat-paginator
+            [length]="total()"
+            [pageIndex]="page()"
+            [pageSize]="size"
+            [pageSizeOptions]="[10, 20, 50]"
+            (page)="pageChange($event)"
+            aria-label="Pagina delle aziende"
+          />
         </mat-card>
       }
     </div>
@@ -115,8 +137,15 @@ import { NuovoTenantDialog } from './dialogs';
       background: var(--mat-sys-error-container);
       color: var(--mat-sys-on-error-container);
     }
-    .expired {
-      color: var(--mat-sys-error);
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .search {
+      min-width: 320px;
     }
   `,
 })
@@ -125,21 +154,38 @@ export class ElencoTenantPage {
   private readonly dialog = inject(MatDialog);
   private readonly router = inject(Router);
 
-  readonly columns = ['name', 'status', 'license', 'validUntil'];
-  readonly tenants = signal<ConsoleTenant[]>([]);
+  readonly columns = ['name', 'vat', 'status', 'users'];
+  readonly tenants = signal<RiepilogoTenant[]>([]);
   readonly catalog = signal<Catalog | null>(null);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
+  readonly q = signal('');
+  readonly status = signal('');
+  readonly page = signal(0);
+  readonly total = signal(0);
+  size = 20;
+  private searchTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
+    void this.api
+      .catalog()
+      .then((c) => this.catalog.set(c))
+      .catch((e: Error) => this.error.set(e.message));
     void this.load();
   }
 
   async load(): Promise<void> {
     try {
-      const [tenants, catalog] = await Promise.all([this.api.tenants(), this.api.catalog()]);
-      this.tenants.set(tenants);
-      this.catalog.set(catalog);
+      const result = await this.api.tenants({
+        page: this.page(),
+        size: this.size,
+        q: this.q().trim(),
+        status: this.status(),
+        sort: 'name,asc',
+      });
+      this.tenants.set(result.content);
+      this.total.set(result.totalElements);
+      this.error.set(null);
     } catch (e) {
       this.error.set((e as Error).message);
     } finally {
@@ -147,25 +193,42 @@ export class ElencoTenantPage {
     }
   }
 
+  search(value: string): void {
+    this.q.set(value);
+    this.page.set(0);
+    clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => void this.load(), 300);
+  }
+
+  setStatus(value: string): void {
+    this.status.set(value);
+    this.page.set(0);
+    void this.load();
+  }
+
+  pageChange(event: PageEvent): void {
+    this.page.set(event.pageIndex);
+    this.size = event.pageSize;
+    void this.load();
+  }
+
   async create(): Promise<void> {
     const ref = this.dialog.open(NuovoTenantDialog, { data: { catalog: this.catalog() } });
-    const tenant = await firstValueFrom(ref.afterClosed());
-    if (tenant) {
-      await this.router.navigate(['/console/aziende', tenant.id]);
+    const created = await firstValueFrom(ref.afterClosed());
+    if (created) {
+      // La password dell'account amministratore si vede una sola volta, subito dopo la creazione.
+      this.dialog.open(PasswordDialog, {
+        data: {
+          username: created.admin.user.username,
+          password: created.admin.temporaryPassword,
+        },
+        disableClose: true,
+      });
+      await this.router.navigate(['/console/aziende', created.tenant.id]);
     }
   }
 
   statusLabel(status: string): string {
     return STATUS_LABELS[status] ?? status;
-  }
-
-  features(features: string[]): string {
-    return features.length
-      ? features.map((f) => FEATURE_LABELS[f] ?? f).join(', ')
-      : 'Funzioni di base';
-  }
-
-  isExpired(until: string): boolean {
-    return new Date(until).getTime() < Date.now();
   }
 }

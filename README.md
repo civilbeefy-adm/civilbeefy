@@ -56,7 +56,7 @@ Monolite modulare: un pacchetto per modulo, in italiano, con dipendenze solo ver
 | `allegati/` | allegati ([ADR 0016](docs/decisioni/0016-archivio-allegati.md)): metadati soltanto, mai i byte — `POST /api/attachments/upload-url` ed `.../{id}/download-url` emettono URL firmati verso l'archivio compatibile S3 (MinIO in sviluppo); `PUT /api/attachments/{id}` conferma i metadati dopo il caricamento, idempotente |
 | `notifiche/` | notifiche e comunicazioni ai dipendenti, presa visione, rubrica, invio email (`InviatoreEmail`) |
 | `sincronizzazione/`      | `GET /api/sync/changes`: sincronizzazione incrementale lato server, cursore per entità (`updated_at` + id) e tombstone; ogni nuova entità si aggiunge in `SincronizzazioneService`; applicato lato client da `pullChanges` |
-| `piattaforma/` | console di piattaforma (`/api/platform/**`, [ADR 0010](docs/decisioni/0010-console-piattaforma.md)) |
+| `piattaforma/` | console di piattaforma (`/api/platform/**`, [ADR 0010](docs/decisioni/0010-console-piattaforma.md)): aziende, licenze, utenti, anagrafica e referenti, archiviazione ed eliminazione definitiva ([ADR 0031](docs/decisioni/0031-eliminazione-definitiva-azienda.md)) |
 | `utenti/` | gestione degli utenti da parte dell'azienda (`/api/users/**`, permesso `users:manage`, [ADR 0027](docs/decisioni/0027-gestione-utenti-da-parte-dell-azienda.md)) |
 | `identita/` | isola l'unico accesso specifico a Keycloak (utenti e ruoli delle aziende); usato da `piattaforma/` e `utenti/` |
 | `condiviso/`, `errori/`, `configurazione/` | `PaginaDto` (risposta delle liste), `GestoreErroriApi` (eccezioni → `application/problem+json`), configurazione trasversale (sicurezza, CORS, orologio) |

@@ -4,6 +4,7 @@ export const STATUS_LABELS: Record<string, string> = {
   active: 'Attiva',
   suspended: 'Sospesa',
   expired: 'Scaduta',
+  archived: 'Archiviata',
 };
 
 export const FEATURE_LABELS: Record<string, string> = {
@@ -15,6 +16,10 @@ export const ACTION_LABELS: Record<string, string> = {
   'tenant.update': 'Dati aggiornati',
   'tenant.suspend': 'Azienda sospesa',
   'tenant.activate': 'Azienda riattivata',
+  'tenant.archive': 'Azienda archiviata',
+  'profile.update': 'Anagrafica aggiornata',
+  'contact.save': 'Referente salvato',
+  'contact.delete': 'Referente eliminato',
   'license.update': 'Licenza aggiornata',
   'user.create': 'Utente creato',
   'user.enable': 'Utente riattivato',

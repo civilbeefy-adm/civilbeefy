@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, firstValueFrom } from 'rxjs';
 import { API_URL } from '../../core/api/api-url';
@@ -18,9 +18,77 @@ export interface ConsoleTenant {
   name: string;
   slug: string;
   kind: 'customer' | 'demo';
-  status: 'active' | 'suspended' | 'expired';
+  status: ConsoleStatus;
   createdAt: string;
   license: ConsoleLicense | null;
+}
+
+export type ConsoleStatus = 'active' | 'suspended' | 'expired' | 'archived';
+
+export interface ProfiloAzienda {
+  vatNumber: string;
+  taxCode: string | null;
+  email: string;
+  sdiCode: string | null;
+  pec: string | null;
+  street: string;
+  postalCode: string;
+  city: string;
+  province: string;
+  country: string;
+  notes: string | null;
+}
+
+export interface Referente {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string | null;
+  jobRole: string | null;
+  primary: boolean;
+}
+
+export type ReferenteInput = Omit<Referente, 'id'>;
+
+/** Scheda azienda: aziende, licenza, anagrafica e referenti. */
+export interface SchedaTenant extends ConsoleTenant {
+  profile: ProfiloAzienda | null;
+  contacts: Referente[];
+}
+
+export interface RiepilogoTenant {
+  id: string;
+  name: string;
+  slug: string;
+  status: ConsoleStatus;
+  vatNumber: string | null;
+  maxUsers: number | null;
+  /** -1 se il provider di identità non ha risposto. */
+  usedUsers: number;
+  createdAt: string;
+}
+
+export interface Pagina<T> {
+  content: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+export interface FiltroElenco {
+  page: number;
+  size: number;
+  q: string;
+  /** `active`, `suspended`, `archived`, `all`; vuoto = tutte tranne le archiviate. */
+  status: string;
+  sort: string;
+}
+
+export interface TenantCreato {
+  tenant: SchedaTenant;
+  admin: { user: ConsoleUser; temporaryPassword: string };
 }
 
 export interface LicenzaInput {
@@ -87,12 +155,20 @@ export class ConsoleApiService {
     return this.call(this.http.get<Catalog>(`${this.base}/catalog`, this.options()));
   }
 
-  tenants(): Promise<ConsoleTenant[]> {
-    return this.call(this.http.get<ConsoleTenant[]>(`${this.base}/tenants`, this.options()));
+  tenants(filter?: Partial<FiltroElenco>): Promise<Pagina<RiepilogoTenant>> {
+    let params = new HttpParams();
+    for (const [key, value] of Object.entries(filter ?? {})) {
+      if (value !== undefined && value !== '') {
+        params = params.set(key, String(value));
+      }
+    }
+    return this.call(
+      this.http.get<Pagina<RiepilogoTenant>>(`${this.base}/tenants`, { ...this.options(), params }),
+    );
   }
 
-  tenant(id: string): Promise<ConsoleTenant> {
-    return this.call(this.http.get<ConsoleTenant>(`${this.base}/tenants/${id}`, this.options()));
+  tenant(id: string): Promise<SchedaTenant> {
+    return this.call(this.http.get<SchedaTenant>(`${this.base}/tenants/${id}`, this.options()));
   }
 
   createTenant(input: {
@@ -100,16 +176,54 @@ export class ConsoleApiService {
     name: string;
     slug: string;
     license: LicenzaInput;
-  }): Promise<ConsoleTenant> {
-    return this.call(this.http.post<ConsoleTenant>(`${this.base}/tenants`, input, this.options()));
+    profile: ProfiloAzienda;
+    contacts: ReferenteInput[];
+  }): Promise<TenantCreato> {
+    return this.call(this.http.post<TenantCreato>(`${this.base}/tenants`, input, this.options()));
   }
 
   updateTenant(
     id: string,
-    input: { name: string; status: 'active' | 'suspended' },
+    input: { name: string; status: 'active' | 'suspended' | 'archived' },
   ): Promise<ConsoleTenant> {
     return this.call(
       this.http.put<ConsoleTenant>(`${this.base}/tenants/${id}`, input, this.options()),
+    );
+  }
+
+  updateProfile(id: string, input: ProfiloAzienda): Promise<ProfiloAzienda> {
+    return this.call(
+      this.http.put<ProfiloAzienda>(`${this.base}/tenants/${id}/profile`, input, this.options()),
+    );
+  }
+
+  saveContact(tenantId: string, contactId: string, input: ReferenteInput): Promise<Referente[]> {
+    return this.call(
+      this.http.put<Referente[]>(
+        `${this.base}/tenants/${tenantId}/contacts/${contactId}`,
+        input,
+        this.options(),
+      ),
+    );
+  }
+
+  deleteContact(tenantId: string, contactId: string, newPrimary?: string): Promise<void> {
+    const params = newPrimary ? new HttpParams().set('newPrimary', newPrimary) : new HttpParams();
+    return this.call(
+      this.http.delete<void>(`${this.base}/tenants/${tenantId}/contacts/${contactId}`, {
+        ...this.options(),
+        params,
+      }),
+    );
+  }
+
+  /** Eliminazione definitiva: solo per aziende archiviate, con la ragione sociale digitata. */
+  deleteTenant(id: string, confirmName: string): Promise<void> {
+    return this.call(
+      this.http.delete<void>(`${this.base}/tenants/${id}`, {
+        ...this.options(),
+        body: { confirmName },
+      }),
     );
   }
 

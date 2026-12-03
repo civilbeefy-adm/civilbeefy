@@ -17,6 +17,16 @@ Se il cliente installa Civil Beefy sui **propri** server e lo gestisce da sé, c
 dati personali: fornisce solo il software (resta l'eventuale assistenza con accesso ai dati, che
 richiede comunque un DPA).
 
+### Dati dei referenti delle aziende clienti (console di piattaforma)
+
+L'anagrafica azienda (`tenant_contacts`, `tenant_profiles`, ADR 0031) contiene dati personali di persone
+fisiche — nome, cognome, email, telefono e ruolo dei referenti — trattati da chi vende come **titolare
+autonomo** per la gestione del rapporto commerciale. Sono visibili solo agli amministratori della
+piattaforma (RLS riservata, nessuna policy per le aziende) e si cancellano con l'eliminazione definitiva
+dell'azienda. Dopo l'eliminazione resta solo la voce minima in `tenant_deletions` (id, ragione sociale,
+data e autore della cancellazione), senza altri dati personali. L'email dell'account `<sigla>.admin` è
+copiata nel provider di identità e si cancella con l'azienda.
+
 ### Sub-responsabili tipici di un'installazione SaaS
 
 | Fornitore | Servizio | Dati | Dove |

@@ -42,9 +42,13 @@ L'utente `admin` di Keycloak (realm *master*) **non va eliminato**: lo usa il se
 
 ## Uso
 
-**Nuova azienda** — *Aziende → Nuova azienda*: ragione sociale (la sigla si propone da sola),
-piano, numero massimo di utenti, scadenza (vuota = senza scadenza), funzioni incluse
-(es. assistente AI con la quota mensile).
+**Nuova azienda** — *Aziende → Nuova azienda*: ragione sociale (la sigla si propone da sola), dati
+fiscali (P.IVA con cifra di controllo, codice fiscale, email, **almeno uno tra codice SDI e PEC**),
+indirizzo, referente principale, piano, utenti acquistati, scadenza (vuota = senza scadenza), funzioni
+incluse (es. assistente AI con la quota mensile). Con i dati del referente principale la console crea
+l'account `<sigla>.admin` (ruolo Amministratore) e mostra **una sola volta** la password provvisoria;
+l'account conta come uno degli utenti acquistati. Se il provider di identità non risponde l'azienda
+non viene creata.
 
 **Nuovo utente** — nella pagina dell'azienda, *Utenti → Nuovo utente*: nome, cognome, email, nome
 utente e ruolo (`Amministratore`, `Operatore`, `Consultazione`). La console mostra **una sola volta**
@@ -58,7 +62,12 @@ sua. L'utente è già collegato all'azienda: niente `tenant_id` da copiare.
 | Cambiare ruolo | menu *Ruolo* nella riga dell'utente |
 | Disattivare un utente (es. uscito dall'azienda) | interruttore *Attivo*: non entra più e le sue sessioni si chiudono subito |
 | Password dimenticata | icona della chiave: nuova password provvisoria, sessioni chiuse |
-| Cambiare piano, utenti massimi, scadenza, funzioni | scheda *Licenza* → *Salva licenza* |
+| Cambiare piano, utenti acquistati, scadenza, funzioni | scheda *Licenza* → *Salva licenza* (gli utenti acquistati non possono scendere sotto gli utenti esistenti: disattivane prima) |
+| Dati fiscali, indirizzo, note | scheda *Anagrafica* |
+| Referenti (uno solo principale, mai l'ultimo da eliminare) | scheda *Referenti*: per cambiare principale modifica un altro referente e spunta *Referente principale* |
+| Elenco | filtro *Attive e sospese / Archiviate / Tutte*, ricerca per ragione sociale, sigla o P.IVA, utenti usati / acquistati |
+| Fine rapporto: archiviare | *Archivia*: utenti bloccati come per la sospensione, dati conservati, l'azienda esce dall'elenco predefinito; *Riattiva* la riapre |
+| Fine rapporto: eliminare | solo da archiviata, *Elimina definitivamente*: si digita la ragione sociale; cancella dati, utenti in Keycloak e file in S3. Resta solo la voce minima in `tenant_deletions` ([ADR 0031](decisioni/0031-eliminazione-definitiva-azienda.md)) |
 | Sospendere un'azienda (es. mancato pagamento) | *Sospendi*: tutti i suoi utenti vengono bloccati entro 30 secondi; i dati restano |
 | Riattivarla | *Riattiva* |
 | Chi ha fatto cosa | *Registro delle operazioni* in fondo alla pagina dell'azienda |
@@ -66,6 +75,8 @@ sua. L'utente è già collegato all'azienda: niente `tenant_id` da copiare.
 | Creare i ruoli personalizzati di un'azienda | Scheda *Ruoli* della pagina dell'azienda (poi assegnali nel selettore *Ruoli* di ogni utente) |
 
 Il limite di utenti della licenza è applicato: oltre il massimo la console rifiuta nuovi utenti.
+L'eliminazione definitiva richiede che l'API possa scrivere sull'archivio S3 degli allegati (stesse
+credenziali `CIVIL_BEEFY_ATTACHMENTS_S3_*`, che per questo devono includere `s3:ListBucket` e `s3:DeleteObject`).
 
 ## Installazioni esistenti
 

@@ -4,5 +4,7 @@ package it.civilbeefy.api.tenant;
 public enum StatoTenant {
     ACTIVE,
     SUSPENDED,
-    EXPIRED
+    EXPIRED,
+    /** Fine rapporto: utenti bloccati, dati conservati, fuori dall'elenco predefinito della console. */
+    ARCHIVED
 }

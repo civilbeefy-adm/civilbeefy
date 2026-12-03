@@ -15,8 +15,8 @@ import { PERMISSION_LABELS } from '../../core/profilo/profilo.service';
 import {
   Catalog,
   ConsoleApiService,
-  ConsoleTenant,
   NuovoUtenteInput,
+  TenantCreato,
   RuoloAzienda,
 } from './console-api.service';
 import { FEATURE_LABELS, endOfDayIso, normalizeRoles, roleLabel, slugify } from './console-labels';
@@ -116,14 +116,95 @@ export class PasswordDialog {
           />
           <mat-hint>Minuscole, cifre e trattini; unica</mat-hint>
         </mat-form-field>
+        <h3 class="muted">Dati fiscali</h3>
+        <div class="row">
+          <mat-form-field>
+            <mat-label>Partita IVA</mat-label>
+            <input matInput name="vat" [(ngModel)]="vatNumber" required maxlength="11" pattern="[0-9]{11}" />
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>Codice fiscale</mat-label>
+            <input matInput name="taxCode" [(ngModel)]="taxCode" maxlength="16" />
+          </mat-form-field>
+        </div>
+        <mat-form-field>
+          <mat-label>Email dell'azienda</mat-label>
+          <input matInput type="email" name="email" [(ngModel)]="email" required maxlength="255" />
+        </mat-form-field>
+        <div class="row">
+          <mat-form-field>
+            <mat-label>Codice SDI</mat-label>
+            <input matInput name="sdi" [(ngModel)]="sdiCode" maxlength="7" />
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>PEC</mat-label>
+            <input matInput type="email" name="pec" [(ngModel)]="pec" maxlength="255" />
+          </mat-form-field>
+        </div>
+        <p class="muted">Almeno uno tra codice SDI e PEC.</p>
+        <mat-form-field>
+          <mat-label>Via e numero civico</mat-label>
+          <input matInput name="street" [(ngModel)]="street" required maxlength="200" />
+        </mat-form-field>
+        <div class="row">
+          <mat-form-field>
+            <mat-label>CAP</mat-label>
+            <input matInput name="postalCode" [(ngModel)]="postalCode" required pattern="[0-9]{5}" maxlength="5" />
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>Città</mat-label>
+            <input matInput name="city" [(ngModel)]="city" required maxlength="100" />
+          </mat-form-field>
+        </div>
+        <div class="row">
+          <mat-form-field>
+            <mat-label>Provincia</mat-label>
+            <input matInput name="province" [(ngModel)]="province" required pattern="[A-Za-z]{2}" maxlength="2" />
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>Paese</mat-label>
+            <input matInput name="country" [(ngModel)]="country" required pattern="[A-Za-z]{2}" maxlength="2" />
+          </mat-form-field>
+        </div>
+        <h3 class="muted">Referente principale</h3>
+        <p class="muted">
+          Con i suoi dati si crea l'account amministratore dell'azienda (sigla.admin); altri referenti
+          si aggiungono dalla scheda.
+        </p>
+        <div class="row">
+          <mat-form-field>
+            <mat-label>Nome</mat-label>
+            <input matInput name="firstName" [(ngModel)]="firstName" required maxlength="100" />
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>Cognome</mat-label>
+            <input matInput name="lastName" [(ngModel)]="lastName" required maxlength="100" />
+          </mat-form-field>
+        </div>
+        <div class="row">
+          <mat-form-field>
+            <mat-label>Email</mat-label>
+            <input matInput type="email" name="contactEmail" [(ngModel)]="contactEmail" required maxlength="255" />
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>Telefono</mat-label>
+            <input matInput name="phone" [(ngModel)]="phone" maxlength="40" />
+          </mat-form-field>
+        </div>
+        <mat-form-field>
+          <mat-label>Ruolo in azienda</mat-label>
+          <input matInput name="jobRole" [(ngModel)]="jobRole" maxlength="100" />
+        </mat-form-field>
+        <h3 class="muted">Licenza</h3>
         <div class="row">
           <mat-form-field>
             <mat-label>Piano</mat-label>
             <input matInput name="plan" [(ngModel)]="plan" required maxlength="40" />
           </mat-form-field>
           <mat-form-field>
-            <mat-label>Utenti massimi</mat-label>
+            <mat-label>Utenti acquistati</mat-label>
             <input matInput type="number" name="maxUsers" [(ngModel)]="maxUsers" required min="1" />
+            <mat-hint>Include l'account amministratore</mat-hint>
           </mat-form-field>
         </div>
         <mat-form-field>
@@ -189,9 +270,24 @@ export class PasswordDialog {
 export class NuovoTenantDialog {
   readonly data = inject<{ catalog: Catalog }>(MAT_DIALOG_DATA);
   private readonly api = inject(ConsoleApiService);
-  private readonly ref = inject(MatDialogRef<NuovoTenantDialog, ConsoleTenant>);
+  private readonly ref = inject(MatDialogRef<NuovoTenantDialog, TenantCreato>);
 
   name = '';
+  vatNumber = '';
+  taxCode = '';
+  email = '';
+  sdiCode = '';
+  pec = '';
+  street = '';
+  postalCode = '';
+  city = '';
+  province = '';
+  country = 'IT';
+  firstName = '';
+  lastName = '';
+  contactEmail = '';
+  phone = '';
+  jobRole = '';
   slug = '';
   slugTouched = false;
   plan = 'standard';
@@ -225,7 +321,12 @@ export class NuovoTenantDialog {
     this.saving.set(true);
     this.error.set(null);
     try {
-      const tenant = await this.api.createTenant({
+      if (!this.sdiCode.trim() && !this.pec.trim()) {
+        this.error.set('Indica almeno uno tra codice SDI e PEC');
+        this.saving.set(false);
+        return;
+      }
+      const created = await this.api.createTenant({
         id: uuidv7(),
         name: this.name.trim(),
         slug: this.slug,
@@ -236,8 +337,31 @@ export class NuovoTenantDialog {
           aiQuotaMonthly: this.features.has('aiAssistant') ? Number(this.aiQuotaMonthly) : 0,
           validUntil: endOfDayIso(this.validUntil),
         },
+        profile: {
+          vatNumber: this.vatNumber.trim(),
+          taxCode: this.taxCode.trim() || null,
+          email: this.email.trim(),
+          sdiCode: this.sdiCode.trim() || null,
+          pec: this.pec.trim() || null,
+          street: this.street.trim(),
+          postalCode: this.postalCode.trim(),
+          city: this.city.trim(),
+          province: this.province.trim(),
+          country: this.country.trim(),
+          notes: null,
+        },
+        contacts: [
+          {
+            firstName: this.firstName.trim(),
+            lastName: this.lastName.trim(),
+            email: this.contactEmail.trim(),
+            phone: this.phone.trim() || null,
+            jobRole: this.jobRole.trim() || null,
+            primary: true,
+          },
+        ],
       });
-      this.ref.close(tenant);
+      this.ref.close(created);
     } catch (e) {
       this.error.set((e as Error).message);
       this.saving.set(false);

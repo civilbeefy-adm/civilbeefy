@@ -17,13 +17,14 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import {
   VoceAudit,
   Catalog,
   ConsoleApiService,
   ConsoleTenant,
+  SchedaTenant,
   ConsoleUser,
   RuoloAzienda,
 } from './console-api.service';
@@ -38,12 +39,15 @@ import {
 } from './console-labels';
 import { openConfirm } from '../../shared/dialogo-conferma';
 import { NuovoUtenteDialog, PasswordDialog, RuoloDialog } from './dialogs';
+import { AnagraficaTenantComponent } from './anagrafica-tenant.component';
+import { EliminaAziendaDialog } from './anagrafica-dialogs';
 import { PERMISSION_LABELS } from '../../core/profilo/profilo.service';
 
 /** Dettaglio di un'azienda: dati, licenza, utenti e registro delle operazioni. */
 @Component({
   selector: 'app-console-tenant',
   imports: [
+    AnagraficaTenantComponent,
     DatePipe,
     FormsModule,
     MatButtonModule,
@@ -81,6 +85,15 @@ import { PERMISSION_LABELS } from '../../core/profilo/profilo.service';
           } @else {
             <button mat-flat-button (click)="setStatus('active')" data-testid="activate">
               <mat-icon>check_circle</mat-icon>Riattiva
+            </button>
+          }
+          @if (t.status === 'archived') {
+            <button mat-stroked-button class="danger" (click)="deleteTenant()" data-testid="delete-tenant">
+              <mat-icon>delete_forever</mat-icon>Elimina definitivamente
+            </button>
+          } @else {
+            <button mat-stroked-button (click)="setStatus('archived')" data-testid="archive">
+              <mat-icon>inventory_2</mat-icon>Archivia
             </button>
           }
         </div>
@@ -135,14 +148,15 @@ import { PERMISSION_LABELS } from '../../core/profilo/profilo.service';
                   <input matInput [(ngModel)]="plan" maxlength="40" />
                 </mat-form-field>
                 <mat-form-field>
-                  <mat-label>Utenti massimi</mat-label>
+                  <mat-label>Utenti acquistati</mat-label>
                   <input
                     matInput
                     type="number"
                     [(ngModel)]="maxUsers"
-                    min="1"
+                    [min]="users().length || 1"
                     data-testid="max-users"
                   />
+                  <mat-hint>Utenti esistenti: {{ users().length }}</mat-hint>
                 </mat-form-field>
               </div>
               <mat-form-field>
@@ -171,7 +185,7 @@ import { PERMISSION_LABELS } from '../../core/profilo/profilo.service';
               <button
                 mat-flat-button
                 (click)="saveLicense()"
-                [disabled]="!plan.trim() || maxUsers < 1"
+                [disabled]="!plan.trim() || maxUsers < Math.max(1, users().length)"
                 data-testid="save-license"
               >
                 Salva licenza
@@ -179,6 +193,8 @@ import { PERMISSION_LABELS } from '../../core/profilo/profilo.service';
             </mat-card-actions>
           </mat-card>
         </div>
+
+        <app-console-anagrafica [tenant]="t" (changed)="reload()" class="section" />
 
         <mat-card appearance="outlined" class="section" data-testid="roles-section">
           <mat-card-header>
@@ -327,6 +343,9 @@ import { PERMISSION_LABELS } from '../../core/profilo/profilo.service';
     </div>
   `,
   styles: `
+    .danger {
+      --mat-button-outlined-label-text-color: var(--mat-sys-error);
+    }
     .chip {
       padding: 2px 10px;
       border-radius: var(--mat-sys-corner-full);
@@ -393,7 +412,9 @@ export class DettaglioTenantPage {
   private readonly snack = inject(MatSnackBar);
   private readonly clipboard = inject(Clipboard);
 
-  readonly tenant = signal<ConsoleTenant | null>(null);
+  private readonly router = inject(Router);
+
+  readonly tenant = signal<SchedaTenant | null>(null);
   readonly users = signal<ConsoleUser[]>([]);
   readonly audit = signal<VoceAudit[]>([]);
   readonly catalog = signal<Catalog | null>(null);
@@ -409,6 +430,7 @@ export class DettaglioTenantPage {
   ]);
   readonly userColumns = ['user', 'role', 'enabled', 'actions'];
   readonly roleLabel = roleLabel;
+  protected readonly Math = Math;
 
   name = '';
   plan = '';
@@ -432,7 +454,7 @@ export class DettaglioTenantPage {
     }
   }
 
-  async setStatus(status: 'active' | 'suspended'): Promise<void> {
+  async setStatus(status: 'active' | 'suspended' | 'archived'): Promise<void> {
     const t = this.tenant()!;
     if (status === 'suspended') {
       const ok = await openConfirm(this.dialog, {
@@ -446,8 +468,37 @@ export class DettaglioTenantPage {
     }
     await this.run(
       async () => this.apply(await this.api.updateTenant(t.id, { name: t.name, status })),
-      status === 'suspended' ? 'Azienda sospesa' : 'Azienda riattivata',
+      status === 'suspended'
+        ? 'Azienda sospesa'
+        : status === 'archived'
+          ? 'Azienda archiviata'
+          : 'Azienda riattivata',
     );
+  }
+
+  /** Eliminazione definitiva: solo da archiviata, digitando la ragione sociale. */
+  async deleteTenant(): Promise<void> {
+    const t = this.tenant()!;
+    const ref = this.dialog.open(EliminaAziendaDialog, { data: { name: t.name } });
+    if (!(await firstValueFrom(ref.afterClosed()))) {
+      return;
+    }
+    try {
+      await this.api.deleteTenant(t.id, t.name);
+      this.snack.open('Azienda eliminata definitivamente', undefined, { duration: 3000 });
+      await this.router.navigate(['/console']);
+    } catch (e) {
+      this.snack.open((e as Error).message, 'OK');
+    }
+  }
+
+  async reload(): Promise<void> {
+    try {
+      this.apply(await this.api.tenant(this.id()));
+      await this.loadAudit();
+    } catch (e) {
+      this.error.set((e as Error).message);
+    }
   }
 
   async saveName(): Promise<void> {
@@ -457,7 +508,7 @@ export class DettaglioTenantPage {
         this.apply(
           await this.api.updateTenant(t.id, {
             name: this.name.trim(),
-            status: t.status === 'suspended' ? 'suspended' : 'active',
+            status: t.status === 'suspended' || t.status === 'archived' ? t.status : 'active',
           }),
         ),
       'Dati salvati',
@@ -626,6 +677,10 @@ export class DettaglioTenantPage {
         return `${d['name']}`;
       case 'role.delete':
         return `${d['name']}`;
+      case 'contact.save':
+      case 'contact.delete':
+      case 'profile.update':
+        return '';
       case 'license.update':
         return `${d['plan']} · ${d['maxUsers']} utenti`;
       default:
@@ -633,8 +688,9 @@ export class DettaglioTenantPage {
     }
   }
 
-  private apply(tenant: ConsoleTenant): void {
-    this.tenant.set(tenant);
+  /** Aggiorna la scheda: le risposte senza anagrafica (stato, licenza) non perdono profilo e referenti. */
+  private apply(tenant: ConsoleTenant | SchedaTenant): void {
+    this.tenant.set({ profile: null, contacts: [], ...this.tenant(), ...tenant });
     this.name = tenant.name;
     const l = tenant.license;
     this.plan = l?.plan ?? 'standard';

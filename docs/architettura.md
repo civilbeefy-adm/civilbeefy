@@ -213,6 +213,12 @@ Dettagli e motivazioni (anche per la rivendita): [ADR 0003](decisioni/0003-ident
 
 Dettagli: [ADR 0010](decisioni/0010-console-piattaforma.md) e [guida](console-piattaforma.md).
 
+**Anagrafica azienda** (voce 1.2, [modulo](moduli/anagrafica-azienda.md)): `tenant_profiles`,
+`tenant_contacts` e `tenant_deletions` sono visibili solo a `app.worker = 'platform-admin'`. La creazione
+di un'azienda è un'unica operazione (DB + account `<sigla>.admin` in Keycloak, con compensazione se il
+provider fallisce); l'eliminazione definitiva cancella utenti e ruoli in Keycloak e file in S3
+(`ArchivioAllegati`) prima del database, e lascia una voce minima ([ADR 0031](decisioni/0031-eliminazione-definitiva-azienda.md)).
+
 ```
 amministratore ── realm "piattaforma" (password + OTP) ──▶ /console ──▶ /api/platform/** (catena propria)
                                                                           │ app.worker = platform-admin
