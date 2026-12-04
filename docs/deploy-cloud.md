@@ -362,11 +362,10 @@ Variabili facoltative (tutte con un valore predefinito nel `compose.yml`):
 | `GRAFANA_MAIL_FROM` | `noreply@<APP_DOMAIN>` | mittente delle email di Grafana (usa lo stesso dominio di `MAIL_FROM`) |
 | `GRAFANA_SMTP_ENABLED` | `EMAIL_ENABLED` | invio email di Grafana |
 | `GRAFANA_SMTP_STARTTLS_POLICY` | `OpportunisticStartTLS` | `MandatoryStartTLS` se il server SMTP lo richiede |
-| `LOKI_RETENTION` | `336h` | conservazione dei log (14 giorni) |
 | `PROMETHEUS_RETENTION`, `PROMETHEUS_RETENTION_SIZE` | `30d`, `2GB` | conservazione delle metriche e tetto su disco |
 | `LOKI_MEM_LIMIT`, `PROMETHEUS_MEM_LIMIT`, `GRAFANA_MEM_LIMIT`, `ALLOY_MEM_LIMIT` | `512m`, `384m`, `256m`, `192m` | limiti di memoria |
 
-Loki non ha un tetto di dimensione: i log si contengono con la retention e con limiti di ingresso; controlla
+La conservazione dei log (14 giorni) si cambia in `infra/deploy/cloud/osservabilita/loki/loki.yml` (`retention_period`), non da variabile. Loki non ha un tetto di dimensione: i log si contengono con la retention e con limiti di ingresso; controlla
 `docker system df -v` dopo i primi giorni. Gli archivi stanno nei volumi `loki-data`, `prometheus-data`,
 `grafana-data`, `alloy-data` (non `db-data`) e **non** sono nei backup: si possono perdere. Per liberare spazio:
 `docker compose stop loki && docker volume rm civilbeefy_loki-data` (si perde lo storico dei log).
