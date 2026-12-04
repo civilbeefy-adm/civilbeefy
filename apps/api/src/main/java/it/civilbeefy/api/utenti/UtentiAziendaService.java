@@ -131,7 +131,17 @@ public class UtentiAziendaService {
         UtenteTenant created = identity.createUser(tenantId, slug, new NuovoUtenteTenant(input.username().trim(),
                 input.email().trim(), input.firstName().trim(), input.lastName().trim(),
                 List.of(ruoloBase(codici))), null);
-        ruoli.impostaRuoli(created.id(), codici, attore);
+        try {
+            ruoli.impostaRuoli(created.id(), codici, attore);
+        } catch (RuntimeException e) {
+            // Un ruolo tolto o un permesso perso tra la verifica e la scrittura: l'utente non resta attivo senza ruoli.
+            try {
+                identity.updateUser(tenantId, slug, created.id(), false, null);
+            } catch (RuntimeException compensation) {
+                e.addSuppressed(compensation);
+            }
+            throw e;
+        }
         UtenteTenant user = conRuoli(created, new ArrayList<>(codici));
         record(tenantId, attore.id(), actorName, "user.invite", Map.of("userId", user.id(), "username", user.username(),
                 "roles", input.roles()));

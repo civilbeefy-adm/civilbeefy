@@ -146,7 +146,7 @@ export class InvitaUtenteDialog {
     <mat-dialog-content class="form">
       <app-selettore-ruoli [roles]="data.roles" [(value)]="roles" />
       <p class="muted" data-testid="roles-timing">
-        I permessi si applicano all'utente dal suo prossimo accesso o rinnovo della sessione.
+        I permessi si applicano all'utente dal suo prossimo accesso o rinnovo della sessione. Togliere un ruolo non revoca subito ciò che la sessione già porta: per bloccare una persona, disattivala.
       </p>
       @if (error()) {
         <div class="banner error" role="alert">{{ error() }}</div>
