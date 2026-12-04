@@ -59,6 +59,7 @@ class BackfillRuoliApiTest extends TestIntegrazioneBase {
     void setUp() {
         identity.users.clear();
         identity.roles.clear();
+        identity.failList = false;
         tenantId = DatiDiTest.createTenant(tx, tenants, licenses, "base", Set.of(), 0);
         slug = "t-" + tenantId;
         ContestoTenant.runAs(tenantId, () -> ruoli.assicuraRuoli(tenantId));
@@ -198,6 +199,52 @@ class BackfillRuoliApiTest extends TestIntegrazioneBase {
             if (r.get("tenantId").asText().equals(tenantId.toString())) {
                 trovata = true;
                 assertThat(r.get("rapporto").get("assegnazioniNuove").asInt()).isEqualTo(1);
+            }
+        }
+        assertThat(trovata).isTrue();
+    }
+
+    @Test
+    void iPermessiSconosciutiSiScartanoESiSegnalano() throws Exception {
+        identity.saveRole(slug, slug + ".misto", Set.of("management:view", "zz:inesistente"));
+        JsonNode r = backfill(true);
+        assertThat(r.get("permessiSconosciuti")).hasSize(1);
+        assertThat(r.get("permessiSconosciuti").get(0).asText()).isEqualTo("misto:zz:inesistente");
+        assertThat(conta("select count(*) from tenant_role_permissions p join tenant_roles r on r.id = p.role_id "
+                + "where r.tenant_id = ? and r.code = 'misto'", tenantId)).isEqualTo(1);
+    }
+
+    @Test
+    void conTuttiIRuoliPredispostiAnteprimaEApplicazioneCoincidono() throws Exception {
+        // Azienda senza ruoli di sistema e standard (non ancora predisposta).
+        UUID nuova = DatiDiTest.createTenant(tx, tenants, licenses, "base", Set.of(), 0);
+        String slugNuova = "t-" + nuova;
+        identity.createUser(nuova, slugNuova, new NuovoUtenteTenant("n1", "n1@example.com", "N", "C",
+                List.of("operator")), null);
+        identity.createUser(nuova, slugNuova, new NuovoUtenteTenant("n2", "n2@example.com", "N", "C",
+                List.of("admin")), null);
+
+        JsonNode anteprima = json.readTree(mvc.perform(post("/api/platform/tenants/{id}/roles/backfill", nuova)
+                .with(admin())).andReturn().getResponse().getContentAsString());
+        JsonNode applicato = json.readTree(mvc.perform(post("/api/platform/tenants/{id}/roles/backfill", nuova)
+                .param("apply", "true").with(admin())).andReturn().getResponse().getContentAsString());
+
+        assertThat(anteprima.get("ruoliMancanti")).isEmpty();
+        assertThat(anteprima.get("assegnazioniNuove").asInt()).isEqualTo(2);
+        assertThat(applicato.get("assegnazioniNuove").asInt()).isEqualTo(2);
+    }
+
+    @Test
+    void ilProviderNonRaggiungibileSegnalaLErroreNelRisultatoDellAzienda() throws Exception {
+        identity.failList = true;
+        String body = mvc.perform(post("/api/platform/roles/backfill").with(admin()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        boolean trovata = false;
+        for (JsonNode r : json.readTree(body)) {
+            if (r.get("tenantId").asText().equals(tenantId.toString())) {
+                trovata = true;
+                assertThat(r.get("rapporto").isNull()).isTrue();
+                assertThat(r.get("errore").asText()).contains("Provider di identità");
             }
         }
         assertThat(trovata).isTrue();

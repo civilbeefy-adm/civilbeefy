@@ -110,6 +110,10 @@ public class RuoliAziendaService {
      * ha più sono solo contate) e non modifica il provider. Un ruolo personalizzato il cui nome coincide con un
      * ruolo standard o di sistema è un conflitto: si segnala e non si importa, né esso né le sue assegnazioni.
      * Il chiamante fissa il contesto {@code platform-admin}.
+     *
+     * <p>Attenzione: riallinea i permessi dei ruoli personalizzati a quelli del provider. Va bloccato, o limitato
+     * ai soli ruoli nuovi, appena i ruoli si modificano direttamente nel database (voce 2.5), altrimenti
+     * annullerebbe quelle modifiche.
      */
     public RapportoBackfill allinea(UUID tenantId, List<RuoloDaProvider> daProvider,
             List<AssegnazioneDaProvider> assegnazioni, boolean applica, String attore) {
@@ -155,13 +159,24 @@ public class RuoliAziendaService {
                 }
             }
             RuoloDb esistente = ruoliDb.get(ruolo.codice());
+            String predisposto = tipoPredisposto(ruolo.codice());
+            if (esistente == null && predisposto != null) {
+                // Ruolo di sistema o standard non ancora creato nell'azienda (si crea con assicuraRuoli): il nome è già preso.
+                esistente = new RuoloDb(null, predisposto);
+            }
             if (esistente == null) {
                 nuovi++;
                 if (applica) {
                     UUID id = inserisciRuolo(tenantId, ruolo.codice(), ruolo.codice(), "custom", null, null, "all");
-                    permessi.forEach(p -> inserisciPermesso(tenantId, id, p));
-                    ruoliDb.put(ruolo.codice(), new RuoloDb(id, "custom"));
-                    permessiDb.put(id, new HashSet<>(permessi));
+                    if (id == null) {
+                        // Inserito nel frattempo da un'altra richiesta: si usa quello esistente.
+                        id = jdbc.queryForObject("SELECT id FROM tenant_roles WHERE tenant_id = ? AND code = ?",
+                                UUID.class, tenantId, ruolo.codice());
+                    }
+                    UUID idRuolo = id;
+                    permessi.forEach(p -> inserisciPermesso(tenantId, idRuolo, p));
+                    ruoliDb.put(ruolo.codice(), new RuoloDb(idRuolo, "custom"));
+                    permessiDb.put(idRuolo, new HashSet<>(permessi));
                 } else {
                     daCreare.add(ruolo.codice());
                 }
@@ -210,7 +225,9 @@ public class RuoliAziendaService {
             }
             for (String codice : codici) {
                 RuoloDb ruolo = ruoliDb.get(codice);
-                boolean daCreareInAnteprima = ruolo == null && daCreare.contains(codice);
+                // In anteprima i ruoli di sistema e standard mancanti nell'azienda sono creati dall'applicazione.
+                boolean daCreareInAnteprima = ruolo == null && (daCreare.contains(codice)
+                        || (!applica && tipoPredisposto(codice) != null));
                 if (ruolo == null && !daCreareInAnteprima) {
                     mancanti.add(codice);
                     continue;
@@ -243,6 +260,14 @@ public class RuoliAziendaService {
             registraBackfill(tenantId, attore, rapporto);
         }
         return rapporto;
+    }
+
+    /** {@code system} o {@code standard} se il codice è del ruolo di sistema o di un modello, altrimenti {@code null}. */
+    private static String tipoPredisposto(String codice) {
+        if (ModelliRuolo.CODICE_SISTEMA.equals(codice)) {
+            return "system";
+        }
+        return ModelliRuolo.STANDARD.stream().anyMatch(m -> m.codice().equals(codice)) ? "standard" : null;
     }
 
     private void inserisciPermesso(UUID tenantId, UUID ruolo, String codice) {
