@@ -47,7 +47,8 @@ import org.springframework.web.server.ResponseStatusException;
  *       richiesta) e, <em>dopo</em> il commit, espelle la cache dei permessi.</li>
  * </ul>
  *
- * <p>«Titolare» del ruolo di sistema = riga in {@code user_roles} con quel ruolo. Non si guarda se l'utente
+ * <p>L'utente a cui si assegna un ruolo deve esistere nell'azienda ({@link VerificaUtentiAzienda}).
+ * «Titolare» del ruolo di sistema = riga in {@code user_roles} con quel ruolo. Non si guarda se l'utente
  * è attivo nel provider di identità (punto aperto dell'ADR): una persona disattivata conta ancora, e se è
  * l'ultima il rimedio è la console di piattaforma (voce 2.6).
  */
@@ -73,15 +74,18 @@ public class GestioneRuoliService {
     private final CatalogoPermessi catalogo;
     private final AbilitazioniService abilitazioni;
     private final PermessiEffettiviService permessiEffettivi;
+    private final VerificaUtentiAzienda utenti;
 
     public GestioneRuoliService(JdbcTemplate jdbc, TransactionTemplate tx, ObjectMapper json,
-            CatalogoPermessi catalogo, AbilitazioniService abilitazioni, PermessiEffettiviService permessiEffettivi) {
+            CatalogoPermessi catalogo, AbilitazioniService abilitazioni, PermessiEffettiviService permessiEffettivi,
+            VerificaUtentiAzienda utenti) {
         this.jdbc = jdbc;
         this.tx = tx;
         this.json = json;
         this.catalogo = catalogo;
         this.abilitazioni = abilitazioni;
         this.permessiEffettivi = permessiEffettivi;
+        this.utenti = utenti;
     }
 
     // ---------------------------------------------------------------- letture
@@ -141,7 +145,7 @@ public class GestioneRuoliService {
         Set<String> funzioni = funzioniDelPiano();
         RuoloDto creato = tx.execute(status -> {
             bloccaAzienda(tenantId);
-            if (trova(tenantId, input.code()) != null) {
+            if (trova(tenantId, input.code()) != null || riservato(input.code())) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Esiste già un ruolo con questo codice");
             }
             verificaConcessione(richiesti, permessiDi(tenantId, attore), funzioni);
@@ -250,6 +254,11 @@ public class GestioneRuoliService {
     public void assegna(String codice, String utente, Attore attore) {
         UUID tenantId = ContestoTenant.require();
         validaUtente(utente);
+        // Fuori dalla transazione e dal blocco: è una chiamata al provider. Un utente che non c'è (o è di un'altra
+        // azienda) non riceve ruoli: contare come titolare un identificativo inventato aggirerebbe «almeno un titolare».
+        if (!utenti.esiste(tenantId, utente)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Utente non trovato");
+        }
         boolean[] cambiato = {false};
         tx.executeWithoutResult(status -> {
             bloccaAzienda(tenantId);
@@ -388,6 +397,12 @@ public class GestioneRuoliService {
                     + String.join(", ", new TreeSet<>(sconosciuti)));
         }
         return risultato;
+    }
+
+    /** Codici del ruolo di sistema e dei modelli standard: restano di quei ruoli anche se l'azienda non li ha (ancora). */
+    private static boolean riservato(String codice) {
+        return ModelliRuolo.CODICE_SISTEMA.equals(codice)
+                || ModelliRuolo.STANDARD.stream().anyMatch(m -> m.codice().equals(codice));
     }
 
     private static void validaUtente(String utente) {

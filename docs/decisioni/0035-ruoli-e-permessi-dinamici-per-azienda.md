@@ -401,10 +401,13 @@ Decisioni prese implementando `GestioneRuoliController` / `GestioneRuoliService`
   `audit_utenti`. `tenant_roles.version` sale a ogni modifica della **definizione** (non a ogni assegnazione, per non
   invalidare un modulo di modifica aperto); la cache si espelle dopo il commit (azienda intera per un ruolo, il solo
   utente per un'assegnazione).
-- **Utente destinatario**: l'identificativo (`sub`) è validato nel formato ma non verificato contro il provider
-  (`accesso/` è sotto `identita/`, vedi `ArchitetturaModulareTest`). Non c'è effetto fuori dall'azienda: i permessi si
-  leggono sempre per `(azienda, sub)` e un utente di un'altra azienda ha un token con un altro `tenant_id`. La
-  schermata (2.7) sceglie gli utenti dall'elenco dell'azienda.
+- **Utente destinatario**: assegnando un ruolo, l'utente deve esistere nell'azienda (porta `VerificaUtentiAzienda`,
+  definita in `accesso/` e implementata in `identita/` con `listUsers`; la chiamata al provider avviene prima della
+  transazione, non sotto il blocco). Si evita così che un identificativo inventato conti come «titolare» e aggiri
+  l'ultimo titolare. Togliere un ruolo non richiede che l'utente esista (si possono ripulire assegnazioni orfane). I
+  codici del ruolo di sistema e dei modelli standard sono riservati: un ruolo personalizzato non può usarli.
+- **Ambito sui dati (`dataScope`)**: non fa parte della regola «nessuna escalation» (non è ancora applicato ai dati,
+  voce 2.9). Quando lo sarà, allargarlo da `assigned` a `all` andrà trattato come una concessione.
 - **Backfill (2.4)**: dopo la prima scrittura dell'azienda (una riga di `audit_ruoli` con origine `tenant_admin`) il
   backfill non riallinea più i ruoli esistenti, non rimette le assegnazioni tolte e non ricrea i ruoli eliminati
   dall'azienda; aggiunge solo i ruoli nuovi con le loro assegnazioni (`RapportoBackfill.limitatoAiNuovi`). Prima della

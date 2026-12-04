@@ -26,6 +26,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
@@ -38,6 +42,7 @@ import org.springframework.web.server.ResponseStatusException;
  * nessuna escalation, ultimo titolare del ruolo di sistema, piano, audit senza dati personali, idempotenza.
  */
 @AutoConfigureMockMvc
+@Import(GestioneRuoliApiTest.UtentiFintiConfig.class)
 class GestioneRuoliApiTest extends TestIntegrazioneBase {
 
     @Autowired
@@ -275,6 +280,21 @@ class GestioneRuoliApiTest extends TestIntegrazioneBase {
     }
 
     @Test
+    void nonSiAssegnaUnRuoloAUnUtenteCheNonEsiste() throws Exception {
+        mvc.perform(put("/api/roles/admin/users/fantasma").with(ada(acme))).andExpect(status().isNotFound());
+        mvc.perform(put("/api/roles/operaio/users/fantasma").with(ada(acme))).andExpect(status().isNotFound());
+        assertThat(conta(acme, "user_roles")).isEqualTo(1);
+    }
+
+    @Test
+    void icodiciDelRuoloDiSistemaEDeiModelliSonoRiservati() throws Exception {
+        mvc.perform(post("/api/roles").with(ada(acme)).contentType(JSON).content(creaBody("manager", "site:view")))
+                .andExpect(status().isConflict());
+        mvc.perform(post("/api/roles").with(ada(acme)).contentType(JSON).content(creaBody("admin", "site:view")))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
     void identificativoUtenteNonValidoERifiutato() throws Exception {
         mvc.perform(put("/api/roles/operaio/users/a b").with(ada(acme))).andExpect(status().isBadRequest());
     }
@@ -374,5 +394,15 @@ class GestioneRuoliApiTest extends TestIntegrazioneBase {
         assertThat(conta(acme, "tenant_roles WHERE code = 'posa'")).isZero();
         assertThat(conta(acme, "user_roles WHERE user_id = 'u9'")).isZero();
         assertThat(conta(acme, "user_roles WHERE user_id = 'u10'")).isEqualTo(1);
+    }
+
+    /** Utenti dell'identità finta: esistono tutti tranne «fantasma». */
+    @TestConfiguration
+    static class UtentiFintiConfig {
+        @Bean
+        @Primary
+        VerificaUtentiAzienda utentiFinti() {
+            return (tenant, utente) -> !"fantasma".equals(utente);
+        }
     }
 }
