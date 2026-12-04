@@ -224,7 +224,8 @@ class RiconciliatoreModelliTest extends TestIntegrazioneBase {
         assertThat(audit(acme, "template.ignore")).isEqualTo(1);
         assertThat(permessiManager(acme)).containsExactly("users:manage");
         mvc.perform(get("/api/roles").with(ada(acme)))
-                .andExpect(jsonPath("$[?(@.code=='manager')].templateUpdate").isEmpty());
+                .andExpect(jsonPath("$[?(@.code=='manager')].templateUpdate", org.hamcrest.Matchers.contains(
+                        org.hamcrest.Matchers.nullValue())));
         // Il riconciliatore non lo ripresenta.
         assertThat(riconciliatore.azienda(acme, true).haModifiche()).isFalse();
         assertThat(audit(acme, "template.flagged")).isEqualTo(1);
