@@ -240,6 +240,14 @@ Dettagli e motivazioni (anche per la rivendita): [ADR 0003](decisioni/0003-ident
   chi agisce ha già; il ruolo di sistema lo assegna e lo toglie solo un titolare); un permesso escluso dal piano non
   si aggiunge a un ruolo (`DefinizionePermesso.funzionalita`); scrive in `audit_ruoli` con origine `tenant_admin`
   fissa e, dopo il commit, espelle la cache di `PermessiEffettiviService`.
+  Console di piattaforma (voce 2.6, `PiattaformaService` → `GestioneRuoliService.Piattaforma`, solo `platform-admin`):
+  `GET/PUT/DELETE /api/platform/tenants/{id}/roles[/{name}]` (stesso formato di prima, ora sul database),
+  `GET …/roles/assignments`, `PUT/DELETE …/roles/{code}/users/{userId}` e il rimedio di emergenza
+  `POST …/users/{userId}/emergency-owner`. Riusa le regole della 2.5 (blocco di riga, ultimo titolare, piano, codici
+  riservati) con origine `platform_admin` fissa, nessuna regola di escalation, e riga in `platform_audit` nella
+  stessa transazione. `updateUser`/`createUser` mandano al provider solo i ruoli base (e lasciano intatti i
+  compositi già assegnati) e i ruoli personalizzati al database. Dopo la prima scrittura della console il backfill
+  si limita ai ruoli nuovi, come dopo quella dell'azienda (le righe `bootstrap` del backfill non contano).
 - L'attributo `tenant_id` lo modificano solo gli amministratori di Keycloak.
 - Passkey facoltativa (ADR 0026): nel realm `civil-beefy` accesso con passkey (WebAuthn, conditional UI) accanto alla password, registrazione volontaria dalla console account (link «Aggiungi una passkey» nel profilo); il realm `piattaforma` resta password + OTP. Nessun cambiamento all'API.
 

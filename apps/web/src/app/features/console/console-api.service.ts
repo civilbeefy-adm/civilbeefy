@@ -433,6 +433,27 @@ export class ConsoleApiService {
     );
   }
 
+  /** Assegnazioni dei ruoli nel database (solo `sub` e codici dei ruoli). */
+  assegnazioniRuoli(tenantId: string): Promise<{ userId: string; roles: string[] }[]> {
+    return this.call(
+      this.http.get<{ userId: string; roles: string[] }[]>(
+        `${this.base}/tenants/${tenantId}/roles/assignments`,
+        this.options(),
+      ),
+    );
+  }
+
+  /** Rimedio di emergenza (ADR 0035, sezione 6): ruolo di sistema a un utente dell'azienda. */
+  rimedioTitolare(tenantId: string, userId: string): Promise<{ assigned: boolean }> {
+    return this.call(
+      this.http.post<{ assigned: boolean }>(
+        `${this.base}/tenants/${tenantId}/users/${encodeURIComponent(userId)}/emergency-owner`,
+        { confirm: true },
+        this.options(),
+      ),
+    );
+  }
+
   deleteRole(tenantId: string, name: string): Promise<void> {
     return this.call(
       this.http.delete<void>(

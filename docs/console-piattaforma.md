@@ -91,7 +91,8 @@ generale). Ricavi, incassi, ritardi e contratti in scadenza arriveranno con i mo
 | Riattivarla | *Riattiva* |
 | Chi ha fatto cosa | *Registro delle operazioni* in fondo alla pagina dell'azienda |
 
-| Creare i ruoli personalizzati di un'azienda | Scheda *Ruoli* della pagina dell'azienda (poi assegnali nel selettore *Ruoli* di ogni utente) |
+| Creare i ruoli personalizzati di un'azienda | Scheda *Ruoli* della pagina dell'azienda (poi assegnali nel selettore *Ruoli* di ogni utente). Dalla voce 2.6 stanno nel database, non in Keycloak; vedi [Ruoli personalizzati](gestione-utenti-e-aziende.md#ruoli-personalizzati-di-unazienda) per l'effetto in modalità `ibrido` |
+| Rimedio di emergenza (azienda senza amministratori) | scheda *Utenti*, pulsante «Rimedio di emergenza» sulla riga: con conferma assegna il ruolo di sistema. API: `POST /api/platform/tenants/{id}/users/{userId}/emergency-owner` con `{"confirm":true}` |
 
 Il limite di utenti della licenza è applicato: oltre il massimo la console rifiuta nuovi utenti.
 L'eliminazione definitiva richiede che l'API possa scrivere sull'archivio S3 degli allegati (stesse

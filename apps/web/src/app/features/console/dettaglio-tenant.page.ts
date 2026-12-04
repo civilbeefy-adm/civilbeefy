@@ -299,6 +299,17 @@ import { CONSOLE_BASE } from './console-base';
                         >
                           <mat-icon>key</mat-icon>
                         </button>
+                        @if (!eTitolare(u.id)) {
+                          <button
+                            mat-icon-button
+                            (click)="rimedioTitolare(u)"
+                            matTooltip="Rimedio di emergenza: rendi titolare del ruolo di sistema"
+                            aria-label="Rimedio di emergenza: ruolo di sistema"
+                            data-testid="emergency-owner"
+                          >
+                            <mat-icon>admin_panel_settings</mat-icon>
+                          </button>
+                        }
                       </td>
                     </ng-container>
                     <tr mat-header-row *matHeaderRowDef="userColumns"></tr>
@@ -836,7 +847,11 @@ export class DettaglioTenantPage {
       case 'role.save':
         return `${d['name']}`;
       case 'role.delete':
+      case 'role.assign':
+      case 'role.unassign':
         return `${d['name']}`;
+      case 'role.emergency-owner':
+        return '';
       case 'contact.save':
       case 'contact.delete':
       case 'profile.update':
@@ -860,9 +875,38 @@ export class DettaglioTenantPage {
     this.features = new Set(l?.features ?? []);
   }
 
+  /** Titolari del ruolo di sistema nel database (per nascondere il rimedio a chi lo è già). */
+  private readonly titolari = signal<Set<string>>(new Set());
+
+  eTitolare(userId: string): boolean {
+    return this.titolari().has(userId);
+  }
+
+  async rimedioTitolare(user: ConsoleUser): Promise<void> {
+    const ok = await openConfirm(this.dialog, {
+      title: 'Rimedio di emergenza: ruolo di sistema?',
+      message: `${user.username} diventa titolare del ruolo di sistema: avrà tutti i permessi dell’azienda e potrà gestirne ruoli e utenti. L’operazione è registrata. Usalo solo se l’azienda non ha più nessuno che possa amministrarla.`,
+      confirm: 'Assegna',
+    });
+    if (!ok) {
+      return;
+    }
+    try {
+      await this.api.rimedioTitolare(this.id(), user.id);
+      this.snack.open(`${user.username}: ruolo di sistema assegnato`, 'OK', { duration: 4000 });
+      await Promise.all([this.loadUsers(), this.loadAudit()]);
+    } catch (e) {
+      this.snack.open((e as Error).message, 'OK');
+    }
+  }
+
   private async loadUsers(): Promise<void> {
     try {
       this.users.set(await this.api.users(this.id()));
+      const assegnazioni = await this.api.assegnazioniRuoli(this.id()).catch(() => []);
+      this.titolari.set(
+        new Set(assegnazioni.filter((a) => a.roles.includes('admin')).map((a) => a.userId)),
+      );
       this.usersError.set(null);
     } catch (e) {
       this.usersError.set((e as Error).message);
