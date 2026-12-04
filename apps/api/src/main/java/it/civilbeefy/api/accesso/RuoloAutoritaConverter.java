@@ -61,13 +61,21 @@ public class RuoloAutoritaConverter implements Converter<Jwt, Collection<Granted
             return autoritaDaDatabase(jwt);
         }
         Set<GrantedAuthority> authorities = new LinkedHashSet<>();
+        Set<String> codici = new LinkedHashSet<>();
         for (Ruolo role : roles(jwt)) {
             authorities.add(new SimpleGrantedAuthority(ROLE_PREFIX + role.code()));
+            role.vociDiMenu().forEach(voce -> {
+                authorities.add(new SimpleGrantedAuthority(voce));
+                codici.add(voce);
+            });
         }
-        Set<String> codici = new LinkedHashSet<>();
         permissions(jwt).forEach(p -> {
             authorities.add(new SimpleGrantedAuthority(p.code()));
             codici.add(p.code());
+        });
+        vociDalClaim(jwt).forEach(voce -> {
+            authorities.add(new SimpleGrantedAuthority(voce));
+            codici.add(voce);
         });
         if (confronto != null) {
             confronto.confronta(jwt, codici);
@@ -108,8 +116,10 @@ public class RuoloAutoritaConverter implements Converter<Jwt, Collection<Granted
         if (sorgente == SorgentePermessi.DB) {
             return profiloDaDatabase(jwt);
         }
-        return new Profilo(roles(jwt).stream().sorted().map(Ruolo::code).toList(),
-                permissions(jwt).stream().sorted().map(Permesso::code).toList());
+        Set<String> permessi = new java.util.TreeSet<>(permissions(jwt).stream().map(Permesso::code).toList());
+        roles(jwt).forEach(ruolo -> permessi.addAll(ruolo.vociDiMenu()));
+        permessi.addAll(vociDalClaim(jwt));
+        return new Profilo(roles(jwt).stream().sorted().map(Ruolo::code).toList(), List.copyOf(permessi));
     }
 
     /** Permessi dell'utente: quelli dei ruoli noti più i codici-permesso presenti nel claim (ruoli personalizzati). */
@@ -121,6 +131,17 @@ public class RuoloAutoritaConverter implements Converter<Jwt, Collection<Granted
             codes.forEach(code -> Permesso.fromCode(code).ifPresent(permissions::add));
         }
         return permissions;
+    }
+
+    /** Permessi delle voci di menu ({@link VociMenu}) presenti come codici nel claim, oltre a quelli dei ruoli base. */
+    private Set<String> vociDalClaim(Jwt jwt) {
+        List<String> codes = jwt.getClaimAsStringList(rolesClaim);
+        Set<String> voci = new LinkedHashSet<>();
+        if (codes != null) {
+            Set<String> ammesse = VociMenu.tutti();
+            codes.stream().filter(ammesse::contains).forEach(voci::add);
+        }
+        return voci;
     }
 
     /** Ruoli applicativi presenti nel token. */

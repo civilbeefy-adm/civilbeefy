@@ -50,7 +50,7 @@ le funzionalità si definiscono qui, una alla volta. Per ognuna si scrive prima 
 | 1.4 | [Dashboard clienti](moduli/dashboard-clienti.md) 🔐 (console: clienti, ricavi, costi inseriti a mano, margine) | V4 | 🟨 |
 | 1.5 | [Condizioni economiche](moduli/condizioni-economiche.md) 🔐 (console: prezzo, quota mensile e pagamenti per azienda, solo per i due amministratori). In tre PR: **1.5a** dati e API, 1.5b processo giornaliero/sospensione/email, 1.5c schermate | V5 | 🟨 |
 | 1.6 | [Errori](moduli/errori.md) 🔐 (console: avvisi ed errori dell'API raccolti da Logback, raggruppati per impronta, conservati 30 giorni) | V6 | ✅ |
-| 1.7 | Navigazione a menu e sottomenu (frontend): definizione unica `core/layout/menu.config.ts`, tre varianti da confrontare (A fisarmonica, B barra con tendine, C icone con pannello), voci senza modulo come pagina «In arrivo», permessi `management:view`, `site:coordinate`, `site:work`, `site:view`, `site:team`, `roles:manage`. Resta da scegliere la variante e togliere le altre due con la pulsantiera | — | 🟨 |
+| 1.7 | Navigazione a menu e sottomenu (frontend): definizione unica `core/layout/menu.config.ts`, tre varianti da confrontare (A fisarmonica, B barra con tendine, C icone con pannello), voci senza modulo come pagina «In arrivo», permessi per voce `<voce>:view`/`<voce>:edit` (sostituiscono `management:view` e `site:*`) e `roles:manage`. Resta da scegliere la variante e togliere le altre due con la pulsantiera | — | 🟨 |
 
 ## Fase 2 — Ruoli e permessi configurabili per azienda
 
@@ -69,7 +69,8 @@ Le questioni D2–D7 sono decise (raccomandazioni accettate il 04/12/2026); rest
 | 2.7 | Frontend: pagina dei ruoli (editor per modulo e livello) e assegnazione dei ruoli nella pagina Utenti; `/api/users` e il selettore dei ruoli sul database; il primo amministratore di un'azienda nuova è titolare del ruolo di sistema 🔐 | — | ✅ |
 | 2.8 | Riconciliatore dei modelli: aggiornamento dei ruoli non personalizzati, segnalazione e differenza per quelli personalizzati 🔐 | — | ✅ |
 | 2.9 | Passaggio alla sorgente `db` (fine della doppia lettura) e contratto `AmbitoDati`; la prima applicazione dell'ambito sui dati arriva con il modulo cantieri 🔐 | — | ✅ (codice; l'attivazione di `db` in produzione è un interruttore dell'utente, vedi ADR 0035) |
-| 2.10 | Pulizia di Keycloak: compositi, client `civil-beefy-ruoli`, ruoli-permesso del realm, permessi v2 del service account, `RealmPermessiTest`; aggiornare ADR 0025, 0027 e `gestione-utenti-e-aziende.md` | — | ⬜ |
+| 2.9b | Ruoli dell'azienda ridotti a Proprietà, Manager, Responsabile, Amministrativo, Capocantiere, Caposquadra, Operaio, Subappaltatore/Cottimista più l'Amministratore (primo utente); `operator` e `viewer` diventano ruoli base tecnici nascosti; permessi per ogni voce di menu e sottomenu con «vede» + Consultazione/Modifica; modelli in nuova versione, il riconciliatore li applica | — | 🟨 |
+| 2.10 | Pulizia di Keycloak: compositi, client `civil-beefy-ruoli`, ruoli-permesso del realm, permessi v2 del service account, `RealmPermessiTest`, i ruoli base tecnici `operator`/`viewer` (modelli nascosti, `Ruolo.vociDiMenu()`); aggiornare ADR 0025, 0027 e `gestione-utenti-e-aziende.md` | — | ⬜ |
 
 ## Fase 3 — Esercizio: rilasci senza interruzioni
 

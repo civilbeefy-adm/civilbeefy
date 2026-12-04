@@ -280,7 +280,7 @@ e menu laterale. Scelta e alternative: [ADR 0006](docs/decisioni/0006-interfacci
 - I ruoli dell'azienda si gestiscono dall'app: pagina **Utenti → Permessi per ruolo** (`roles:manage`) e selettore
   multiplo dei ruoli nella pagina **Utenti** (un utente può averne più d'uno). Stanno nel database
   ([ADR 0035](docs/decisioni/0035-ruoli-e-permessi-dinamici-per-azienda.md)); finché la sorgente dei permessi è `ibrido`
-  il token porta ancora i ruoli base `admin`/`operator`/`viewer` qui sotto.
+  il token porta ancora i ruoli base `admin`/`operator`/`viewer` qui sotto (ruoli tecnici, non più mostrati come ruoli dell'azienda: l'azienda ha Amministratore, Proprietà, Manager, Responsabile, Amministrativo, Capocantiere, Caposquadra, Operaio e Subappaltatore / Cottimista; nella pagina «Permessi per ruolo» ogni voce di menu ha una casella e la scelta Consultazione / Modifica).
 - Ogni ruolo concede dei permessi, definiti nel backend (`apps/api/.../accesso/Ruolo.java`):
 
 | Permesso | admin | operator | viewer |
@@ -290,11 +290,7 @@ e menu laterale. Scelta e alternative: [ADR 0006](docs/decisioni/0006-interfacci
 | `users:manage` — gestire gli utenti dell'azienda ([ADR 0027](docs/decisioni/0027-gestione-utenti-da-parte-dell-azienda.md)) | ✓ | | |
 | `attachments:read` — consultare gli allegati, se si può leggere anche l'entità a cui sono appesi | ✓ | ✓ | ✓ |
 | `attachments:write` — aggiungere e rimuovere allegati, se si può scrivere anche l'entità a cui sono appesi | ✓ | ✓ | |
-| `management:view` — voci di menu della direzione (numeri, costi, contabilità, fatture) | ✓ | | |
-| `site:coordinate` — voci di menu di coordinamento cantiere (personale, inventario, DDT, contratti) | ✓ | | |
-| `site:work` — voci di menu di chi lavora in cantiere (ore, ferie, carica DDT, materiale usato) | ✓ | ✓ | |
-| `site:view` — consultare i dati di cantiere nel menu (cantieri, Gantt e WBS, rapportino del giorno, richieste di offerta, ore e gasolio) | ✓ | ✓ | |
-| `site:team` — voce «La mia squadra» del caposquadra | ✓ | | |
+| `<voce>:view` / `<voce>:edit` — **ogni voce di menu e sottomenu** (es. `cantieri-elenco`, `maestranze-ore`): la vede / la può anche modificare; elenco in `VociMenu.java`. Per questi ruoli base: `admin` tutte, `operator` quelle di chi lavora e di consultazione del cantiere | ✓ | ✓ | |
 | `roles:manage` — gestire ruoli e assegnazioni dell'azienda (`/api/roles`, [ADR 0035](docs/decisioni/0035-ruoli-e-permessi-dinamici-per-azienda.md); per impostazione solo il ruolo di sistema; distinta da `users:manage`) | ✓ | | |
 
 Ogni entità di dominio aggiunge i propri permessi `<entità>:read` e `<entità>:write` (vedi il

@@ -157,6 +157,6 @@ class SorgentePermessiDbTest extends TestIntegrazioneBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.roles[0]").value("caposquadra"))
                 .andExpect(jsonPath("$.permissions").value(org.hamcrest.Matchers.containsInAnyOrder(
-                        "site:work", "site:view", "site:team")));
+                        ModelliRuolo.trova("caposquadra").orElseThrow().permessi().toArray(String[]::new))));
     }
 }

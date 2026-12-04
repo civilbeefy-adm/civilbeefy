@@ -105,15 +105,26 @@ class RuoloAutoritaConverterTest {
     }
 
     @Test
+    void conLaSorgenteIbridoLAmministratoreHaTutteLeVociDiMenuELOperatoreQuelleDelCantiere() {
+        var c = new RuoloAutoritaConverter("roles");
+        assertThat(c.convert(token(List.of("admin")))).extracting(GrantedAuthority::getAuthority)
+                .contains("home-numeri:edit", "home-numeri:view", "maestranze-squadra:edit", "roles:manage");
+        assertThat(c.profilo(token(List.of("admin"))).permessi()).containsAll(VociMenu.tutti());
+        assertThat(c.convert(token(List.of("operator")))).extracting(GrantedAuthority::getAuthority)
+                .contains("maestranze-ore:edit", "maestranze-ore:view", "cantieri-elenco:view")
+                .doesNotContain("cantieri-elenco:edit", "home-numeri:view");
+    }
+
+    @Test
     void conLaSorgenteDbConcedeSoloDalDatabaseEIlClaimNonConta() {
         var lettore = lettura(new PermessiEffettiviService.PermessiUtente(java.util.Set.of("operator", "acme.x"),
-                java.util.Set.of("site:view")));
+                java.util.Set.of("cantieri-elenco:view")));
         var c = new RuoloAutoritaConverter("roles", null, SorgentePermessi.DB, lettore);
         var jwt = token(List.of("admin", "users:manage"));
         assertThat(c.convert(jwt)).extracting(GrantedAuthority::getAuthority)
-                .containsExactlyInAnyOrder("ROLE_operator", "site:view");
+                .containsExactlyInAnyOrder("ROLE_operator", "cantieri-elenco:view");
         assertThat(c.profilo(jwt).ruoli()).containsExactly("acme.x", "operator");
-        assertThat(c.profilo(jwt).permessi()).containsExactly("site:view");
+        assertThat(c.profilo(jwt).permessi()).containsExactly("cantieri-elenco:view");
     }
 
     @Test

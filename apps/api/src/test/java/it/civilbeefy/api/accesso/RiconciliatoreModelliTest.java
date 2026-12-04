@@ -50,6 +50,7 @@ class RiconciliatoreModelliTest extends TestIntegrazioneBase {
     @Autowired JdbcTemplate jdbc;
     @Autowired RuoliAziendaService provisioning;
     @Autowired RiconciliatoreModelli riconciliatore;
+    @Autowired CatalogoPermessi catalogo;
 
     UUID acme;
     UUID beta;
@@ -96,6 +97,15 @@ class RiconciliatoreModelliTest extends TestIntegrazioneBase {
         }
     }
 
+    /** Permessi del modello attuale del Manager, con quelli implicati (come sono salvati nei ruoli). */
+    Set<String> modelloManager() {
+        return catalogo.conImplicati(ModelliRuolo.trova("manager").orElseThrow().permessi());
+    }
+
+    int versioneManager() {
+        return ModelliRuolo.trova("manager").orElseThrow().versione();
+    }
+
     Set<String> permessiManager(UUID t) {
         return Set.copyOf(ContestoWorker.callAs("platform-admin", () -> jdbc.queryForList(
                 "SELECT permission_code FROM tenant_role_permissions p JOIN tenant_roles r ON r.id = p.role_id "
@@ -116,9 +126,9 @@ class RiconciliatoreModelliTest extends TestIntegrazioneBase {
 
         assertThat(r.ruoliAggiornati()).containsExactly("manager");
         assertThat(r.ruoliSegnalati()).isEmpty();
-        assertThat(permessiManager(acme)).containsExactlyInAnyOrder("management:view", "site:coordinate", "site:view");
+        assertThat(permessiManager(acme)).isEqualTo(modelloManager());
         assertThat(conta("SELECT template_version FROM tenant_roles WHERE tenant_id = ? AND code = 'manager'", acme))
-                .isEqualTo(2);
+                .isEqualTo((long) versioneManager());
         assertThat(conta("SELECT version FROM tenant_roles WHERE tenant_id = ? AND code = 'manager'", acme))
                 .isEqualTo(versionePrima + 1);
         assertThat(audit(acme, "template.upgrade")).isEqualTo(1);
@@ -158,13 +168,13 @@ class RiconciliatoreModelliTest extends TestIntegrazioneBase {
 
     @Test
     void unRuoloPersonalizzatoSiSegnalaUnaVoltaENonSiTocca() {
-        personalizzaManager(acme, "users:manage", "site:view");
+        personalizzaManager(acme, "users:manage", "cantieri-elenco:view");
 
         Rapporto r = riconciliatore.azienda(acme, true);
 
         assertThat(r.ruoliAggiornati()).isEmpty();
         assertThat(r.ruoliSegnalati()).containsExactly("manager");
-        assertThat(permessiManager(acme)).containsExactlyInAnyOrder("users:manage", "site:view");
+        assertThat(permessiManager(acme)).containsExactlyInAnyOrder("users:manage", "cantieri-elenco:view");
         assertThat(conta("SELECT template_version FROM tenant_roles WHERE tenant_id = ? AND code = 'manager'", acme))
                 .isEqualTo(1);
         assertThat(audit(acme, "template.flagged")).isEqualTo(1);
@@ -176,30 +186,32 @@ class RiconciliatoreModelliTest extends TestIntegrazioneBase {
 
     @Test
     void laDifferenzaEVisibileAllAmministratoreEPuoEssereApplicata() throws Exception {
-        personalizzaManager(acme, "users:manage", "site:view");
+        personalizzaManager(acme, "users:manage", "cantieri-elenco:view");
         riconciliatore.azienda(acme, true);
 
+        Set<String> aggiunti = new java.util.TreeSet<>(modelloManager());
+        aggiunti.removeAll(Set.of("users:manage", "cantieri-elenco:view"));
         mvc.perform(get("/api/roles").with(ada(acme)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.code=='manager')].templateUpdate.version").value(2))
+                .andExpect(jsonPath("$[?(@.code=='manager')].templateUpdate.version").value(versioneManager()))
                 .andExpect(jsonPath("$[?(@.code=='manager')].templateUpdate.added", org.hamcrest.Matchers.hasItem(
-                        org.hamcrest.Matchers.containsInAnyOrder("management:view", "site:coordinate"))))
+                        org.hamcrest.Matchers.containsInAnyOrder(aggiunti.toArray(String[]::new)))))
                 .andExpect(jsonPath("$[?(@.code=='manager')].templateUpdate.removed", org.hamcrest.Matchers.hasItem(
                         org.hamcrest.Matchers.contains("users:manage"))));
 
         mvc.perform(put("/api/roles/manager/template-update").with(ada(acme)).contentType(JSON)
-                        .content("{\"action\":\"apply\",\"templateVersion\":2}"))
+                        .content("{\"action\":\"apply\",\"templateVersion\":" + versioneManager() + "}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.customized").value(false))
-                .andExpect(jsonPath("$.templateVersion").value(2))
+                .andExpect(jsonPath("$.templateVersion").value(versioneManager()))
                 .andExpect(jsonPath("$.templateUpdate").doesNotExist());
-        assertThat(permessiManager(acme)).containsExactlyInAnyOrder("management:view", "site:coordinate", "site:view");
+        assertThat(permessiManager(acme)).isEqualTo(modelloManager());
         assertThat(testo("SELECT source FROM audit_ruoli WHERE tenant_id = ? AND action = 'template.apply'", acme))
                 .isEqualTo("tenant_admin");
 
         // Ripetuta: nessuna modifica e nessuna riga di audit in più.
         mvc.perform(put("/api/roles/manager/template-update").with(ada(acme)).contentType(JSON)
-                        .content("{\"action\":\"apply\",\"templateVersion\":2}"))
+                        .content("{\"action\":\"apply\",\"templateVersion\":" + versioneManager() + "}"))
                 .andExpect(status().isOk());
         assertThat(audit(acme, "template.apply")).isEqualTo(1);
         // L'altra azienda non è toccata.
@@ -212,13 +224,13 @@ class RiconciliatoreModelliTest extends TestIntegrazioneBase {
         riconciliatore.azienda(acme, true);
 
         mvc.perform(put("/api/roles/manager/template-update").with(ada(acme)).contentType(JSON)
-                        .content("{\"action\":\"ignore\",\"templateVersion\":2}"))
+                        .content("{\"action\":\"ignore\",\"templateVersion\":" + versioneManager() + "}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.customized").value(true))
                 .andExpect(jsonPath("$.templateVersion").value(1))
                 .andExpect(jsonPath("$.templateUpdate").doesNotExist());
         mvc.perform(put("/api/roles/manager/template-update").with(ada(acme)).contentType(JSON)
-                        .content("{\"action\":\"ignore\",\"templateVersion\":2}"))
+                        .content("{\"action\":\"ignore\",\"templateVersion\":" + versioneManager() + "}"))
                 .andExpect(status().isOk());
 
         assertThat(audit(acme, "template.ignore")).isEqualTo(1);
@@ -237,8 +249,8 @@ class RiconciliatoreModelliTest extends TestIntegrazioneBase {
         mvc.perform(put("/api/roles/manager/template-update").with(ada(acme)).contentType(JSON)
                         .content("{\"action\":\"apply\",\"templateVersion\":1}"))
                 .andExpect(status().isConflict());
-        mvc.perform(put("/api/roles/operator/template-update").with(ada(acme)).contentType(JSON)
-                        .content("{\"action\":\"apply\",\"templateVersion\":1}"))
+        mvc.perform(put("/api/roles/operaio/template-update").with(ada(acme)).contentType(JSON)
+                        .content("{\"action\":\"apply\",\"templateVersion\":2}"))
                 .andExpect(status().isOk()); // già alla versione del modello: nessuna decisione, nessuna modifica
         mvc.perform(put("/api/roles/admin/template-update").with(ada(acme)).contentType(JSON)
                         .content("{\"action\":\"apply\",\"templateVersion\":1}"))
@@ -253,20 +265,20 @@ class RiconciliatoreModelliTest extends TestIntegrazioneBase {
 
         mvc.perform(put("/api/roles/manager/template-update")
                         .with(JwtDiTest.person(acme, "bob", "Bob", "bob@example.com", "roles:manage"))
-                        .contentType(JSON).content("{\"action\":\"apply\",\"templateVersion\":2}"))
+                        .contentType(JSON).content("{\"action\":\"apply\",\"templateVersion\":" + versioneManager() + "}"))
                 .andExpect(status().isForbidden());
         assertThat(permessiManager(acme)).containsExactly("users:manage");
         // Ignorare non concede nulla: ammesso.
         mvc.perform(put("/api/roles/manager/template-update")
                         .with(JwtDiTest.person(acme, "bob", "Bob", "bob@example.com", "roles:manage"))
-                        .contentType(JSON).content("{\"action\":\"ignore\",\"templateVersion\":2}"))
+                        .contentType(JSON).content("{\"action\":\"ignore\",\"templateVersion\":" + versioneManager() + "}"))
                 .andExpect(status().isOk());
     }
 
     @Test
     void servePermessoRolesManage() throws Exception {
         mvc.perform(put("/api/roles/manager/template-update").with(JwtDiTest.user(acme, "operator"))
-                        .contentType(JSON).content("{\"action\":\"apply\",\"templateVersion\":2}"))
+                        .contentType(JSON).content("{\"action\":\"apply\",\"templateVersion\":" + versioneManager() + "}"))
                 .andExpect(status().isForbidden());
     }
 
@@ -279,7 +291,7 @@ class RiconciliatoreModelliTest extends TestIntegrazioneBase {
         sistema("INSERT INTO tenant_role_permissions (tenant_id, role_id, permission_code) SELECT tenant_id, id, "
                 + "'vecchio:permesso' FROM tenant_roles WHERE tenant_id = ? AND code IN ('posa', 'operaio')", acme);
         sistema("INSERT INTO tenant_role_permissions (tenant_id, role_id, permission_code) SELECT tenant_id, id, "
-                + "'site:view' FROM tenant_roles WHERE tenant_id = ? AND code = 'posa'", acme);
+                + "'cantieri-elenco:view' FROM tenant_roles WHERE tenant_id = ? AND code = 'posa'", acme);
 
         Rapporto r = riconciliatore.azienda(acme, true);
 

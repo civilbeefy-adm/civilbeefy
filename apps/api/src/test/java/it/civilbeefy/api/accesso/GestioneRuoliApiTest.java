@@ -109,7 +109,7 @@ class GestioneRuoliApiTest extends TestIntegrazioneBase {
         mvc.perform(get("/api/roles").with(operatore)).andExpect(status().isForbidden());
         mvc.perform(get("/api/roles/permissions").with(operatore)).andExpect(status().isForbidden());
         mvc.perform(get("/api/roles/assignments").with(operatore)).andExpect(status().isForbidden());
-        mvc.perform(post("/api/roles").with(operatore).contentType(JSON).content(creaBody("nuovo", "site:view")))
+        mvc.perform(post("/api/roles").with(operatore).contentType(JSON).content(creaBody("nuovo", "cantieri-elenco:view")))
                 .andExpect(status().isForbidden());
         mvc.perform(put("/api/roles/operaio").with(operatore).contentType(JSON)
                 .content("{\"label\":\"X\",\"permissions\":[]}")).andExpect(status().isForbidden());
@@ -119,13 +119,13 @@ class GestioneRuoliApiTest extends TestIntegrazioneBase {
         // users:manage non basta: è un permesso distinto.
         mvc.perform(get("/api/roles").with(conPermessi(acme, "capo", "users:manage"))).andExpect(status().isForbidden());
         // Il Manager del modello (versione 2) non ha roles:manage.
-        mvc.perform(get("/api/roles").with(conPermessi(acme, "manager", "management:view", "site:view")))
+        mvc.perform(get("/api/roles").with(conPermessi(acme, "manager", "home-numeri:view", "cantieri-elenco:view")))
                 .andExpect(status().isForbidden());
     }
 
     @Test
     void elencoConRuoloDiSistemaCalcolatoEIsolamentoTraAziende() throws Exception {
-        mvc.perform(post("/api/roles").with(ada(beta)).contentType(JSON).content(creaBody("solo-beta", "site:view")))
+        mvc.perform(post("/api/roles").with(ada(beta)).contentType(JSON).content(creaBody("solo-beta", "cantieri-elenco:view")))
                 .andExpect(status().isCreated());
         String corpo = mvc.perform(get("/api/roles").with(ada(acme))).andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.code=='admin')].kind").value("system"))
@@ -136,7 +136,7 @@ class GestioneRuoliApiTest extends TestIntegrazioneBase {
         var admin = new com.fasterxml.jackson.databind.ObjectMapper().readTree(corpo).findParents("code").stream()
                 .filter(n -> "admin".equals(n.get("code").asText())).findFirst().orElseThrow();
         assertThat(admin.get("permissions").size())
-                .isEqualTo(new CatalogoPermessi(List.of(new PermessiNucleo())).tutti().size());
+                .isEqualTo(new CatalogoPermessi(List.of(new PermessiNucleo(), new PermessiMenu())).tutti().size());
         // Né un'azienda può toccare i ruoli di un'altra: il codice non esiste nella sua.
         mvc.perform(put("/api/roles/solo-beta").with(ada(acme)).contentType(JSON)
                 .content("{\"label\":\"X\",\"permissions\":[]}")).andExpect(status().isNotFound());
@@ -167,9 +167,9 @@ class GestioneRuoliApiTest extends TestIntegrazioneBase {
 
     @Test
     void creazioneRifiutata_duplicato_codiceNonValido_permessoSconosciuto() throws Exception {
-        mvc.perform(post("/api/roles").with(ada(acme)).contentType(JSON).content(creaBody("operaio", "site:view")))
+        mvc.perform(post("/api/roles").with(ada(acme)).contentType(JSON).content(creaBody("operaio", "cantieri-elenco:view")))
                 .andExpect(status().isConflict());
-        mvc.perform(post("/api/roles").with(ada(acme)).contentType(JSON).content(creaBody("Maiuscole", "site:view")))
+        mvc.perform(post("/api/roles").with(ada(acme)).contentType(JSON).content(creaBody("Maiuscole", "cantieri-elenco:view")))
                 .andExpect(status().isBadRequest());
         mvc.perform(post("/api/roles").with(ada(acme)).contentType(JSON).content(creaBody("nuovo", "inventato:tutto")))
                 .andExpect(status().isBadRequest());
@@ -179,19 +179,19 @@ class GestioneRuoliApiTest extends TestIntegrazioneBase {
     @Test
     void nonSiConcedeUnPermessoCheNonSiHa() throws Exception {
         // Un gestore dei ruoli senza users:manage non può creare né ampliare ruoli con users:manage.
-        JwtRequestPostProcessor gestore = conPermessi(acme, "gestore", "roles:manage", "site:view");
+        JwtRequestPostProcessor gestore = conPermessi(acme, "gestore", "roles:manage", "cantieri-elenco:view");
         mvc.perform(post("/api/roles").with(gestore).contentType(JSON).content(creaBody("capi", "users:manage")))
                 .andExpect(status().isForbidden());
-        mvc.perform(post("/api/roles").with(gestore).contentType(JSON).content(creaBody("vista", "site:view")))
+        mvc.perform(post("/api/roles").with(gestore).contentType(JSON).content(creaBody("vista", "cantieri-elenco:view")))
                 .andExpect(status().isCreated());
         mvc.perform(put("/api/roles/vista").with(gestore).contentType(JSON)
-                .content("{\"label\":\"Vista\",\"permissions\":[\"site:view\",\"users:manage\"]}"))
+                .content("{\"label\":\"Vista\",\"permissions\":[\"cantieri-elenco:view\",\"users:manage\"]}"))
                 .andExpect(status().isForbidden());
         // Ruolo standard che ha già permessi che il gestore non ha: non può assegnarlo.
         mvc.perform(put("/api/roles/caposquadra/users/u1").with(gestore)).andExpect(status().isForbidden());
         // L'elenco dei permessi mostra cosa può concedere.
         mvc.perform(get("/api/roles/permissions").with(gestore)).andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.code=='site:view')].grantable").value(true))
+                .andExpect(jsonPath("$[?(@.code=='cantieri-elenco:view')].grantable").value(true))
                 .andExpect(jsonPath("$[?(@.code=='users:manage')].grantable").value(false));
         assertThat(conta(acme, "user_roles")).isEqualTo(1);
     }
@@ -212,12 +212,12 @@ class GestioneRuoliApiTest extends TestIntegrazioneBase {
 
     @Test
     void personalizzareUnRuoloStandardLoMarcaEdESIdempotente() throws Exception {
-        String corpo = "{\"label\":\"Operaio\",\"permissions\":[\"site:work\"]}";
+        String corpo = "{\"label\":\"Operaio\",\"permissions\":[\"maestranze-ore:view\"]}";
         mvc.perform(put("/api/roles/operaio").with(ada(acme)).contentType(JSON).content(corpo))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.customized").value(true))
                 .andExpect(jsonPath("$.version").value(1))
-                .andExpect(jsonPath("$.templateVersion").value(1))
+                .andExpect(jsonPath("$.templateVersion").value(2))
                 .andExpect(jsonPath("$.permissions.length()").value(1));
         // Stessa richiesta: nessun cambiamento, né versione né audit.
         mvc.perform(put("/api/roles/operaio").with(ada(acme)).contentType(JSON).content(corpo))
@@ -225,7 +225,7 @@ class GestioneRuoliApiTest extends TestIntegrazioneBase {
         assertThat(conta(acme, "audit_ruoli WHERE action = 'role.update'")).isEqualTo(1);
         // Versione obsoleta → 409.
         mvc.perform(put("/api/roles/operaio").with(ada(acme)).contentType(JSON)
-                .content("{\"label\":\"Operaio\",\"permissions\":[\"site:view\"],\"version\":0}"))
+                .content("{\"label\":\"Operaio\",\"permissions\":[\"cantieri-elenco:view\"],\"version\":0}"))
                 .andExpect(status().isConflict());
     }
 
@@ -239,7 +239,7 @@ class GestioneRuoliApiTest extends TestIntegrazioneBase {
 
     @Test
     void eliminareUnRuoloEIdempotenteEUnRuoloAssegnatoNonSiElimina() throws Exception {
-        mvc.perform(post("/api/roles").with(ada(acme)).contentType(JSON).content(creaBody("temp", "site:view")))
+        mvc.perform(post("/api/roles").with(ada(acme)).contentType(JSON).content(creaBody("temp", "cantieri-elenco:view")))
                 .andExpect(status().isCreated());
         mvc.perform(put("/api/roles/temp/users/u1").with(ada(acme))).andExpect(status().isNoContent());
         mvc.perform(delete("/api/roles/temp").with(ada(acme))).andExpect(status().isConflict());
@@ -256,7 +256,8 @@ class GestioneRuoliApiTest extends TestIntegrazioneBase {
         assertThat(permessiEffettivi.permessi(acme, "u1")).isEmpty(); // riempie la cache
         mvc.perform(put("/api/roles/operaio/users/u1").with(ada(acme))).andExpect(status().isNoContent());
         mvc.perform(put("/api/roles/operaio/users/u1").with(ada(acme))).andExpect(status().isNoContent());
-        assertThat(permessiEffettivi.permessi(acme, "u1")).containsExactlyInAnyOrder("site:work", "site:view");
+        assertThat(permessiEffettivi.permessi(acme, "u1"))
+                .isEqualTo(ModelliRuolo.trova("operaio").orElseThrow().permessi());
         assertThat(conta(acme, "audit_ruoli WHERE action = 'role.assign'")).isEqualTo(1);
         assertThat(conta(acme, "audit_utenti WHERE action = 'user.role'")).isEqualTo(1);
         var riga = ContestoTenant.callAs(acme, () -> jdbc.queryForMap(
@@ -273,10 +274,10 @@ class GestioneRuoliApiTest extends TestIntegrazioneBase {
     @Test
     void modificareUnRuoloAssegnatoEspelleLaCacheDellAzienda() throws Exception {
         mvc.perform(put("/api/roles/operaio/users/u1").with(ada(acme))).andExpect(status().isNoContent());
-        assertThat(permessiEffettivi.permessi(acme, "u1")).contains("site:work");
+        assertThat(permessiEffettivi.permessi(acme, "u1")).contains("maestranze-ore:edit");
         mvc.perform(put("/api/roles/operaio").with(ada(acme)).contentType(JSON)
-                .content("{\"label\":\"Operaio\",\"permissions\":[\"site:view\"]}")).andExpect(status().isOk());
-        assertThat(permessiEffettivi.permessi(acme, "u1")).containsExactly("site:view");
+                .content("{\"label\":\"Operaio\",\"permissions\":[\"cantieri-elenco:view\"]}")).andExpect(status().isOk());
+        assertThat(permessiEffettivi.permessi(acme, "u1")).containsExactly("cantieri-elenco:view");
     }
 
     @Test
@@ -288,9 +289,9 @@ class GestioneRuoliApiTest extends TestIntegrazioneBase {
 
     @Test
     void icodiciDelRuoloDiSistemaEDeiModelliSonoRiservati() throws Exception {
-        mvc.perform(post("/api/roles").with(ada(acme)).contentType(JSON).content(creaBody("manager", "site:view")))
+        mvc.perform(post("/api/roles").with(ada(acme)).contentType(JSON).content(creaBody("manager", "cantieri-elenco:view")))
                 .andExpect(status().isConflict());
-        mvc.perform(post("/api/roles").with(ada(acme)).contentType(JSON).content(creaBody("admin", "site:view")))
+        mvc.perform(post("/api/roles").with(ada(acme)).contentType(JSON).content(creaBody("admin", "cantieri-elenco:view")))
                 .andExpect(status().isConflict());
     }
 
@@ -364,7 +365,7 @@ class GestioneRuoliApiTest extends TestIntegrazioneBase {
 
     @Test
     void ilBackfillNonAnnullaLeModificheFatteDallAzienda() {
-        var primoProvider = List.of(new RuoloDaProvider("posa", Set.of("site:view", "site:work")));
+        var primoProvider = List.of(new RuoloDaProvider("posa", Set.of("cantieri-elenco:view", "maestranze-ore:view")));
         var primeAssegnazioni = List.of(new AssegnazioneDaProvider("u9", Set.of("operaio"), Set.of("posa")));
         // Prima di ogni scrittura dell'azienda il backfill allinea normalmente.
         var primo = ContestoWorkerHelper.allinea(provisioning, acme, primoProvider, primeAssegnazioni);
@@ -375,14 +376,14 @@ class GestioneRuoliApiTest extends TestIntegrazioneBase {
         // L'azienda restringe «posa», toglie le assegnazioni di u9 ed elimina «posa».
         var ada = new GestioneRuoliService.Attore("ada", List.of());
         ContestoTenant.runAs(acme, () -> {
-            gestione.modifica("posa", new GestioneRuoliDtos.RuoloInput("Posa", Set.of("site:view"), null, null), ada);
+            gestione.modifica("posa", new GestioneRuoliDtos.RuoloInput("Posa", Set.of("cantieri-elenco:view"), null, null), ada);
             gestione.togli("operaio", "u9", ada);
             gestione.togli("posa", "u9", ada);
             gestione.elimina("posa", ada);
         });
 
-        var nuovoProvider = List.of(new RuoloDaProvider("posa", Set.of("site:view", "site:work")),
-                new RuoloDaProvider("nuovo", Set.of("site:view")));
+        var nuovoProvider = List.of(new RuoloDaProvider("posa", Set.of("cantieri-elenco:view", "maestranze-ore:view")),
+                new RuoloDaProvider("nuovo", Set.of("cantieri-elenco:view")));
         var nuoveAssegnazioni = List.of(new AssegnazioneDaProvider("u9", Set.of("operaio"), Set.of("posa")),
                 new AssegnazioneDaProvider("u10", Set.of(), Set.of("nuovo")));
         var secondo = ContestoWorkerHelper.allinea(provisioning, acme, nuovoProvider, nuoveAssegnazioni);

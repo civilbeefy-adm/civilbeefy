@@ -1,7 +1,29 @@
-import { MENU, VoceMenu } from './menu.config';
+import { MENU, VoceMenu, permessiInOrdineDiMenu } from './menu.config';
 import { contieneRotta, filtraMenu, righeGruppo } from './menu.filter';
 import { rotteSegnaposto } from './menu.rotte';
 
+const CANTIERE = [
+  'cantieri-elenco:view',
+  'cantieri-dati:view',
+  'cantieri-nomine:view',
+  'cantieri-contatti:view',
+  'attrezzature-ore:view',
+  'attrezzature-gasolio:view',
+  'rapportini-giorno:view',
+  'fornitori-offerte:view',
+  'gantt-diagramma:view',
+  'gantt-confronto:view',
+  'gantt-wbs:view',
+];
+const DIREZIONE = [
+  'home-oggi:view',
+  'home-numeri:view',
+  'home-costi:view',
+  'contabilita-costi:view',
+  'contabilita-attiva:view',
+  'contabilita-passiva:view',
+  'fornitori-fatture:view',
+];
 const nomi = (voci: VoceMenu[]): string[] => voci.map((v) => v.etichetta);
 const vis = (permessi: string[], funzionalita: string[] = []) => ({
   permessi: new Set(permessi),
@@ -20,21 +42,21 @@ describe('filtraMenu', () => {
     expect(nomi(menu)).not.toContain('Maestranze');
   });
 
-  it('operaio e caposquadra (site:work) vedono le loro voci e non quelle del capocantiere', () => {
-    const menu = filtraMenu(MENU, vis(['site:work', 'site:view', 'assistant:use']));
+  it('operaio e caposquadra vedono le loro voci e non quelle del capocantiere', () => {
+    const menu = filtraMenu(MENU, vis(['maestranze-ore:view', 'maestranze-ferie:view', 'materiali-carica-ddt:view', 'materiali-usato:view', 'attrezzature-ore:view', 'attrezzature-gasolio:view', 'assistant:use']));
     expect(figli(menu, 'Maestranze')).toEqual(['Le mie ore', 'Ferie e malattia']);
     expect(figli(menu, 'Materiali')).toEqual(['Carica DDT', 'Materiale usato']);
     expect(figli(menu, 'Attrezzature')).toEqual(['Ore attrezzature', 'Registro gasolio']);
     expect(figli(menu, 'Archivio')).toEqual([]);
   });
 
-  it('il caposquadra (site:team) vede «La mia squadra»', () => {
-    const menu = filtraMenu(MENU, vis(['site:work', 'site:team']));
+  it('il caposquadra vede «La mia squadra»', () => {
+    const menu = filtraMenu(MENU, vis(['maestranze-ore:view', 'maestranze-ferie:view', 'maestranze-squadra:view']));
     expect(figli(menu, 'Maestranze')).toEqual(['Le mie ore', 'Ferie e malattia', 'La mia squadra']);
   });
 
-  it('i dati di cantiere (site:view) aprono Cantieri, Gantt e le voci di consultazione', () => {
-    const menu = filtraMenu(MENU, vis(['site:view']));
+  it('le voci di consultazione del cantiere aprono Cantieri, Gantt e le altre voci di consultazione', () => {
+    const menu = filtraMenu(MENU, vis(CANTIERE));
     expect(nomi(menu)).toEqual(['Cantieri', 'Attrezzature', 'Rapportini', 'Fornitori', 'Gantt e WBS', 'Comunicazione']);
     expect(figli(menu, 'Fornitori')).toEqual(['Richieste di offerta']);
   });
@@ -44,8 +66,8 @@ describe('filtraMenu', () => {
     expect(figli(filtraMenu(MENU, vis(['users:manage', 'roles:manage'])), 'Utenti')).toEqual(['Utenti', 'Permessi per ruolo']);
   });
 
-  it('il capocantiere (site:coordinate) vede le voci di coordinamento', () => {
-    const menu = filtraMenu(MENU, vis(['site:coordinate', 'attachments:read']));
+  it('il capocantiere vede le voci di coordinamento', () => {
+    const menu = filtraMenu(MENU, vis(['maestranze-personale:view', 'maestranze-subappalto:view', 'maestranze-elenco:view', 'maestranze-richieste:view', 'attachments:read', 'archivio-contratti:view', 'archivio-stazione-appaltante:view']));
     expect(figli(menu, 'Maestranze')).toEqual([
       'Personale della ditta',
       'Subappalto e cottimo',
@@ -55,8 +77,8 @@ describe('filtraMenu', () => {
     expect(figli(menu, 'Archivio')).toEqual(['Foto di cantiere', 'Contrattualistica', 'Stazione appaltante']);
   });
 
-  it('la direzione (management:view) vede numeri, costi, contabilità e fatture', () => {
-    const menu = filtraMenu(MENU, vis(['management:view']));
+  it('la direzione vede numeri, costi, contabilità e fatture', () => {
+    const menu = filtraMenu(MENU, vis(DIREZIONE));
     expect(figli(menu, 'Home')).toEqual(['Operativa di oggi', 'Numeri', 'Costi operativi']);
     expect(figli(menu, 'Contabilità')).toHaveLength(3);
     expect(figli(menu, 'Fornitori')).toEqual(['Fatture manutenzioni']);
@@ -81,13 +103,13 @@ describe('filtraMenu', () => {
   });
 
   it("l'amministratore (tutti i permessi) vede ogni gruppo", () => {
-    const tutti = ['management:view', 'site:coordinate', 'site:work', 'site:view', 'site:team', 'roles:manage', 'users:manage', 'attachments:read',
-      'notifications:send', 'assistant:use'];
+    const tutti = [...permessiInOrdineDiMenu(), 'roles:manage', 'users:manage', 'attachments:read', 'notifications:send',
+      'assistant:use'];
     expect(nomi(filtraMenu(MENU, vis(tutti, ['aiAssistant'])))).toEqual(nomi(MENU));
   });
 
   it('mantiene il sottogruppo «Scheda cantiere» con le sue tre voci', () => {
-    const cantieri = filtraMenu(MENU, vis(['site:view'])).find((v) => v.etichetta === 'Cantieri')!;
+    const cantieri = filtraMenu(MENU, vis(CANTIERE)).find((v) => v.etichetta === 'Cantieri')!;
     expect(righeGruppo(cantieri).map((r) => (r.tipo === 'titolo' ? r.etichetta : r.voce.etichetta))).toEqual([
       'Elenco cantieri',
       'Scheda cantiere',

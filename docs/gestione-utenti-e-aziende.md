@@ -111,29 +111,59 @@ ruoli (selettore **Ruoli** dell'utente: un ruolo base più, a piacere, quelli pe
 - Il piano dell'azienda prevale: un ruolo non concede ciò che la licenza esclude.
 - Ogni modifica va nel registro delle operazioni (nome e permessi, mai dati degli utenti). Dettagli: [ADR 0025](decisioni/0025-ruoli-personalizzati-per-azienda.md).
 
-## Ruoli standard di ogni azienda (in preparazione, ADR 0035)
+## Ruoli standard di ogni azienda (ADR 0035)
 
 Alla creazione di un'azienda (e, all'avvio, per quelle esistenti) si predispongono in `tenant_roles` il ruolo di
-sistema (`admin`, tutto il catalogo) e i modelli standard sotto. **Per ora nessuna schermata né nessun controllo li
-usa**: i permessi effettivi restano quelli del token (ADR 0025). Diventano visibili con le voci 2.3–2.7 della roadmap.
-I permessi dei ruoli operativi sono una bozza, da confermare modulo per modulo (`ModelliRuolo.java`).
+sistema e i modelli standard sotto. I ruoli dell'azienda sono **otto, più l'Amministratore**:
 
-| Ruolo (codice) | Permessi del modello |
+- **Amministratore** (`admin`, di sistema): è il primo utente fornito all'azienda; ha tutto il catalogo, calcolato, non si
+  modifica e non si elimina. È l'unico ad avere `roles:manage` per impostazione.
+- **Proprietà, Manager, Responsabile, Amministrativo, Capocantiere, Caposquadra, Operaio, Subappaltatore / Cottimista**:
+  modelli standard, personalizzabili dall'azienda (restano «standard», non si eliminano).
+
+Operatore (`operator`) e Consultazione (`viewer`) **non sono più ruoli dell'azienda**: restano solo come ruoli base
+tecnici del provider di identità, finché i permessi possono arrivare dal token e per il backfill (fino alla voce 2.10).
+La pagina «Permessi per ruolo» e il selettore dei ruoli nella pagina Utenti li nascondono, a meno che qualche utente li
+abbia ancora (per poterlo riassegnare).
+
+### Permessi per voce di menu: «vede» e «consultazione / modifica»
+
+Ogni voce di menu e sottomenu con una pagina ha **due permessi**, `<chiave>:view` e `<chiave>:edit` (l'elenco è
+`VociMenu.java`, la stessa chiave è in `core/layout/menu.config.ts`): per esempio `cantieri-elenco:view`,
+`maestranze-ore:edit`. Nella pagina «Permessi per ruolo» ogni voce è una riga: la **casella** dice se il ruolo la vede,
+la **scelta accanto** (Consultazione / Modifica) dice cosa può fare. «Modifica» implica «Consultazione»; togliere la casella
+toglie anche la modifica. Finché il modulo di una voce non esiste i due permessi decidono solo cosa mostra il menu
+(«solo interfaccia»); il controllo vero arriva, nel backend, con ogni modulo. Le voci che hanno già un endpoint
+(Utenti, Permessi per ruolo, Comunicazioni, Assistente, Foto di cantiere) restano legate ai loro permessi
+(`users:manage`, `roles:manage`, `notifications:send`, `assistant:use`, `attachments:read`/`write`).
+
+I permessi `management:view`, `site:coordinate`, `site:work`, `site:view` e `site:team` sono **sostituiti** dalle voci di menu:
+il riconciliatore li toglie dai ruoli (un ruolo personalizzato non riceve le voci nuove da solo: vede la differenza e
+decide, come per ogni modello).
+
+I permessi dei ruoli operativi sono una bozza, da confermare modulo per modulo (`ModelliRuolo.java`). «Area» = gruppo di
+voci in `VociMenu.Area`: **Direzione** (Home, Fatture manutenzioni, Contabilità), **Coordinamento** (personale, subappalto,
+elenco, richieste, inventario, noleggi, parco, segnalazioni, lista da fare, archivio rapportini, materiali, DDT, indagine,
+contratti, stazione appaltante), **Lavoro** (le mie ore, ferie, carica DDT, materiale usato), **Squadra** («La mia
+squadra»), **Cantiere** (cantieri e scheda, ore attrezzature, gasolio, rapportino del giorno, richieste di offerta, Gantt e WBS).
+
+| Ruolo (codice, modello) | Permessi del modello |
 |---|---|
-| Operatore (`operator`), Consultazione (`viewer`) | come oggi |
-| Manager (`manager`, modello v2) | `management:view`, `site:coordinate`, `site:view` (la v1, bozza, aveva anche `roles:manage`: tolto, vedi sotto) |
-| Amministrativo (`amministrativo`) | `management:view` |
-| Responsabile (`responsabile`) | `management:view`, `site:coordinate`, `site:view` |
-| Capocantiere (`capocantiere`) | `site:coordinate`, `site:view`, `users:manage` |
-| Caposquadra (`caposquadra`) | `site:work`, `site:view`, `site:team` |
-| Operaio (`operaio`) | `site:work`, `site:view` |
-| Subappaltatore (`subappaltatore`) | nessuno, finché non si decide cosa può fare |
+| Proprietà (`proprieta`, v1) | tutte le voci di menu in **Modifica**, `users:manage`, `notifications:send`, `assistant:use`, `attachments:write`; non `roles:manage` |
+| Manager (`manager`, v3) | Direzione, Coordinamento e Cantiere in Modifica |
+| Responsabile (`responsabile`, v2) | Direzione in Consultazione; Coordinamento e Cantiere in Modifica |
+| Amministrativo (`amministrativo`, v2) | Direzione in Modifica |
+| Capocantiere (`capocantiere`, v2) | Coordinamento e Cantiere in Modifica, `users:manage` |
+| Caposquadra (`caposquadra`, v2) | Lavoro e Squadra in Modifica, Cantiere in Consultazione |
+| Operaio (`operaio`, v2) | Lavoro in Modifica, Cantiere in Consultazione |
+| Subappaltatore / Cottimista (`subappaltatore`, v2) | nessuno, finché non si decide cosa può fare |
+| Operatore (`operator`, v2), Consultazione (`viewer`, v1): base tecnici, nascosti | come i ruoli base (sotto) |
 
 ## Ruoli e assegnazioni dell'azienda (voce 2.5)
 
 L'amministratore dell'azienda gestisce **i ruoli e le assegnazioni della propria azienda** con `roles:manage`
 ([ADR 0035](decisioni/0035-ruoli-e-permessi-dinamici-per-azienda.md), sezioni 6 e 9), assegnato per impostazione
-**solo al ruolo di sistema** (`admin`, «Proprietà»): il Manager del modello non lo ha. Un'azienda può concederlo a un
+**solo al ruolo di sistema** (`admin`, «Amministratore»): il Manager del modello non lo ha. Un'azienda può concederlo a un
 altro ruolo personalizzando quel ruolo, ma chi lo ha senza essere titolare del ruolo di sistema **non può assegnarlo né
 toglierlo**. La schermata arriva con la voce 2.7; le API sono già pronte:
 
@@ -172,17 +202,12 @@ un ruolo; uno tolto dal catalogo si cancella dai ruoli. I ruoli standard non si 
 
 | Ruolo | Etichetta nell'app | Permessi |
 |-------|--------------------|----------|
-| `admin` | Amministratore | tutto: comunicazioni ai dipendenti, assistente, gestione utenti, allegati e tutte le voci di menu. È anche il manager/proprietà dell'azienda |
-| `operator` | Operatore | usare l'assistente, consultare e modificare gli allegati, voci di menu di chi lavora in cantiere (`site:work`) e di consultazione dei dati di cantiere (`site:view`) |
+| `admin` | Amministratore | tutto: comunicazioni ai dipendenti, assistente, gestione utenti, allegati e tutte le voci di menu. È il primo utente fornito all'azienda |
+| `operator` | Operatore | usare l'assistente, consultare e modificare gli allegati, voci di menu di chi lavora in cantiere (modifica) e di consultazione del cantiere (vedere) |
 | `viewer` | Consultazione | consultare gli allegati |
 
-I permessi `management:view` (direzione), `site:coordinate` (coordinamento cantiere), `site:work` (lavoro in
-cantiere), `site:view` (consultazione dei dati di cantiere), `site:team` («La mia squadra», caposquadra) e
-decidono solo quali voci del menu si vedono (`roles:manage` invece è un permesso vero, vedi «Ruoli e assegnazioni dell'azienda»): i ruoli
-della specifica del menu non esistono ancora come ruoli (si compongono per azienda, ADR 0025). Combinazioni
-indicative: Operaio `site:work`+`site:view`; Caposquadra in più `site:team`; Capocantiere `site:coordinate`+
-`site:view`+`users:manage`; Amministrativo `management:view`; Manager `management:view`+
-`site:coordinate`+`site:view`; Proprietà tutto il catalogo (compreso `roles:manage`).
+Sono i **ruoli base tecnici** del provider di identità (non i ruoli dell'azienda, vedi sopra): con le sorgenti `claim`
+e `ibrido` i permessi delle voci di menu per questi ruoli vengono da `Ruolo.vociDiMenu()`.
 
 I permessi esatti di ogni ruolo sono in `Ruolo` (backend, `apps/api/.../accesso/Ruolo.java`): Keycloak
 assegna solo il ruolo, il significato lo decide l'applicazione (così il provider di identità resta

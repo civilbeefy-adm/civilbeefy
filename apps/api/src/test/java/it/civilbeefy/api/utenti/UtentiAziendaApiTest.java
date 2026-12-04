@@ -269,23 +269,23 @@ class UtentiAziendaApiTest extends TestIntegrazioneBase {
     void whoManagesUsersCannotGrantMoreThanTheyHave() throws Exception {
         // Un capocantiere ha users:manage ma non i permessi di direzione né il ruolo di sistema.
         String capo = identity.add(acme, "capo", List.of("viewer")).id();
-        mvc.perform(post("/api/users").with(as(acme, capo, "users:manage", "site:view", "site:coordinate"))
+        mvc.perform(post("/api/users").with(as(acme, capo, "users:manage", "cantieri-elenco:view", "maestranze-personale:view"))
                         .contentType(MediaType.APPLICATION_JSON).content(invito("mario", "manager")))
                 .andExpect(status().isForbidden());
-        mvc.perform(post("/api/users").with(as(acme, capo, "users:manage", "site:view", "site:coordinate"))
+        mvc.perform(post("/api/users").with(as(acme, capo, "users:manage", "cantieri-elenco:view", "maestranze-personale:view"))
                         .contentType(MediaType.APPLICATION_JSON).content(invito("mario", "admin")))
                 .andExpect(status().isForbidden());
         assertThat(identity.users.get(acme)).as("nessun utente creato a metà").hasSize(2);
-        // Anche i ruoli con permessi che non ha sono rifiutati: operaio (site:work) e responsabile (management:view).
-        mvc.perform(post("/api/users").with(as(acme, capo, "users:manage", "site:view", "site:coordinate"))
+        // Anche i ruoli con permessi che non ha sono rifiutati: operaio (maestranze-ore) e responsabile (home-numeri).
+        mvc.perform(post("/api/users").with(as(acme, capo, "users:manage", "cantieri-elenco:view", "maestranze-personale:view"))
                         .contentType(MediaType.APPLICATION_JSON).content(invito("mario", "operaio")))
                 .andExpect(status().isForbidden());
-        mvc.perform(post("/api/users").with(as(acme, capo, "users:manage", "site:view", "site:coordinate"))
+        mvc.perform(post("/api/users").with(as(acme, capo, "users:manage", "cantieri-elenco:view", "maestranze-personale:view"))
                         .contentType(MediaType.APPLICATION_JSON).content(invito("mario", "responsabile")))
                 .andExpect(status().isForbidden());
         // Un ruolo con solo permessi che ha, invece, lo può dare.
-        ruoloPersonalizzato(acme, "visore", "site:view");
-        mvc.perform(post("/api/users").with(as(acme, capo, "users:manage", "site:view", "site:coordinate"))
+        ruoloPersonalizzato(acme, "visore", "cantieri-elenco:view");
+        mvc.perform(post("/api/users").with(as(acme, capo, "users:manage", "cantieri-elenco:view", "maestranze-personale:view"))
                         .contentType(MediaType.APPLICATION_JSON).content(invito("mario", "visore")))
                 .andExpect(status().isCreated());
     }

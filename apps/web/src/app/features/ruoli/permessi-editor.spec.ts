@@ -72,9 +72,31 @@ describe('visibilità dei permessi', () => {
 });
 
 describe('raggruppamento', () => {
-  it('raggruppa per modulo e ordina i livelli dal meno al più potente', () => {
+  it('raggruppa per modulo e unisce «vedere» e «modificare» della stessa voce in una riga', () => {
     const gruppi = raggruppa(CATALOGO);
     expect(gruppi.map((g) => g.module)).toEqual(['allegati', 'assistente', 'direzione', 'utenti']);
-    expect(gruppi[0].permessi.map((x) => x.code)).toEqual(['attachments:read', 'attachments:write']);
+    expect(gruppi[0].righe).toHaveLength(1);
+    expect(gruppi[0].righe[0].principale.code).toBe('attachments:read');
+    expect(gruppi[0].righe[0].modificare?.code).toBe('attachments:write');
+  });
+
+  it('un permesso senza coppia è una riga da solo', () => {
+    const utenti = raggruppa(CATALOGO).find((g) => g.module === 'utenti')!;
+    expect(utenti.righe.map((r) => [r.principale.code, r.modificare])).toEqual([['users:manage', null]]);
+  });
+
+  it('segue l’ordine del menu, poi l’alfabetico', () => {
+    const voce = (code: string, module: string, level: 'VIEW' | 'EDIT' = 'VIEW') => ({
+      ...CATALOGO[2],
+      code,
+      module,
+      level,
+      label: code,
+      implies: [],
+    });
+    const catalogo = [voce('a:view', 'alfa'), voce('b:view', 'beta'), voce('c:view', 'beta'), voce('z:view', 'zeta')];
+    const gruppi = raggruppa(catalogo, ['z:view', 'c:view', 'b:view']);
+    expect(gruppi.map((g) => g.module)).toEqual(['zeta', 'beta', 'alfa']);
+    expect(gruppi[1].righe.map((r) => r.principale.code)).toEqual(['c:view', 'b:view']);
   });
 });

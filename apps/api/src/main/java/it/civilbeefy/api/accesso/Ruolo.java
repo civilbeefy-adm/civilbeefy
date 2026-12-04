@@ -10,11 +10,10 @@ import java.util.Set;
  * così cambiare cosa può fare un ruolo non richiede di toccare Keycloak.
  */
 public enum Ruolo {
-    /** Amministratore del tenant: tutte le funzioni. È anche il ruolo di manager/proprietà dell'azienda. */
+    /** Amministratore dell'azienda: tutte le funzioni. È il primo utente fornito all'azienda (ruolo di sistema). */
     ADMIN("admin", EnumSet.allOf(Permesso.class)),
     /** Operatore: lavora sui dati e usa l'assistente. */
-    OPERATOR("operator", EnumSet.of(Permesso.ASSISTANT_USE, Permesso.ATTACHMENTS_READ, Permesso.ATTACHMENTS_WRITE,
-            Permesso.SITE_WORK, Permesso.SITE_VIEW)),
+    OPERATOR("operator", EnumSet.of(Permesso.ASSISTANT_USE, Permesso.ATTACHMENTS_READ, Permesso.ATTACHMENTS_WRITE)),
     /** Consultazione: sola lettura. */
     VIEWER("viewer", EnumSet.of(Permesso.ATTACHMENTS_READ));
 
@@ -35,6 +34,24 @@ public enum Ruolo {
 
     public Set<Permesso> permissions() {
         return permissions;
+    }
+
+    /**
+     * Codici delle voci di menu ({@link VociMenu}) che il ruolo base concede finché i permessi arrivano dal token
+     * (sorgenti {@code claim} e {@code ibrido}): l'amministratore le ha tutte, l'operatore quelle di chi lavora in
+     * cantiere (modificare) e di consultazione del cantiere (vedere), la consultazione nessuna. Con la sorgente
+     * {@code db} contano solo i ruoli dell'azienda.
+     */
+    public Set<String> vociDiMenu() {
+        return switch (this) {
+            case ADMIN -> VociMenu.tutti();
+            case OPERATOR -> {
+                Set<String> voci = new java.util.HashSet<>(VociMenu.modifica(VociMenu.Area.LAVORO));
+                voci.addAll(VociMenu.consultazione(VociMenu.Area.CANTIERE, VociMenu.Area.LAVORO));
+                yield Set.copyOf(voci);
+            }
+            case VIEWER -> Set.of();
+        };
     }
 
     /**

@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_URL } from '../api/api-url';
+import { etichettePermessiDelMenu } from '../layout/menu.config';
 
 /** Profilo dell'utente corrente, come restituito da GET /api/me. */
 export interface UtenteCorrente {
@@ -23,16 +24,12 @@ export const ROLE_LABELS: Record<string, string> = {
 
 /** Etichette dei permessi. */
 export const PERMISSION_LABELS: Record<string, string> = {
+  ...etichettePermessiDelMenu(),
   'assistant:use': "Usare l'assistente",
   'notifications:send': 'Inviare comunicazioni ai dipendenti',
   'users:manage': 'Gestire gli utenti',
   'attachments:read': 'Consultare gli allegati e le foto',
   'attachments:write': 'Aggiungere e rimuovere allegati e foto',
-  'management:view': 'Vedere le voci di direzione (numeri, costi, contabilità, fatture)',
-  'site:coordinate': 'Vedere le voci di coordinamento del cantiere',
-  'site:work': 'Vedere le voci di chi lavora in cantiere (ore, DDT, materiale)',
-  'site:view': 'Consultare i dati di cantiere (cantieri, Gantt, rapportino, richieste di offerta, ore e gasolio)',
-  'site:team': 'Vedere le voci del caposquadra (la mia squadra)',
   'roles:manage': 'Gestire i ruoli e le assegnazioni dell\'azienda',
 };
 

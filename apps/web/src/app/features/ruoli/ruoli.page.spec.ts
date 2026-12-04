@@ -1,4 +1,6 @@
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { TestBed } from '@angular/core/testing';
+import { MatSelectHarness } from '@angular/material/select/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatDialog } from '@angular/material/dialog';
 import { of } from 'rxjs';
@@ -102,11 +104,18 @@ describe('RuoliPage', () => {
   });
 
   it('salva un ruolo personalizzato con i permessi scelti (anche quelli implicati) e la versione letta', async () => {
-    const { q, root, fake, attendi } = setup();
+    const { q, root, fixture, fake, attendi } = setup();
     await attendi();
     q('role-visore')!.click();
     await attendi();
-    root.querySelector<HTMLInputElement>('[data-testid="perm-attachments:write"] input')!.click();
+    // La casella dà la voce (consultazione); la scelta «Modifica» aggiunge anche «modificare».
+    root.querySelector<HTMLInputElement>('[data-testid="perm-attachments:read"] input')!.click();
+    await attendi();
+    const livello = await TestbedHarnessEnvironment.loader(fixture).getHarness(
+      MatSelectHarness.with({ selector: '[data-testid="livello-attachments:read"]' }),
+    );
+    await livello.open();
+    await livello.clickOptions({ text: 'Modifica' });
     await attendi();
     q('save-role')!.click();
     await attendi();

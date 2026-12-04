@@ -127,7 +127,7 @@ class RuoliConsoleApiTest extends TestIntegrazioneBase {
                 post("/api/platform/tenants/{id}/users/{u}/emergency-owner", acme, u).contentType(JSON)
                         .content("{\"confirm\":true}"),
                 put("/api/platform/tenants/{id}/roles/nuovo", acme).contentType(JSON)
-                        .content("{\"permissions\":[\"site:view\"]}"),
+                        .content("{\"permissions\":[\"cantieri-elenco:view\"]}"),
                 delete("/api/platform/tenants/{id}/roles/nuovo", acme))) {
             mvc.perform(richiesta).andExpect(status().isUnauthorized());
             mvc.perform(richiesta.with(dipendente)).andExpect(status().isForbidden());
@@ -141,13 +141,13 @@ class RuoliConsoleApiTest extends TestIntegrazioneBase {
     void creaModificaEliminaScriveSoloNelDatabaseConOrigineFissaEAuditSenzaDatiPersonali() throws Exception {
         mvc.perform(put("/api/platform/tenants/{id}/roles/{n}", acme, "posa").with(admin()).contentType(JSON)
                         // «source» nella richiesta non conta: l'origine è una costante del servizio.
-                        .content("{\"permissions\":[\"site:view\",\"site:work\"],\"source\":\"tenant_admin\"}"))
+                        .content("{\"permissions\":[\"cantieri-elenco:view\",\"maestranze-ore:view\"],\"source\":\"tenant_admin\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("posa"))
                 .andExpect(jsonPath("$.permissions.length()").value(2));
-        salva(acme, "posa", "site:view");
+        salva(acme, "posa", "cantieri-elenco:view");
         mvc.perform(get("/api/platform/tenants/{id}/roles", acme).with(admin()))
                 .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].name").value("posa"))
-                .andExpect(jsonPath("$[0].permissions[0]").value("site:view"));
+                .andExpect(jsonPath("$[0].permissions[0]").value("cantieri-elenco:view"));
         // Il provider non è toccato (nessun composito, nessuna sessione chiusa).
         assertThat(identity.roles).isEmpty();
         assertThat(identity.sessionsClosedFor).isEmpty();
@@ -173,13 +173,13 @@ class RuoliConsoleApiTest extends TestIntegrazioneBase {
     @Test
     void ilRuoloDiSistemaNonSiModificaEGliStandardNonSiEliminano() throws Exception {
         mvc.perform(put("/api/platform/tenants/{id}/roles/admin", acme).with(admin()).contentType(JSON)
-                .content("{\"permissions\":[\"site:view\"]}")).andExpect(status().isConflict());
+                .content("{\"permissions\":[\"cantieri-elenco:view\"]}")).andExpect(status().isConflict());
         mvc.perform(delete("/api/platform/tenants/{id}/roles/operator", acme).with(admin()))
                 .andExpect(status().isConflict());
         mvc.perform(delete("/api/platform/tenants/{id}/roles/admin", acme).with(admin()))
                 .andExpect(status().isConflict());
         mvc.perform(put("/api/platform/tenants/{id}/roles/operator", acme).with(admin()).contentType(JSON)
-                .content("{\"permissions\":[\"site:view\"]}")).andExpect(status().isConflict());
+                .content("{\"permissions\":[\"cantieri-elenco:view\"]}")).andExpect(status().isConflict());
         // Un permesso fuori catalogo non entra.
         mvc.perform(put("/api/platform/tenants/{id}/roles/posa", acme).with(admin()).contentType(JSON)
                 .content("{\"permissions\":[\"platform:admin\"]}")).andExpect(status().isBadRequest());
@@ -187,7 +187,7 @@ class RuoliConsoleApiTest extends TestIntegrazioneBase {
 
     @Test
     void unRuoloDiUnAziendaNonSiVedeNeSiAssegnaInUnAltra() throws Exception {
-        salva(acme, "posa", "site:view");
+        salva(acme, "posa", "cantieri-elenco:view");
         String uBeta = utente(beta, "b1", "viewer");
         mvc.perform(get("/api/platform/tenants/{id}/roles", beta).with(admin()))
                 .andExpect(jsonPath("$.length()").value(0));
@@ -206,19 +206,19 @@ class RuoliConsoleApiTest extends TestIntegrazioneBase {
 
     @Test
     void assegnareETogliereEIdempotenteEAggiornaSubitoLaCache() throws Exception {
-        salva(acme, "squadra", "site:work", "site:view");
+        salva(acme, "squadra", "maestranze-ore:view", "cantieri-elenco:view");
         String u = utente(acme, "u1", "viewer");
         assertThat(effettivi.permessi(acme, u)).isEmpty(); // riempie la cache
         assegna(acme, "squadra", u, 204);
         assegna(acme, "squadra", u, 204);
-        assertThat(effettivi.permessi(acme, u)).containsExactlyInAnyOrder("site:work", "site:view");
+        assertThat(effettivi.permessi(acme, u)).containsExactlyInAnyOrder("maestranze-ore:view", "cantieri-elenco:view");
         assertThat(conta("select count(*) from audit_ruoli where tenant_id = ? and action = 'role.assign' "
                 + "and source = 'platform_admin' and target_user = ?", acme, u)).isEqualTo(1);
 
         // Modificare la definizione espelle la cache dell'azienda.
         mvc.perform(put("/api/platform/tenants/{id}/roles/squadra", acme).with(admin()).contentType(JSON)
-                .content("{\"permissions\":[\"site:view\"]}")).andExpect(status().isOk());
-        assertThat(effettivi.permessi(acme, u)).containsExactly("site:view");
+                .content("{\"permissions\":[\"cantieri-elenco:view\"]}")).andExpect(status().isOk());
+        assertThat(effettivi.permessi(acme, u)).containsExactly("cantieri-elenco:view");
 
         togli(acme, "squadra", u, 204);
         togli(acme, "squadra", u, 204);
@@ -235,7 +235,7 @@ class RuoliConsoleApiTest extends TestIntegrazioneBase {
     @Test
     void unRuoloAssegnatoNonSiEliminaEUnRuoloInesistenteDaAssegnareE404() throws Exception {
         String u = utente(acme, "u1", "viewer");
-        salva(acme, "posa", "site:view");
+        salva(acme, "posa", "cantieri-elenco:view");
         assegna(acme, "posa", u, 204);
         mvc.perform(delete("/api/platform/tenants/{id}/roles/posa", acme).with(admin()))
                 .andExpect(status().isConflict());
@@ -312,10 +312,10 @@ class RuoliConsoleApiTest extends TestIntegrazioneBase {
 
     @Test
     void iRuoliPersonalizzatiDellUtenteVannoAlDatabaseEIlProviderConservaICompositi() throws Exception {
-        salva(acme, "posa", "site:view");
-        salva(acme, "gru", "site:work");
+        salva(acme, "posa", "cantieri-elenco:view");
+        salva(acme, "gru", "maestranze-ore:view");
         // Come dopo il backfill: l'utente ha già un composito nel provider (e nel database).
-        identity.roles.put(slugAcme + ".legacy", Set.of("site:view"));
+        identity.roles.put(slugAcme + ".legacy", Set.of("cantieri-elenco:view"));
         String u = utente(acme, "u1", "operator", slugAcme + ".legacy");
 
         mvc.perform(put("/api/platform/tenants/{id}/users/{u}", acme, u).with(admin()).contentType(JSON)
@@ -338,7 +338,7 @@ class RuoliConsoleApiTest extends TestIntegrazioneBase {
             mvc.perform(put("/api/platform/tenants/{id}/users/{u}", acme, u).with(admin()).contentType(JSON)
                     .content("{\"roles\":[\"viewer\",\"" + slugAcme + ".gru\"]}")).andExpect(status().isOk());
         }
-        assertThat(effettivi.permessi(acme, u)).containsExactly("site:work");
+        assertThat(effettivi.permessi(acme, u)).containsExactly("maestranze-ore:view");
         assertThat(conta("select count(*) from audit_ruoli where tenant_id = ? and action = 'role.unassign' "
                 + "and role_code = 'posa'", acme)).isEqualTo(1);
 
@@ -347,12 +347,12 @@ class RuoliConsoleApiTest extends TestIntegrazioneBase {
             mvc.perform(put("/api/platform/tenants/{id}/users/{u}", acme, u).with(admin()).contentType(JSON)
                     .content("{\"roles\":[\"viewer\",\"" + rotto + "\"]}")).andExpect(status().isBadRequest());
         }
-        assertThat(effettivi.permessi(acme, u)).containsExactly("site:work");
+        assertThat(effettivi.permessi(acme, u)).containsExactly("maestranze-ore:view");
     }
 
     @Test
     void creandoUnUtenteIRuoliPersonalizzatiVannoAlDatabase() throws Exception {
-        salva(acme, "posa", "site:view");
+        salva(acme, "posa", "cantieri-elenco:view");
         mvc.perform(post("/api/platform/tenants/{id}/users", acme).with(admin()).contentType(JSON)
                         .content("{\"username\":\"mario.rossi\",\"email\":\"mario@rossi.example\",\"firstName\":\"Mario\","
                                 + "\"lastName\":\"Rossi\",\"roles\":[\"viewer\",\"" + slugAcme + ".posa\"]}"))
@@ -371,12 +371,12 @@ class RuoliConsoleApiTest extends TestIntegrazioneBase {
 
     @Test
     void ilBackfillNonAnnullaLeModificheDellaConsole() throws Exception {
-        identity.saveRole(slugAcme, slugAcme + ".posa", Set.of("site:view", "site:work"));
+        identity.saveRole(slugAcme, slugAcme + ".posa", Set.of("cantieri-elenco:view", "maestranze-ore:view"));
         utente(acme, "u1", "viewer", slugAcme + ".posa");
         mvc.perform(post("/api/platform/tenants/{id}/roles/backfill", acme).param("apply", "true").with(admin()))
                 .andExpect(status().isOk());
         // Dopo il primo backfill la console restringe «posa»: il backfill successivo non la riallinea al provider.
-        salva(acme, "posa", "site:view");
+        salva(acme, "posa", "cantieri-elenco:view");
         mvc.perform(post("/api/platform/tenants/{id}/roles/backfill", acme).param("apply", "true").with(admin()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.limitatoAiNuovi").value(true))
                 .andExpect(jsonPath("$.ruoliAggiornati").value(0));
