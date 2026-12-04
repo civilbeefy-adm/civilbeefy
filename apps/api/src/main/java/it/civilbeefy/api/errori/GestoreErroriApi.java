@@ -1,5 +1,6 @@
 package it.civilbeefy.api.errori;
 
+import it.civilbeefy.api.accesso.PermessiNonDisponibiliException;
 import it.civilbeefy.api.allegati.AllegatoNonTrovatoException;
 import it.civilbeefy.api.allegati.AllegatoNonValidoException;
 import it.civilbeefy.api.ia.IaNonDisponibileException;
@@ -32,6 +33,12 @@ public class GestoreErroriApi {
     @ExceptionHandler(TenantMancanteException.class)
     ProblemDetail missingTenant(TenantMancanteException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, e.getMessage());
+    }
+
+    /** Sorgente {@code db}: i permessi non si leggono, quindi nessuna risposta con dati dell'utente (503). */
+    @ExceptionHandler(PermessiNonDisponibiliException.class)
+    ProblemDetail permissionsUnavailable(PermessiNonDisponibiliException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
     }
 
     @ExceptionHandler(QuotaIaSuperataException.class)

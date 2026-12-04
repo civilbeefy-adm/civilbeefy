@@ -5,6 +5,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -16,6 +18,10 @@ import org.springframework.security.oauth2.jwt.Jwt;
  * {@link Permesso} valido. Questi ultimi arrivano dai ruoli personalizzati di un'azienda (ADR 0025):
  * Keycloak espande il ruolo composito nei ruoli-permesso, che hanno lo stesso codice dei {@code Permesso}.
  * I ruoli personalizzati non danno mai {@code ROLE_*}.
+ *
+ * <p>Con la sorgente {@code db} (ADR 0035, voce 2.9) il claim non concede nulla: permessi e {@code ROLE_*}
+ * vengono dai ruoli dell'azienda nel database ({@link PermessiDaDatabase}); se la lettura fallisce
+ * l'utente resta senza autorità (fail-closed) e la richiesta riceve 503 da {@link PermessiNonDisponibiliFilter}.
  */
 public class RuoloAutoritaConverter implements Converter<Jwt, Collection<GrantedAuthority>> {
 
@@ -23,6 +29,14 @@ public class RuoloAutoritaConverter implements Converter<Jwt, Collection<Granted
 
     private final String rolesClaim;
     private final ConfrontoPermessi confronto;
+    private final SorgentePermessi sorgente;
+    private final PermessiDaDatabase database;
+
+    /** Profilo di un utente: codici dei ruoli e dei permessi, dalla sorgente configurata. */
+    public record Profilo(List<String> ruoli, List<String> permessi) {
+    }
+
+    private static final Logger log = LoggerFactory.getLogger(RuoloAutoritaConverter.class);
 
     public RuoloAutoritaConverter(String rolesClaim) {
         this(rolesClaim, null);
@@ -30,12 +44,22 @@ public class RuoloAutoritaConverter implements Converter<Jwt, Collection<Granted
 
     /** Con {@code confronto} (modalità ibrido, ADR 0035) conta le differenze tra token e database. */
     public RuoloAutoritaConverter(String rolesClaim, ConfrontoPermessi confronto) {
+        this(rolesClaim, confronto, SorgentePermessi.IBRIDO, null);
+    }
+
+    public RuoloAutoritaConverter(String rolesClaim, ConfrontoPermessi confronto, SorgentePermessi sorgente,
+            PermessiDaDatabase database) {
         this.rolesClaim = rolesClaim;
         this.confronto = confronto;
+        this.sorgente = sorgente;
+        this.database = database;
     }
 
     @Override
     public Collection<GrantedAuthority> convert(Jwt jwt) {
+        if (sorgente == SorgentePermessi.DB) {
+            return autoritaDaDatabase(jwt);
+        }
         Set<GrantedAuthority> authorities = new LinkedHashSet<>();
         for (Ruolo role : roles(jwt)) {
             authorities.add(new SimpleGrantedAuthority(ROLE_PREFIX + role.code()));
@@ -49,6 +73,43 @@ public class RuoloAutoritaConverter implements Converter<Jwt, Collection<Granted
             confronto.confronta(jwt, codici);
         }
         return authorities;
+    }
+
+    private Collection<GrantedAuthority> autoritaDaDatabase(Jwt jwt) {
+        Set<GrantedAuthority> authorities = new LinkedHashSet<>();
+        try {
+            Profilo profilo = profiloDaDatabase(jwt);
+            profilo.ruoli().forEach(codice -> Ruolo.fromCode(codice)
+                    .ifPresent(r -> authorities.add(new SimpleGrantedAuthority(ROLE_PREFIX + r.code()))));
+            profilo.permessi().forEach(codice -> authorities.add(new SimpleGrantedAuthority(codice)));
+        } catch (PermessiNonDisponibiliException e) {
+            // Fail-closed: autenticato ma senza permessi (gli endpoint rispondono 403), mai valori scaduti.
+            log.warn("Permessi non leggibili dal database: l'utente non ottiene autorità ({})",
+                    e.getCause() == null ? e.getMessage() : e.getCause().getClass().getSimpleName());
+            PermessiNonDisponibiliFilter.segna();
+            return Set.of();
+        }
+        return authorities;
+    }
+
+    private Profilo profiloDaDatabase(Jwt jwt) {
+        if (database == null) {
+            throw new PermessiNonDisponibiliException(new IllegalStateException("lettura dei permessi non configurata"));
+        }
+        var letto = database.leggi(jwt);
+        return new Profilo(letto.ruoli().stream().sorted().toList(), letto.permessi().stream().sorted().toList());
+    }
+
+    /**
+     * Ruoli e permessi dell'utente dalla sorgente configurata (per {@code /api/me} e la rubrica). Con
+     * {@code db} lancia {@link PermessiNonDisponibiliException} se la lettura fallisce.
+     */
+    public Profilo profilo(Jwt jwt) {
+        if (sorgente == SorgentePermessi.DB) {
+            return profiloDaDatabase(jwt);
+        }
+        return new Profilo(roles(jwt).stream().sorted().map(Ruolo::code).toList(),
+                permissions(jwt).stream().sorted().map(Permesso::code).toList());
     }
 
     /** Permessi dell'utente: quelli dei ruoli noti più i codici-permesso presenti nel claim (ruoli personalizzati). */

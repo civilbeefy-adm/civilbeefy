@@ -1,7 +1,5 @@
 package it.civilbeefy.api.accesso;
 
-import java.util.Comparator;
-import java.util.List;
 import java.util.Locale;
 
 import it.civilbeefy.api.tenant.ContestoTenant;
@@ -33,22 +31,18 @@ public class ProfiloController {
     @GetMapping
     @Transactional
     public UtenteCorrente me(@AuthenticationPrincipal Jwt jwt) {
-        List<Ruolo> roles = rolesConverter.roles(jwt).stream().sorted().toList();
-        List<String> permissions = rolesConverter.permissions(jwt).stream()
-                .sorted(Comparator.naturalOrder())
-                .map(Permesso::code)
-                .toList();
+        RuoloAutoritaConverter.Profilo profilo = rolesConverter.profilo(jwt);
 
         UtenteCorrente.InfoTenant tenant = tenants.findById(ContestoTenant.require())
                 .map(t -> new UtenteCorrente.InfoTenant(t.getId(), t.getName(),
                         t.getKind().name().toLowerCase(Locale.ROOT), t.getStatus().name().toLowerCase(Locale.ROOT)))
                 .orElse(null);
         if (tenant != null) {
-            directory.sync(jwt);
+            directory.sync(jwt, profilo.ruoli());
         }
 
         return new UtenteCorrente(jwt.getSubject(), jwt.getClaimAsString("preferred_username"),
                 jwt.getClaimAsString("name"), jwt.getClaimAsString("email"), tenant,
-                roles.stream().map(Ruolo::code).toList(), permissions);
+                profilo.ruoli(), profilo.permessi());
     }
 }

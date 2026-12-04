@@ -100,6 +100,7 @@ ruoli (selettore **Ruoli** dell'utente: un ruolo base più, a piacere, quelli pe
   revoca** ciò che il token porta fino al suo rinnovo e fino al passaggio a `db` (voce 2.9). Per bloccare subito
   una persona, *disattivala* (chiude le sessioni). Ogni differenza compare nella metrica
   `civilbeefy.permessi.differenze` ed è attesa; prima di passare a `db` si rilancia il backfill e si riporta a zero.
+- **Passaggio a `db`** (voce 2.9): è un interruttore di produzione (`SORGENTE_PERMESSI=db`, vedi `docs/deploy-cloud.md`). Con `db` valgono solo ruoli e assegnazioni del database: un utente senza assegnazioni non ha permessi, anche se il suo token porta ruoli; il rimedio è assegnargli un ruolo dalla pagina Utenti o dalla console. Revocare un ruolo vale entro 60 secondi (cache), senza attendere il rinnovo del token.
 - Un ruolo creato dalla console esiste solo nel database e compare nel selettore della pagina Utenti dell'azienda
   (dalla voce 2.7 `/api/users` legge e scrive sul database).
 - Un ruolo ancora assegnato non si cancella (errore 409): toglilo prima dagli utenti.

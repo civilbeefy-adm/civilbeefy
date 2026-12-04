@@ -176,6 +176,24 @@ Per ripartire da zero, con database vuoto e **nessun utente** in Keycloak:
   finché la versione precedente è compatibile con lo schema.
 - La versione installata è `IMAGE_TAG` nel `.env` della macchina.
 
+### Sorgente dei permessi (`SORGENTE_PERMESSI`)
+
+Da dove l'API legge i permessi degli utenti (ADR 0035): `claim` (solo dal token, come prima), `ibrido` (**predefinito**:
+il token concede e il database è solo confrontato) o `db` (solo il database; il claim `roles` non concede più nulla).
+Si cambia nel `.env` della macchina e si riavvia l'API; non serve una nuova release e si torna indietro allo stesso modo.
+
+Sequenza per passare a `db`:
+
+1. **Release → Deploy** della versione che contiene la sorgente `db` (resta `ibrido`).
+2. **Backfill** dei ruoli per **tutte** le aziende dalla console di piattaforma (scheda Ruoli di ogni azienda).
+3. Verifica: la metrica `civilbeefy.permessi.differenze` (lati `solo_token` e `solo_database`) deve essere a zero.
+4. Nel `.env`: `SORGENTE_PERMESSI=db`, poi riavvia l'API (`docker compose up -d api`).
+5. Controlla il log di avvio: nessun WARN «aziende senza titolare del ruolo di sistema» (gauge
+   `civilbeefy.permessi.aziende_senza_titolare` a zero); se compare, assegna il ruolo dalla console. Ogni lettura
+   fallita conta in `civilbeefy.permessi.letture_fallite` e l'utente non ottiene permessi (mai quelli di una cache scaduta).
+
+Ritorno indietro: `SORGENTE_PERMESSI=ibrido` (o `claim`) e riavvio.
+
 ## 9. Email delle notifiche (facoltativo)
 
 Servono un servizio SMTP e un mittente verificato. Gratuiti: **Brevo** (300 email al giorno) oppure

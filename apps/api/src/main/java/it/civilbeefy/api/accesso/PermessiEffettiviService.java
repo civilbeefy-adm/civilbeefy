@@ -19,7 +19,7 @@ import org.springframework.stereotype.Service;
  *
  * <p>Cache locale per {@code (azienda, utente)} con scadenza di 60 secondi: un cambio di ruoli vale al più
  * dopo un minuto. Se la lettura fallisce l'eccezione sale al chiamante e non si usa mai un valore scaduto
- * (fail-closed). In modalità {@code ibrido} nessuna autorizzazione dipende ancora da questo servizio.
+ * (fail-closed). In modalità {@code db} le autorizzazioni dipendono da questo servizio ({@link PermessiDaDatabase}).
  */
 @Service
 public class PermessiEffettiviService {
@@ -27,13 +27,18 @@ public class PermessiEffettiviService {
     static final Duration SCADENZA = Duration.ofSeconds(60);
     private static final long MASSIMO_VOCI = 10_000;
 
+    /** Ruoli (codici) e permessi effettivi di un utente in un'azienda. */
+    public record PermessiUtente(Set<String> ruoli, Set<String> permessi) {
+        public static final PermessiUtente VUOTO = new PermessiUtente(Set.of(), Set.of());
+    }
+
     private record Chiave(UUID tenantId, String utente) {
     }
 
     private final JdbcTemplate jdbc;
     private final CatalogoPermessi catalogo;
     private final MeterRegistry metriche;
-    private final Cache<Chiave, Set<String>> cache = Caffeine.newBuilder()
+    private final Cache<Chiave, PermessiUtente> cache = Caffeine.newBuilder()
             .expireAfterWrite(SCADENZA).maximumSize(MASSIMO_VOCI).build();
 
     public PermessiEffettiviService(JdbcTemplate jdbc, CatalogoPermessi catalogo, MeterRegistry metriche) {
@@ -44,6 +49,11 @@ public class PermessiEffettiviService {
 
     /** Codici dei permessi dell'utente nell'azienda; vuoto se non ha ruoli assegnati. */
     public Set<String> permessi(UUID tenantId, String utente) {
+        return profilo(tenantId, utente).permessi();
+    }
+
+    /** Codici dei ruoli e dei permessi dell'utente nell'azienda; vuoti se non ha ruoli assegnati. */
+    public PermessiUtente profilo(UUID tenantId, String utente) {
         return cache.get(new Chiave(tenantId, utente), k -> calcola(k.tenantId(), k.utente()));
     }
 
@@ -57,10 +67,11 @@ public class PermessiEffettiviService {
         cache.asMap().keySet().removeIf(k -> k.tenantId().equals(tenantId));
     }
 
-    private Set<String> calcola(UUID tenantId, String utente) {
+    private PermessiUtente calcola(UUID tenantId, String utente) {
         Set<String> trovati = new HashSet<>();
+        Set<String> ruoli = new HashSet<>();
         boolean sistema = ContestoTenant.callAs(tenantId, () -> jdbc.query("""
-                SELECT r.kind, p.permission_code
+                SELECT r.kind, r.code, p.permission_code
                 FROM user_roles ur
                 JOIN tenant_roles r ON r.tenant_id = ur.tenant_id AND r.id = ur.role_id
                 LEFT JOIN tenant_role_permissions p ON p.tenant_id = r.tenant_id AND p.role_id = r.id
@@ -69,6 +80,7 @@ public class PermessiEffettiviService {
             boolean trovatoSistema = false;
             while (rs.next()) {
                 trovatoSistema |= "system".equals(rs.getString("kind"));
+                ruoli.add(rs.getString("code"));
                 String codice = rs.getString("permission_code");
                 if (codice != null) {
                     trovati.add(codice);
@@ -77,7 +89,8 @@ public class PermessiEffettiviService {
             return trovatoSistema;
         }, tenantId, utente));
         if (sistema) {
-            return catalogo.tutti().stream().map(DefinizionePermesso::codice).collect(java.util.stream.Collectors.toSet());
+            return new PermessiUtente(Set.copyOf(ruoli), catalogo.tutti().stream().map(DefinizionePermesso::codice)
+                    .collect(java.util.stream.Collectors.toUnmodifiableSet()));
         }
         Set<String> validi = new HashSet<>();
         for (String codice : trovati) {
@@ -87,6 +100,6 @@ public class PermessiEffettiviService {
                 metriche.counter("civilbeefy.permessi.codici_sconosciuti").increment();
             }
         }
-        return Set.copyOf(validi);
+        return new PermessiUtente(Set.copyOf(ruoli), Set.copyOf(validi));
     }
 }

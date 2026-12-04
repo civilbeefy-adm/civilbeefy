@@ -1,6 +1,8 @@
 package it.civilbeefy.api.configurazione;
 
 import it.civilbeefy.api.accesso.ConfrontoPermessi;
+import it.civilbeefy.api.accesso.PermessiDaDatabase;
+import it.civilbeefy.api.accesso.PermessiNonDisponibiliFilter;
 import it.civilbeefy.api.accesso.RuoloAutoritaConverter;
 import it.civilbeefy.api.accesso.SicurezzaProperties;
 import it.civilbeefy.api.osservabilita.ContestoLogRichiestaFilter;
@@ -46,9 +48,10 @@ public class SicurezzaConfig {
 
     @Bean
     RuoloAutoritaConverter roleAuthoritiesConverter(SicurezzaProperties properties,
-            ObjectProvider<ConfrontoPermessi> confronto) {
-        // Assente nei test «a fetta» solo web, che non hanno il database: il confronto allora non c'è.
-        return new RuoloAutoritaConverter(properties.rolesClaim(), confronto.getIfAvailable());
+            ObjectProvider<ConfrontoPermessi> confronto, ObjectProvider<PermessiDaDatabase> database) {
+        // Assenti nei test «a fetta» solo web, che non hanno il database: confronto e lettura allora non ci sono.
+        return new RuoloAutoritaConverter(properties.rolesClaim(), confronto.getIfAvailable(),
+                properties.sorgentePermessi(), database.getIfAvailable());
     }
 
     @Bean
@@ -87,6 +90,7 @@ public class SicurezzaConfig {
                         "/actuator/prometheus", "/api/releases/android", "/api/releases/windows").permitAll()
                 .anyRequest().authenticated())
             .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)))
+            .addFilterAfter(new PermessiNonDisponibiliFilter(), BearerTokenAuthenticationFilter.class)
             .addFilterAfter(new TenantFilter(tenancyProperties, tenantAccess), BearerTokenAuthenticationFilter.class)
             .addFilterAfter(new ContestoLogRichiestaFilter(), TenantFilter.class);
         return http.build();

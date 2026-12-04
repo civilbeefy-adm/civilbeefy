@@ -74,4 +74,62 @@ class RuoloAutoritaConverterTest {
         org.mockito.Mockito.verify(confronto).confronta(org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.eq(java.util.Set.of("attachments:read")));
     }
+
+    // --- Le tre sorgenti (ADR 0035, voce 2.9) ---
+
+    private static PermessiDaDatabase lettura(PermessiEffettiviService.PermessiUtente utente) {
+        var lettore = org.mockito.Mockito.mock(PermessiDaDatabase.class);
+        org.mockito.Mockito.when(lettore.leggi(org.mockito.ArgumentMatchers.any())).thenReturn(utente);
+        return lettore;
+    }
+
+    @Test
+    void conLaSorgenteClaimConcedeSoloDalToken() {
+        var lettore = lettura(new PermessiEffettiviService.PermessiUtente(java.util.Set.of("admin"),
+                java.util.Set.of("users:manage")));
+        var c = new RuoloAutoritaConverter("roles", null, SorgentePermessi.CLAIM, lettore);
+        assertThat(c.convert(token(List.of("viewer")))).extracting(GrantedAuthority::getAuthority)
+                .containsExactlyInAnyOrder("ROLE_viewer", "attachments:read");
+        org.mockito.Mockito.verifyNoInteractions(lettore);
+    }
+
+    @Test
+    void conLaSorgenteIbridoConcedeDalTokenEIlDatabaseNonConta() {
+        var lettore = lettura(new PermessiEffettiviService.PermessiUtente(java.util.Set.of("admin"),
+                java.util.Set.of("users:manage")));
+        var c = new RuoloAutoritaConverter("roles", null, SorgentePermessi.IBRIDO, lettore);
+        assertThat(c.convert(token(List.of("viewer")))).extracting(GrantedAuthority::getAuthority)
+                .containsExactlyInAnyOrder("ROLE_viewer", "attachments:read");
+        assertThat(c.profilo(token(List.of("viewer"))).ruoli()).containsExactly("viewer");
+        org.mockito.Mockito.verifyNoInteractions(lettore);
+    }
+
+    @Test
+    void conLaSorgenteDbConcedeSoloDalDatabaseEIlClaimNonConta() {
+        var lettore = lettura(new PermessiEffettiviService.PermessiUtente(java.util.Set.of("operator", "acme.x"),
+                java.util.Set.of("site:view")));
+        var c = new RuoloAutoritaConverter("roles", null, SorgentePermessi.DB, lettore);
+        var jwt = token(List.of("admin", "users:manage"));
+        assertThat(c.convert(jwt)).extracting(GrantedAuthority::getAuthority)
+                .containsExactlyInAnyOrder("ROLE_operator", "site:view");
+        assertThat(c.profilo(jwt).ruoli()).containsExactly("acme.x", "operator");
+        assertThat(c.profilo(jwt).permessi()).containsExactly("site:view");
+    }
+
+    @Test
+    void conLaSorgenteDbLaLetturaFallitaNonDaAutorita() {
+        var lettore = org.mockito.Mockito.mock(PermessiDaDatabase.class);
+        org.mockito.Mockito.when(lettore.leggi(org.mockito.ArgumentMatchers.any()))
+                .thenThrow(new PermessiNonDisponibiliException(new IllegalStateException("giù")));
+        var c = new RuoloAutoritaConverter("roles", null, SorgentePermessi.DB, lettore);
+        assertThat(c.convert(token(List.of("admin")))).isEmpty();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> c.profilo(token(List.of("admin"))))
+                .isInstanceOf(PermessiNonDisponibiliException.class);
+    }
+
+    @Test
+    void conLaSorgenteDbSenzaLetturaConfigurataNonDaAutorita() {
+        var c = new RuoloAutoritaConverter("roles", null, SorgentePermessi.DB, null);
+        assertThat(c.convert(token(List.of("admin")))).isEmpty();
+    }
 }
