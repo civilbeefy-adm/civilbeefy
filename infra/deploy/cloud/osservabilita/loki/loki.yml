@@ -1,0 +1,51 @@
+# Loki di Civil Beefy (ADR 0037): un solo processo, archivio su file system nel volume loki-data.
+# I valori ${...} vengono dall'ambiente del container (-config.expand-env=true), con i predefiniti del compose.
+auth_enabled: false
+
+server:
+  http_listen_port: 3100
+  grpc_listen_port: 9096
+  log_level: warn
+
+common:
+  instance_addr: 127.0.0.1
+  path_prefix: /loki
+  replication_factor: 1
+  ring:
+    kvstore:
+      store: inmemory
+  storage:
+    filesystem:
+      chunks_directory: /loki/chunks
+      rules_directory: /loki/rules
+
+schema_config:
+  configs:
+    - from: 2024-01-01
+      store: tsdb
+      object_store: filesystem
+      schema: v13
+      index:
+        prefix: index_
+        period: 24h
+
+# La conservazione la applica il compactor: cancella i dati più vecchi del periodo.
+compactor:
+  working_directory: /loki/compactor
+  retention_enabled: true
+  delete_request_store: filesystem
+  compaction_interval: 10m
+
+limits_config:
+  retention_period: ${LOKI_RETENTION:336h}
+  # Loki non ha un limite di dimensione su disco: lo spazio si contiene limitando quanto entra.
+  ingestion_rate_mb: 4
+  ingestion_burst_size_mb: 8
+  per_stream_rate_limit: 3MB
+  per_stream_rate_limit_burst: 6MB
+  max_line_size: 256KB
+  reject_old_samples: true
+  reject_old_samples_max_age: 168h
+
+analytics:
+  reporting_enabled: false

@@ -46,6 +46,14 @@
 		}
 	}
 
+	# Grafana (dashboard, ricerca log e allarmi, ADR 0037): solo rete amministrativa, più il login di Grafana.
+	# Loki e Prometheus non sono esposti: restano sulla rete interna.
+	@grafana path /grafana /grafana/*
+	handle @grafana {
+		import solo_reti_amministrative /grafana /grafana/*
+		reverse_proxy grafana:3000
+	}
+
 	# Tutto il resto: web app (nginx con i file statici e config.json), console compresa.
 	handle {
 		import solo_reti_amministrative /console /console/*

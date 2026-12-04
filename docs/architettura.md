@@ -338,6 +338,14 @@ Dettagli: [ADR 0022](decisioni/0022-osservabilita.md).
 - **Metriche**: Micrometer + Prometheus, `GET /actuator/prometheus`. Non richiede un JWT (un
   raccoglitore di metriche non ne ha uno), ma non è instradato da Caddy fuori dalla rete
   amministrativa: stesso `ADMIN_ALLOWED_IPS` di `/console` e `/api/platform/**` (vedi Caddyfile).
+- **Pila di raccolta e dashboard** ([ADR 0037](decisioni/0037-log-e-metriche-loki-prometheus-grafana.md), voce 3.4):
+  Alloy legge i log dei container tramite `socket-proxy` (solo lettura) e li invia a Loki (14 giorni);
+  Prometheus legge `/actuator/prometheus` dalla rete interna con scoperta DNS di `api` (entrambe le repliche
+  nel rilascio blu/verde) e conserva 30 giorni; Grafana su `/grafana` dietro Caddy, solo dalla rete
+  amministrativa, con una dashboard e 3 allarmi via email provisionati da `infra/deploy/cloud/osservabilita/`.
+  L'API pubblica `civilbeefy_richieste_total{tenant_id,esito}`. I log JSON non hanno i messaggi delle eccezioni
+  (`StackTraceSenzaMessaggiConverter`). Volumi propri (`loki-data`, `prometheus-data`, `grafana-data`,
+  `alloy-data`), senza backup.
 - **Avviso sulla salute**: `AllarmiSaluteWatchdog` legge `HealthEndpoint` in-process (lo stesso
   aggregato di `/actuator/health`) una volta al minuto e avvisa gli amministratori
   dell'installazione solo sulla transizione (non a ogni controllo): sempre con un log `ERROR`, e

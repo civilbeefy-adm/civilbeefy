@@ -1,6 +1,6 @@
 # ADR 0037 — Log e metriche in produzione: Loki, Prometheus e Grafana
 
-- **Stato**: proposta (da accettare prima della voce 3.4 della roadmap)
+- **Stato**: accettata il 2026-12-04 (voce 3.4 della roadmap, dopo la verifica delle licenze: decisione 8)
 - **Data**: 2026-12-04
 
 ## Contesto
@@ -17,16 +17,23 @@ La macchina è una sola, con 4 vCPU, 8 GB di RAM e 80 GB di disco: il consumo e 
 1. **Pila**: Loki (log), Prometheus (metriche), Grafana (dashboard, ricerca e allarmi) e Alloy (raccoglie i
    log dei container e li invia a Loki), tutti nel `compose.yml` di produzione, con immagini a versione fissa,
    limite di memoria e riavvio automatico. Nessun Alertmanager: gli allarmi sono quelli di Grafana.
-2. **Raccolta dei log**: Alloy legge i container dal socket Docker in sola lettura e usa come etichette il
-   servizio e la replica. I campi JSON dell'API (`level`, `tenant_id`, `request_id`) si interrogano con i
+2. **Raccolta dei log**: Alloy legge l'elenco e i log dei container **tramite un proxy del socket Docker**
+   (`socket-proxy`, solo `GET` su container e reti) e usa come etichette il servizio e la replica. Il socket
+   non è montato in Alloy né in Grafana: un bind mount `:ro` di un socket non limita le chiamate all'API
+   (con il socket si può avviare un container privilegiato), quindi il filtro sta nel proxy. Il proxy è
+   l'unico container con il socket, in sola lettura, senza porte pubblicate e su una **rete interna dedicata**
+   condivisa solo con Alloy (l'inspect dei container mostra le loro variabili d'ambiente, cioè i segreti: nessun
+   altro container deve poterlo raggiungere). Resta un rischio residuo accettato: chi compromette Alloy può
+   leggere quelle variabili; per questo Alloy è un'immagine ufficiale a versione fissa, senza porte pubblicate. I campi JSON dell'API (`level`, `tenant_id`, `request_id`) si interrogano con i
    filtri di Loki; **`tenant_id` e `request_id` non diventano etichette** (cardinalità alta), restano nel
    testo. Il `json-file` di Docker resta com'è: serve ancora per `docker compose logs`.
 3. **Raccolta delle metriche**: Prometheus legge `/actuator/prometheus` dalla rete interna, non da Caddy, con
    scoperta dei bersagli via DNS sul nome del servizio `api`, così durante un rilascio vede **entrambe** le
    repliche. Legge anche le metriche di PostgreSQL e dei container solo se servono a un allarme della decisione
    6 (nessun esportatore in più per principio).
-4. **Conservazione**: log 14 giorni, metriche 30 giorni, con un limite di dimensione su disco per Loki e
-   Prometheus. I valori stanno nel compose e sono modificabili da variabili d'ambiente facoltative.
+4. **Conservazione**: log 14 giorni, metriche 30 giorni. Prometheus ha un limite di dimensione su disco
+   (`retention.size`); **Loki non ne ha uno**: lo spazio si contiene limitando quanto entra (`ingestion_rate_mb`,
+   limiti per flusso e per riga) e con l'allarme sul disco. I valori stanno nel compose e sono modificabili da variabili d'ambiente facoltative.
    Gli archivi stanno su volumi propri, **fuori da `db-data`**, e non si fanno backup (si possono perdere).
 5. **Accesso**: Grafana sotto `https://<dominio>/grafana`, **solo dalla rete amministrativa** (stesso
    `solo_reti_amministrative` della console, `ADMIN_ALLOWED_IPS`), più login proprio. Loki e Prometheus non
@@ -34,16 +41,28 @@ La macchina è una sola, con 4 vCPU, 8 GB di RAM e 80 GB di disco: il consumo e 
    Keycloak (OIDC generico, senza codice specifico di Keycloak) è un'opzione da valutare nella 3.4 se la
    configurazione resta semplice; altrimenti si parte con un amministratore locale e password nel `.env`.
 6. **Allarmi iniziali** (Grafana, con invio email allo stesso SMTP delle notifiche): servizio non sano oltre
-   2 minuti; tasso di errori 5xx dell'API sopra una soglia per 5 minuti; disco sopra l'80%. Altri si
+   2 minuti; tasso di errori 5xx dell'API sopra una soglia per 5 minuti; disco sopra l'80% (misurato dall'API: `disk_free_bytes` / `disk_total_bytes` del file system della macchina,
+   senza esportatori in più). «Servizio non sano» usa `up` di Prometheus sui servizi osservati (api, prometheus,
+   loki, alloy) e l'assenza dell'API; PostgreSQL e Keycloak non hanno metriche (servirebbe un esportatore) e
+   restano coperti dal controllo di salute dell'ADR 0022. Altri si
    aggiungono solo dopo averne visto la necessità. L'avviso interno sulla salute (ADR 0022) resta.
 7. **Dati personali nei log**: prima di raccogliere i log in un archivio con ricerca, la 3.4 verifica che
-   non contengano email, nomi o contenuti inseriti dagli utenti, e li toglie dal punto in cui nascono. La
+   non contengano email, nomi o contenuti inseriti dagli utenti, e li toglie dal punto in cui nascono (esito
+   in [privacy-gdpr.md](../privacy-gdpr.md): messaggi delle eccezioni tolti dai log JSON, log di Hibernate sui
+   vincoli spento, log dell'invio email ridotti alla classe dell'errore). Per i container non nostri (Keycloak)
+   Alloy maschera email, nome utente e IP degli eventi. La
    conservazione a 14 giorni e la base giuridica vanno in `docs/privacy-gdpr.md`.
-8. **Licenze (da verificare prima di adottare, come richiede il CLAUDE.md)**: Grafana e Loki sono rilasciati
-   con licenza AGPL v3, Prometheus e Alloy con Apache 2.0. Vengono usati come servizi interni **non modificati
-   e non distribuiti ai clienti** insieme al prodotto: in questo uso l'AGPL non obbliga a pubblicare il codice
-   del prodotto, ma il punto va confermato (anche per le installazioni presso i clienti, se mai ce ne
-   saranno) prima di accettare questo ADR.
+8. **Licenze (verificate il 2026-12-04 dai file `LICENSE` dei repository ufficiali)**: Grafana e Loki sono
+   AGPL-3.0, Prometheus e Alloy Apache-2.0, come previsto. L'AGPL obbliga a offrire il sorgente agli utenti di
+   rete **solo se si modifica** il programma (§13) e a rispettarne le condizioni **solo se lo si distribuisce**
+   (§§4–6). Qui si usano le immagini ufficiali non modificate, come servizi interni su una macchina nostra,
+   raggiunti solo dagli amministratori: nessun obbligo di pubblicare il codice del prodotto. Restano tre
+   condizioni: (a) niente patch né immagini ricostruite di Grafana e Loki (se servissero, ripubblicare le
+   modifiche); (b) i servizi **non** entrano negli installer né nelle immagini consegnate ai clienti; (c) in
+   un'installazione presso il cliente, gestita da lui, la pila non si distribuisce con il prodotto: è
+   un'aggiunta facoltativa a carico del cliente, che scarica lui le immagini. Il compose indica solo i nomi
+   delle immagini. Non ho potuto leggere la pagina commerciale di Grafana Labs (host non raggiungibile
+   dall'ambiente): il parere si basa sul testo della licenza e su `LICENSING.md` del repository di Grafana.
 
 ## Conseguenze
 - Costo stimato **1–1,5 GB di RAM** e qualche GB di disco in più: da misurare nella 3.4 su un'installazione

@@ -333,7 +333,45 @@ e aggiungi la riga:
 
 Per una copia fuori dalla macchina usa l'archivio a oggetti del fornitore cloud (o lo stesso bucket S3 degli allegati, in un prefisso a parte).
 
-## 12. Comandi utili sulla macchina
+## 12. Log, metriche e allarmi (Grafana)
+
+Voce 3.4 della roadmap, [ADR 0037](decisioni/0037-log-e-metriche-loki-prometheus-grafana.md). Il `compose.yml` avvia
+Loki (log), Alloy (raccolta), Prometheus (metriche), un proxy di sola lettura del socket Docker e Grafana. Costo
+stimato **1–1,5 GB di RAM** (limiti sommati 1,4 GB) e qualche GB di disco, **da misurare** su un'installazione di test.
+
+- **Accesso**: `https://<dominio>/grafana`, solo dalla rete amministrativa (`ADMIN_ALLOWED_IPS`, come la console),
+  utente `GRAFANA_ADMIN_USER` (predefinito `admin`) e password `GRAFANA_ADMIN_PASSWORD`. Il workflow *Prepara server*
+  la genera nel `.env` (`grep GRAFANA_ADMIN_PASSWORD .env`); **il Deploy si ferma se manca**. Loki e Prometheus non
+  sono raggiungibili da fuori.
+- **Cosa c'è**: dashboard *Civil Beefy — panoramica* (stato dei servizi, richieste ed errori per tenant, memoria JVM,
+  disco, ricerca log per `request_id`) e 3 allarmi via email: servizio non sano oltre 2 minuti, 5xx sopra il 5% per
+  5 minuti, disco oltre l'80%. Configurazione in `infra/deploy/cloud/osservabilita/`, copiata dal Deploy; se cambia,
+  il Deploy riavvia i quattro servizi.
+- **Email degli allarmi**: stesso SMTP delle notifiche (`EMAIL_ENABLED`, `SMTP_*`); destinatario `ALLARMI_EMAIL`
+  (predefinito `HEALTH_ALERT_EMAIL`, altrimenti nessuno: gli allarmi restano visibili in Grafana).
+- **Cercare un errore**: copia il `request_id` dall'errore in console (o dall'intestazione `X-Request-Id`) nella
+  casella in alto della dashboard.
+
+Variabili facoltative (tutte con un valore predefinito nel `compose.yml`):
+
+| Variabile | Predefinito | Significato |
+|-----------|-------------|-------------|
+| `GRAFANA_ADMIN_USER` | `admin` | utente locale di Grafana |
+| `GRAFANA_ADMIN_PASSWORD` | — (obbligatoria) | password dell'amministratore, generata da *Prepara server* |
+| `ALLARMI_EMAIL` | `HEALTH_ALERT_EMAIL` | destinatario degli allarmi |
+| `GRAFANA_MAIL_FROM` | `noreply@localhost` | mittente delle email di Grafana (usa lo stesso dominio di `MAIL_FROM`) |
+| `GRAFANA_SMTP_ENABLED` | `EMAIL_ENABLED` | invio email di Grafana |
+| `GRAFANA_SMTP_STARTTLS_POLICY` | `OpportunisticStartTLS` | `MandatoryStartTLS` se il server SMTP lo richiede |
+| `LOKI_RETENTION` | `336h` | conservazione dei log (14 giorni) |
+| `PROMETHEUS_RETENTION`, `PROMETHEUS_RETENTION_SIZE` | `30d`, `2GB` | conservazione delle metriche e tetto su disco |
+| `LOKI_MEM_LIMIT`, `PROMETHEUS_MEM_LIMIT`, `GRAFANA_MEM_LIMIT`, `ALLOY_MEM_LIMIT` | `512m`, `384m`, `256m`, `192m` | limiti di memoria |
+
+Loki non ha un tetto di dimensione: i log si contengono con la retention e con limiti di ingresso; controlla
+`docker system df -v` dopo i primi giorni. Gli archivi stanno nei volumi `loki-data`, `prometheus-data`,
+`grafana-data`, `alloy-data` (non `db-data`) e **non** sono nei backup: si possono perdere. Per liberare spazio:
+`docker compose stop loki && docker volume rm civilbeefy_loki-data` (si perde lo storico dei log).
+
+## 13. Comandi utili sulla macchina
 
 Nella cartella `/opt/civilbeefy`:
 
@@ -345,7 +383,7 @@ Nella cartella `/opt/civilbeefy`:
 | Applicare modifiche al `.env` | `docker compose up -d` |
 | Spazio su disco | `df -h` e `docker system df` |
 
-## 13. App desktop
+## 14. App desktop
 
 All'avvio l'app desktop chiede l'indirizzo del server: `https://<dominio>`.
 

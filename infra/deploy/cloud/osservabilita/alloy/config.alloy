@@ -1,0 +1,51 @@
+// Alloy di Civil Beefy (ADR 0037): legge i log dei container del progetto e li invia a Loki.
+// Parla con Docker solo tramite socket-proxy (sola lettura dell'elenco e dei log dei container),
+// mai con il socket diretto.
+
+discovery.docker "contenitori" {
+  host = "tcp://socket-proxy:2375"
+  filter {
+    name   = "label"
+    values = ["com.docker.compose.project=civilbeefy"]
+  }
+}
+
+// Etichette: solo servizio e replica. tenant_id e request_id restano nel testo (cardinalità alta).
+discovery.relabel "contenitori" {
+  targets = []
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_container_number"]
+    target_label  = "replica"
+  }
+}
+
+loki.source.docker "contenitori" {
+  host          = "tcp://socket-proxy:2375"
+  targets       = discovery.docker.contenitori.targets
+  relabel_rules = discovery.relabel.contenitori.rules
+  forward_to    = [loki.process.privacy.receiver]
+}
+
+// Seconda difesa sui dati personali (la prima è alla fonte: l'API non li scrive). Keycloak, Caddy e gli altri
+// container non sono nostri: si maschera qui ciò che potrebbero scrivere (email, nome utente e IP degli eventi di accesso).
+loki.process "privacy" {
+  stage.replace {
+    expression = `([\w.+-]+@[\w-]+(?:\.[\w-]+)+)`
+    replace    = "***@***"
+  }
+  stage.replace {
+    expression = `(?i)\b(?:username|ipAddress|remote_ip|client_ip)=([^,\s]+)`
+    replace    = "***"
+  }
+  forward_to = [loki.write.locale.receiver]
+}
+
+loki.write "locale" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

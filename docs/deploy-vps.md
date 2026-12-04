@@ -210,7 +210,7 @@ il segreto della console) e poi **Deploy**.
 
 | Cosa | Come |
 |------|------|
-| Stato, log, riavvio dei servizi | [passo 11 della guida cloud](deploy-cloud.md#11-comandi-utili-sulla-macchina) (uguale) |
+| Stato, log, riavvio dei servizi | [passo 13 della guida cloud](deploy-cloud.md#13-comandi-utili-sulla-macchina) (uguale) |
 | Email delle notifiche | [passo 9 della guida cloud](deploy-cloud.md#9-email-delle-notifiche-facoltativo) |
 | Backup | ogni notte in `/opt/civilbeefy/backup`; conviene copiarli anche fuori dal VPS (es. `scp` sul tuo PC o uno storage) |
 | Aggiornamenti di sistema | automatici; per un riavvio pulito: **Prepara server** con **Riavvia** |

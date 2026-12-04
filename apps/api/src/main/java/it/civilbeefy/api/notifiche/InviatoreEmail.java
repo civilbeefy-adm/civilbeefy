@@ -55,7 +55,8 @@ public class InviatoreEmail {
         try {
             dispatch(50);
         } catch (RuntimeException e) {
-            log.warn("Invio email non riuscito: {}", e.getMessage());
+            // Solo la classe: il messaggio dell'SMTP può contenere l'indirizzo del destinatario (privacy dei log, ADR 0037).
+            log.warn("Invio email non riuscito: {}", e.getClass().getSimpleName());
         }
     }
 
@@ -100,7 +101,7 @@ public class InviatoreEmail {
             jdbc.update("UPDATE email_deliveries SET status = ?, attempts = ?, next_attempt_at = ?, last_error = ? WHERE id = ?",
                     giveUp ? "failed" : "pending", attempts, Timestamp.from(clock.instant().plus(backoff)),
                     truncate(e.getMessage()), d.id());
-            log.warn("Email {} non inviata (tentativo {}): {}", d.id(), attempts, e.getMessage());
+            log.warn("Email {} non inviata (tentativo {}): {}", d.id(), attempts, e.getClass().getSimpleName());
             return false;
         }
     }

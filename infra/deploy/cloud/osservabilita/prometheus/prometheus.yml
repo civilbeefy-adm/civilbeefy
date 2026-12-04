@@ -1,0 +1,28 @@
+# Prometheus di Civil Beefy (ADR 0037). Legge solo dalla rete interna del compose.
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+
+scrape_configs:
+  # L'API: scoperta DNS del nome del servizio. Docker restituisce l'indirizzo di OGNI replica, quindi durante
+  # il rilascio blu/verde (ADR 0036) si vedono entrambe; la replica tolta sparisce al giro successivo.
+  # /actuator/prometheus è letto direttamente dal container (rete interna), non passa da Caddy.
+  - job_name: api
+    metrics_path: /actuator/prometheus
+    dns_sd_configs:
+      - names: [api]
+        type: A
+        port: 8080
+        refresh_interval: 10s
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: loki
+    static_configs:
+      - targets: ["loki:3100"]
+
+  - job_name: alloy
+    static_configs:
+      - targets: ["alloy:12345"]

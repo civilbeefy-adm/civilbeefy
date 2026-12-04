@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.UUID;
 
 import it.civilbeefy.api.tenant.ContestoTenant;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
 import org.springframework.mock.web.MockFilterChain;
@@ -77,5 +78,42 @@ class ContestoLogRichiestaFilterTest {
             assertThat(response.getHeader(ContestoLogRichiestaFilter.REQUEST_ID_HEADER)).isNotEqualTo(bad)
                     .matches("[A-Za-z0-9-]{36}");
         }
+    }
+
+    @Test
+    void countsAuthenticatedRequestsPerTenantAndOutcome() throws Exception {
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        ContestoLogRichiestaFilter counting = new ContestoLogRichiestaFilter(registry);
+        UUID tenantId = UUID.randomUUID();
+        MockHttpServletResponse failing = new MockHttpServletResponse();
+        failing.setStatus(503);
+
+        ContestoTenant.runAs(tenantId, () -> {
+            try {
+                counting.doFilter(new MockHttpServletRequest(), new MockHttpServletResponse(), new MockFilterChain());
+                counting.doFilter(new MockHttpServletRequest(), failing, new MockFilterChain());
+                // Eccezione non gestita: conta come 5xx anche se lo stato non è ancora stato scritto.
+                try {
+                    counting.doFilter(new MockHttpServletRequest(), new MockHttpServletResponse(), new MockFilterChain() {
+                        @Override
+                        public void doFilter(jakarta.servlet.ServletRequest req, jakarta.servlet.ServletResponse res) {
+                            throw new IllegalStateException("x");
+                        }
+                    });
+                } catch (IllegalStateException expected) {
+                    // rilanciata dal filtro
+                }
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        });
+        // Richiesta anonima: nessun tenant, nessun contatore.
+        counting.doFilter(new MockHttpServletRequest(), new MockHttpServletResponse(), new MockFilterChain());
+
+        assertThat(registry.get("civilbeefy.richieste").tags("tenant_id", tenantId.toString(), "esito", "ok")
+                .counter().count()).isEqualTo(1.0);
+        assertThat(registry.get("civilbeefy.richieste").tags("tenant_id", tenantId.toString(), "esito", "5xx")
+                .counter().count()).isEqualTo(2.0);
+        assertThat(registry.getMeters()).hasSize(2);
     }
 }

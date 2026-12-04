@@ -26,8 +26,13 @@
             <encoder class="net.logstash.logback.encoder.LogstashEncoder">
                 <!-- tenant_id e request_id arrivano come campi dal MDC: non vanno ripetuti qui. -->
                 <customFields>{"service":"civil-beefy-api"}</customFields>
+                <!-- Niente messaggi delle eccezioni nei log (privacy, ADR 0037): solo classi e righe. -->
+                <throwableConverter class="it.civilbeefy.api.osservabilita.StackTraceSenzaMessaggiConverter"/>
             </encoder>
         </appender>
+        <!-- Hibernate scrive il messaggio del database con il valore che viola un vincolo (es. l'email già
+             presente): dato personale. L'eccezione arriva comunque al gestore degli errori e al filtro. -->
+        <logger name="org.hibernate.engine.jdbc.spi.SqlExceptionHelper" level="OFF"/>
         <root level="INFO">
             <appender-ref ref="JSON"/>
             <appender-ref ref="ERRORI"/>
