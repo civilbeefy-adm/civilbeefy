@@ -129,11 +129,13 @@ services:
       # Cartella dei temi intera (non la sottocartella): il deploy ne sostituisce il contenuto e
       # Keycloak deve vedere i file nuovi anche senza ricreare il container.
       - ./keycloak/themes:/opt/keycloak/themes:ro
-    # L'immagine non ha curl: la richiesta passa dal /dev/tcp di bash. Salute sul canale di gestione
+    # L'immagine non ha curl: la richiesta passa dal /dev/tcp di bash (chiamato in modo esplicito: CMD-SHELL usa sh). Salute sul canale di gestione
     # (9000), sotto lo stesso percorso relativo (/sso). Informativo: nessun servizio ne dipende.
     healthcheck:
       test:
-        - CMD-SHELL
+        - CMD
+        - bash
+        - -c
         - >-
           exec 3<>/dev/tcp/127.0.0.1/9000 &&
           printf 'GET /sso/health/ready HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 &&
@@ -224,10 +226,12 @@ services:
       S3_AMMINISTRAZIONE_ACCESS_KEY: ${S3_AMMINISTRAZIONE_ACCESS_KEY:-}
       S3_AMMINISTRAZIONE_SECRET_KEY: ${S3_AMMINISTRAZIONE_SECRET_KEY:-}
     # Sana quando /api/health risponde 200 (avvio di Spring e migrazioni Flyway compresi).
-    # Immagine senza curl: richiesta HTTP dal /dev/tcp di bash.
+    # Immagine senza curl: richiesta HTTP dal /dev/tcp di bash (esplicito: sh/dash non lo supporta).
     healthcheck:
       test:
-        - CMD-SHELL
+        - CMD
+        - bash
+        - -c
         - >-
           exec 3<>/dev/tcp/127.0.0.1/8080 &&
           printf 'GET /api/health HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 &&
