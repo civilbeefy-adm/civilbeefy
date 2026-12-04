@@ -385,7 +385,7 @@ services:
       GF_SMTP_HOST: ${SMTP_HOST:-localhost}:${SMTP_PORT:-587}
       GF_SMTP_USER: ${SMTP_USERNAME:-}
       GF_SMTP_PASSWORD: ${SMTP_PASSWORD:-}
-      GF_SMTP_FROM_ADDRESS: ${GRAFANA_MAIL_FROM:-noreply@localhost}
+      GF_SMTP_FROM_ADDRESS: ${GRAFANA_MAIL_FROM:-noreply@${APP_DOMAIN}}
       GF_SMTP_FROM_NAME: Civil Beefy
       GF_SMTP_STARTTLS_POLICY: ${GRAFANA_SMTP_STARTTLS_POLICY:-OpportunisticStartTLS}
       # Destinatario degli allarmi (letto dai file di provisioning).
