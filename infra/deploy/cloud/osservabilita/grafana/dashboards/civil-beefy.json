@@ -17,18 +17,18 @@
   "list": [
    {
     "name": "request_id",
-    "label": "request_id",
+    "label": "request_id (.* = tutti)",
     "type": "textbox",
-    "query": "",
+    "query": ".*",
     "current": {
-     "text": "",
-     "value": ""
+     "text": ".*",
+     "value": ".*"
     },
     "options": [
      {
       "selected": true,
-      "text": "",
-      "value": ""
+      "text": ".*",
+      "value": ".*"
      }
     ]
    }
@@ -388,9 +388,10 @@
       "type": "loki",
       "uid": "loki"
      },
-     "expr": "{service=\"api\"} |= \"$request_id\"",
-     "refId": "A",
-     "legendFormat": ""
+     "expr": "{service=\"api\"} |~ \"$request_id\"",
+     "queryType": "range",
+     "maxLines": 500,
+     "refId": "A"
     }
    ],
    "gridPos": {
@@ -399,7 +400,7 @@
     "w": 24,
     "h": 12
    },
-   "description": "Inserire il request_id (lo restituisce l'API nell'intestazione X-Request-Id e compare nell'errore in console) nella casella in alto. Vuoto = tutti i log dell'API.",
+   "description": "Casella «request_id» in alto: lascia «.*» per vedere tutti i log dell'API, oppure incolla un request_id (lo restituisce l'API nell'intestazione X-Request-Id e compare nell'errore in console).",
    "options": {
     "showTime": true,
     "wrapLogMessage": true,
