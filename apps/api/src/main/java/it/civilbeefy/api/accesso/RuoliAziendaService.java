@@ -1,7 +1,9 @@
 package it.civilbeefy.api.accesso;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -27,11 +29,16 @@ public class RuoliAziendaService {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
     private final ObjectMapper json;
+    private final CatalogoPermessi catalogo;
+    private final PermessiEffettiviService permessiEffettivi;
 
-    public RuoliAziendaService(JdbcTemplate jdbc, TransactionTemplate tx, ObjectMapper json) {
+    public RuoliAziendaService(JdbcTemplate jdbc, TransactionTemplate tx, ObjectMapper json,
+            CatalogoPermessi catalogo, PermessiEffettiviService permessiEffettivi) {
         this.jdbc = jdbc;
         this.tx = tx;
         this.json = json;
+        this.catalogo = catalogo;
+        this.permessiEffettivi = permessiEffettivi;
     }
 
     /**
@@ -86,6 +93,169 @@ public class RuoliAziendaService {
             jdbc.update("INSERT INTO audit_ruoli (id, tenant_id, actor, source, action, details) "
                     + "VALUES (?, ?, 'system', 'system', 'bootstrap', ?::jsonb)", UUID.randomUUID(), tenantId,
                     json.writeValueAsString(Map.of("created", codici)));
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private record RuoloDb(UUID id, String tipo) {
+    }
+
+    /**
+     * Allinea al database i ruoli personalizzati e le assegnazioni letti dal provider di identità (ADR 0035,
+     * voce 2.4). Con {@code applica = false} è un'anteprima: calcola il rapporto senza scrivere nulla.
+     *
+     * <p>Solo additivo e idempotente: crea i ruoli personalizzati mancanti, riallinea i permessi di quelli già
+     * presenti, aggiunge le assegnazioni mancanti; non cancella mai nulla (le assegnazioni che il provider non
+     * ha più sono solo contate) e non modifica il provider. Un ruolo personalizzato il cui nome coincide con un
+     * ruolo standard o di sistema è un conflitto: si segnala e non si importa, né esso né le sue assegnazioni.
+     * Il chiamante fissa il contesto {@code platform-admin}.
+     */
+    public RapportoBackfill allinea(UUID tenantId, List<RuoloDaProvider> daProvider,
+            List<AssegnazioneDaProvider> assegnazioni, boolean applica, String attore) {
+        RapportoBackfill rapporto = tx.execute(status -> calcolaEApplica(tenantId, daProvider, assegnazioni,
+                applica, attore));
+        if (applica && rapporto.haModifiche()) {
+            permessiEffettivi.espelliAzienda(tenantId);
+        }
+        return rapporto;
+    }
+
+    private RapportoBackfill calcolaEApplica(UUID tenantId, List<RuoloDaProvider> daProvider,
+            List<AssegnazioneDaProvider> assegnazioni, boolean applica, String attore) {
+        if (applica) {
+            assicuraRuoli(tenantId);
+        }
+        Map<String, RuoloDb> ruoliDb = new HashMap<>();
+        jdbc.query("SELECT id, code, kind FROM tenant_roles WHERE tenant_id = ?", rs -> {
+            ruoliDb.put(rs.getString("code"), new RuoloDb(UUID.fromString(rs.getString("id")), rs.getString("kind")));
+        }, tenantId);
+        Map<UUID, Set<String>> permessiDb = new HashMap<>();
+        jdbc.query("SELECT role_id, permission_code FROM tenant_role_permissions WHERE tenant_id = ?", rs -> {
+            permessiDb.computeIfAbsent(UUID.fromString(rs.getString("role_id")), k -> new HashSet<>())
+                    .add(rs.getString("permission_code"));
+        }, tenantId);
+
+        int nuovi = 0;
+        int aggiornati = 0;
+        int invariati = 0;
+        List<String> conflitti = new ArrayList<>();
+        List<String> sconosciuti = new ArrayList<>();
+        Set<String> inConflitto = new HashSet<>();
+        // Ruoli personalizzati che in anteprima esisterebbero dopo l'applicazione (senza id).
+        Set<String> daCreare = new HashSet<>();
+
+        for (RuoloDaProvider ruolo : daProvider) {
+            Set<String> permessi = new LinkedHashSet<>();
+            for (String codice : ruolo.permessi()) {
+                if (catalogo.contiene(codice)) {
+                    permessi.add(codice);
+                } else {
+                    sconosciuti.add(ruolo.codice() + ":" + codice);
+                }
+            }
+            RuoloDb esistente = ruoliDb.get(ruolo.codice());
+            if (esistente == null) {
+                nuovi++;
+                if (applica) {
+                    UUID id = inserisciRuolo(tenantId, ruolo.codice(), ruolo.codice(), "custom", null, null, "all");
+                    permessi.forEach(p -> inserisciPermesso(tenantId, id, p));
+                    ruoliDb.put(ruolo.codice(), new RuoloDb(id, "custom"));
+                    permessiDb.put(id, new HashSet<>(permessi));
+                } else {
+                    daCreare.add(ruolo.codice());
+                }
+            } else if (!"custom".equals(esistente.tipo())) {
+                conflitti.add(ruolo.codice() + ": il codice è già di un ruolo " + esistente.tipo());
+                inConflitto.add(ruolo.codice());
+            } else {
+                Set<String> attuali = permessiDb.getOrDefault(esistente.id(), Set.of());
+                if (attuali.equals(permessi)) {
+                    invariati++;
+                } else {
+                    aggiornati++;
+                    if (applica) {
+                        for (String p : attuali) {
+                            if (!permessi.contains(p)) {
+                                jdbc.update("DELETE FROM tenant_role_permissions WHERE role_id = ? AND "
+                                        + "permission_code = ?", esistente.id(), p);
+                            }
+                        }
+                        for (String p : permessi) {
+                            if (!attuali.contains(p)) {
+                                inserisciPermesso(tenantId, esistente.id(), p);
+                            }
+                        }
+                        jdbc.update("UPDATE tenant_roles SET version = version + 1, updated_at = now(), "
+                                + "updated_by = ? WHERE id = ?", attore, esistente.id());
+                    }
+                }
+            }
+        }
+
+        Set<String> esistenti = new HashSet<>();
+        jdbc.query("SELECT user_id, role_id FROM user_roles WHERE tenant_id = ?", rs -> {
+            esistenti.add(rs.getString("user_id") + "|" + rs.getString("role_id"));
+        }, tenantId);
+        Set<String> risolte = new HashSet<>();
+        Set<String> mancanti = new LinkedHashSet<>();
+        int assegnazioniNuove = 0;
+        int assegnazioniInvariate = 0;
+        for (AssegnazioneDaProvider a : assegnazioni) {
+            List<String> codici = new ArrayList<>(a.ruoliBase());
+            for (String nome : a.ruoliPersonalizzati()) {
+                if (!inConflitto.contains(nome)) {
+                    codici.add(nome);
+                }
+            }
+            for (String codice : codici) {
+                RuoloDb ruolo = ruoliDb.get(codice);
+                boolean daCreareInAnteprima = ruolo == null && daCreare.contains(codice);
+                if (ruolo == null && !daCreareInAnteprima) {
+                    mancanti.add(codice);
+                    continue;
+                }
+                if (daCreareInAnteprima) {
+                    assegnazioniNuove++;
+                    continue;
+                }
+                String chiave = a.utente() + "|" + ruolo.id();
+                risolte.add(chiave);
+                if (esistenti.contains(chiave)) {
+                    assegnazioniInvariate++;
+                } else {
+                    assegnazioniNuove++;
+                    if (applica) {
+                        jdbc.update("INSERT INTO user_roles (tenant_id, user_id, role_id, assigned_by) "
+                                + "VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING", tenantId, a.utente(), ruolo.id(),
+                                attore);
+                    }
+                }
+            }
+        }
+        Set<String> soloDatabase = new HashSet<>(esistenti);
+        soloDatabase.removeAll(risolte);
+
+        RapportoBackfill rapporto = new RapportoBackfill(tenantId, applica, nuovi, aggiornati, invariati,
+                assegnazioniNuove, assegnazioniInvariate, soloDatabase.size(), List.copyOf(conflitti),
+                List.copyOf(sconosciuti), List.copyOf(mancanti));
+        if (applica && rapporto.haModifiche()) {
+            registraBackfill(tenantId, attore, rapporto);
+        }
+        return rapporto;
+    }
+
+    private void inserisciPermesso(UUID tenantId, UUID ruolo, String codice) {
+        jdbc.update("INSERT INTO tenant_role_permissions (tenant_id, role_id, permission_code) VALUES (?, ?, ?) "
+                + "ON CONFLICT DO NOTHING", tenantId, ruolo, codice);
+    }
+
+    private void registraBackfill(UUID tenantId, String attore, RapportoBackfill r) {
+        try {
+            jdbc.update("INSERT INTO audit_ruoli (id, tenant_id, actor, source, action, details) "
+                    + "VALUES (?, ?, ?, 'platform_admin', 'bootstrap', ?::jsonb)", UUID.randomUUID(), tenantId,
+                    attore, json.writeValueAsString(Map.of("origine", "backfill", "ruoliNuovi", r.ruoliNuovi(),
+                            "ruoliAggiornati", r.ruoliAggiornati(), "assegnazioniNuove", r.assegnazioniNuove())));
         } catch (JsonProcessingException e) {
             throw new IllegalStateException(e);
         }

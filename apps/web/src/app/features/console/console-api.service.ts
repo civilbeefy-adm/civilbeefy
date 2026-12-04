@@ -136,6 +136,21 @@ export interface Catalog {
 }
 
 /** Ruolo personalizzato di un'azienda: `name` è il nome breve, senza la sigla dell'azienda. */
+/** Esito (o anteprima) dell'allineamento dei ruoli dal provider al database: solo codici e conteggi. */
+export interface RapportoBackfill {
+  tenantId: string;
+  applicato: boolean;
+  ruoliNuovi: number;
+  ruoliAggiornati: number;
+  ruoliInvariati: number;
+  assegnazioniNuove: number;
+  assegnazioniInvariate: number;
+  assegnazioniSoloDatabase: number;
+  conflitti: string[];
+  permessiSconosciuti: string[];
+  ruoliMancanti: string[];
+}
+
 export interface RuoloAzienda {
   name: string;
   permissions: string[];
@@ -402,6 +417,17 @@ export class ConsoleApiService {
       this.http.put<RuoloAzienda>(
         `${this.base}/tenants/${tenantId}/roles/${encodeURIComponent(name)}`,
         { permissions },
+        this.options(),
+      ),
+    );
+  }
+
+  /** Anteprima (apply = false) o applicazione del backfill dei ruoli dal provider al database (ADR 0035). */
+  backfillRuoli(tenantId: string, apply: boolean): Promise<RapportoBackfill> {
+    return this.call(
+      this.http.post<RapportoBackfill>(
+        `${this.base}/tenants/${tenantId}/roles/backfill?apply=${apply}`,
+        {},
         this.options(),
       ),
     );

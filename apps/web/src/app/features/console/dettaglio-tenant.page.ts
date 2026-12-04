@@ -28,6 +28,7 @@ import {
   ConsoleTenant,
   SchedaTenant,
   ConsoleUser,
+  RapportoBackfill,
   RuoloAzienda,
 } from './console-api.service';
 import {
@@ -368,6 +369,61 @@ import { CONSOLE_BASE } from './console-base';
                   }
                 </mat-card-content>
               </mat-card>
+              <mat-card appearance="outlined" data-testid="backfill-section">
+                <mat-card-header>
+                  <mat-card-title>Allineamento dei ruoli al database</mat-card-title>
+                  <mat-card-subtitle
+                    >Copia nel database i ruoli e le assegnazioni letti dal provider di identità. Prima l'anteprima,
+                    poi l'applicazione: non cancella nulla e non modifica il provider.</mat-card-subtitle
+                  >
+                </mat-card-header>
+                <mat-card-content>
+                  <div class="actions">
+                    <button
+                      mat-stroked-button
+                      (click)="anteprimaBackfill()"
+                      [disabled]="backfillBusy()"
+                      data-testid="backfill-preview"
+                    >
+                      <mat-icon>visibility</mat-icon>Anteprima
+                    </button>
+                    <button
+                      mat-flat-button
+                      (click)="applicaBackfill()"
+                      [disabled]="backfillBusy()"
+                      data-testid="backfill-apply"
+                    >
+                      <mat-icon>sync</mat-icon>Applica
+                    </button>
+                  </div>
+                  @if (backfillError()) {
+                    <div class="banner error" role="alert">{{ backfillError() }}</div>
+                  }
+                  @if (backfill(); as b) {
+                    <div role="status" data-testid="backfill-report">
+                      <p>
+                        <strong>{{ b.applicato ? 'Applicato' : 'Anteprima (nessuna scrittura)' }}</strong>
+                      </p>
+                      <ul>
+                        <li>Ruoli nuovi: {{ b.ruoliNuovi }}, aggiornati: {{ b.ruoliAggiornati }}, invariati: {{ b.ruoliInvariati }}</li>
+                        <li>
+                          Assegnazioni nuove: {{ b.assegnazioniNuove }}, già presenti: {{ b.assegnazioniInvariate }}
+                        </li>
+                        <li>Assegnazioni solo nel database (non cancellate): {{ b.assegnazioniSoloDatabase }}</li>
+                      </ul>
+                      @if (b.conflitti.length) {
+                        <p class="muted">Conflitti di nome (non importati): {{ b.conflitti.join(' · ') }}</p>
+                      }
+                      @if (b.permessiSconosciuti.length) {
+                        <p class="muted">Permessi sconosciuti (scartati): {{ b.permessiSconosciuti.join(' · ') }}</p>
+                      }
+                      @if (b.ruoliMancanti.length) {
+                        <p class="muted">Ruoli assegnati ma assenti nel database: {{ b.ruoliMancanti.join(' · ') }}</p>
+                      }
+                    </div>
+                  }
+                </mat-card-content>
+              </mat-card>
             </div>
           </mat-tab>
           <mat-tab label="Registro">
@@ -483,6 +539,9 @@ export class DettaglioTenantPage {
   readonly usersError = signal<string | null>(null);
   readonly roles = signal<RuoloAzienda[]>([]);
   readonly rolesError = signal<string | null>(null);
+  readonly backfill = signal<RapportoBackfill | null>(null);
+  readonly backfillBusy = signal(false);
+  readonly backfillError = signal<string | null>(null);
   readonly roleColumns = ['name', 'permissions', 'actions'];
   /** Ruoli assegnabili a un utente: i base e i personalizzati dell'azienda (nome completo `<sigla>.<nome>`). */
   readonly roleOptions = computed(() => [
@@ -610,6 +669,37 @@ export class DettaglioTenantPage {
       this.rolesError.set(null);
     } catch (e) {
       this.rolesError.set((e as Error).message);
+    }
+  }
+
+  async anteprimaBackfill(): Promise<void> {
+    await this.eseguiBackfill(false);
+  }
+
+  async applicaBackfill(): Promise<void> {
+    const ok = await openConfirm(this.dialog, {
+      title: 'Applicare l’allineamento dei ruoli?',
+      message:
+        'Crea nel database i ruoli personalizzati e le assegnazioni letti dal provider di identità. Non cancella nulla e non modifica il provider; si può ripetere.',
+      confirm: 'Applica',
+    });
+    if (ok) {
+      await this.eseguiBackfill(true);
+    }
+  }
+
+  private async eseguiBackfill(apply: boolean): Promise<void> {
+    this.backfillBusy.set(true);
+    try {
+      this.backfill.set(await this.api.backfillRuoli(this.id(), apply));
+      this.backfillError.set(null);
+      if (apply) {
+        await this.loadAudit();
+      }
+    } catch (e) {
+      this.backfillError.set((e as Error).message);
+    } finally {
+      this.backfillBusy.set(false);
     }
   }
 
