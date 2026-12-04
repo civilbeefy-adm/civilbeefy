@@ -207,3 +207,10 @@ styles=css/styles.css css/civil-beefy.css css/cliente.css
 Poi, nel realm dell'installazione: *Realm settings → Themes → Login theme* = `civil-beefy-rossi`
 e *Realm settings → General → HTML display name* con il nome del cliente
 (`<div class="kc-logo-text"><span>Rossi Civil Beefy</span></div>`).
+
+## Pulizia dei ruoli (opt-in)
+
+`setup/pulizia-ruoli.sh` e `setup/keycloak-pulizia-ruoli.sh` (servizio compose `keycloak-pulizia`, profilo `pulizia`)
+eliminano, solo a mano e con `SORGENTE_PERMESSI=db` e backfill verificato, i ruoli compositi delle aziende, il client
+`civil-beefy-ruoli`, i ruoli-permesso e i permessi v2 del service account. Test: `test/test-pulizia-ruoli.sh`.
+Vedi `docs/gestione-utenti-e-aziende.md` e ADR 0035 (esito 2.10).

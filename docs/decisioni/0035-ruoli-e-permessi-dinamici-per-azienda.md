@@ -534,3 +534,30 @@ Decisioni prese implementando `GestioneRuoliController` / `GestioneRuoliService`
    «aziende senza titolare» (gauge `civilbeefy.permessi.aziende_senza_titolare` a zero).
 5. Ritorno indietro: `SORGENTE_PERMESSI=ibrido` (o `claim`) e riavvio.
 
+## Esito della voce 2.10 (pulizia di Keycloak: strumento pronto, rimozione a mano)
+
+La voce è **parziale** (🟨). Il Deploy che porta 2.4–2.9 può avvenire prima del backfill e `ibrido`/`claim` devono poter
+tornare: per questo la PR **non elimina nulla** in Keycloak e non tocca realm, logica dei permessi né il predefinito di
+`SORGENTE_PERMESSI`. L'eliminazione in Keycloak è irreversibile e va fatta a mano, con `db` attiva e stabile.
+
+- **Strumento opt-in**: `infra/keycloak/setup/pulizia-ruoli.sh` (wrapper, sulla macchina) e `keycloak-pulizia-ruoli.sh`
+  (nel servizio compose `keycloak-pulizia`, profilo `pulizia`: non parte con `up` né col Deploy). Anteprima di default
+  (solo nomi e conteggi). Rifiuta se `SORGENTE_PERMESSI` non è `db` nel `.env` **e** nel container api in esecuzione, se
+  per un'azienda con ruoli compositi nel provider manca la riga `audit_ruoli` del backfill
+  (`action='bootstrap'`, `details.origine='backfill'`), se manca `KEYCLOAK_PULIZIA_RUOLI=conferma`.
+- **Elimina** (solo `--applica`): client `civil-beefy-ruoli` e i suoi compositi, ruoli-permesso del realm, permessi v2
+  `sa-ruoli-client` e `sa-ruoli-composizione` (`map-role`/`map-role-composite`) e la policy `sa-console`. **Non elimina**
+  utenti, ruoli base, client e ruoli di gestione utenti del service account, `adminPermissionsEnabled`.
+- **Idempotente e testato** con un `kcadm` finto (`infra/keycloak/test/test-pulizia-ruoli.sh`, in CI).
+- **Limite noto**: finché il codice non è rimosso (2.11), `keycloak-setup` a ogni avvio ricrea client e ruoli-permesso
+  (vuoti): è innocuo con `db`, ma la pulizia diventa definitiva solo con la 2.11.
+
+### Checklist per completare (voce 2.11, sessione futura su richiesta dell'utente)
+
+1. `SORGENTE_PERMESSI=db` stabile in produzione, `civilbeefy.permessi.letture_fallite` e `aziende_senza_titolare` a zero.
+2. Backfill eseguito per tutte le aziende; eseguita a mano la pulizia (`pulizia-ruoli.sh --applica`) e verificato l'accesso.
+3. Codice: ruoli di `AmministrazioneIdentita`/`KeycloakAmministrazioneIdentita`, `RuoloAziendale`, `BackfillRuoliService` e
+   controller, `ConfrontoPermessi`, modalità `claim`/`ibrido` e relativi test.
+4. Realm versionato (`civil-beefy-realm.json`): client `civil-beefy-ruoli` e ruoli-permesso; `keycloak-setup.sh`: passi dei
+   ruoli personalizzati e `adminPermissionsEnabled`; `RealmPermessiTest`.
+5. Rimuovere `keycloak-pulizia` e gli script di pulizia; aggiornare README, `architettura.md`, `deploy-cloud.md`.

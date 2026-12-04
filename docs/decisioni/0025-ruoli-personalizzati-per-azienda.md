@@ -1,6 +1,6 @@
 # ADR 0025 — Ruoli personalizzati per azienda, gestiti dalla console
 
-- Stato: accettata (30/11/2026; la prima formulazione, con ruoli compositi del realm, è stata corretta dopo la verifica del rischio; **in parte superata dall'[ADR 0035](0035-ruoli-e-permessi-dinamici-per-azienda.md)**, accettata il 04/12/2026: resta in vigore finché la migrazione non è completata)
+- Stato: accettata (30/11/2026; la prima formulazione, con ruoli compositi del realm, è stata corretta dopo la verifica del rischio; **in parte superata dall'[ADR 0035](0035-ruoli-e-permessi-dinamici-per-azienda.md)**, accettata il 04/12/2026: resta in vigore finché la migrazione non è completata; dalla voce 2.6 i ruoli personalizzati e le assegnazioni vivono nel database e i compositi di Keycloak sono solo il percorso `ibrido`/`claim` e il punto di partenza del backfill: la loro eliminazione è uno strumento opt-in, vedi «Esito della voce 2.10» dell'ADR 0035)
 - Data: 2026-11-30
 
 ## Contesto

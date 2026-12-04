@@ -3,6 +3,7 @@
 - Stato: accettata
 - Data: 2026-11-30
 - Voce di roadmap: 5.4
+- Aggiornamento (ADR 0035, voci 2.5–2.10): la regola «almeno un ruolo d'account o di sito, al più uno per gruppo» è **abolita**; i ruoli e le assegnazioni degli utenti stanno nel database (`tenant_roles`, `user_roles`) e un utente può avere più ruoli, personalizzati compresi. Keycloak conserva solo identità e credenziali. Il resto di questa ADR (inviti, disattivazione, protezioni, `audit_utenti`) resta valido.
 
 ## Contesto
 

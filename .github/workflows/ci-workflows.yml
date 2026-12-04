@@ -9,6 +9,8 @@ on:
       - .github/**
       - .claude/hooks/**
       - infra/deploy/**
+      - infra/keycloak/setup/**
+      - infra/keycloak/test/**
       - infra/docker/web/**
   push:
     branches: [main]
@@ -30,4 +32,6 @@ jobs:
       - name: Script di shell
         run: |
           shellcheck --version | head -2
-          shellcheck -S warning infra/deploy/cloud/prepare-server.sh infra/docker/web/*.sh .github/scripts/*.sh .claude/hooks/*.sh
+          shellcheck -S warning infra/deploy/cloud/prepare-server.sh infra/keycloak/setup/*.sh infra/keycloak/test/*.sh infra/docker/web/*.sh .github/scripts/*.sh .claude/hooks/*.sh
+      - name: Test della pulizia dei ruoli in Keycloak (kcadm finto)
+        run: bash infra/keycloak/test/test-pulizia-ruoli.sh

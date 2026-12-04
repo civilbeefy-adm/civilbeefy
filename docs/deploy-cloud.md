@@ -194,6 +194,8 @@ Sequenza per passare a `db`:
 
 Ritorno indietro: `SORGENTE_PERMESSI=ibrido` (o `claim`) e riavvio.
 
+Pulizia dei vecchi ruoli in Keycloak (opzionale, irreversibile, solo con `db` stabile): `bash keycloak/setup/pulizia-ruoli.sh` (anteprima) e `KEYCLOAK_PULIZIA_RUOLI=conferma bash keycloak/setup/pulizia-ruoli.sh --applica`. Non è mai eseguita dal Deploy né richiede nuove variabili nel `.env`; vedi `docs/gestione-utenti-e-aziende.md`.
+
 ## 9. Email delle notifiche (facoltativo)
 
 Servono un servizio SMTP e un mittente verificato. Gratuiti: **Brevo** (300 email al giorno) oppure

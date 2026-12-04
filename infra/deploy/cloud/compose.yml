@@ -152,6 +152,26 @@ services:
       # Il realm versionato: da qui lo script legge i ruoli-permesso (ADR 0025).
       - ./keycloak/realm:/realm:ro
 
+  # Pulizia OPT-IN dei ruoli nel provider (ADR 0035, voce 2.10): profilo "pulizia", quindi NON parte
+  # con «up» né col Deploy. Si lancia a mano con infra/keycloak/setup/pulizia-ruoli.sh (anteprima,
+  # controlli su sorgente db e backfill, poi --applica con KEYCLOAK_PULIZIA_RUOLI=conferma).
+  keycloak-pulizia:
+    image: quay.io/keycloak/keycloak:26.8.2
+    profiles: ["pulizia"]
+    restart: "no"
+    logging: *logging
+    depends_on:
+      - keycloak
+    entrypoint: ["/bin/bash", "/setup/keycloak-pulizia-ruoli.sh"]
+    environment:
+      KC_SERVER: http://keycloak:8080/sso
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?impostare KEYCLOAK_ADMIN_PASSWORD nel .env}
+      SORGENTE_PERMESSI: ${SORGENTE_PERMESSI:-ibrido}
+    volumes:
+      - ./keycloak/setup:/setup:ro
+      - ./keycloak/realm:/realm:ro
+
   api:
     image: ${IMAGE_REGISTRY:?impostare IMAGE_REGISTRY nel .env}/civil-beefy-api:${IMAGE_TAG:-latest}
     restart: unless-stopped

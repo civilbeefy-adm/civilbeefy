@@ -303,3 +303,26 @@ dei ruoli dell'azienda (`/utenti/permessi`, API `/api/roles`):
 Nella pagina **Utenti** l'elenco mostra i ruoli di ciascuno (dal database) e il selettore è multiplo: la regola «al più un
 ruolo d'account e uno di sito» è abolita. Un'azienda nuova nasce con il primo amministratore (`<sigla>.admin`) già
 titolare del ruolo di sistema nel database, con audit `platform_admin`.
+
+## Pulizia dei ruoli in Keycloak (a mano, voce 2.10)
+
+I ruoli e le assegnazioni vivono nel **database**; in Keycloak restano i vecchi compositi (client `civil-beefy-ruoli`),
+i ruoli-permesso del realm e i permessi v2 del service account della console. Servono solo al backfill e ai ritorni a
+`ibrido`/`claim`: **non si eliminano finché `db` non è attiva e stabile**. Il Deploy non li tocca mai.
+
+Prima di pulire: Release e Deploy, backfill per **tutte** le aziende (scheda Ruoli), `civilbeefy.permessi.differenze`
+a zero, `SORGENTE_PERMESSI=db` nel `.env` e `docker compose up -d api`, qualche giorno senza letture fallite.
+
+Sulla macchina, dalla cartella dell'installazione:
+
+```bash
+bash keycloak/setup/pulizia-ruoli.sh                                    # anteprima e controlli, non elimina
+KEYCLOAK_PULIZIA_RUOLI=conferma bash keycloak/setup/pulizia-ruoli.sh --applica
+```
+
+Lo strumento rifiuta (esce con 3, senza eliminare) se la sorgente non è `db` (nel `.env` e nel container api), se per
+un'azienda con ruoli nel provider non risulta il backfill, o se manca la conferma. Elimina client dei ruoli, ruoli-permesso
+e permessi v2 (`sa-ruoli-client`, `sa-ruoli-composizione`) con la policy `sa-console`; è ripetibile. Dopo: accedi con un
+utente di prova e controlla `/api/me`. **Irreversibile**: per tornare a `ibrido` servirebbe ripetere il setup
+(`keycloak-setup` ricrea client e ruoli vuoti) e il backfill non avrebbe più sorgente. Finché non c'è la voce 2.11,
+`keycloak-setup` li ricrea (vuoti) al prossimo avvio: è innocuo con `db`.
