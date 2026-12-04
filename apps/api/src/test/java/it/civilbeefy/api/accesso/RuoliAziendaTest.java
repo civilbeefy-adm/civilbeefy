@@ -26,6 +26,8 @@ class RuoliAziendaTest extends TestIntegrazioneBase {
     @Autowired
     RuoliAziendaService ruoli;
     @Autowired
+    AssicuraRuoliAvvio avvio;
+    @Autowired
     TransactionTemplate tx;
     @Autowired
     TenantRepository tenants;
@@ -132,6 +134,28 @@ class RuoliAziendaTest extends TestIntegrazioneBase {
                 "INSERT INTO user_roles (tenant_id, user_id, role_id) VALUES (?, 'utente-a', ?)", tenantA, ruoloA));
         assertThatThrownBy(() -> ContestoTenant.runAs(tenantA, () -> jdbc.update(
                 "DELETE FROM tenant_roles WHERE id = ?", ruoloA))).isInstanceOf(DataAccessException.class);
+    }
+
+    @Test
+    void eliminareUnaziendaConRuoliAssegnatiRiesce() {
+        ContestoTenant.runAs(tenantA, () -> ruoli.assicuraRuoli(tenantA));
+        UUID ruoloA = ruolo(tenantA, "operaio");
+        ContestoTenant.runAs(tenantA, () -> jdbc.update(
+                "INSERT INTO user_roles (tenant_id, user_id, role_id) VALUES (?, 'utente-a', ?)", tenantA, ruoloA));
+        ContestoWorker.callAs("platform-admin", () -> jdbc.update("DELETE FROM tenants WHERE id = ?", tenantA));
+        Integer rimasti = ContestoWorker.callAs("platform-admin", () -> jdbc.queryForObject(
+                "SELECT (SELECT count(*) FROM tenant_roles WHERE tenant_id = ?) "
+                        + "+ (SELECT count(*) FROM user_roles WHERE tenant_id = ?)", Integer.class, tenantA, tenantA));
+        assertThat(rimasti).isZero();
+    }
+
+    @Test
+    void ilRunnerDiAvvioPredisponeLeAziendeEsistenti() {
+        assertThat(conta(tenantB, "tenant_roles")).isZero();
+        avvio.run(null);
+        assertThat(conta(tenantB, "tenant_roles")).isEqualTo(1 + ModelliRuolo.STANDARD.size());
+        avvio.run(null);
+        assertThat(conta(tenantB, "audit_ruoli")).isEqualTo(1);
     }
 
     @Test

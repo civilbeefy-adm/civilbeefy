@@ -36,9 +36,15 @@ class AssicuraRuoliAvvio implements ApplicationRunner {
                 () -> jdbc.queryForList("SELECT id FROM tenants", UUID.class));
         int aggiornate = 0;
         for (UUID tenantId : aziende) {
-            List<String> creati = ContestoTenant.callAs(tenantId, () -> ruoli.assicuraRuoli(tenantId));
-            if (!creati.isEmpty()) {
-                aggiornate++;
+            try {
+                List<String> creati = ContestoTenant.callAs(tenantId, () -> ruoli.assicuraRuoli(tenantId));
+                if (!creati.isEmpty()) {
+                    aggiornate++;
+                }
+            } catch (RuntimeException e) {
+                // Predisposizione non essenziale (nessuna lettura la usa ancora): un'azienda in errore non deve
+                // impedire l'avvio per tutte le altre. Si ritenta al prossimo avvio.
+                log.error("Ruoli non predisposti per l'azienda {}", tenantId, e);
             }
         }
         if (aggiornate > 0) {

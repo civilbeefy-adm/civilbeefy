@@ -88,6 +88,7 @@ public class PopolatoreTenantDemo implements ApplicationRunner {
             licenses.deleteByTenantId(DEMO_TENANT_ID);
             licenses.flush();
             insertSampleData();
+            ruoli.assicuraRuoli(DEMO_TENANT_ID);
             log.info("Tenant demo ripristinato");
         }));
     }

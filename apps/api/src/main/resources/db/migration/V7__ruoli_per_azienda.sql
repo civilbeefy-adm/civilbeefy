@@ -50,8 +50,9 @@ CREATE TABLE user_roles (
     assigned_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     assigned_by TEXT,
     PRIMARY KEY (tenant_id, user_id, role_id),
-    -- Un ruolo assegnato non si cancella.
-    FOREIGN KEY (tenant_id, role_id) REFERENCES tenant_roles (tenant_id, id) ON DELETE RESTRICT
+    -- Un ruolo assegnato non si cancella. NO ACTION e non RESTRICT: il controllo avviene a fine istruzione,
+    -- così l'eliminazione di un'azienda (cascata su tenant_roles e su user_roles) non viene bloccata.
+    FOREIGN KEY (tenant_id, role_id) REFERENCES tenant_roles (tenant_id, id) ON DELETE NO ACTION
 );
 CREATE INDEX user_roles_role_idx ON user_roles (tenant_id, role_id);
 

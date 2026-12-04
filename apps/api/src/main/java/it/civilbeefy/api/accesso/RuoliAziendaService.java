@@ -1,8 +1,10 @@
 package it.civilbeefy.api.accesso;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -33,17 +35,22 @@ public class RuoliAziendaService {
     }
 
     /**
-     * Aggiunge all'azienda i ruoli che le mancano (di sistema e standard). Idempotente e solo additiva: non
+     * Aggiunge all'azienda i ruoli che le mancano (di sistema e standard). Idempotente e solo additiva (una sola lettura se c'è già tutto; l'INSERT conserva ON CONFLICT per le partenze concorrenti): non
      * tocca i ruoli già presenti, anche se personalizzati. Restituisce i codici dei ruoli creati.
      */
     public List<String> assicuraRuoli(UUID tenantId) {
         List<String> creati = tx.execute(status -> {
             List<String> nuovi = new ArrayList<>();
-            if (inserisciRuolo(tenantId, ModelliRuolo.CODICE_SISTEMA, ModelliRuolo.ETICHETTA_SISTEMA, "system",
+            Set<String> presenti = new HashSet<>(jdbc.queryForList(
+                    "SELECT code FROM tenant_roles WHERE tenant_id = ?", String.class, tenantId));
+            if (!presenti.contains(ModelliRuolo.CODICE_SISTEMA) && inserisciRuolo(tenantId, ModelliRuolo.CODICE_SISTEMA, ModelliRuolo.ETICHETTA_SISTEMA, "system",
                     null, null, "all") != null) {
                 nuovi.add(ModelliRuolo.CODICE_SISTEMA);
             }
             for (ModelloRuolo m : ModelliRuolo.STANDARD) {
+                if (presenti.contains(m.codice())) {
+                    continue;
+                }
                 UUID id = inserisciRuolo(tenantId, m.codice(), m.etichetta(), "standard", m.codice(), m.versione(),
                         m.ambito());
                 if (id == null) {
