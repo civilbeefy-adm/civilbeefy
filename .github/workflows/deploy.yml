@@ -117,6 +117,7 @@ jobs:
           grep -qx "APP_DOMAIN=$domain" "$dir/.env" || { echo "::error::APP_DOMAIN nel .env della macchina non è $domain (variabile APP_DOMAIN dell'environment)."; exit 1; }
           grep -Eq '^ACME_EMAIL=[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' "$dir/.env" || { echo "::error::ACME_EMAIL nel .env non è un indirizzo email valido: serve a Let's Encrypt per il certificato."; exit 1; }
           grep -Eq '^PLATFORM_KEYCLOAK_CLIENT_SECRET=.{32,}$' "$dir/.env" || { echo "::error::Manca PLATFORM_KEYCLOAK_CLIENT_SECRET nel .env (console di piattaforma): lancia il workflow Prepara server, che lo aggiunge."; exit 1; }
+          grep -Eq '^GRAFANA_ADMIN_PASSWORD=.{16,}$' "$dir/.env" || { echo "::error::Manca GRAFANA_ADMIN_PASSWORD nel .env (Grafana, ADR 0037): lancia il workflow Prepara server, che lo aggiunge."; exit 1; }
           free=$(df -Pk "$dir" | awk 'NR==2 {print int($4 / 1048576)}')
           [ "$free" -ge 5 ] || echo "::warning::Sulla macchina restano solo $free GB liberi."
           echo "Macchina pronta: $(docker --version), $free GB liberi."
@@ -126,7 +127,7 @@ jobs:
         id: config
         working-directory: release
         run: |
-          ssh server "mkdir -p '$APP_DIR/keycloak/realm' '$APP_DIR/keycloak/themes' '$APP_DIR/keycloak/setup'"
+          ssh server "mkdir -p '$APP_DIR/keycloak/realm' '$APP_DIR/keycloak/themes' '$APP_DIR/keycloak/setup' '$APP_DIR/osservabilita'"
           # Impronta di realm e tema prima della copia: se cambiano, Keycloak va riavviato
           # (importa i realm nuovi e rilegge il tema solo all'avvio).
           fingerprint="cd '$APP_DIR/keycloak' && find realm themes setup -type f -print0 2> /dev/null | sort -z | xargs -0 -r sha256sum | sha256sum"
@@ -141,6 +142,13 @@ jobs:
           tar -C infra/keycloak/themes -cf - civil-beefy | ssh server "mkdir -p '$APP_DIR/keycloak/themes/civil-beefy' && find '$APP_DIR/keycloak/themes/civil-beefy' -mindepth 1 -delete && tar -C '$APP_DIR/keycloak/themes' -xf -"
           after=$(ssh server "$fingerprint")
           if [ "$before" != "$after" ]; then echo "keycloak_changed=true" >> "$GITHUB_OUTPUT"; fi
+          # Configurazione di Loki, Alloy, Prometheus e Grafana (ADR 0037): file montati nei container, che li
+          # rileggono solo al riavvio. Stesso schema di realm e tema: impronta prima e dopo la copia.
+          osserva_fp="cd '$APP_DIR/osservabilita' && find . -type f -print0 | sort -z | xargs -0 -r sha256sum | sha256sum"
+          osserva_prima=$(ssh server "$osserva_fp")
+          tar -C infra/deploy/cloud -cf - osservabilita | ssh server "find '$APP_DIR/osservabilita' -mindepth 1 -delete && tar -C '$APP_DIR' -xf -"
+          osserva_dopo=$(ssh server "$osserva_fp")
+          if [ "$osserva_prima" != "$osserva_dopo" ]; then echo "osservabilita_changed=true" >> "$GITHUB_OUTPUT"; fi
 
       - name: Aggiorna i servizi
         id: aggiorna
@@ -149,6 +157,7 @@ jobs:
           TAG: ${{ steps.version.outputs.tag }}
           ACTOR: ${{ github.actor }}
           KEYCLOAK_CHANGED: ${{ steps.config.outputs.keycloak_changed }}
+          OSSERVABILITA_CHANGED: ${{ steps.config.outputs.osservabilita_changed }}
         run: |
           # La configurazione (compose + .env) deve essere completa prima di scaricare qualcosa.
           ssh server "cd '$APP_DIR' && docker compose config -q"
@@ -170,6 +179,8 @@ jobs:
             docker compose up -d --remove-orphans
             # Realm o tema cambiati: Keycloak li rilegge all'avvio; poi l'allineamento della configurazione.
             if [ '$KEYCLOAK_CHANGED' = 'true' ]; then docker compose restart keycloak keycloak-setup; fi
+            # Configurazione dell'osservabilità cambiata: i servizi la rileggono solo al riavvio (ADR 0037).
+            if [ '$OSSERVABILITA_CHANGED' = 'true' ]; then docker compose restart loki alloy prometheus grafana; fi
             docker image prune -f > /dev/null
             docker compose ps"
           # Esito dell'allineamento di Keycloak (keycloak-setup): solo informativo.

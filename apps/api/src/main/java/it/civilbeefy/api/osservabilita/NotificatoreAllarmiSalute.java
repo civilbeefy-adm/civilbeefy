@@ -57,7 +57,7 @@ public class NotificatoreAllarmiSalute {
             message.setText(body);
             sender.send(message);
         } catch (RuntimeException e) {
-            log.warn("Invio dell'email di avviso salute non riuscito: {}", e.getMessage());
+            log.warn("Invio dell'email di avviso salute non riuscito: {}", e.getClass().getSimpleName());
         }
     }
 }

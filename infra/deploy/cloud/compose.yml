@@ -8,6 +8,7 @@
 #   https://<APP_DOMAIN>/        web app            (container web, nginx)
 #   https://<APP_DOMAIN>/api/    API                (container api)
 #   https://<APP_DOMAIN>/sso/    Keycloak (login)   (container keycloak)
+#   https://<APP_DOMAIN>/grafana/ Grafana (solo rete amministrativa, ADR 0037)
 name: civilbeefy
 
 x-logging: &logging
@@ -264,7 +265,154 @@ services:
       retries: 6
       start_period: 10s
 
+  # --- Osservabilità (ADR 0037): log, metriche, dashboard e allarmi. Solo rete interna; Grafana passa da Caddy
+  # su /grafana, limitato alla rete amministrativa. Archivi su volumi propri, senza backup: si possono perdere.
+
+  # Unico accesso a Docker: filtra l'API e lascia passare solo la lettura di container e reti (niente POST,
+  # niente exec, immagini o volumi). Alloy non monta mai il socket: un socket montato «:ro» non limita le chiamate.
+  socket-proxy:
+    image: docker.io/tecnativa/docker-socket-proxy:3.4
+    restart: unless-stopped
+    mem_limit: 32m
+    logging: *logging
+    # Solo sulla rete dedicata con Alloy: l'inspect dei container mostra le loro variabili d'ambiente (segreti),
+    # quindi nessun altro container deve poter raggiungere il proxy.
+    networks:
+      - lettura-docker
+    environment:
+      CONTAINERS: "1"
+      NETWORKS: "1"
+      POST: "0"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+  loki:
+    image: docker.io/grafana/loki:3.7.11
+    restart: unless-stopped
+    mem_limit: ${LOKI_MEM_LIMIT:-512m}
+    logging: *logging
+    command: ["-config.file=/etc/loki/loki.yml", "-config.expand-env=true"]
+    environment:
+      LOKI_RETENTION: ${LOKI_RETENTION:-336h}
+    volumes:
+      - ./osservabilita/loki:/etc/loki:ro
+      - loki-data:/loki
+    # Informativo (nessun servizio ne dipende). L'immagine è basata su Alpine: wget di busybox.
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3100/ready || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+
+  alloy:
+    image: docker.io/grafana/alloy:v1.21.3
+    restart: unless-stopped
+    mem_limit: ${ALLOY_MEM_LIMIT:-192m}
+    logging: *logging
+    depends_on:
+      - loki
+      - socket-proxy
+    networks:
+      - default
+      - lettura-docker
+    command: ["run", "--server.http.listen-addr=0.0.0.0:12345", "--storage.path=/var/lib/alloy/data", "/etc/alloy/config.alloy"]
+    volumes:
+      - ./osservabilita/alloy:/etc/alloy:ro
+      - alloy-data:/var/lib/alloy/data
+    # Immagine basata su Ubuntu senza curl: richiesta dal /dev/tcp di bash (esplicito: CMD-SHELL usa sh).
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/12345 &&
+          printf 'GET /-/ready HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 &&
+          head -n 1 <&3 | grep -q ' 200'
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+
+  prometheus:
+    image: docker.io/prom/prometheus:v3.15.1
+    restart: unless-stopped
+    mem_limit: ${PROMETHEUS_MEM_LIMIT:-384m}
+    logging: *logging
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION:-30d}
+      - --storage.tsdb.retention.size=${PROMETHEUS_RETENTION_SIZE:-2GB}
+    volumes:
+      - ./osservabilita/prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    # Immagine basata su busybox: wget c'è.
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9090/-/healthy || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+
+  grafana:
+    image: docker.io/grafana/grafana:12.4.16
+    restart: unless-stopped
+    mem_limit: ${GRAFANA_MEM_LIMIT:-256m}
+    logging: *logging
+    depends_on:
+      - prometheus
+      - loki
+    environment:
+      # Sotto /grafana dietro Caddy (solo rete amministrativa) e con un amministratore locale: la password è
+      # obbligatoria (senza, Grafana userebbe admin/admin). Il login con Keycloak si valuta a parte (ADR 0037).
+      GF_SERVER_ROOT_URL: https://${APP_DOMAIN:?impostare APP_DOMAIN nel .env}/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?impostare GRAFANA_ADMIN_PASSWORD nel .env (workflow Prepara server)}
+      GF_SECURITY_COOKIE_SECURE: "true"
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      # Privacy: nessuna chiamata verso l'esterno (statistiche, aggiornamenti, notizie).
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      # Allarmi via email: stesso SMTP delle notifiche (vuoto = nessun invio, gli allarmi restano visibili).
+      GF_SMTP_ENABLED: ${GRAFANA_SMTP_ENABLED:-${EMAIL_ENABLED:-false}}
+      GF_SMTP_HOST: ${SMTP_HOST:-localhost}:${SMTP_PORT:-587}
+      GF_SMTP_USER: ${SMTP_USERNAME:-}
+      GF_SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      GF_SMTP_FROM_ADDRESS: ${GRAFANA_MAIL_FROM:-noreply@localhost}
+      GF_SMTP_FROM_NAME: Civil Beefy
+      GF_SMTP_STARTTLS_POLICY: ${GRAFANA_SMTP_STARTTLS_POLICY:-OpportunisticStartTLS}
+      # Destinatario degli allarmi (letto dai file di provisioning).
+      ALLARMI_EMAIL: ${ALLARMI_EMAIL:-${HEALTH_ALERT_EMAIL:-allarmi@localhost}}
+    volumes:
+      - ./osservabilita/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./osservabilita/grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    # Immagine basata su Alpine: wget di busybox. Informativo.
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/grafana/api/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+
+networks:
+  # Interna (senza uscita verso Internet): collega solo Alloy e socket-proxy.
+  lettura-docker:
+    internal: true
+
 volumes:
   db-data:
   caddy-data:
   caddy-config:
+  # Osservabilità (ADR 0037): volumi propri, fuori da db-data, senza backup.
+  loki-data:
+  prometheus-data:
+  grafana-data:
+  alloy-data:

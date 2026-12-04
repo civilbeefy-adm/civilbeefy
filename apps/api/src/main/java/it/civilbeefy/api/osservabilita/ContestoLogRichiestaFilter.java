@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import it.civilbeefy.api.tenant.ContestoTenant;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -31,6 +32,17 @@ public class ContestoLogRichiestaFilter extends OncePerRequestFilter {
     static final String REQUEST_ID_MDC_KEY = "request_id";
     static final String TENANT_ID_MDC_KEY = "tenant_id";
 
+    /** Contatore delle richieste per tenant ed esito (dashboard di Grafana, ADR 0037); assente nei test del filtro. */
+    private final MeterRegistry metriche;
+
+    public ContestoLogRichiestaFilter() {
+        this(null);
+    }
+
+    public ContestoLogRichiestaFilter(MeterRegistry metriche) {
+        this.metriche = metriche;
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
@@ -38,9 +50,11 @@ public class ContestoLogRichiestaFilter extends OncePerRequestFilter {
         response.setHeader(REQUEST_ID_HEADER, requestId);
         MDC.put(REQUEST_ID_MDC_KEY, requestId);
         ContestoTenant.current().ifPresent(tenantId -> MDC.put(TENANT_ID_MDC_KEY, tenantId.toString()));
+        boolean eccezione = false;
         try {
             chain.doFilter(request, response);
         } catch (IOException | ServletException | RuntimeException | Error e) {
+            eccezione = true;
             // Eccezione non gestita: si registra qui, con request_id e tenant_id ancora nel MDC (il
             // log di Tomcat arriva dopo, a contesto già tolto: l'appender non lo raccoglie due volte).
             if (!interruzioneDelClient(e)) {
@@ -48,9 +62,22 @@ public class ContestoLogRichiestaFilter extends OncePerRequestFilter {
             }
             throw e;
         } finally {
+            contaRichiesta(eccezione ? 500 : response.getStatus());
             MDC.remove(REQUEST_ID_MDC_KEY);
             MDC.remove(TENANT_ID_MDC_KEY);
         }
+    }
+
+    /**
+     * Una richiesta autenticata conta per il suo tenant; le anonime (salute, rilasci) non hanno tenant e non si
+     * contano. Cardinalità limitata: tenant × 3 esiti.
+     */
+    private void contaRichiesta(int stato) {
+        if (metriche == null) {
+            return;
+        }
+        ContestoTenant.current().ifPresent(tenantId -> metriche.counter("civilbeefy.richieste",
+                "tenant_id", tenantId.toString(), "esito", stato >= 500 ? "5xx" : stato >= 400 ? "4xx" : "ok").increment());
     }
 
     /** Il client che chiude la connessione (download interrotto) non è un errore del server. */

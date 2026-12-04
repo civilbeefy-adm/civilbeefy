@@ -66,7 +66,7 @@ Monolite modulare: un pacchetto per modulo, in italiano, con dipendenze solo ver
 | `ia/`        | `ProviderIa`, `StrumentoIa`, `ProviderIaNullo` (503), quota mensile, `POST /api/ai/chat` |
 | `demo/`      | `PopolatoreTenantDemo` con `reset()` |
 | `salute/`    | `GET /api/health` (liveness pubblico) |
-| `osservabilita/` | Log JSON con `tenant_id`/`request_id` (`ContestoLogRichiestaFilter`), `GET /actuator/prometheus`, avviso email sulla salute (`AllarmiSaluteWatchdog`), raccolta di `WARN`/`ERROR` per la console (`RegistroErroriAppender`) — [ADR 0022](docs/decisioni/0022-osservabilita.md) |
+| `osservabilita/` | Log JSON con `tenant_id`/`request_id` (`ContestoLogRichiestaFilter`), `GET /actuator/prometheus`, avviso email sulla salute (`AllarmiSaluteWatchdog`), raccolta di `WARN`/`ERROR` per la console (`RegistroErroriAppender`) — [ADR 0022](docs/decisioni/0022-osservabilita.md); in produzione Loki, Alloy, Prometheus e Grafana (`/grafana`, solo rete amministrativa) raccolgono e mostrano log e metriche — [ADR 0037](docs/decisioni/0037-log-e-metriche-loki-prometheus-grafana.md) |
 
 ### Frontend (`apps/web/src/app`)
 

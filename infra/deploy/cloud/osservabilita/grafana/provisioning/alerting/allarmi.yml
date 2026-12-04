@@ -1,0 +1,121 @@
+# Allarmi iniziali (ADR 0037, decisione 6), inviati per email. L'indirizzo è ALLARMI_EMAIL nel .env
+# (predefinito: HEALTH_ALERT_EMAIL, lo stesso dell'avviso interno sulla salute); il server SMTP è quello delle notifiche.
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: email-amministratore
+    receivers:
+      - uid: email-amministratore
+        type: email
+        settings:
+          addresses: ${ALLARMI_EMAIL}
+          singleEmail: true
+
+policies:
+  - orgId: 1
+    receiver: email-amministratore
+    group_by: [alertname]
+    group_wait: 30s
+    group_interval: 5m
+    repeat_interval: 4h
+
+groups:
+  - orgId: 1
+    name: civil-beefy
+    folder: Civil Beefy
+    interval: 1m
+    rules:
+      # 1. Un servizio osservato non risponde da oltre 2 minuti (o l'API non ha nessuna replica visibile).
+      - uid: servizio-non-sano
+        title: Servizio non sano
+        condition: C
+        for: 2m
+        noDataState: Alerting
+        execErrState: Error
+        labels: {severity: critical}
+        annotations:
+          summary: "Almeno un servizio (api, prometheus, loki, alloy) non risponde da oltre 2 minuti, oppure l'API non ha repliche."
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: (count(up == 0) or vector(0)) + (absent(up{job="api"}) or vector(0))
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: last}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+
+      # 2. Più del 5% delle richieste dell'API finisce in 5xx per 5 minuti (con un minimo di traffico).
+      - uid: errori-5xx
+        title: Errori 5xx in aumento
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: warning}
+        annotations:
+          summary: "Oltre il 5% delle richieste dell'API risponde 5xx da almeno 5 minuti."
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
+                / sum(rate(http_server_requests_seconds_count[5m]))
+                > 0.05 and sum(rate(http_server_requests_seconds_count[5m])) > 0.05
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: last}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+
+      # 3. Disco della macchina oltre l'80%. Lo misura l'API (disk_free_bytes / disk_total_bytes del suo
+      #    file system, cioè quello di Docker sulla macchina): nessun esportatore in più.
+      - uid: disco-oltre-80
+        title: Disco oltre l'80%
+        condition: C
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: warning}
+        annotations:
+          summary: "Il disco della macchina è occupato per più dell'80%: controlla log, backup e immagini Docker."
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: max(1 - disk_free_bytes / disk_total_bytes)
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: last}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: {type: gt, params: [0.8]}

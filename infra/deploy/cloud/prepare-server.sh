@@ -152,6 +152,8 @@ ensure_env() {
 }
 ensure_env PLATFORM_KEYCLOAK_CLIENT_SECRET "$(openssl rand -hex 32)"
 ensure_env ADMIN_ALLOWED_IPS ""
+# Password dell'amministratore di Grafana (ADR 0037): casuale, da leggere sulla macchina.
+ensure_env GRAFANA_ADMIN_PASSWORD "$(openssl rand -hex 24)"
 ensure_env S3_ENDPOINT "$s3_endpoint"
 ensure_env S3_REGION "$s3_region"
 ensure_env S3_BUCKET "$s3_bucket"
