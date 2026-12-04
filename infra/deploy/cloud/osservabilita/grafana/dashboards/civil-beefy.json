@@ -31,6 +31,23 @@
       "value": ".*"
      }
     ]
+   },
+   {
+    "name": "tenant_id",
+    "label": "tenant_id (.* = tutti)",
+    "type": "textbox",
+    "query": ".*",
+    "current": {
+     "text": ".*",
+     "value": ".*"
+    },
+    "options": [
+     {
+      "selected": true,
+      "text": ".*",
+      "value": ".*"
+     }
+    ]
    }
   ]
  },
@@ -376,7 +393,7 @@
   },
   {
    "id": 10,
-   "title": "Ricerca log per request_id",
+   "title": "Ricerca log (request_id e tenant)",
    "type": "logs",
    "datasource": {
     "type": "loki",
@@ -388,7 +405,7 @@
       "type": "loki",
       "uid": "loki"
      },
-     "expr": "{service=\"api\"} |~ \"$request_id\" | json | line_format \"{{.level}}  {{.message}}  [{{.logger_name}}]  request_id={{.request_id}}  tenant={{.tenant_id}}\"",
+     "expr": "{service=\"api\"} |~ \"$request_id\" | json | tenant_id =~ \"$tenant_id\" | line_format \"{{.level}}  {{.message}}  [{{.logger_name}}]  request_id={{.request_id}}  tenant={{.tenant_id}}\"",
      "queryType": "range",
      "maxLines": 500,
      "refId": "A"
@@ -400,7 +417,7 @@
     "w": 24,
     "h": 12
    },
-   "description": "Casella «request_id» in alto: lascia «.*» per vedere tutti i log dell'API, oppure incolla un request_id (lo restituisce l'API nell'intestazione X-Request-Id e compare nell'errore in console). Clicca su una riga per vedere tutti i campi (eccezione compresa).",
+   "description": "Caselle in alto: «request_id» e «tenant_id». Lascia «.*» per non filtrare; incolla un valore per restringere (il tenant_id compare nei pannelli per tenant e nei log). Clicca su una riga per vedere tutti i campi (eccezione compresa).",
    "options": {
     "showTime": true,
     "showLabels": false,
