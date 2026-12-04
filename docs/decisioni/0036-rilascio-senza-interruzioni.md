@@ -44,6 +44,18 @@ e cert-manager), segreti e storage di PostgreSQL. Il vantaggio che serve oggi si
 7. **Database**: il deploy non lo ricrea e non lo tocca. Un suo aggiornamento di versione maggiore è
    un'operazione pianificata a parte, con backup verificato.
 
+## Dettagli di realizzazione (voce 3.2)
+- `rilascia.sh` esegue prima `db-init` (allinea i ruoli del database al `.env`), poi per ogni servizio confronta
+  l'impronta di configurazione del compose con quella del container in funzione: se è uguale non fa nulla;
+  altrimenti `up -d --no-deps --no-recreate --scale <servizio>=2`, attende lo stato *healthy* della replica
+  nuova, ferma la vecchia con un termine di 40 s e la rimuove. Se la replica nuova diventa *unhealthy* o non è
+  sana entro 5 minuti, la rimuove e termina con errore lasciando in funzione la vecchia.
+- L'API si arresta in modo ordinato (`server.shutdown: graceful`, 30 s) per non troncare le richieste in corso.
+- Caddy raggiunge `api` e `web` per nome (Docker restituisce gli indirizzi di tutte le repliche) con
+  `lb_try_duration 10s`. Non si usano upstream dinamici con controllo di salute di Caddy: non c'è bisogno di
+  distribuire il carico, serve solo un passaggio senza errori.
+- Il deploy chiama `rilascia.sh` anche per il ripristino della versione precedente.
+
 ## Conseguenze
 - Durante il rilascio la RAM aumenta per qualche decina di secondi (due JVM dell'API): vanno controllati i
   limiti di memoria e la capacità della macchina prima di adottarlo.

@@ -30,4 +30,4 @@ jobs:
       - name: Script di shell
         run: |
           shellcheck --version | head -2
-          shellcheck -S warning infra/deploy/cloud/prepare-server.sh infra/docker/web/*.sh .github/scripts/*.sh .claude/hooks/*.sh
+          shellcheck -S warning infra/deploy/cloud/prepare-server.sh infra/deploy/cloud/rilascia.sh infra/docker/web/*.sh .github/scripts/*.sh .claude/hooks/*.sh

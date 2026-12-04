@@ -1,5 +1,8 @@
 # Configurazione comune. Il profilo attivo si sceglie con SPRING_PROFILES_ACTIVE (default: dev).
 spring:
+  lifecycle:
+    # Meno di ARRESTO_VECCHIA di rilascia.sh (40 s), così il container non viene terminato a metà.
+    timeout-per-shutdown-phase: 30s
   application:
     name: civil-beefy-api
   profiles:
@@ -40,6 +43,8 @@ spring:
 
 server:
   port: 8080
+  # Arresto ordinato: le richieste in corso finiscono prima della chiusura (rilascio senza interruzioni, ADR 0036).
+  shutdown: graceful
   # L'API sta dietro un reverse proxy (nginx): usa X-Forwarded-Host/Proto per conoscere l'indirizzo
   # pubblico (controllo CORS sullo stesso sito, URL generati). Non esporre la porta dell'API su Internet.
   forward-headers-strategy: framework
