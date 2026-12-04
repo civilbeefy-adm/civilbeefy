@@ -171,6 +171,9 @@ jobs:
             if [ -n \"\$previous\" ]; then echo \"\$previous\" > .tag-precedente; fi
             if grep -q '^IMAGE_TAG=' .env; then sed -i 's/^IMAGE_TAG=.*/IMAGE_TAG=$TAG/' .env; else echo 'IMAGE_TAG=$TAG' >> .env; fi
             if grep -q '^IMAGE_REGISTRY=' .env; then sed -i 's|^IMAGE_REGISTRY=.*|IMAGE_REGISTRY=$REGISTRY|' .env; else echo 'IMAGE_REGISTRY=$REGISTRY' >> .env; fi
+            # La versione richiesta vale per tutto lo script anche se il .env cambia nel frattempo
+            # (la variabile della shell ha la precedenza sul .env di Compose).
+            export IMAGE_TAG='$TAG'
             docker compose pull --quiet || { docker logout ghcr.io; exit 1; }
             docker logout ghcr.io
             # api e web: replica nuova accanto alla vecchia, poi la vecchia si ferma (ADR 0036).
@@ -233,6 +236,7 @@ jobs:
           previous=$(cat .tag-precedente)
           echo "::warning::Deploy fallito: ripristino la versione precedente ($previous)."
           sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=$previous/" .env
+          export IMAGE_TAG="$previous"
           bash rilascia.sh api web
           for _ in $(seq 1 30); do
             if [ "$(docker compose ps --format '{{.Health}}' api)" = healthy ]; then
