@@ -117,7 +117,11 @@ public class RiconciliatoreModelli {
             ModelliRuolo.STANDARD.stream().map(ModelloRuolo::codice).filter(c -> !presenti.contains(c))
                     .forEach(aggiunti::add);
         }
-        // Il blocco delle righe serializza il job con le modifiche dell'azienda sugli stessi ruoli.
+        if (applica) {
+            // Stesso blocco delle scritture dell'azienda sui ruoli (GestioneRuoliService.bloccaAzienda).
+            jdbc.query("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", rs -> {
+            }, "ruoli:" + tenantId);
+        }
         String blocco = applica ? " FOR UPDATE" : "";
         List<RuoloDb> standard = jdbc.query("SELECT id, code, label, data_scope, customized, version, template_code, "
                 + "template_version, flagged_template_version FROM tenant_roles "
@@ -132,6 +136,9 @@ public class RiconciliatoreModelli {
                     .add(rs.getString("permission_code"));
         }, tenantId);
 
+        // Prima la pulizia del catalogo: gli aggiornamenti lavorano poi su permessi già puliti (niente doppi conteggi).
+        int rimossi = puliziaCatalogo(tenantId, permessi, applica);
+
         List<String> aggiornati = new ArrayList<>();
         List<String> segnalati = new ArrayList<>();
         for (RuoloDb ruolo : standard) {
@@ -140,8 +147,10 @@ public class RiconciliatoreModelli {
                 continue; // modello tolto dal codice, oppure ruolo già alla versione corrente
             }
             Set<String> attuali = permessi.getOrDefault(ruolo.id(), Set.of());
-            Set<String> daAggiungere = differenza(modello.permessi(), attuali);
-            Set<String> daTogliere = differenza(attuali, modello.permessi());
+            // I permessi del modello con quelli implicati, come sono salvati nei ruoli dell'azienda.
+            Set<String> permessiModello = catalogo.conImplicati(modello.permessi());
+            Set<String> daAggiungere = differenza(permessiModello, attuali);
+            Set<String> daTogliere = differenza(attuali, permessiModello);
             if (!ruolo.personalizzato()) {
                 aggiornati.add(ruolo.codice());
                 if (applica) {
@@ -159,7 +168,6 @@ public class RiconciliatoreModelli {
             }
         }
 
-        int rimossi = puliziaCatalogo(tenantId, permessi, applica);
         return new Rapporto(tenantId, applica, List.copyOf(aggiunti), List.copyOf(aggiornati), List.copyOf(segnalati),
                 rimossi, null);
     }
@@ -187,6 +195,7 @@ public class RiconciliatoreModelli {
             if (!obsoleti.isEmpty()) {
                 perRuolo.put(voce.getKey().toString(), obsoleti);
                 totale += obsoleti.size();
+                voce.getValue().removeAll(obsoleti);
                 if (applica) {
                     obsoleti.forEach(c -> jdbc.update("DELETE FROM tenant_role_permissions WHERE tenant_id = ? "
                             + "AND role_id = ? AND permission_code = ?", tenantId, voce.getKey(), c));

@@ -621,6 +621,9 @@ public class GestioneRuoliService {
     // ---------------------------------------------------------------- interni
 
     private void bloccaAzienda(UUID tenantId) {
+        // Stesso blocco del riconciliatore dei modelli, che non può bloccare la riga dell'azienda (RLS del worker).
+        jdbc.query("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", rs -> {
+        }, "ruoli:" + tenantId);
         List<UUID> righe = jdbc.queryForList("SELECT id FROM tenants WHERE id = ? FOR UPDATE", UUID.class, tenantId);
         if (righe.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Azienda non trovata");
@@ -781,10 +784,11 @@ public class GestioneRuoliService {
                 || (r.ignorata() != null && r.ignorata() >= modello.versione())) {
             return null;
         }
-        Set<String> aggiunti = new TreeSet<>(modello.permessi());
+        Set<String> permessiModello = catalogo.conImplicati(modello.permessi());
+        Set<String> aggiunti = new TreeSet<>(permessiModello);
         aggiunti.removeAll(attuali);
         Set<String> tolti = new TreeSet<>(attuali);
-        tolti.removeAll(modello.permessi());
+        tolti.removeAll(permessiModello);
         if (aggiunti.isEmpty() && tolti.isEmpty() && modello.ambito().equals(r.ambito())) {
             return null;
         }
@@ -816,7 +820,8 @@ public class GestioneRuoliService {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                         "Il modello è cambiato: ricarica i dati e riprova");
             }
-            if (ruolo.versioneModello() >= modello.versione()) {
+            if (ruolo.versioneModello() >= modello.versione() || !ruolo.personalizzato()) {
+                // Nulla da decidere: già alla versione corrente, oppure non personalizzato (lo aggiorna il riconciliatore).
                 return dto(ruolo, permessiPerRuolo(tenantId), utentiDel(tenantId, ruolo.id()));
             }
             Map<String, Object> dettagli = new LinkedHashMap<>();
