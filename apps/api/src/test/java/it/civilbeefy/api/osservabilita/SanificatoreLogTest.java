@@ -84,7 +84,11 @@ class SanificatoreLogTest {
         appender.start();
         ch.qos.logback.classic.Logger logger =
                 (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger("it.civilbeefy.api.prova.Coda");
-        for (int i = 0; i < RegistroErroriAppender.CAPIENZA_CODA + 100; i++) {
+        // La coda è statica: lo ScrittoreErrori di un contesto Spring già avviato da altri test la svuota ogni
+        // pochi secondi. Si continua quindi a riempirla finché non scarta qualcosa (con un limite), invece di
+        // contare su un numero fisso di eventi che lo scrittore potrebbe consumare a metà.
+        int massimo = RegistroErroriAppender.CAPIENZA_CODA * 50;
+        for (int i = 0; i < massimo && RegistroErroriAppender.SCARTATI_CODA_PIENA.get() == 0; i++) {
             appender.doAppend(new ch.qos.logback.classic.spi.LoggingEvent(
                     "x", logger, ch.qos.logback.classic.Level.ERROR, "evento distinto " + i, null, null));
         }
