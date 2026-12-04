@@ -55,6 +55,11 @@
             <artifactId>micrometer-registry-prometheus</artifactId>
         </dependency>
         <dependency>
+            <!-- Cache locale dei permessi effettivi (ADR 0035, sezione 4); licenza Apache 2.0, versione del BOM Spring Boot. -->
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+        </dependency>
+        <dependency>
             <!-- Log JSON strutturati (encoder per Logback, già incluso da spring-boot-starter-logging). -->
             <groupId>net.logstash.logback</groupId>
             <artifactId>logstash-logback-encoder</artifactId>

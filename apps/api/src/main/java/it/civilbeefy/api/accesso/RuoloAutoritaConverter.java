@@ -22,9 +22,16 @@ public class RuoloAutoritaConverter implements Converter<Jwt, Collection<Granted
     public static final String ROLE_PREFIX = "ROLE_";
 
     private final String rolesClaim;
+    private final ConfrontoPermessi confronto;
 
     public RuoloAutoritaConverter(String rolesClaim) {
+        this(rolesClaim, null);
+    }
+
+    /** Con {@code confronto} (modalità ibrido, ADR 0035) conta le differenze tra token e database. */
+    public RuoloAutoritaConverter(String rolesClaim, ConfrontoPermessi confronto) {
         this.rolesClaim = rolesClaim;
+        this.confronto = confronto;
     }
 
     @Override
@@ -33,7 +40,14 @@ public class RuoloAutoritaConverter implements Converter<Jwt, Collection<Granted
         for (Ruolo role : roles(jwt)) {
             authorities.add(new SimpleGrantedAuthority(ROLE_PREFIX + role.code()));
         }
-        permissions(jwt).forEach(p -> authorities.add(new SimpleGrantedAuthority(p.code())));
+        Set<String> codici = new LinkedHashSet<>();
+        permissions(jwt).forEach(p -> {
+            authorities.add(new SimpleGrantedAuthority(p.code()));
+            codici.add(p.code());
+        });
+        if (confronto != null) {
+            confronto.confronta(jwt, codici);
+        }
         return authorities;
     }
 

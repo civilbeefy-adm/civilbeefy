@@ -1,5 +1,6 @@
 package it.civilbeefy.api.configurazione;
 
+import it.civilbeefy.api.accesso.ConfrontoPermessi;
 import it.civilbeefy.api.accesso.RuoloAutoritaConverter;
 import it.civilbeefy.api.accesso.SicurezzaProperties;
 import it.civilbeefy.api.osservabilita.ContestoLogRichiestaFilter;
@@ -43,8 +44,8 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 public class SicurezzaConfig {
 
     @Bean
-    RuoloAutoritaConverter roleAuthoritiesConverter(SicurezzaProperties properties) {
-        return new RuoloAutoritaConverter(properties.rolesClaim());
+    RuoloAutoritaConverter roleAuthoritiesConverter(SicurezzaProperties properties, ConfrontoPermessi confronto) {
+        return new RuoloAutoritaConverter(properties.rolesClaim(), confronto);
     }
 
     @Bean

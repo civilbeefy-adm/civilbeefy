@@ -65,4 +65,13 @@ class RuoloAutoritaConverterTest {
         assertThat(converter.convert(token(List.of("platform:admin", "attachments:delete", "ROLE_admin"))))
                 .isEmpty();
     }
+
+    @Test
+    void conIlConfrontoLoInvocaConIPermessiDelToken() {
+        var confronto = org.mockito.Mockito.mock(ConfrontoPermessi.class);
+        var conConfronto = new RuoloAutoritaConverter("roles", confronto);
+        conConfronto.convert(token(List.of("viewer")));
+        org.mockito.Mockito.verify(confronto).confronta(org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.eq(java.util.Set.of("attachments:read")));
+    }
 }
