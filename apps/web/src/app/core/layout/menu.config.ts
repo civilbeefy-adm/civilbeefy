@@ -22,18 +22,16 @@ export interface VoceMenu {
   figli?: VoceMenu[];
 }
 
-/** Permessi di livello usati dal menu (mappa sui ruoli: vedi docs/gestione-utenti-e-aziende.md). */
-const DIREZIONE = 'management:view'; // Proprietà, Manager, Amministrativo
-const COORDINAMENTO = 'site:coordinate'; // Capocantiere+
-const LAVORO = 'site:work'; // Operaio, Caposquadra
-const SQUADRA = 'site:team'; // Caposquadra
-const CANTIERE = 'site:view'; // consultazione dei dati di cantiere
-const RUOLI = 'roles:manage'; // Proprietà (per impostazione; si può concedere a un ruolo, ADR 0035)
+const RUOLI = 'roles:manage'; // solo il ruolo di sistema per impostazione; si può concedere a un ruolo (ADR 0035)
 
-const voce = (etichetta: string, rotta: string, permesso?: string): VoceMenu => ({
+/**
+ * Ogni voce con una pagina ha due permessi, `<chiave>:view` (la voce compare e si consulta) e `<chiave>:edit`
+ * (si può anche modificare), definiti nel backend (`VociMenu`). Il menu usa «vedere»; «modificare» serve alle pagine.
+ */
+const voce = (etichetta: string, rotta: string, chiave: string): VoceMenu => ({
   etichetta,
   rotta,
-  permesso,
+  permesso: `${chiave}:view`,
   segnaposto: true,
 });
 
@@ -42,23 +40,22 @@ export const MENU: VoceMenu[] = [
     etichetta: 'Home',
     icona: 'home',
     figli: [
-      { etichetta: 'Operativa di oggi', rotta: '/', permesso: DIREZIONE },
-      voce('Numeri', '/home/numeri', DIREZIONE),
-      voce('Costi operativi', '/home/costi', DIREZIONE),
+      { etichetta: 'Operativa di oggi', rotta: '/', permesso: 'home-oggi:view' },
+      voce('Numeri', '/home/numeri', 'home-numeri'),
+      voce('Costi operativi', '/home/costi', 'home-costi'),
     ],
   },
   {
     etichetta: 'Cantieri',
     icona: 'construction',
-    permesso: CANTIERE,
     figli: [
-      voce('Elenco cantieri', '/cantieri'),
+      voce('Elenco cantieri', '/cantieri', 'cantieri-elenco'),
       {
         etichetta: 'Scheda cantiere',
         figli: [
-          voce('Dati e semaforo', '/cantieri/scheda/dati'),
-          voce('Nomine', '/cantieri/scheda/nomine'),
-          voce('Contatti esterni', '/cantieri/scheda/contatti'),
+          voce('Dati e semaforo', '/cantieri/scheda/dati', 'cantieri-dati'),
+          voce('Nomine', '/cantieri/scheda/nomine', 'cantieri-nomine'),
+          voce('Contatti esterni', '/cantieri/scheda/contatti', 'cantieri-contatti'),
         ],
       },
     ],
@@ -75,78 +72,80 @@ export const MENU: VoceMenu[] = [
     etichetta: 'Maestranze',
     icona: 'engineering',
     figli: [
-      voce('Le mie ore', '/maestranze/ore', LAVORO),
-      voce('Ferie e malattia', '/maestranze/ferie', LAVORO),
-      voce('La mia squadra', '/maestranze/squadra', SQUADRA),
-      voce('Personale della ditta', '/maestranze/personale', COORDINAMENTO),
-      voce('Subappalto e cottimo', '/maestranze/subappalto', COORDINAMENTO),
-      voce('Elenco personale', '/maestranze/elenco', COORDINAMENTO),
-      voce('Richieste', '/maestranze/richieste', COORDINAMENTO),
+      voce('Le mie ore', '/maestranze/ore', 'maestranze-ore'),
+      voce('Ferie e malattia', '/maestranze/ferie', 'maestranze-ferie'),
+      voce('La mia squadra', '/maestranze/squadra', 'maestranze-squadra'),
+      voce('Personale della ditta', '/maestranze/personale', 'maestranze-personale'),
+      voce('Subappalto e cottimo', '/maestranze/subappalto', 'maestranze-subappalto'),
+      voce('Elenco personale', '/maestranze/elenco', 'maestranze-elenco'),
+      voce('Richieste', '/maestranze/richieste', 'maestranze-richieste'),
     ],
   },
   {
     etichetta: 'Attrezzature',
     icona: 'build',
     figli: [
-      voce('Ore attrezzature', '/attrezzature/ore', CANTIERE),
-      voce('Inventario di cantiere', '/attrezzature/inventario', COORDINAMENTO),
-      voce('Noleggi e acquisti', '/attrezzature/noleggi', COORDINAMENTO),
-      voce('Parco di proprietà', '/attrezzature/parco', COORDINAMENTO),
-      voce('Registro gasolio', '/attrezzature/gasolio', CANTIERE),
-      voce('Segnalazioni', '/attrezzature/segnalazioni', COORDINAMENTO),
+      voce('Ore attrezzature', '/attrezzature/ore', 'attrezzature-ore'),
+      voce('Inventario di cantiere', '/attrezzature/inventario', 'attrezzature-inventario'),
+      voce('Noleggi e acquisti', '/attrezzature/noleggi', 'attrezzature-noleggi'),
+      voce('Parco di proprietà', '/attrezzature/parco', 'attrezzature-parco'),
+      voce('Registro gasolio', '/attrezzature/gasolio', 'attrezzature-gasolio'),
+      voce('Segnalazioni', '/attrezzature/segnalazioni', 'attrezzature-segnalazioni'),
     ],
   },
   {
     etichetta: 'Rapportini',
     icona: 'assignment',
     figli: [
-      voce('Rapportino del giorno', '/rapportini/giorno', CANTIERE),
-      voce('Lista da fare', '/rapportini/lista', COORDINAMENTO),
-      voce('Archivio rapportini', '/rapportini/archivio', COORDINAMENTO),
+      voce('Rapportino del giorno', '/rapportini/giorno', 'rapportini-giorno'),
+      voce('Lista da fare', '/rapportini/lista', 'rapportini-lista'),
+      voce('Archivio rapportini', '/rapportini/archivio', 'rapportini-archivio'),
     ],
   },
   {
     etichetta: 'Materiali',
     icona: 'inventory_2',
     figli: [
-      voce('Elenco materiali', '/materiali/elenco', COORDINAMENTO),
-      voce('DDT', '/materiali/ddt', COORDINAMENTO),
-      voce('Carica DDT', '/materiali/carica-ddt', LAVORO),
-      voce('Materiale usato', '/materiali/usato', LAVORO),
+      voce('Elenco materiali', '/materiali/elenco', 'materiali-elenco'),
+      voce('DDT', '/materiali/ddt', 'materiali-ddt'),
+      voce('Carica DDT', '/materiali/carica-ddt', 'materiali-carica-ddt'),
+      voce('Materiale usato', '/materiali/usato', 'materiali-usato'),
     ],
   },
   {
     etichetta: 'Fornitori',
     icona: 'local_shipping',
     figli: [
-      voce('Indagine di mercato', '/fornitori/indagine', COORDINAMENTO),
-      voce('Richieste di offerta', '/fornitori/offerte', CANTIERE),
-      voce('Fatture manutenzioni', '/fornitori/fatture', DIREZIONE),
+      voce('Indagine di mercato', '/fornitori/indagine', 'fornitori-indagine'),
+      voce('Richieste di offerta', '/fornitori/offerte', 'fornitori-offerte'),
+      voce('Fatture manutenzioni', '/fornitori/fatture', 'fornitori-fatture'),
     ],
   },
   {
     etichetta: 'Contabilità',
     icona: 'account_balance',
-    permesso: DIREZIONE,
     figli: [
-      voce('Costi industriali', '/contabilita/costi'),
-      voce('Contabilità attiva', '/contabilita/attiva'),
-      voce('Contabilità passiva', '/contabilita/passiva'),
+      voce('Costi industriali', '/contabilita/costi', 'contabilita-costi'),
+      voce('Contabilità attiva', '/contabilita/attiva', 'contabilita-attiva'),
+      voce('Contabilità passiva', '/contabilita/passiva', 'contabilita-passiva'),
     ],
   },
   {
     etichetta: 'Gantt e WBS',
     icona: 'timeline',
-    permesso: CANTIERE,
-    figli: [voce('Gantt', '/gantt'), voce('Confronto', '/gantt/confronto'), voce('WBS', '/gantt/wbs')],
+    figli: [
+      voce('Gantt', '/gantt', 'gantt-diagramma'),
+      voce('Confronto', '/gantt/confronto', 'gantt-confronto'),
+      voce('WBS', '/gantt/wbs', 'gantt-wbs'),
+    ],
   },
   {
     etichetta: 'Archivio',
     icona: 'folder',
     figli: [
-      voce('Foto di cantiere', '/archivio/foto', 'attachments:read'),
-      voce('Contrattualistica', '/archivio/contratti', COORDINAMENTO),
-      voce('Stazione appaltante', '/archivio/stazione-appaltante', COORDINAMENTO),
+      { etichetta: 'Foto di cantiere', rotta: '/archivio/foto', permesso: 'attachments:read', segnaposto: true },
+      voce('Contrattualistica', '/archivio/contratti', 'archivio-contratti'),
+      voce('Stazione appaltante', '/archivio/stazione-appaltante', 'archivio-stazione-appaltante'),
     ],
   },
   {
@@ -160,3 +159,22 @@ export const MENU: VoceMenu[] = [
     ],
   },
 ];
+
+/** Permessi delle voci con pagina, nell'ordine del menu: serve a ordinare l'editor dei ruoli come il menu. */
+export function permessiInOrdineDiMenu(voci: readonly VoceMenu[] = MENU): string[] {
+  return voci.flatMap((v) => [...(v.permesso && !v.figli ? [v.permesso] : []), ...permessiInOrdineDiMenu(v.figli ?? [])]);
+}
+
+/** Etichette dei permessi `:view` e `:edit` delle voci con pagina, per il profilo e la console. */
+export function etichettePermessiDelMenu(voci: readonly VoceMenu[] = MENU): Record<string, string> {
+  const etichette: Record<string, string> = {};
+  const visita = (v: VoceMenu): void => {
+    v.figli?.forEach(visita);
+    if (v.rotta && v.permesso?.endsWith(':view')) {
+      etichette[v.permesso] = `${v.etichetta}: consultare`;
+      etichette[v.permesso.replace(/:view$/, ':edit')] = `${v.etichetta}: modificare`;
+    }
+  };
+  voci.forEach(visita);
+  return etichette;
+}

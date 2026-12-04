@@ -61,10 +61,14 @@ public class RuoloAutoritaConverter implements Converter<Jwt, Collection<Granted
             return autoritaDaDatabase(jwt);
         }
         Set<GrantedAuthority> authorities = new LinkedHashSet<>();
+        Set<String> codici = new LinkedHashSet<>();
         for (Ruolo role : roles(jwt)) {
             authorities.add(new SimpleGrantedAuthority(ROLE_PREFIX + role.code()));
+            role.vociDiMenu().forEach(voce -> {
+                authorities.add(new SimpleGrantedAuthority(voce));
+                codici.add(voce);
+            });
         }
-        Set<String> codici = new LinkedHashSet<>();
         permissions(jwt).forEach(p -> {
             authorities.add(new SimpleGrantedAuthority(p.code()));
             codici.add(p.code());
@@ -108,8 +112,9 @@ public class RuoloAutoritaConverter implements Converter<Jwt, Collection<Granted
         if (sorgente == SorgentePermessi.DB) {
             return profiloDaDatabase(jwt);
         }
-        return new Profilo(roles(jwt).stream().sorted().map(Ruolo::code).toList(),
-                permissions(jwt).stream().sorted().map(Permesso::code).toList());
+        Set<String> permessi = new java.util.TreeSet<>(permissions(jwt).stream().map(Permesso::code).toList());
+        roles(jwt).forEach(ruolo -> permessi.addAll(ruolo.vociDiMenu()));
+        return new Profilo(roles(jwt).stream().sorted().map(Ruolo::code).toList(), List.copyOf(permessi));
     }
 
     /** Permessi dell'utente: quelli dei ruoli noti più i codici-permesso presenti nel claim (ruoli personalizzati). */

@@ -7,7 +7,7 @@ import it.civilbeefy.api.licenze.Funzionalita;
 import org.springframework.stereotype.Component;
 
 /**
- * Permessi del nucleo (assistente, notifiche, utenti, allegati, voci di menu): il contributo del catalogo
+ * Permessi del nucleo (assistente, notifiche, utenti, allegati): il contributo del catalogo
  * per i valori di {@link Permesso}. Lo {@code switch} è esaustivo: un valore nuovo dell'enum senza
  * definizione non compila.
  */
@@ -32,16 +32,6 @@ class PermessiNucleo implements ContributoCatalogo {
                     "Consultare gli allegati");
             case ATTACHMENTS_WRITE -> DefinizionePermesso.di(codice, "allegati", LivelloPermesso.EDIT,
                     "Caricare e modificare gli allegati").implicando(Permesso.ATTACHMENTS_READ.code());
-            case MANAGEMENT_VIEW -> DefinizionePermesso.di(codice, "direzione", LivelloPermesso.VIEW,
-                    "Voci di menu della direzione").soloPerInterfaccia();
-            case SITE_COORDINATE -> DefinizionePermesso.di(codice, "cantiere", LivelloPermesso.VIEW,
-                    "Voci di menu di coordinamento del cantiere").soloPerInterfaccia();
-            case SITE_WORK -> DefinizionePermesso.di(codice, "cantiere", LivelloPermesso.VIEW,
-                    "Voci di menu di chi lavora in cantiere").soloPerInterfaccia();
-            case SITE_VIEW -> DefinizionePermesso.di(codice, "cantiere", LivelloPermesso.VIEW,
-                    "Voci di menu di consultazione dei dati di cantiere").soloPerInterfaccia();
-            case SITE_TEAM -> DefinizionePermesso.di(codice, "cantiere", LivelloPermesso.VIEW,
-                    "Voce di menu del caposquadra («La mia squadra»)").soloPerInterfaccia();
             case ROLES_MANAGE -> DefinizionePermesso.di(codice, "utenti", LivelloPermesso.MANAGE,
                     "Gestire i ruoli e le assegnazioni dell'azienda");
         };

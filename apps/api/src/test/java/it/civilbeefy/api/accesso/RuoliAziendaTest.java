@@ -58,7 +58,7 @@ class RuoliAziendaTest extends TestIntegrazioneBase {
     @Test
     void creaIlRuoloDiSistemaEIModelliStandard() {
         List<String> creati = ContestoTenant.callAs(tenantA, () -> ruoli.assicuraRuoli(tenantA));
-        assertThat(creati).hasSize(1 + ModelliRuolo.STANDARD.size()).contains("admin", "operator", "capocantiere",
+        assertThat(creati).hasSize(1 + ModelliRuolo.STANDARD.size()).contains("admin", "proprieta", "capocantiere",
                 "subappaltatore");
         assertThat(conta(tenantA, "tenant_roles")).isEqualTo(creati.size());
         // Il ruolo di sistema non ha righe di permessi: sono calcolati.
@@ -68,7 +68,7 @@ class RuoliAziendaTest extends TestIntegrazioneBase {
         List<String> permessi = ContestoTenant.callAs(tenantA, () -> jdbc.queryForList(
                 "SELECT permission_code FROM tenant_role_permissions WHERE role_id = ?", String.class,
                 ruolo(tenantA, "caposquadra")));
-        assertThat(permessi).containsExactlyInAnyOrder("site:work", "site:view", "site:team");
+        assertThat(permessi).containsExactlyInAnyOrderElementsOf(ModelliRuolo.trova("caposquadra").orElseThrow().permessi());
         assertThat(conta(tenantA, "audit_ruoli")).isEqualTo(1);
     }
 

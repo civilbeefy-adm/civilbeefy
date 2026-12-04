@@ -39,8 +39,8 @@ Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md), con un file
 - **Menu di navigazione**: un'unica definizione tipizzata (`core/layout/menu.config.ts`: voce, icona,
   rotta, permesso, funzionalità di piano, figli) da cui `filtraMenu` ricava le voci consentite (i gruppi
   rimasti vuoti spariscono) e `rotteSegnaposto` le rotte «In arrivo» dei moduli non ancora esistenti, con
-  `permissionGuard`/`featureGuard`. La visibilità usa solo permessi (`management:view`, `site:coordinate`,
-  `site:work`, `site:view`, `site:team`, più quelli già esistenti; `roles:manage` apre anche le API dei ruoli), mai il nome del ruolo; il backend resta la protezione. Tre
+  `permissionGuard`/`featureGuard`. La visibilità usa solo permessi (due per ogni voce con pagina, `<voce>:view` e `<voce>:edit`,
+  da `VociMenu` nel backend, più quelli già esistenti; `roles:manage` apre anche le API dei ruoli), mai il nome del ruolo; il backend resta la protezione. Tre
   varianti di presentazione in prova, con selettore provvisorio nella barra superiore (lo stato non è salvato
   nel browser).
 - **Marchio**: tema Material 3 di prodotto; nome, logo e colore principale personalizzabili per

@@ -44,15 +44,15 @@ class ConfrontoPermessiTest {
 
     @Test
     void conLaSorgenteClaimNonLeggeIlDatabase() {
-        confronto(SorgentePermessi.CLAIM).confronta(token(AZIENDA.toString()), Set.of("site:work"));
+        confronto(SorgentePermessi.CLAIM).confronta(token(AZIENDA.toString()), Set.of("maestranze-ore:view"));
         verify(servizio, never()).permessi(any(), any());
         assertThat(metriche.getMeters()).isEmpty();
     }
 
     @Test
     void permessiUgualiNonProduconoDifferenze() {
-        when(servizio.permessi(AZIENDA, "utente-1")).thenReturn(Set.of("site:work", "site:view"));
-        confronto(SorgentePermessi.IBRIDO).confronta(token(AZIENDA.toString()), Set.of("site:work", "site:view"));
+        when(servizio.permessi(AZIENDA, "utente-1")).thenReturn(Set.of("maestranze-ore:view", "cantieri-elenco:view"));
+        confronto(SorgentePermessi.IBRIDO).confronta(token(AZIENDA.toString()), Set.of("maestranze-ore:view", "cantieri-elenco:view"));
         assertThat(differenze("solo_token")).isZero();
         assertThat(differenze("solo_database")).isZero();
         assertThat(metriche.counter("civilbeefy.permessi.confronti").count()).isEqualTo(1);
@@ -60,8 +60,8 @@ class ConfrontoPermessiTest {
 
     @Test
     void contaLeDifferenzeNeiDueSensi() {
-        when(servizio.permessi(AZIENDA, "utente-1")).thenReturn(Set.of("site:work", "site:team"));
-        confronto(SorgentePermessi.IBRIDO).confronta(token(AZIENDA.toString()), Set.of("site:work", "site:view",
+        when(servizio.permessi(AZIENDA, "utente-1")).thenReturn(Set.of("maestranze-ore:view", "maestranze-squadra:view"));
+        confronto(SorgentePermessi.IBRIDO).confronta(token(AZIENDA.toString()), Set.of("maestranze-ore:view", "cantieri-elenco:view",
                 "attachments:read"));
         assertThat(differenze("solo_token")).isEqualTo(2);
         assertThat(differenze("solo_database")).isEqualTo(1);
@@ -70,14 +70,14 @@ class ConfrontoPermessiTest {
     @Test
     void unErroreDiLetturaSiContaENonPropaga() {
         when(servizio.permessi(any(), any())).thenThrow(new IllegalStateException("database non raggiungibile"));
-        confronto(SorgentePermessi.IBRIDO).confronta(token(AZIENDA.toString()), Set.of("site:work"));
+        confronto(SorgentePermessi.IBRIDO).confronta(token(AZIENDA.toString()), Set.of("maestranze-ore:view"));
         assertThat(metriche.counter("civilbeefy.permessi.letture_fallite").count()).isEqualTo(1);
     }
 
     @Test
     void senzaAziendaValidaNonFaNulla() {
-        confronto(SorgentePermessi.IBRIDO).confronta(token(null), Set.of("site:work"));
-        confronto(SorgentePermessi.IBRIDO).confronta(token("non-un-uuid"), Set.of("site:work"));
+        confronto(SorgentePermessi.IBRIDO).confronta(token(null), Set.of("maestranze-ore:view"));
+        confronto(SorgentePermessi.IBRIDO).confronta(token("non-un-uuid"), Set.of("maestranze-ore:view"));
         verify(servizio, never()).permessi(any(), any());
     }
 }

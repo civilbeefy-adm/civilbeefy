@@ -114,8 +114,15 @@ public class GestioneRuoliService {
 
     // ---------------------------------------------------------------- letture
 
+    /**
+     * Ruoli dell'azienda per la pagina dei ruoli e per l'assegnazione agli utenti. I ruoli base tecnici
+     * ({@link ModelliRuolo#BASE_TECNICI}) si vedono solo se hanno ancora utenti, per poterli riassegnare.
+     */
     public List<RuoloDto> elenca() {
-        return elencaDi(ContestoTenant.require());
+        return elencaDi(ContestoTenant.require()).stream()
+                .filter(r -> !(ModelliRuolo.BASE_TECNICI.contains(r.code()) && "standard".equals(r.kind())
+                        && r.userCount() == 0))
+                .toList();
     }
 
     private List<RuoloDto> elencaDi(UUID tenantId) {

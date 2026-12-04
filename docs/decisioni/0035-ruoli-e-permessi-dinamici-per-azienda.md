@@ -534,3 +534,23 @@ Decisioni prese implementando `GestioneRuoliController` / `GestioneRuoliService`
    «aziende senza titolare» (gauge `civilbeefy.permessi.aziende_senza_titolare` a zero).
 5. Ritorno indietro: `SORGENTE_PERMESSI=ibrido` (o `claim`) e riavvio.
 
+## Esito della revisione dei ruoli e dei permessi per voce di menu (voce 2.9b)
+
+- **Ruoli dell'azienda**: Proprietà, Manager, Responsabile, Amministrativo, Capocantiere, Caposquadra, Operaio e Subappaltatore /
+  Cottimista, più l'Amministratore (il ruolo di sistema, `admin`: il primo utente fornito all'azienda). «Proprietà» è un
+  modello nuovo (non coincide più con `admin`): tutte le voci in Modifica, senza `roles:manage`, che resta solo al ruolo
+  di sistema (sezione 9).
+- **`operator` e `viewer` non sono più ruoli dell'azienda ma restano ruoli base tecnici** (`ModelliRuolo.BASE_TECNICI`):
+  la sorgente `ibrido`, il backfill (2.4) e `ruoloBase` degli utenti li usano ancora, e toglierli ora costringerebbe a
+  riscrivere la transizione. `GestioneRuoliService.elenca()` (pagina dei ruoli e selettore della pagina Utenti) li nasconde
+  se nessun utente li ha. Spariscono del tutto con la pulizia di Keycloak (2.10).
+- **Permessi per voce di menu** (`VociMenu`, `PermessiMenu`): ogni voce con pagina ha `<chiave>:view` e `<chiave>:edit`
+  (modificare implica vedere), «solo interfaccia» finché il modulo non esiste. Sostituiscono `management:view` e
+  `site:*` (tolti da `Permesso`, dal catalogo e dal realm); la pulizia dei ruoli la fa il riconciliatore. Nei modelli i
+  permessi sono già chiusi rispetto alle implicazioni (modifica ⊇ vedere), perché il seed dell'azienda li copia così come sono.
+- **Sorgenti `claim` e `ibrido`**: i permessi di menu non passano per i ruoli-permesso del realm; `Ruolo.vociDiMenu()`
+  li concede ai ruoli base (admin: tutte; operator: lavoro in modifica e consultazione del cantiere).
+- **Editor**: una riga per voce, nell'ordine del menu; casella = la vede, scelta Consultazione/Modifica accanto.
+- **Versioni dei modelli**: Manager v3; Responsabile, Amministrativo, Capocantiere, Caposquadra, Operaio, Subappaltatore e
+  Operatore v2; Proprietà v1. I ruoli non personalizzati si aggiornano da soli all'avvio; quelli personalizzati mostrano la differenza.
+

@@ -52,6 +52,15 @@ class PermessiEffettiviServiceTest extends TestIntegrazioneBase {
                 utente, tenant, codiceRuolo));
     }
 
+    /** Unione dei permessi dei modelli di ruolo con questi codici (come li salva il seed dell'azienda). */
+    private static Set<String> unione(String... codici) {
+        Set<String> risultato = new java.util.HashSet<>();
+        for (String codice : codici) {
+            risultato.addAll(ModelliRuolo.trova(codice).orElseThrow().permessi());
+        }
+        return risultato;
+    }
+
     @Test
     void unUtenteSenzaRuoliNonHaPermessi() {
         assertThat(servizio.permessi(tenantA, "nessuno")).isEmpty();
@@ -61,8 +70,7 @@ class PermessiEffettiviServiceTest extends TestIntegrazioneBase {
     void sonoLUnioneDeiPermessiDeiRuoli() {
         assegna(tenantA, "u-unione", "caposquadra");
         assegna(tenantA, "u-unione", "capocantiere");
-        assertThat(servizio.permessi(tenantA, "u-unione")).containsExactlyInAnyOrder("site:work", "site:view",
-                "site:team", "site:coordinate", "users:manage");
+        assertThat(servizio.permessi(tenantA, "u-unione")).isEqualTo(unione("caposquadra", "capocantiere"));
     }
 
     @Test
@@ -86,10 +94,10 @@ class PermessiEffettiviServiceTest extends TestIntegrazioneBase {
             jdbc.update("INSERT INTO tenant_roles (id, tenant_id, code, label, kind) VALUES (?, ?, 'prova-codici', "
                     + "'Prova', 'custom')", ruolo, tenantA);
             jdbc.update("INSERT INTO tenant_role_permissions (tenant_id, role_id, permission_code) VALUES "
-                    + "(?, ?, 'site:view'), (?, ?, 'modulo-rimosso:vedere')", tenantA, ruolo, tenantA, ruolo);
+                    + "(?, ?, 'cantieri-elenco:view'), (?, ?, 'modulo-rimosso:vedere')", tenantA, ruolo, tenantA, ruolo);
         });
         assegna(tenantA, "u-codici", "prova-codici");
-        assertThat(servizio.permessi(tenantA, "u-codici")).containsExactly("site:view");
+        assertThat(servizio.permessi(tenantA, "u-codici")).containsExactly("cantieri-elenco:view");
     }
 
     @Test
@@ -99,11 +107,11 @@ class PermessiEffettiviServiceTest extends TestIntegrazioneBase {
         // Ancora il valore in cache.
         assertThat(servizio.permessi(tenantA, "u-cache")).isEmpty();
         servizio.espelliUtente(tenantA, "u-cache");
-        assertThat(servizio.permessi(tenantA, "u-cache")).containsExactlyInAnyOrder("site:work", "site:view");
+        assertThat(servizio.permessi(tenantA, "u-cache")).isEqualTo(unione("operaio"));
         // L'espulsione dell'azienda svuota tutte le sue voci e non quelle di un'altra.
         assegna(tenantA, "u-cache", "caposquadra");
         servizio.permessi(tenantB, "u-cache");
         servizio.espelliAzienda(tenantA);
-        assertThat(servizio.permessi(tenantA, "u-cache")).contains("site:team");
+        assertThat(servizio.permessi(tenantA, "u-cache")).contains("maestranze-squadra:view");
     }
 }

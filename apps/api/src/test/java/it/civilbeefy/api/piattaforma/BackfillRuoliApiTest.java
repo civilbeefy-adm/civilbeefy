@@ -89,7 +89,7 @@ class BackfillRuoliApiTest extends TestIntegrazioneBase {
 
     @Test
     void lAnteprimaNonScriveNulla() throws Exception {
-        identity.saveRole(slug, slug + ".contabile", Set.of("management:view", "users:manage"));
+        identity.saveRole(slug, slug + ".contabile", Set.of("home-numeri:view", "users:manage"));
         utente("u1", "operator", slug + ".contabile");
         utente("u2", "admin");
         long ruoliPrima = conta("select count(*) from tenant_roles where tenant_id = ?", tenantId);
@@ -107,7 +107,7 @@ class BackfillRuoliApiTest extends TestIntegrazioneBase {
 
     @Test
     void applicaCreaRuoliEAssegnazioniEDiventaUnaRipetizioneVuota() throws Exception {
-        identity.saveRole(slug, slug + ".contabile", Set.of("management:view", "users:manage"));
+        identity.saveRole(slug, slug + ".contabile", Set.of("home-numeri:view", "users:manage"));
         String u1 = utente("u1", "operator", slug + ".contabile");
         utente("u2", "admin");
 
@@ -120,7 +120,7 @@ class BackfillRuoliApiTest extends TestIntegrazioneBase {
         assertThat(conta("select count(*) from platform_audit where tenant_id = ? and action = 'roles.backfill'",
                 tenantId)).isEqualTo(1);
         // I permessi calcolati dal database comprendono ruolo standard e ruolo personalizzato.
-        assertThat(effettivi.permessi(tenantId, u1)).contains("management:view", "users:manage", "assistant:use");
+        assertThat(effettivi.permessi(tenantId, u1)).contains("home-numeri:view", "users:manage", "assistant:use");
 
         JsonNode seconda = backfill(true);
         assertThat(seconda.get("ruoliNuovi").asInt()).isZero();
@@ -133,7 +133,7 @@ class BackfillRuoliApiTest extends TestIntegrazioneBase {
 
     @Test
     void riallineaIPermessiDiUnRuoloCambiatoNelProvider() throws Exception {
-        identity.saveRole(slug, slug + ".contabile", Set.of("management:view"));
+        identity.saveRole(slug, slug + ".contabile", Set.of("home-numeri:view"));
         utente("u1", "viewer", slug + ".contabile");
         backfill(true);
 
@@ -145,7 +145,7 @@ class BackfillRuoliApiTest extends TestIntegrazioneBase {
                 + "where r.tenant_id = ? and r.code = 'contabile' and p.permission_code = 'users:manage'", tenantId))
                 .isEqualTo(1);
         assertThat(conta("select count(*) from tenant_role_permissions p join tenant_roles r on r.id = p.role_id "
-                + "where r.tenant_id = ? and r.code = 'contabile' and p.permission_code = 'management:view'",
+                + "where r.tenant_id = ? and r.code = 'contabile' and p.permission_code = 'home-numeri:view'",
                 tenantId)).isZero();
     }
 
@@ -206,7 +206,7 @@ class BackfillRuoliApiTest extends TestIntegrazioneBase {
 
     @Test
     void iPermessiSconosciutiSiScartanoESiSegnalano() throws Exception {
-        identity.saveRole(slug, slug + ".misto", Set.of("management:view", "zz:inesistente"));
+        identity.saveRole(slug, slug + ".misto", Set.of("home-numeri:view", "zz:inesistente"));
         JsonNode r = backfill(true);
         assertThat(r.get("permessiSconosciuti")).hasSize(1);
         assertThat(r.get("permessiSconosciuti").get(0).asText()).isEqualTo("misto:zz:inesistente");

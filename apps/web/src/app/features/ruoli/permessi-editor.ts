@@ -10,9 +10,18 @@ export const ETICHETTE_LIVELLO: Record<string, string> = {
   MANAGE: 'Gestire',
 };
 
+/**
+ * Riga dell'editor: un permesso da spuntare e, se esiste «modificare» che implica quello di consultazione della stessa
+ * voce, il permesso corrispondente: la riga mostra allora la casella («la vede») e la scelta Consultazione/Modifica.
+ */
+export interface Riga {
+  principale: PermessoConcedibile;
+  modificare: PermessoConcedibile | null;
+}
+
 export interface GruppoModulo {
   module: string;
-  permessi: PermessoConcedibile[];
+  righe: Riga[];
 }
 
 /** Il permesso è escluso dal piano dell'azienda: non si può concedere, e si nasconde se il ruolo non lo ha. */
@@ -31,20 +40,50 @@ export function visibili(
   return permessi.filter((p) => !escluso(p) || selezionati.has(p.code));
 }
 
-/** Raggruppa per modulo (in ordine alfabetico) e, dentro il modulo, per livello e poi per etichetta. */
-export function raggruppa(permessi: readonly PermessoConcedibile[]): GruppoModulo[] {
+/** Le righe di un modulo: «vedere» e «modificare» della stessa voce stanno insieme, gli altri permessi da soli. */
+export function righe(permessi: readonly PermessoConcedibile[]): Riga[] {
+  const perCodice = new Map(permessi.map((p) => [p.code, p]));
+  const assorbiti = new Set<string>();
+  const coppie: Riga[] = [];
+  for (const p of permessi) {
+    const vedere = p.level === 'EDIT' ? p.implies.map((c) => perCodice.get(c)).find((v) => v?.level === 'VIEW') : undefined;
+    if (vedere && !assorbiti.has(vedere.code)) {
+      assorbiti.add(vedere.code);
+      assorbiti.add(p.code);
+      coppie.push({ principale: vedere, modificare: p });
+    }
+  }
+  const singole = permessi.filter((p) => !assorbiti.has(p.code)).map((p): Riga => ({ principale: p, modificare: null }));
+  return [...coppie, ...singole];
+}
+
+/**
+ * Raggruppa per modulo e, dentro il modulo, per voce. L'ordine è quello del menu (`ordine`: codici in ordine di menu);
+ * ciò che nel menu non c'è viene dopo, in ordine alfabetico (le voci per livello e poi per etichetta).
+ */
+export function raggruppa(permessi: readonly PermessoConcedibile[], ordine: readonly string[] = []): GruppoModulo[] {
+  const posizione = (r: Riga): number => {
+    const i = ordine.indexOf(r.principale.code);
+    return i < 0 ? Number.POSITIVE_INFINITY : i;
+  };
   const perModulo = new Map<string, PermessoConcedibile[]>();
   for (const p of permessi) {
     perModulo.set(p.module, [...(perModulo.get(p.module) ?? []), p]);
   }
-  return [...perModulo.entries()]
-    .sort(([a], [b]) => a.localeCompare(b, 'it'))
-    .map(([module, lista]) => ({
-      module,
-      permessi: [...lista].sort(
-        (a, b) => LIVELLI.indexOf(a.level) - LIVELLI.indexOf(b.level) || a.label.localeCompare(b.label, 'it'),
-      ),
-    }));
+  const gruppi = [...perModulo.entries()].map(([module, lista]): GruppoModulo => ({
+    module,
+    righe: righe(lista).sort(
+      (a, b) =>
+        posizione(a) - posizione(b) ||
+        LIVELLI.indexOf(a.principale.level) - LIVELLI.indexOf(b.principale.level) ||
+        a.principale.label.localeCompare(b.principale.label, 'it'),
+    ),
+  }));
+  const primo = (g: GruppoModulo): number => Math.min(...g.righe.map(posizione));
+  return gruppi.sort((a, b) => {
+    const [pa, pb] = [primo(a), primo(b)];
+    return pa === pb ? a.module.localeCompare(b.module, 'it') : pa < pb ? -1 : 1;
+  });
 }
 
 /** Permessi implicati da `codice`, anche in più passi (A implica B che implica C). */

@@ -61,7 +61,7 @@ class ProfiloControllerTest extends TestIntegrazioneBase {
         mvc.perform(get("/api/permissions/catalog").with(JwtDiTest.user(tenant, "viewer")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.code=='attachments:write')].implies[0]").value("attachments:read"))
-                .andExpect(jsonPath("$[?(@.code=='site:work')].interfaceOnly").value(true));
+                .andExpect(jsonPath("$[?(@.code=='maestranze-ore:view')].interfaceOnly").value(true));
         mvc.perform(get("/api/permissions/catalog")).andExpect(status().isUnauthorized());
     }
 }

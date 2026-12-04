@@ -60,8 +60,8 @@ export const ORIGINE: Record<Ruolo['kind'], string> = {
 
       <p class="muted nota-tempi" data-testid="timing-note">
         Le modifiche valgono per gli utenti dal loro prossimo accesso o rinnovo della sessione. Durante la transizione
-        il sistema applica ancora i permessi dei ruoli base (Amministratore, Operatore, Consultazione): gli altri
-        diventano effettivi con il passaggio completo ai ruoli dell'azienda.
+        il sistema applica ancora i permessi dei ruoli base del provider di identità: gli altri diventano effettivi con
+        il passaggio completo ai ruoli dell'azienda.
       </p>
 
       @if (error()) {
