@@ -179,8 +179,9 @@ jobs:
             docker compose up -d --remove-orphans
             # Realm o tema cambiati: Keycloak li rilegge all'avvio; poi l'allineamento della configurazione.
             if [ '$KEYCLOAK_CHANGED' = 'true' ]; then docker compose restart keycloak keycloak-setup; fi
-            # Configurazione dell'osservabilità cambiata: i servizi la rileggono solo al riavvio (ADR 0037).
-            if [ '$OSSERVABILITA_CHANGED' = 'true' ]; then docker compose restart loki alloy prometheus grafana; fi
+            # Configurazione dell'osservabilità cambiata (ADR 0037): la cartella è stata cancellata e ricreata, quindi un
+            # semplice restart lascerebbe i container sul file vecchio (il bind mount punta alla cartella cancellata): si ricreano.
+            if [ '$OSSERVABILITA_CHANGED' = 'true' ]; then docker compose up -d --force-recreate --no-deps loki alloy prometheus grafana; fi
             docker image prune -f > /dev/null
             docker compose ps"
           # Esito dell'allineamento di Keycloak (keycloak-setup): solo informativo.
