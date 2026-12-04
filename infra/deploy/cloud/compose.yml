@@ -291,9 +291,7 @@ services:
     restart: unless-stopped
     mem_limit: ${LOKI_MEM_LIMIT:-512m}
     logging: *logging
-    command: ["-config.file=/etc/loki/loki.yml", "-config.expand-env=true"]
-    environment:
-      LOKI_RETENTION: ${LOKI_RETENTION:-336h}
+    command: ["-config.file=/etc/loki/loki.yml"]
     volumes:
       - ./osservabilita/loki:/etc/loki:ro
       - loki-data:/loki

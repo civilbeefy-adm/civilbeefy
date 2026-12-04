@@ -33,7 +33,7 @@ La macchina è una sola, con 4 vCPU, 8 GB di RAM e 80 GB di disco: il consumo e 
    6 (nessun esportatore in più per principio).
 4. **Conservazione**: log 14 giorni, metriche 30 giorni. Prometheus ha un limite di dimensione su disco
    (`retention.size`); **Loki non ne ha uno**: lo spazio si contiene limitando quanto entra (`ingestion_rate_mb`,
-   limiti per flusso e per riga) e con l'allarme sul disco. I valori stanno nel compose e sono modificabili da variabili d'ambiente facoltative.
+   limiti per flusso e per riga) e con l'allarme sul disco. I valori stanno nel compose (Prometheus, variabili facoltative) e in `loki.yml` (Loki: `retention_period`, senza variabili perché l'espansione dell'ambiente di Loki ha dato errori di avvio).
    Gli archivi stanno su volumi propri, **fuori da `db-data`**, e non si fanno backup (si possono perdere).
 5. **Accesso**: Grafana sotto `https://<dominio>/grafana`, **solo dalla rete amministrativa** (stesso
    `solo_reti_amministrative` della console, `ADMIN_ALLOWED_IPS`), più login proprio. Loki e Prometheus non
