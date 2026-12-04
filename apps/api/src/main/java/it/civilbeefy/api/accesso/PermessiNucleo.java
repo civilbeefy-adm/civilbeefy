@@ -37,6 +37,12 @@ class PermessiNucleo implements ContributoCatalogo {
                     "Voci di menu di coordinamento del cantiere").soloPerInterfaccia();
             case SITE_WORK -> DefinizionePermesso.di(codice, "cantiere", LivelloPermesso.VIEW,
                     "Voci di menu di chi lavora in cantiere").soloPerInterfaccia();
+            case SITE_VIEW -> DefinizionePermesso.di(codice, "cantiere", LivelloPermesso.VIEW,
+                    "Voci di menu di consultazione dei dati di cantiere").soloPerInterfaccia();
+            case SITE_TEAM -> DefinizionePermesso.di(codice, "cantiere", LivelloPermesso.VIEW,
+                    "Voce di menu del caposquadra («La mia squadra»)").soloPerInterfaccia();
+            case ROLES_MANAGE -> DefinizionePermesso.di(codice, "utenti", LivelloPermesso.MANAGE,
+                    "Voce di menu «Permessi per ruolo»").soloPerInterfaccia();
         };
     }
 }
