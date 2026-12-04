@@ -175,6 +175,15 @@ Per ripartire da zero, con database vuoto e **nessun utente** in Keycloak:
   *Commits* su GitHub). Le migrazioni del database non si annullano: un ritorno indietro va bene
   finché la versione precedente è compatibile con lo schema.
 - La versione installata è `IMAGE_TAG` nel `.env` della macchina.
+- **Ripristino automatico** ([ADR 0036](decisioni/0036-rilascio-senza-interruzioni.md)): prima di
+  aggiornare, il deploy salva in `.tag-precedente` la versione in funzione. Se l'aggiornamento o la
+  verifica di `/api/health` falliscono, il passo *Ripristina la versione precedente* rimette le immagini
+  di `api` e `web` di quella versione e aspetta che l'API sia sana; il workflow resta comunque rosso.
+  Il database non si ripristina: vale la regola sulle migrazioni compatibili qui sopra.
+- **Salute dei servizi**: `docker compose ps` mostra lo stato *healthy* di `api`, `web` e `keycloak`;
+  Caddy parte solo quando `api` e `web` sono sani. Un'immagine che non parte fa fallire il deploy
+  invece di restare in un riavvio continuo. (Finché non c'è il rilascio blu/verde, voce 3.2, durante
+  l'aggiornamento resta una breve interruzione.)
 
 ### Sorgente dei permessi (`SORGENTE_PERMESSI`)
 

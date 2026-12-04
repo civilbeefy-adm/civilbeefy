@@ -143,6 +143,7 @@ jobs:
           if [ "$before" != "$after" ]; then echo "keycloak_changed=true" >> "$GITHUB_OUTPUT"; fi
 
       - name: Aggiorna i servizi
+        id: aggiorna
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.version.outputs.tag }}
@@ -155,6 +156,10 @@ jobs:
           printf '%s' "$TOKEN" | ssh server "docker login ghcr.io -u '$ACTOR' --password-stdin"
           ssh server "set -e
             cd '$APP_DIR'
+            # Versione in funzione, per il ripristino se la nuova non parte (ADR 0036).
+            rm -f .tag-precedente
+            previous=\$(grep '^IMAGE_TAG=' .env | cut -d= -f2- || true)
+            if [ -n \"\$previous\" ]; then echo \"\$previous\" > .tag-precedente; fi
             if grep -q '^IMAGE_TAG=' .env; then sed -i 's/^IMAGE_TAG=.*/IMAGE_TAG=$TAG/' .env; else echo 'IMAGE_TAG=$TAG' >> .env; fi
             if grep -q '^IMAGE_REGISTRY=' .env; then sed -i 's|^IMAGE_REGISTRY=.*|IMAGE_REGISTRY=$REGISTRY|' .env; else echo 'IMAGE_REGISTRY=$REGISTRY' >> .env; fi
             docker compose pull --quiet || { docker logout ghcr.io; exit 1; }
@@ -184,6 +189,7 @@ jobs:
               echo
               echo "Installata la versione $TAG"
               echo "Installata **$TAG** su https://$DOMAIN" >> "$GITHUB_STEP_SUMMARY"
+              ssh server "rm -f '$APP_DIR/.tag-precedente'"
               exit 0
             fi
             sleep 10
@@ -191,6 +197,36 @@ jobs:
           echo "::error::L'API non risponde su https://$DOMAIN/api/health"
           ssh server "cd '$APP_DIR' && docker compose ps && docker compose logs --tail=80 api"
           exit 1
+
+      # Se l'aggiornamento o la verifica falliscono, rimette le immagini della versione che era in
+      # funzione (ADR 0036). Riguarda solo api e web: il database e le migrazioni già applicate restano
+      # come sono, per questo le migrazioni devono essere compatibili con la versione precedente.
+      - name: Ripristina la versione precedente
+        if: failure() && steps.aggiorna.conclusion != 'skipped'
+        run: |
+          ssh server bash -s "$APP_DIR" <<'EOF'
+          cd "$1"
+          if [ ! -s .tag-precedente ]; then
+            echo "::warning::Nessuna versione precedente da ripristinare (primo deploy?)."
+            exit 0
+          fi
+          previous=$(cat .tag-precedente)
+          echo "::warning::Deploy fallito: ripristino la versione precedente ($previous)."
+          sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=$previous/" .env
+          docker compose up -d api web
+          for _ in $(seq 1 30); do
+            if [ "$(docker compose ps --format '{{.Health}}' api)" = healthy ]; then
+              rm -f .tag-precedente
+              echo "Versione $previous di nuovo in funzione."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Anche la versione precedente non risulta sana: controllare la macchina."
+          docker compose ps
+          docker compose logs --tail=80 api
+          exit 1
+          EOF
 
   # Solo se il deploy è riuscito. Avvia le due pubblicazioni con workflow_dispatch (l'unico evento che
   # il GITHUB_TOKEN può far partire) usando il file del ramo principale e costruendo il commit installato.
