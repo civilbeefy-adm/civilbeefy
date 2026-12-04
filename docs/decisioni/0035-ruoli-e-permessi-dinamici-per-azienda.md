@@ -416,6 +416,11 @@ Decisioni prese implementando `GestioneRuoliController` / `GestioneRuoliService`
 - **Ibrido**: finché le assegnazioni non sono nel database (backfill) nessuno è titolare per il database, quindi
   nessuno può assegnare o togliere il ruolo di sistema con queste API; i permessi per l'escalation di chi non è titolare
   vengono dal token. Il backfill è il passo che precede l'uso reale.
+- **Backfill automatico (2.9c)**: `BackfillRuoliAvvio` esegue il backfill per tutte le aziende a ogni avvio dell'API, in un thread
+  a parte con ritentativi se il provider non risponde. Resta sicuro perché il backfill è additivo e si limita ai ruoli
+  nuovi dopo la prima scrittura dell'azienda o della console (sopra). Alternative scartate: Spring Batch (eccessivo per
+  un'operazione idempotente per azienda) e la sincronizzazione verso il provider a ogni modifica di un ruolo (con la
+  sorgente `db` le modifiche valgono subito, la cache si svuota al commit).
 
 ## Esito della voce 2.6 (console di piattaforma sul database)
 

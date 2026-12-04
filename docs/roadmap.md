@@ -70,6 +70,7 @@ Le questioni D2–D7 sono decise (raccomandazioni accettate il 04/12/2026); rest
 | 2.8 | Riconciliatore dei modelli: aggiornamento dei ruoli non personalizzati, segnalazione e differenza per quelli personalizzati 🔐 | — | ✅ |
 | 2.9 | Passaggio alla sorgente `db` (fine della doppia lettura) e contratto `AmbitoDati`; la prima applicazione dell'ambito sui dati arriva con il modulo cantieri 🔐 | — | ✅ (codice; l'attivazione di `db` in produzione è un interruttore dell'utente, vedi ADR 0035) |
 | 2.9b | Ruoli dell'azienda ridotti a Proprietà, Manager, Responsabile, Amministrativo, Capocantiere, Caposquadra, Operaio, Subappaltatore/Cottimista più l'Amministratore (primo utente); `operator` e `viewer` diventano ruoli base tecnici nascosti; permessi per ogni voce di menu e sottomenu con «vede» + Consultazione/Modifica; modelli in nuova versione, il riconciliatore li applica | — | 🟨 |
+| 2.9c | Backfill automatico dei ruoli all'avvio dell'API (stesso allineamento della console, solo additivo, ritenta se il provider non risponde; `civil-beefy.security.backfill-ruoli-avvio`): il passaggio a `db` non richiede più il passo manuale dalla console | — | 🟨 (da verificare in CI e in produzione) |
 | 2.10 | Pulizia di Keycloak: compositi, client `civil-beefy-ruoli`, ruoli-permesso del realm, permessi v2 del service account, `RealmPermessiTest`, i ruoli base tecnici `operator`/`viewer` (modelli nascosti, `Ruolo.vociDiMenu()`); aggiornare ADR 0025, 0027 e `gestione-utenti-e-aziende.md` | — | ⬜ |
 
 ## Fase 3 — Esercizio: rilasci senza interruzioni
