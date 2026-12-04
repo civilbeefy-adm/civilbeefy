@@ -50,4 +50,18 @@ public class CatalogoPermessi {
     public boolean contiene(String codice) {
         return perCodice.containsKey(codice);
     }
+
+    /** I permessi dati più quelli che implicano (modificare implica vedere); i codici sconosciuti si scartano. */
+    public java.util.Set<String> conImplicati(java.util.Set<String> codici) {
+        java.util.Set<String> risultato = new java.util.TreeSet<>();
+        java.util.ArrayDeque<String> daVedere = new java.util.ArrayDeque<>(codici);
+        while (!daVedere.isEmpty()) {
+            String codice = daVedere.poll();
+            DefinizionePermesso d = perCodice.get(codice);
+            if (d != null && risultato.add(codice)) {
+                daVedere.addAll(d.implica());
+            }
+        }
+        return risultato;
+    }
 }

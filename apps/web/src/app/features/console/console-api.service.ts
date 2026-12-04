@@ -135,6 +135,17 @@ export interface Catalog {
   permissions: string[];
 }
 
+/** Esito (o anteprima) della riconciliazione dei modelli di ruolo: solo codici e conteggi. */
+export interface RapportoRiconciliazione {
+  tenantId: string;
+  applicato: boolean;
+  ruoliAggiunti: string[];
+  ruoliAggiornati: string[];
+  ruoliSegnalati: string[];
+  permessiRimossi: number;
+  errore: string | null;
+}
+
 /** Ruolo personalizzato di un'azienda: `name` è il nome breve, senza la sigla dell'azienda. */
 /** Esito (o anteprima) dell'allineamento dei ruoli dal provider al database: solo codici e conteggi. */
 export interface RapportoBackfill {
@@ -427,6 +438,17 @@ export class ConsoleApiService {
     return this.call(
       this.http.post<RapportoBackfill>(
         `${this.base}/tenants/${tenantId}/roles/backfill?apply=${apply}`,
+        {},
+        this.options(),
+      ),
+    );
+  }
+
+  /** Anteprima (apply = false) o applicazione dei modelli di ruolo aggiornati alle aziende (ADR 0035, voce 2.8). */
+  riconciliaModelli(tenantId: string, apply: boolean): Promise<RapportoRiconciliazione> {
+    return this.call(
+      this.http.post<RapportoRiconciliazione>(
+        `${this.base}/tenants/${tenantId}/roles/reconcile?apply=${apply}`,
         {},
         this.options(),
       ),

@@ -248,6 +248,16 @@ Dettagli e motivazioni (anche per la rivendita): [ADR 0003](decisioni/0003-ident
   stessa transazione. `updateUser`/`createUser` mandano al provider solo i ruoli base (e lasciano intatti i
   compositi già assegnati) e i ruoli personalizzati al database. Dopo la prima scrittura della console il backfill
   si limita ai ruoli nuovi, come dopo quella dell'azienda (le righe `bootstrap` del backfill non contano).
+  Riconciliatore dei modelli (voce 2.8, `accesso/RiconciliatoreModelli`): all'avvio (`RiconciliatoreModelliAvvio`) e su
+  richiesta dalla console (`POST /api/platform/tenants/{id}/roles/reconcile` e `POST /api/platform/roles/reconcile`,
+  anteprima di default, `apply=true` per scrivere, riga `roles.reconcile` in `platform_audit`) porta i ruoli standard non
+  personalizzati all'ultima versione del modello (`template.upgrade`, origine `system`, cache espulsa dopo il commit),
+  segnala una volta per versione quelli personalizzati (`template.flagged`, colonna `flagged_template_version`) senza
+  toccarli, aggiunge i modelli nuovi (`assicuraRuoli`) e cancella dai ruoli i permessi tolti dal catalogo
+  (`catalog.cleanup`). Lavora con il worker `riconciliatore-ruoli` (policy RLS solo su `tenant_roles`,
+  `tenant_role_permissions`, `audit_ruoli`; DELETE solo sui permessi dei ruoli; mai `user_roles`). L'amministratore
+  dell'azienda vede la differenza nella pagina dei ruoli e decide con `PUT /api/roles/{code}/template-update`
+  (`apply` o `ignore`, per una versione precisa; `ignored_template_version` ricorda la scelta).
   Utenti dell'azienda (voce 2.7, `utenti/UtentiAziendaService` → `GestioneRuoliService`): `GET/POST/PUT /api/users` e
   `GET /api/users/roles` leggono e scrivono le assegnazioni nel database (`user_roles`), con le stesse regole della 2.5
   (nessuna escalation, ultimo titolare, audit `tenant_admin`, cache espulsa dopo il commit); l'invito verifica i ruoli

@@ -32,6 +32,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'role.unassign': 'Ruolo tolto',
   'role.emergency-owner': 'Rimedio di emergenza: ruolo di sistema',
   'roles.backfill': 'Ruoli allineati al database',
+  'roles.reconcile': 'Modelli di ruolo riconciliati',
 };
 
 /**

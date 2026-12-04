@@ -69,6 +69,14 @@ public class GestioneRuoliController {
         return service.modifica(code, input, attore(jwt, auth));
     }
 
+    /** Scelta sulla nuova versione del modello di un ruolo standard personalizzato: applica o ignora (voce 2.8). */
+    @PutMapping("/{code}/template-update")
+    public RuoloDto decideTemplateUpdate(@PathVariable String code,
+            @Valid @RequestBody GestioneRuoliDtos.DecisioneModelloInput input, @AuthenticationPrincipal Jwt jwt,
+            Authentication auth) {
+        return service.decidiAggiornamento(code, input, attore(jwt, auth));
+    }
+
     @DeleteMapping("/{code}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable String code, @AuthenticationPrincipal Jwt jwt, Authentication auth) {

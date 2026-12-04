@@ -18,6 +18,17 @@ export interface Ruolo {
   templateVersion: number | null;
   permissions: string[];
   userCount: number;
+  /** Nuova versione del modello di un ruolo standard personalizzato, finché l'amministratore non decide (voce 2.8). */
+  templateUpdate?: AggiornamentoModello | null;
+}
+
+/** Che cosa cambierebbe applicando la nuova versione del modello: permessi che il ruolo riceverebbe e perderebbe. */
+export interface AggiornamentoModello {
+  version: number;
+  label: string;
+  dataScope: string;
+  added: string[];
+  removed: string[];
 }
 
 /** Permesso del catalogo con l'indicazione se chi agisce può concederlo ora (GET /api/roles/permissions). */
@@ -68,6 +79,13 @@ export class RuoliService {
 
   update(code: string, input: ModificaRuolo): Promise<Ruolo> {
     return this.call(this.http.put<Ruolo>(`${this.apiUrl}/${encodeURIComponent(code)}`, input));
+  }
+
+  /** Applica (il ruolo torna al modello) o ignora la nuova versione del modello per un ruolo personalizzato. */
+  decideTemplateUpdate(code: string, action: 'apply' | 'ignore', templateVersion: number): Promise<Ruolo> {
+    return this.call(
+      this.http.put<Ruolo>(`${this.apiUrl}/${encodeURIComponent(code)}/template-update`, { action, templateVersion }),
+    );
   }
 
   delete(code: string): Promise<void> {

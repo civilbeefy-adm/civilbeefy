@@ -20,6 +20,16 @@ describe('RuoliPage', () => {
     ruolo({ code: 'operator', kind: 'standard', label: 'Operatore', permissions: ['attachments:read'], userCount: 2 }),
     ruolo({ code: 'visore', kind: 'custom', label: 'Visore', permissions: ['management:view'], version: 3 }),
     ruolo({ code: 'assegnato', kind: 'custom', label: 'Assegnato', userCount: 2 }),
+    ruolo({
+      code: 'manager',
+      kind: 'standard',
+      label: 'Manager',
+      customized: true,
+      templateCode: 'manager',
+      templateVersion: 1,
+      permissions: ['management:view'],
+      templateUpdate: { version: 2, label: 'Manager', dataScope: 'all', added: ['site:view'], removed: ['users:manage'] },
+    }),
   ];
 
   function setup(service: Partial<Record<keyof RuoliService, unknown>> = {}, confirm = true) {
@@ -153,6 +163,54 @@ describe('RuoliPage', () => {
     q('save-role')!.click();
     await attendi();
     expect(root.querySelector('[role="alert"]')?.textContent).toContain('Non puoi concedere permessi che non hai');
+  });
+
+  it('mostra la differenza con la nuova versione del modello solo per il ruolo che la ha', async () => {
+    const { q, root, attendi } = setup();
+    await attendi();
+    q('role-operator')!.click();
+    await attendi();
+    expect(q('template-update')).toBeNull();
+    q('role-manager')!.click();
+    await attendi();
+    expect(q('template-update')).not.toBeNull();
+    expect(q('template-added')!.textContent).toContain('site:view');
+    expect(q('template-removed')!.textContent).toContain('users:manage');
+    expect(root.textContent).toContain('nuova versione del modello');
+  });
+
+  it('applica il modello dopo la conferma, con la versione letta', async () => {
+    const decide = vi.fn().mockResolvedValue(ruoli[4]);
+    const { q, fake, attendi } = setup({ decideTemplateUpdate: decide });
+    await attendi();
+    q('role-manager')!.click();
+    await attendi();
+    q('template-apply')!.click();
+    await attendi();
+    expect(decide).toHaveBeenCalledWith('manager', 'apply', 2);
+    expect(fake.list).toHaveBeenCalledTimes(2);
+  });
+
+  it('non applica il modello se l’utente non conferma', async () => {
+    const decide = vi.fn();
+    const { q, attendi } = setup({ decideTemplateUpdate: decide }, false);
+    await attendi();
+    q('role-manager')!.click();
+    await attendi();
+    q('template-apply')!.click();
+    await attendi();
+    expect(decide).not.toHaveBeenCalled();
+  });
+
+  it('ignora la versione senza chiedere conferma', async () => {
+    const decide = vi.fn().mockResolvedValue(ruoli[4]);
+    const { q, attendi } = setup({ decideTemplateUpdate: decide }, false);
+    await attendi();
+    q('role-manager')!.click();
+    await attendi();
+    q('template-ignore')!.click();
+    await attendi();
+    expect(decide).toHaveBeenCalledWith('manager', 'ignore', 2);
   });
 
   it('avvisa che i permessi valgono dal prossimo accesso e che per ora contano i ruoli base', async () => {

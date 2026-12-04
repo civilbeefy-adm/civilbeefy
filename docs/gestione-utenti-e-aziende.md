@@ -158,6 +158,15 @@ backfill aggiunge solo i ruoli nuovi (non ricrea i ruoli eliminati né rimette l
 hanno già il Manager v1 con `roles:manage` lo perdono con il riconciliatore dei modelli (voce 2.8), se non
 personalizzato.
 
+**Aggiornamento dei modelli (voce 2.8).** Quando un modello di ruolo standard sale di versione, il riconciliatore
+(all'avvio del server, oppure dalla console: scheda Ruoli dell'azienda, «Modelli di ruolo», con anteprima e conferma)
+aggiorna i ruoli **non personalizzati** e registra `template.upgrade`. Un ruolo standard che l'azienda ha
+**personalizzato** non cambia mai da solo: nella pagina «Permessi per ruolo» compare la differenza con la nuova versione
+(permessi che riceverebbe e perderebbe) e chi ha `roles:manage` sceglie **Applica il modello** (il ruolo torna al modello
+e non è più personalizzato; vale la regola «nessuna escalation») oppure **Ignora questa versione** (la scelta si ricorda:
+la differenza non viene riproposta fino alla versione successiva). Un permesso nuovo del catalogo non entra mai da solo in
+un ruolo; uno tolto dal catalogo si cancella dai ruoli. I ruoli standard non si eliminano.
+
 ## Ruoli
 
 | Ruolo | Etichetta nell'app | Permessi |

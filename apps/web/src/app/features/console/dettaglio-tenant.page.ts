@@ -29,6 +29,7 @@ import {
   SchedaTenant,
   ConsoleUser,
   RapportoBackfill,
+  RapportoRiconciliazione,
   RuoloAzienda,
 } from './console-api.service';
 import {
@@ -435,6 +436,54 @@ import { CONSOLE_BASE } from './console-base';
                   }
                 </mat-card-content>
               </mat-card>
+              <mat-card appearance="outlined" data-testid="reconcile-section">
+                <mat-card-header>
+                  <mat-card-title>Modelli di ruolo</mat-card-title>
+                  <mat-card-subtitle
+                    >Porta i ruoli standard non personalizzati all'ultima versione del modello e segnala quelli
+                    personalizzati all'amministratore dell'azienda, che decide. Parte anche a ogni avvio del
+                    server.</mat-card-subtitle
+                  >
+                </mat-card-header>
+                <mat-card-content>
+                  <div class="actions">
+                    <button
+                      mat-stroked-button
+                      (click)="anteprimaRiconciliazione()"
+                      [disabled]="riconciliazioneBusy()"
+                      data-testid="reconcile-preview"
+                    >
+                      <mat-icon>visibility</mat-icon>Anteprima
+                    </button>
+                    <button
+                      mat-flat-button
+                      (click)="applicaRiconciliazione()"
+                      [disabled]="riconciliazioneBusy()"
+                      data-testid="reconcile-apply"
+                    >
+                      <mat-icon>sync</mat-icon>Applica
+                    </button>
+                  </div>
+                  @if (riconciliazioneError()) {
+                    <div class="banner error" role="alert">{{ riconciliazioneError() }}</div>
+                  }
+                  @if (riconciliazione(); as r) {
+                    <div role="status" data-testid="reconcile-report">
+                      <p>
+                        <strong>{{ r.applicato ? 'Applicato' : 'Anteprima (nessuna scrittura)' }}</strong>
+                      </p>
+                      <ul>
+                        <li>Ruoli aggiunti: {{ r.ruoliAggiunti.length ? r.ruoliAggiunti.join(', ') : 'nessuno' }}</li>
+                        <li>Ruoli aggiornati: {{ r.ruoliAggiornati.length ? r.ruoliAggiornati.join(', ') : 'nessuno' }}</li>
+                        <li>
+                          Ruoli personalizzati segnalati: {{ r.ruoliSegnalati.length ? r.ruoliSegnalati.join(', ') : 'nessuno' }}
+                        </li>
+                        <li>Permessi non più nel catalogo tolti dai ruoli: {{ r.permessiRimossi }}</li>
+                      </ul>
+                    </div>
+                  }
+                </mat-card-content>
+              </mat-card>
             </div>
           </mat-tab>
           <mat-tab label="Registro">
@@ -553,6 +602,9 @@ export class DettaglioTenantPage {
   readonly backfill = signal<RapportoBackfill | null>(null);
   readonly backfillBusy = signal(false);
   readonly backfillError = signal<string | null>(null);
+  readonly riconciliazione = signal<RapportoRiconciliazione | null>(null);
+  readonly riconciliazioneBusy = signal(false);
+  readonly riconciliazioneError = signal<string | null>(null);
   readonly roleColumns = ['name', 'permissions', 'actions'];
   /** Ruoli assegnabili a un utente: i base e i personalizzati dell'azienda (nome completo `<sigla>.<nome>`). */
   readonly roleOptions = computed(() => [
@@ -711,6 +763,37 @@ export class DettaglioTenantPage {
       this.backfillError.set((e as Error).message);
     } finally {
       this.backfillBusy.set(false);
+    }
+  }
+
+  async anteprimaRiconciliazione(): Promise<void> {
+    await this.eseguiRiconciliazione(false);
+  }
+
+  async applicaRiconciliazione(): Promise<void> {
+    const ok = await openConfirm(this.dialog, {
+      title: 'Applicare i modelli di ruolo?',
+      message:
+        'Aggiorna i ruoli standard non personalizzati dell’azienda all’ultima versione del modello (la cache dei permessi viene rinnovata) e segnala all’amministratore i ruoli personalizzati, che non vengono toccati. Si può ripetere.',
+      confirm: 'Applica',
+    });
+    if (ok) {
+      await this.eseguiRiconciliazione(true);
+    }
+  }
+
+  private async eseguiRiconciliazione(apply: boolean): Promise<void> {
+    this.riconciliazioneBusy.set(true);
+    try {
+      this.riconciliazione.set(await this.api.riconciliaModelli(this.id(), apply));
+      this.riconciliazioneError.set(null);
+      if (apply) {
+        await this.loadAudit();
+      }
+    } catch (e) {
+      this.riconciliazioneError.set((e as Error).message);
+    } finally {
+      this.riconciliazioneBusy.set(false);
     }
   }
 
