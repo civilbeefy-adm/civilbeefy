@@ -40,7 +40,7 @@ Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md), con un file
   rotta, permesso, funzionalità di piano, figli) da cui `filtraMenu` ricava le voci consentite (i gruppi
   rimasti vuoti spariscono) e `rotteSegnaposto` le rotte «In arrivo» dei moduli non ancora esistenti, con
   `permissionGuard`/`featureGuard`. La visibilità usa solo permessi (`management:view`, `site:coordinate`,
-  `site:work`, `site:view`, `site:team`, `roles:manage`, più quelli già esistenti), mai il nome del ruolo; il backend resta la protezione. Tre
+  `site:work`, `site:view`, `site:team`, più quelli già esistenti; `roles:manage` apre anche le API dei ruoli), mai il nome del ruolo; il backend resta la protezione. Tre
   varianti di presentazione in prova, con selettore provvisorio nella barra superiore (lo stato non è salvato
   nel browser).
 - **Marchio**: tema Material 3 di prodotto; nome, logo e colore principale personalizzabili per
@@ -230,7 +230,16 @@ Dettagli e motivazioni (anche per la rivendita): [ADR 0003](decisioni/0003-ident
   `POST /api/platform/roles/backfill`, anteprima di default, `apply=true` per scrivere) legge da
   `AmministrazioneIdentita` i ruoli personalizzati e i ruoli degli utenti e li allinea alle tabelle
   (`RuoliAziendaService.allinea`): solo additivo e idempotente, nessuna modifica al provider, nessuna
-  cancellazione; un ruolo personalizzato con il nome di un ruolo standard è un conflitto e non si importa.
+  cancellazione; un ruolo personalizzato con il nome di un ruolo standard è un conflitto e non si importa. Dopo la
+  prima scrittura dell'azienda con la propria API (riga di `audit_ruoli` con origine `tenant_admin`) il backfill si
+  limita ai ruoli nuovi (`RapportoBackfill.limitatoAiNuovi`): il database prevale e le sue modifiche non si annullano.
+  API dell'azienda (voce 2.5, `accesso/GestioneRuoliController` e `GestioneRuoliService`, `/api/roles`, permesso
+  `roles:manage` assegnato per impostazione solo al ruolo di sistema): crea, modifica ed elimina i ruoli, assegna e
+  toglie ruoli agli utenti. Ogni scrittura è una transazione con blocco di riga sull'azienda (`SELECT … FOR UPDATE`),
+  che rende atomico il controllo «resta almeno un titolare del ruolo di sistema»; nessuna escalation (solo ciò che
+  chi agisce ha già; il ruolo di sistema lo assegna e lo toglie solo un titolare); un permesso escluso dal piano non
+  si aggiunge a un ruolo (`DefinizionePermesso.funzionalita`); scrive in `audit_ruoli` con origine `tenant_admin`
+  fissa e, dopo il commit, espelle la cache di `PermessiEffettiviService`.
 - L'attributo `tenant_id` lo modificano solo gli amministratori di Keycloak.
 - Passkey facoltativa (ADR 0026): nel realm `civil-beefy` accesso con passkey (WebAuthn, conditional UI) accanto alla password, registrazione volontaria dalla console account (link «Aggiungi una passkey» nel profilo); il realm `piattaforma` resta password + OTP. Nessun cambiamento all'API.
 

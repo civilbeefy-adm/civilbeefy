@@ -2,6 +2,7 @@
 
 - Stato: **accettata** (2026-12-04) con **D1 come raccomandato**: le assegnazioni utente → ruolo stanno nel database.
   Le questioni D2–D7 sono state decise accettando le raccomandazioni (sezione «Da decidere»).
+  Voce 2.5 (API dell'azienda): vedi «Esito della voce 2.5» in fondo.
 - Data: 2026-12-04
 - **Supera in parte** l'[ADR 0025](0025-ruoli-personalizzati-per-azienda.md) (dove vivono i ruoli
   personalizzati e come i permessi arrivano all'API) e ne integra l'[ADR 0027](0027-gestione-utenti-da-parte-dell-azienda.md)
@@ -369,3 +370,46 @@ Da decidere (responsabile del prodotto):
 Nota su D3: il ruolo di sistema ha il codice `admin` (invariato) e l'etichetta «Proprietà»; non esiste un «Amministratore»
 distinto con meno potere. I permessi dei nuovi ruoli operativi **non** sono decisi: si definiscono modulo per modulo,
 con il proprietario del prodotto, nelle voci che introducono i permessi (i modelli crescono con i moduli).
+
+## Esito della voce 2.5 (API di ruoli e assegnazioni lato azienda)
+
+Decisioni prese implementando `GestioneRuoliController` / `GestioneRuoliService` (`/api/roles`):
+
+- **`roles:manage` è un permesso vero** (non più «solo interfaccia»), per impostazione **solo del ruolo di sistema**. Il
+  modello **Manager** non lo ha più: nuova **versione 2** del modello (la v1 era una bozza). Le aziende esistenti con
+  il Manager v1 lo aggiornano con il riconciliatore (voce 2.8) se il ruolo non è personalizzato. **Regola esplicita**:
+  chi ha `roles:manage` ma non è titolare del ruolo di sistema può gestire ruoli e assegnazioni ma **non può assegnare
+  né togliere il ruolo di sistema** (403). Questo precisa la sezione 6, che lasciava intendere che `roles:manage`
+  bastasse a modificarne i titolari: un permesso concedibile a un ruolo personalizzato non deve poter creare nuovi
+  proprietari.
+- **Titolare = assegnazione nel database**, senza guardare lo stato «attivo» nel provider (punto aperto 3). È la scelta
+  più semplice e non fa dipendere una transazione dal provider; il rischio è che un titolare disattivato conti ancora:
+  se è l'ultimo, l'azienda ha un proprietario che non può entrare, e il rimedio è il rimedio di emergenza della console
+  (voce 2.6). Copiare lo stato in `app_users` o interrogare il provider nella transazione resta aperto.
+- **Blocco di riga sull'azienda** (`SELECT id FROM tenants WHERE id = ? FOR UPDATE`) all'inizio di ogni scrittura: le
+  scritture della stessa azienda si serializzano anche tra istanze, quindi due titolari non possono togliersi a vicenda
+  il ruolo di sistema (test di concorrenza in `GestioneRuoliApiTest`).
+- **Nessuna escalation, in dettaglio**: creando un ruolo, o aggiungendo permessi a uno esistente, ogni permesso
+  aggiunto (compresi quelli implicati) deve essere posseduto da chi agisce — il titolare del ruolo di sistema ha tutto
+  il catalogo, gli altri le autorità con cui hanno superato `@PreAuthorize`; assegnando un ruolo, tutti i suoi permessi
+  devono essere posseduti da chi assegna. Toglierli è sempre ammesso. I permessi che un ruolo ha già non si ricontrollano.
+- **Piano**: un permesso con `DefinizionePermesso.funzionalita` non incluso nel piano (oggi `assistant:use` richiede
+  `aiAssistant`) non si può aggiungere a un ruolo (400); assegnare un ruolo che lo contiene già resta ammesso (non ha
+  effetto).
+- **Audit**: `audit_ruoli.source = 'tenant_admin'` è una costante del servizio, mai letta dalla richiesta; `actor` è il
+  `sub` del JWT; i dettagli hanno solo codici (`added`, `removed`, flag). Le assegnazioni scrivono anche `user.role` in
+  `audit_utenti`. `tenant_roles.version` sale a ogni modifica della **definizione** (non a ogni assegnazione, per non
+  invalidare un modulo di modifica aperto); la cache si espelle dopo il commit (azienda intera per un ruolo, il solo
+  utente per un'assegnazione).
+- **Utente destinatario**: l'identificativo (`sub`) è validato nel formato ma non verificato contro il provider
+  (`accesso/` è sotto `identita/`, vedi `ArchitetturaModulareTest`). Non c'è effetto fuori dall'azienda: i permessi si
+  leggono sempre per `(azienda, sub)` e un utente di un'altra azienda ha un token con un altro `tenant_id`. La
+  schermata (2.7) sceglie gli utenti dall'elenco dell'azienda.
+- **Backfill (2.4)**: dopo la prima scrittura dell'azienda (una riga di `audit_ruoli` con origine `tenant_admin`) il
+  backfill non riallinea più i ruoli esistenti, non rimette le assegnazioni tolte e non ricrea i ruoli eliminati
+  dall'azienda; aggiunge solo i ruoli nuovi con le loro assegnazioni (`RapportoBackfill.limitatoAiNuovi`). Prima della
+  prima scrittura si comporta come prima. Un blocco totale è più semplice ma impedirebbe di importare i ruoli creati
+  nel provider dopo la prima modifica; per questo si è scelta la limitazione.
+- **Ibrido**: finché le assegnazioni non sono nel database (backfill) nessuno è titolare per il database, quindi
+  nessuno può assegnare o togliere il ruolo di sistema con queste API; i permessi per l'escalation di chi non è titolare
+  vengono dal token. Il backfill è il passo che precede l'uso reale.

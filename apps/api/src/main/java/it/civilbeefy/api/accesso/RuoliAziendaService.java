@@ -111,9 +111,11 @@ public class RuoliAziendaService {
      * ruolo standard o di sistema è un conflitto: si segnala e non si importa, né esso né le sue assegnazioni.
      * Il chiamante fissa il contesto {@code platform-admin}.
      *
-     * <p>Attenzione: riallinea i permessi dei ruoli personalizzati a quelli del provider. Va bloccato, o limitato
-     * ai soli ruoli nuovi, appena i ruoli si modificano direttamente nel database (voce 2.5), altrimenti
-     * annullerebbe quelle modifiche.
+     * <p>Appena l'azienda modifica ruoli o assegnazioni con la propria API (voce 2.5: una riga di
+     * {@code audit_ruoli} con origine {@code tenant_admin}) il database prevale sul provider: il backfill si
+     * limita ai ruoli che nel database non esistono ancora (e alle loro assegnazioni), non riallinea né i permessi
+     * dei ruoli esistenti né le loro assegnazioni, e non ricrea i ruoli che l'azienda ha eliminato. Così non
+     * annulla mai le modifiche fatte nel database ({@link RapportoBackfill#limitatoAiNuovi()}).
      */
     public RapportoBackfill allinea(UUID tenantId, List<RuoloDaProvider> daProvider,
             List<AssegnazioneDaProvider> assegnazioni, boolean applica, String attore) {
@@ -127,8 +129,11 @@ public class RuoliAziendaService {
 
     private RapportoBackfill calcolaEApplica(UUID tenantId, List<RuoloDaProvider> daProvider,
             List<AssegnazioneDaProvider> assegnazioni, boolean applica, String attore) {
+        // Codici dei ruoli che questa esecuzione crea (in anteprima: creerebbe): i ruoli predisposti mancanti
+        // e quelli personalizzati nuovi. Servono a limitare il backfill quando l'azienda ha già scritto.
+        Set<String> creatiOra = new HashSet<>();
         if (applica) {
-            assicuraRuoli(tenantId);
+            creatiOra.addAll(assicuraRuoli(tenantId));
         }
         Map<String, RuoloDb> ruoliDb = new HashMap<>();
         jdbc.query("SELECT id, code, kind FROM tenant_roles WHERE tenant_id = ?", rs -> {
@@ -140,6 +145,19 @@ public class RuoliAziendaService {
                     .add(rs.getString("permission_code"));
         }, tenantId);
 
+        // Il database prevale appena l'azienda ha scritto con la propria API (voce 2.5).
+        boolean limitato = Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM audit_ruoli WHERE tenant_id = ? AND source = 'tenant_admin')",
+                Boolean.class, tenantId));
+        Set<String> eliminatiDallAzienda = limitato ? new HashSet<>(jdbc.queryForList(
+                "SELECT DISTINCT role_code FROM audit_ruoli WHERE tenant_id = ? AND source = 'tenant_admin' "
+                        + "AND action = 'role.delete' AND role_code IS NOT NULL", String.class, tenantId))
+                : Set.of();
+        if (!applica) {
+            java.util.stream.Stream.concat(java.util.stream.Stream.of(ModelliRuolo.CODICE_SISTEMA),
+                    ModelliRuolo.STANDARD.stream().map(ModelloRuolo::codice))
+                    .filter(c -> !ruoliDb.containsKey(c)).forEach(creatiOra::add);
+        }
         int nuovi = 0;
         int aggiornati = 0;
         int invariati = 0;
@@ -164,8 +182,12 @@ public class RuoliAziendaService {
                 // Ruolo di sistema o standard non ancora creato nell'azienda (si crea con assicuraRuoli): il nome è già preso.
                 esistente = new RuoloDb(null, predisposto);
             }
-            if (esistente == null) {
+            if (esistente == null && eliminatiDallAzienda.contains(ruolo.codice())) {
+                conflitti.add(ruolo.codice() + ": eliminato dall'azienda, non si ricrea");
+                inConflitto.add(ruolo.codice());
+            } else if (esistente == null) {
                 nuovi++;
+                creatiOra.add(ruolo.codice());
                 if (applica) {
                     UUID id = inserisciRuolo(tenantId, ruolo.codice(), ruolo.codice(), "custom", null, null, "all");
                     if (id == null) {
@@ -185,7 +207,7 @@ public class RuoliAziendaService {
                 inConflitto.add(ruolo.codice());
             } else {
                 Set<String> attuali = permessiDb.getOrDefault(esistente.id(), Set.of());
-                if (attuali.equals(permessi)) {
+                if (limitato || attuali.equals(permessi)) {
                     invariati++;
                 } else {
                     aggiornati++;
@@ -240,6 +262,9 @@ public class RuoliAziendaService {
                 risolte.add(chiave);
                 if (esistenti.contains(chiave)) {
                     assegnazioniInvariate++;
+                } else if (limitato && !creatiOra.contains(codice)) {
+                    // Un ruolo già nel database: l'azienda può averlo tolto di proposito, non si rimette.
+                    continue;
                 } else {
                     assegnazioniNuove++;
                     if (applica) {
@@ -255,7 +280,7 @@ public class RuoliAziendaService {
 
         RapportoBackfill rapporto = new RapportoBackfill(tenantId, applica, nuovi, aggiornati, invariati,
                 assegnazioniNuove, assegnazioniInvariate, soloDatabase.size(), List.copyOf(conflitti),
-                List.copyOf(sconosciuti), List.copyOf(mancanti));
+                List.copyOf(sconosciuti), List.copyOf(mancanti), limitato);
         if (applica && rapporto.haModifiche()) {
             registraBackfill(tenantId, attore, rapporto);
         }

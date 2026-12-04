@@ -1,6 +1,7 @@
 package it.civilbeefy.api.accesso;
 
 import java.util.List;
+import java.util.Set;
 
 /**
  * Modelli dei ruoli standard copiati in ogni azienda alla creazione (ADR 0035, sezione 5). Il ruolo di
@@ -21,8 +22,10 @@ public final class ModelliRuolo {
             new ModelloRuolo(Ruolo.OPERATOR.code(), 1, "Operatore",
                     codici(Ruolo.OPERATOR), "all"),
             new ModelloRuolo(Ruolo.VIEWER.code(), 1, "Consultazione", codici(Ruolo.VIEWER), "all"),
-            ModelloRuolo.di("manager", "Manager", Permesso.MANAGEMENT_VIEW, Permesso.SITE_COORDINATE,
-                    Permesso.SITE_VIEW, Permesso.ROLES_MANAGE),
+            // Versione 2: tolto roles:manage (era una bozza). Per impostazione lo ha solo il ruolo di sistema (ADR 0035,
+            // sezione 9); un'azienda può concederlo al Manager personalizzando il ruolo.
+            new ModelloRuolo("manager", 2, "Manager", Set.of(Permesso.MANAGEMENT_VIEW.code(),
+                    Permesso.SITE_COORDINATE.code(), Permesso.SITE_VIEW.code()), "all"),
             ModelloRuolo.di("amministrativo", "Amministrativo", Permesso.MANAGEMENT_VIEW),
             ModelloRuolo.di("responsabile", "Responsabile", Permesso.MANAGEMENT_VIEW, Permesso.SITE_COORDINATE,
                     Permesso.SITE_VIEW),

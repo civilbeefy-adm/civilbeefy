@@ -1,0 +1,378 @@
+package it.civilbeefy.api.accesso;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+
+import it.civilbeefy.api.DatiDiTest;
+import it.civilbeefy.api.JwtDiTest;
+import it.civilbeefy.api.TestIntegrazioneBase;
+import it.civilbeefy.api.licenze.LicenzaRepository;
+import it.civilbeefy.api.tenant.ContestoTenant;
+import it.civilbeefy.api.tenant.TenantRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.server.ResponseStatusException;
+
+/**
+ * Ruoli e assegnazioni gestiti dall'azienda (ADR 0035, voce 2.5): permesso richiesto, isolamento tra aziende,
+ * nessuna escalation, ultimo titolare del ruolo di sistema, piano, audit senza dati personali, idempotenza.
+ */
+@AutoConfigureMockMvc
+class GestioneRuoliApiTest extends TestIntegrazioneBase {
+
+    @Autowired
+    MockMvc mvc;
+    @Autowired
+    TransactionTemplate tx;
+    @Autowired
+    TenantRepository tenants;
+    @Autowired
+    LicenzaRepository licenses;
+    @Autowired
+    JdbcTemplate jdbc;
+    @Autowired
+    RuoliAziendaService provisioning;
+    @Autowired
+    GestioneRuoliService gestione;
+    @Autowired
+    PermessiEffettiviService permessiEffettivi;
+
+    UUID acme;
+    UUID beta;
+
+    @BeforeEach
+    void setUp() {
+        acme = DatiDiTest.createTenant(tx, tenants, licenses, "base", Set.of(), 0);
+        beta = DatiDiTest.createTenant(tx, tenants, licenses, "base", Set.of(), 0);
+        for (UUID t : List.of(acme, beta)) {
+            ContestoTenant.runAs(t, () -> provisioning.assicuraRuoli(t));
+            // Il titolare del ruolo di sistema è nel database, come dopo il backfill.
+            sql(t, "INSERT INTO user_roles (tenant_id, user_id, role_id) SELECT ?, 'ada', id FROM tenant_roles "
+                    + "WHERE tenant_id = ? AND kind = 'system'", t, t);
+        }
+    }
+
+    // L'identità vera di Ada è «admin» nel token (tutti i permessi); gli altri usano permessi espliciti.
+    JwtRequestPostProcessor ada(UUID tenant) {
+        return JwtDiTest.person(tenant, "ada", "Ada Lovelace", "ada@example.com", "admin");
+    }
+
+    JwtRequestPostProcessor conPermessi(UUID tenant, String sub, String... codici) {
+        return JwtDiTest.person(tenant, sub, "Utente Prova", "prova@example.com", codici);
+    }
+
+    void sql(UUID tenant, String istruzione, Object... args) {
+        ContestoTenant.runAs(tenant, () -> jdbc.update(istruzione, args));
+    }
+
+    int conta(UUID tenant, String da) {
+        return ContestoTenant.callAs(tenant, () -> jdbc.queryForObject("SELECT count(*) FROM " + da, Integer.class));
+    }
+
+    static final MediaType JSON = MediaType.APPLICATION_JSON;
+
+    String creaBody(String code, String... permessi) {
+        return "{\"code\":\"" + code + "\",\"label\":\"Ruolo " + code + "\",\"permissions\":[\""
+                + String.join("\",\"", permessi) + "\"]}";
+    }
+
+    // ------------------------------------------------------------ accesso
+
+    @Test
+    void senzaRolesManageTuttiGliEndpointRispondono403() throws Exception {
+        JwtRequestPostProcessor operatore = JwtDiTest.user(acme, "operator");
+        mvc.perform(get("/api/roles").with(operatore)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/roles/permissions").with(operatore)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/roles/assignments").with(operatore)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/roles").with(operatore).contentType(JSON).content(creaBody("nuovo", "site:view")))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/roles/operaio").with(operatore).contentType(JSON)
+                .content("{\"label\":\"X\",\"permissions\":[]}")).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/roles/operaio").with(operatore)).andExpect(status().isForbidden());
+        mvc.perform(put("/api/roles/operaio/users/u1").with(operatore)).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/roles/operaio/users/u1").with(operatore)).andExpect(status().isForbidden());
+        // users:manage non basta: è un permesso distinto.
+        mvc.perform(get("/api/roles").with(conPermessi(acme, "capo", "users:manage"))).andExpect(status().isForbidden());
+        // Il Manager del modello (versione 2) non ha roles:manage.
+        mvc.perform(get("/api/roles").with(conPermessi(acme, "manager", "management:view", "site:view")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void elencoConRuoloDiSistemaCalcolatoEIsolamentoTraAziende() throws Exception {
+        mvc.perform(post("/api/roles").with(ada(beta)).contentType(JSON).content(creaBody("solo-beta", "site:view")))
+                .andExpect(status().isCreated());
+        String corpo = mvc.perform(get("/api/roles").with(ada(acme))).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.code=='admin')].kind").value("system"))
+                .andExpect(jsonPath("$[?(@.code=='solo-beta')]").isEmpty())
+                .andExpect(jsonPath("$[?(@.code=='admin')].userCount").value(1))
+                .andReturn().getResponse().getContentAsString();
+        // Il ruolo di sistema porta l'intero catalogo, calcolato (non righe del database).
+        var admin = new com.fasterxml.jackson.databind.ObjectMapper().readTree(corpo).findParents("code").stream()
+                .filter(n -> "admin".equals(n.get("code").asText())).findFirst().orElseThrow();
+        assertThat(admin.get("permissions").size())
+                .isEqualTo(new CatalogoPermessi(List.of(new PermessiNucleo())).tutti().size());
+        // Né un'azienda può toccare i ruoli di un'altra: il codice non esiste nella sua.
+        mvc.perform(put("/api/roles/solo-beta").with(ada(acme)).contentType(JSON)
+                .content("{\"label\":\"X\",\"permissions\":[]}")).andExpect(status().isNotFound());
+        mvc.perform(put("/api/roles/solo-beta/users/ada").with(ada(acme))).andExpect(status().isNotFound());
+        assertThat(conta(beta, "tenant_roles")).isEqualTo(2 + ModelliRuolo.STANDARD.size());
+    }
+
+    // ------------------------------------------------------------ definizione dei ruoli
+
+    @Test
+    void creaUnRuoloEScriveLAuditConOrigineFissaESenzaDatiPersonali() throws Exception {
+        // La richiesta prova a imporre origine e attore: vengono ignorati.
+        mvc.perform(post("/api/roles").with(ada(acme)).contentType(JSON).content(
+                "{\"code\":\"posa\",\"label\":\"Posa\",\"permissions\":[\"attachments:write\"],"
+                        + "\"source\":\"platform_admin\",\"actor\":\"altri\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.kind").value("custom"))
+                // attachments:write implica attachments:read: l'editor li salva entrambi.
+                .andExpect(jsonPath("$.permissions.length()").value(2));
+        var riga = ContestoTenant.callAs(acme, () -> jdbc.queryForMap(
+                "SELECT actor, source, action, role_code, details::text AS dettagli FROM audit_ruoli "
+                        + "WHERE action = 'role.create'"));
+        assertThat(riga.get("actor")).isEqualTo("ada");
+        assertThat(riga.get("source")).isEqualTo("tenant_admin");
+        assertThat(riga.get("role_code")).isEqualTo("posa");
+        assertThat((String) riga.get("dettagli")).doesNotContain("Ada", "Lovelace", "example.com", "Posa");
+    }
+
+    @Test
+    void creazioneRifiutata_duplicato_codiceNonValido_permessoSconosciuto() throws Exception {
+        mvc.perform(post("/api/roles").with(ada(acme)).contentType(JSON).content(creaBody("operaio", "site:view")))
+                .andExpect(status().isConflict());
+        mvc.perform(post("/api/roles").with(ada(acme)).contentType(JSON).content(creaBody("Maiuscole", "site:view")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/roles").with(ada(acme)).contentType(JSON).content(creaBody("nuovo", "inventato:tutto")))
+                .andExpect(status().isBadRequest());
+        assertThat(conta(acme, "audit_ruoli")).isEqualTo(1); // solo il bootstrap
+    }
+
+    @Test
+    void nonSiConcedeUnPermessoCheNonSiHa() throws Exception {
+        // Un gestore dei ruoli senza users:manage non può creare né ampliare ruoli con users:manage.
+        JwtRequestPostProcessor gestore = conPermessi(acme, "gestore", "roles:manage", "site:view");
+        mvc.perform(post("/api/roles").with(gestore).contentType(JSON).content(creaBody("capi", "users:manage")))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/roles").with(gestore).contentType(JSON).content(creaBody("vista", "site:view")))
+                .andExpect(status().isCreated());
+        mvc.perform(put("/api/roles/vista").with(gestore).contentType(JSON)
+                .content("{\"label\":\"Vista\",\"permissions\":[\"site:view\",\"users:manage\"]}"))
+                .andExpect(status().isForbidden());
+        // Ruolo standard che ha già permessi che il gestore non ha: non può assegnarlo.
+        mvc.perform(put("/api/roles/caposquadra/users/u1").with(gestore)).andExpect(status().isForbidden());
+        // L'elenco dei permessi mostra cosa può concedere.
+        mvc.perform(get("/api/roles/permissions").with(gestore)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.code=='site:view')].grantable").value(true))
+                .andExpect(jsonPath("$[?(@.code=='users:manage')].grantable").value(false));
+        assertThat(conta(acme, "user_roles")).isEqualTo(1);
+    }
+
+    @Test
+    void unPermessoEscluso_DalPianoNonSiConcede() throws Exception {
+        // «base» senza aiAssistant: assistant:use non avrebbe effetto.
+        mvc.perform(post("/api/roles").with(ada(acme)).contentType(JSON).content(creaBody("chat", "assistant:use")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/roles/permissions").with(ada(acme)))
+                .andExpect(jsonPath("$[?(@.code=='assistant:use')].grantable").value(false))
+                .andExpect(jsonPath("$[?(@.code=='assistant:use')].reason").value("escluso dal piano"));
+        UUID conIa = DatiDiTest.createTenant(tx, tenants, licenses, "pro", Set.of("aiAssistant"), 100);
+        ContestoTenant.runAs(conIa, () -> provisioning.assicuraRuoli(conIa));
+        mvc.perform(post("/api/roles").with(JwtDiTest.user(conIa, "admin")).contentType(JSON)
+                .content(creaBody("chat", "assistant:use"))).andExpect(status().isCreated());
+    }
+
+    @Test
+    void personalizzareUnRuoloStandardLoMarcaEdESIdempotente() throws Exception {
+        String corpo = "{\"label\":\"Operaio\",\"permissions\":[\"site:work\"]}";
+        mvc.perform(put("/api/roles/operaio").with(ada(acme)).contentType(JSON).content(corpo))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.customized").value(true))
+                .andExpect(jsonPath("$.version").value(1))
+                .andExpect(jsonPath("$.templateVersion").value(1))
+                .andExpect(jsonPath("$.permissions.length()").value(1));
+        // Stessa richiesta: nessun cambiamento, né versione né audit.
+        mvc.perform(put("/api/roles/operaio").with(ada(acme)).contentType(JSON).content(corpo))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1));
+        assertThat(conta(acme, "audit_ruoli WHERE action = 'role.update'")).isEqualTo(1);
+        // Versione obsoleta → 409.
+        mvc.perform(put("/api/roles/operaio").with(ada(acme)).contentType(JSON)
+                .content("{\"label\":\"Operaio\",\"permissions\":[\"site:view\"],\"version\":0}"))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void ilRuoloDiSistemaNonSiModificaNeSiElimina() throws Exception {
+        mvc.perform(put("/api/roles/admin").with(ada(acme)).contentType(JSON)
+                .content("{\"label\":\"X\",\"permissions\":[]}")).andExpect(status().isConflict());
+        mvc.perform(delete("/api/roles/admin").with(ada(acme))).andExpect(status().isConflict());
+        mvc.perform(delete("/api/roles/operaio").with(ada(acme))).andExpect(status().isConflict());
+    }
+
+    @Test
+    void eliminareUnRuoloEIdempotenteEUnRuoloAssegnatoNonSiElimina() throws Exception {
+        mvc.perform(post("/api/roles").with(ada(acme)).contentType(JSON).content(creaBody("temp", "site:view")))
+                .andExpect(status().isCreated());
+        mvc.perform(put("/api/roles/temp/users/u1").with(ada(acme))).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/roles/temp").with(ada(acme))).andExpect(status().isConflict());
+        mvc.perform(delete("/api/roles/temp/users/u1").with(ada(acme))).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/roles/temp").with(ada(acme))).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/roles/temp").with(ada(acme))).andExpect(status().isNoContent());
+        assertThat(conta(acme, "audit_ruoli WHERE action = 'role.delete'")).isEqualTo(1);
+    }
+
+    // ------------------------------------------------------------ assegnazioni
+
+    @Test
+    void assegnareEIdempotenteEAggiornaSubitoLaCache() throws Exception {
+        assertThat(permessiEffettivi.permessi(acme, "u1")).isEmpty(); // riempie la cache
+        mvc.perform(put("/api/roles/operaio/users/u1").with(ada(acme))).andExpect(status().isNoContent());
+        mvc.perform(put("/api/roles/operaio/users/u1").with(ada(acme))).andExpect(status().isNoContent());
+        assertThat(permessiEffettivi.permessi(acme, "u1")).containsExactlyInAnyOrder("site:work", "site:view");
+        assertThat(conta(acme, "audit_ruoli WHERE action = 'role.assign'")).isEqualTo(1);
+        assertThat(conta(acme, "audit_utenti WHERE action = 'user.role'")).isEqualTo(1);
+        var riga = ContestoTenant.callAs(acme, () -> jdbc.queryForMap(
+                "SELECT actor, source, target_user FROM audit_ruoli WHERE action = 'role.assign'"));
+        assertThat(riga).containsEntry("actor", "ada").containsEntry("source", "tenant_admin")
+                .containsEntry("target_user", "u1");
+        mvc.perform(delete("/api/roles/operaio/users/u1").with(ada(acme))).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/roles/operaio/users/u1").with(ada(acme))).andExpect(status().isNoContent());
+        assertThat(permessiEffettivi.permessi(acme, "u1")).isEmpty();
+        assertThat(conta(acme, "audit_ruoli WHERE action = 'role.unassign'")).isEqualTo(1);
+        mvc.perform(get("/api/roles/assignments").with(ada(acme))).andExpect(jsonPath("$[0].userId").value("ada"));
+    }
+
+    @Test
+    void modificareUnRuoloAssegnatoEspelleLaCacheDellAzienda() throws Exception {
+        mvc.perform(put("/api/roles/operaio/users/u1").with(ada(acme))).andExpect(status().isNoContent());
+        assertThat(permessiEffettivi.permessi(acme, "u1")).contains("site:work");
+        mvc.perform(put("/api/roles/operaio").with(ada(acme)).contentType(JSON)
+                .content("{\"label\":\"Operaio\",\"permissions\":[\"site:view\"]}")).andExpect(status().isOk());
+        assertThat(permessiEffettivi.permessi(acme, "u1")).containsExactly("site:view");
+    }
+
+    @Test
+    void identificativoUtenteNonValidoERifiutato() throws Exception {
+        mvc.perform(put("/api/roles/operaio/users/a b").with(ada(acme))).andExpect(status().isBadRequest());
+    }
+
+    // ------------------------------------------------------------ ruolo di sistema
+
+    @Test
+    void ilRuoloDiSistemaLoAssegnaESoloChiNeETitolare() throws Exception {
+        // Ha roles:manage ma non è titolare: né assegna né toglie il ruolo di sistema.
+        JwtRequestPostProcessor gestore = conPermessi(acme, "gestore", "roles:manage");
+        mvc.perform(put("/api/roles/admin/users/gestore").with(gestore)).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/roles/admin/users/ada").with(gestore)).andExpect(status().isForbidden());
+        mvc.perform(put("/api/roles/admin/users/bruno").with(ada(acme))).andExpect(status().isNoContent());
+        // Bruno, ora titolare, può a sua volta assegnarlo (ha tutto il catalogo).
+        mvc.perform(put("/api/roles/admin/users/carla").with(conPermessi(acme, "bruno", "roles:manage")))
+                .andExpect(status().isNoContent());
+        assertThat(conta(acme, "user_roles ur JOIN tenant_roles r ON r.id = ur.role_id WHERE r.kind = 'system'"))
+                .isEqualTo(3);
+    }
+
+    @Test
+    void l_ultimoTitolareDelRuoloDiSistemaNonSiTogliere() throws Exception {
+        mvc.perform(delete("/api/roles/admin/users/ada").with(ada(acme))).andExpect(status().isConflict());
+        mvc.perform(put("/api/roles/admin/users/bruno").with(ada(acme))).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/roles/admin/users/ada").with(ada(acme))).andExpect(status().isNoContent());
+        // Ripetere è innocuo; ma Bruno ora è l'ultimo.
+        mvc.perform(delete("/api/roles/admin/users/ada").with(conPermessi(acme, "bruno", "roles:manage")))
+                .andExpect(status().isNoContent());
+        mvc.perform(delete("/api/roles/admin/users/bruno").with(conPermessi(acme, "bruno", "roles:manage")))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void dueTitolariCheSiTolgonoAVicendaNonLasciano_L_AziendaSenzaNessuno() throws Exception {
+        mvc.perform(put("/api/roles/admin/users/bruno").with(ada(acme))).andExpect(status().isNoContent());
+        var a = new GestioneRuoliService.Attore("ada", List.of("roles:manage"));
+        var b = new GestioneRuoliService.Attore("bruno", List.of("roles:manage"));
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch via = new CountDownLatch(1);
+        try {
+            Future<Boolean> primo = pool.submit(() -> tentaTogliere(via, "bruno", a));
+            Future<Boolean> secondo = pool.submit(() -> tentaTogliere(via, "ada", b));
+            via.countDown();
+            // Con il blocco di riga sull'azienda le due scritture si serializzano: la seconda vede già la prima.
+            assertThat(List.of(primo.get(), secondo.get())).containsExactlyInAnyOrder(true, false);
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(conta(acme, "user_roles ur JOIN tenant_roles r ON r.id = ur.role_id WHERE r.kind = 'system'"))
+                .isEqualTo(1);
+    }
+
+    private boolean tentaTogliere(CountDownLatch via, String utente, GestioneRuoliService.Attore attore)
+            throws InterruptedException {
+        via.await();
+        try {
+            ContestoTenant.runAs(acme, () -> gestione.togli("admin", utente, attore));
+            return true;
+        } catch (ResponseStatusException e) {
+            assertThat(e.getStatusCode().value()).isEqualTo(409);
+            return false;
+        }
+    }
+
+    // ------------------------------------------------------------ backfill
+
+    @Test
+    void ilBackfillNonAnnullaLeModificheFatteDallAzienda() {
+        var primoProvider = List.of(new RuoloDaProvider("posa", Set.of("site:view", "site:work")));
+        var primeAssegnazioni = List.of(new AssegnazioneDaProvider("u9", Set.of("operaio"), Set.of("posa")));
+        // Prima di ogni scrittura dell'azienda il backfill allinea normalmente.
+        var primo = ContestoWorkerHelper.allinea(provisioning, acme, primoProvider, primeAssegnazioni);
+        assertThat(primo.limitatoAiNuovi()).isFalse();
+        assertThat(primo.ruoliNuovi()).isEqualTo(1);
+        assertThat(primo.assegnazioniNuove()).isEqualTo(2);
+
+        // L'azienda restringe «posa», toglie le assegnazioni di u9 ed elimina «posa».
+        var ada = new GestioneRuoliService.Attore("ada", List.of());
+        ContestoTenant.runAs(acme, () -> {
+            gestione.modifica("posa", new GestioneRuoliDtos.RuoloInput("Posa", Set.of("site:view"), null, null), ada);
+            gestione.togli("operaio", "u9", ada);
+            gestione.togli("posa", "u9", ada);
+            gestione.elimina("posa", ada);
+        });
+
+        var nuovoProvider = List.of(new RuoloDaProvider("posa", Set.of("site:view", "site:work")),
+                new RuoloDaProvider("nuovo", Set.of("site:view")));
+        var nuoveAssegnazioni = List.of(new AssegnazioneDaProvider("u9", Set.of("operaio"), Set.of("posa")),
+                new AssegnazioneDaProvider("u10", Set.of(), Set.of("nuovo")));
+        var secondo = ContestoWorkerHelper.allinea(provisioning, acme, nuovoProvider, nuoveAssegnazioni);
+        assertThat(secondo.limitatoAiNuovi()).isTrue();
+        // Solo il ruolo davvero nuovo e la sua assegnazione; «posa» eliminata non torna, «operaio» non si rimette a u9.
+        assertThat(secondo.ruoliNuovi()).isEqualTo(1);
+        assertThat(secondo.ruoliAggiornati()).isZero();
+        assertThat(secondo.assegnazioniNuove()).isEqualTo(1);
+        assertThat(secondo.conflitti()).anyMatch(c -> c.startsWith("posa:"));
+        assertThat(conta(acme, "tenant_roles WHERE code = 'posa'")).isZero();
+        assertThat(conta(acme, "user_roles WHERE user_id = 'u9'")).isZero();
+        assertThat(conta(acme, "user_roles WHERE user_id = 'u10'")).isEqualTo(1);
+    }
+}

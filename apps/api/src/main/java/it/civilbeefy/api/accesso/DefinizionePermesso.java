@@ -15,9 +15,12 @@ import java.util.regex.Pattern;
  *                          non è una gerarchia calcolata in lettura: l'editor li salva tutti esplicitamente
  * @param ambitoApplicabile {@code true} se ha senso limitarlo alle risorse assegnate (ambito sui dati)
  * @param soloInterfaccia   {@code true} se nessun endpoint lo controlla (decide solo cosa mostra il menu)
+ * @param funzionalita      funzionalità di piano senza la quale il permesso non ha effetto, oppure {@code null}
+ *                          (ADR 0035, sezione 9: un'azienda non può concederlo se il piano lo esclude)
  */
 public record DefinizionePermesso(String codice, String modulo, LivelloPermesso livello, String etichetta,
-        Set<String> implica, boolean ambitoApplicabile, boolean soloInterfaccia) {
+        Set<String> implica, boolean ambitoApplicabile, boolean soloInterfaccia,
+        String funzionalita) {
 
     private static final Pattern CODICE = Pattern.compile("[a-z][a-z0-9-]*:[a-z][a-z0-9-]*");
 
@@ -33,19 +36,25 @@ public record DefinizionePermesso(String codice, String modulo, LivelloPermesso 
 
     /** Permesso controllato da almeno un endpoint, senza ambito e senza implicazioni. */
     public static DefinizionePermesso di(String codice, String modulo, LivelloPermesso livello, String etichetta) {
-        return new DefinizionePermesso(codice, modulo, livello, etichetta, Set.of(), false, false);
+        return new DefinizionePermesso(codice, modulo, livello, etichetta, Set.of(), false, false, null);
     }
 
     public DefinizionePermesso implicando(String... codici) {
         return new DefinizionePermesso(codice, modulo, livello, etichetta, Set.of(codici), ambitoApplicabile,
-                soloInterfaccia);
+                soloInterfaccia, funzionalita);
     }
 
     public DefinizionePermesso conAmbito() {
-        return new DefinizionePermesso(codice, modulo, livello, etichetta, implica, true, soloInterfaccia);
+        return new DefinizionePermesso(codice, modulo, livello, etichetta, implica, true, soloInterfaccia, funzionalita);
     }
 
     public DefinizionePermesso soloPerInterfaccia() {
-        return new DefinizionePermesso(codice, modulo, livello, etichetta, implica, ambitoApplicabile, true);
+        return new DefinizionePermesso(codice, modulo, livello, etichetta, implica, ambitoApplicabile, true, funzionalita);
+    }
+
+    /** Il permesso ha effetto solo se il piano dell'azienda include la funzionalità indicata. */
+    public DefinizionePermesso richiedendoFunzionalita(String funzione) {
+        return new DefinizionePermesso(codice, modulo, livello, etichetta, implica, ambitoApplicabile,
+                soloInterfaccia, funzione);
     }
 }

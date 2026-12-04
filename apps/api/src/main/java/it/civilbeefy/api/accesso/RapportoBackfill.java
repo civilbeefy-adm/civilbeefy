@@ -17,10 +17,14 @@ import java.util.UUID;
  * @param conflitti                  ruoli del provider il cui codice è già di un ruolo standard o di sistema
  * @param permessiSconosciuti        permessi di un ruolo che non sono nel catalogo, come {@code ruolo:codice}
  * @param ruoliMancanti              codici di ruolo assegnati a un utente ma assenti dal database
+ * @param limitatoAiNuovi            {@code true} se l'azienda ha già modificato ruoli o assegnazioni con la propria
+ *                                   API (voce 2.5): si aggiungono solo i ruoli nuovi e le loro assegnazioni, e non
+ *                                   si ricrea un ruolo eliminato dall'azienda
  */
 public record RapportoBackfill(UUID tenantId, boolean applicato, int ruoliNuovi, int ruoliAggiornati,
         int ruoliInvariati, int assegnazioniNuove, int assegnazioniInvariate, int assegnazioniSoloDatabase,
-        List<String> conflitti, List<String> permessiSconosciuti, List<String> ruoliMancanti) {
+        List<String> conflitti, List<String> permessiSconosciuti, List<String> ruoliMancanti,
+        boolean limitatoAiNuovi) {
 
     /** {@code true} se applicando si scriverebbe (o si è scritto) qualcosa. */
     public boolean haModifiche() {

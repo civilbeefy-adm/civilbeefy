@@ -20,7 +20,7 @@ public enum Permesso {
     SITE_VIEW("site:view"),
     /** Menu: voci del caposquadra («La mia squadra»), distinte da quelle di chi lavora in cantiere. */
     SITE_TEAM("site:team"),
-    /** Menu: schermata «Permessi per ruolo», riservata a proprietà e manager (distinta da {@code users:manage}). */
+    /** Gestire ruoli e assegnazioni dell'azienda (API {@code /api/roles}, ADR 0035); per impostazione solo il ruolo di sistema. Distinto da {@code users:manage}. */
     ROLES_MANAGE("roles:manage");
 
     private final String code;
