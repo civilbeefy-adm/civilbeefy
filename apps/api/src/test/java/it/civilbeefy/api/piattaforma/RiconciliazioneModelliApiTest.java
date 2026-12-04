@@ -104,7 +104,7 @@ class RiconciliazioneModelliApiTest extends TestIntegrazioneBase {
 
         assertThat(r.get("ruoliAggiornati").get(0).asText()).isEqualTo("manager");
         assertThat(conta("SELECT template_version FROM tenant_roles WHERE tenant_id = ? AND code = 'manager'",
-                tenantId)).isEqualTo(2);
+                tenantId)).isEqualTo(3);
         assertThat(auditPiattaforma()).isEqualTo(1);
         // Il rapporto contiene solo codici e conteggi.
         assertThat(r.toString()).doesNotContain("adm-1");
