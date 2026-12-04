@@ -1,11 +1,12 @@
 # ADR 0035 — Ruoli e permessi configurabili per azienda, definiti nel database
 
-- Stato: **proposta** (non accettata: la decisione spetta al responsabile del prodotto dopo la lettura)
+- Stato: **accettata** (2026-12-04) con **D1 come raccomandato**: le assegnazioni utente → ruolo stanno nel database.
+  Le altre questioni (D2–D7) non sono state decise esplicitamente: restano aperte e vanno confermate prima delle voci che le toccano.
 - Data: 2026-12-04
-- Se accettata, **supera in parte** l'[ADR 0025](0025-ruoli-personalizzati-per-azienda.md) (dove vivono i ruoli
+- **Supera in parte** l'[ADR 0025](0025-ruoli-personalizzati-per-azienda.md) (dove vivono i ruoli
   personalizzati e come i permessi arrivano all'API) e ne integra l'[ADR 0027](0027-gestione-utenti-da-parte-dell-azienda.md)
   (l'assegnazione dei ruoli passa dal database; il resto di quell'ADR resta).
-- Voci di roadmap: 2.1–2.10 (tutte in attesa di questa decisione)
+- Voci di roadmap: 2.1–2.10
 
 ## Contesto
 
@@ -352,7 +353,7 @@ Non ho potuto verificare (letti solo i file indicati nel task, nessun altro):
 
 Da decidere (responsabile del prodotto):
 
-- **D1.** Assegnazioni utente → ruolo nel database (raccomandato) o ruoli *semplici* (senza permessi) mantenuti in Keycloak
+- **D1 (deciso: database).** Assegnazioni utente → ruolo nel database (raccomandato) o ruoli *semplici* (senza permessi) mantenuti in Keycloak
   come solo nome. La seconda mantiene un'operazione sul provider per ogni ruolo e il doppio posto, ma riduce la
   migrazione degli utenti.
 - **D2.** Abolire il limite «un ruolo d'account e uno di sito» (raccomandato: i permessi sono l'unione).
