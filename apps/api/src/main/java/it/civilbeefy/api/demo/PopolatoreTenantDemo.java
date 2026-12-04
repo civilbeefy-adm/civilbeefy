@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;
 
+import it.civilbeefy.api.accesso.RuoliAziendaService;
 import it.civilbeefy.api.licenze.Funzionalita;
 import it.civilbeefy.api.licenze.Licenza;
 import it.civilbeefy.api.licenze.LicenzaRepository;
@@ -46,9 +47,12 @@ public class PopolatoreTenantDemo implements ApplicationRunner {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
     private final Clock clock;
+    private final RuoliAziendaService ruoli;
 
     public PopolatoreTenantDemo(TenantRepository tenants, LicenzaRepository licenses,
-                            NotificaService notifications, JdbcTemplate jdbc, TransactionTemplate tx, Clock clock) {
+                            NotificaService notifications, JdbcTemplate jdbc, TransactionTemplate tx, Clock clock,
+                            RuoliAziendaService ruoli) {
+        this.ruoli = ruoli;
         this.tenants = tenants;
         this.licenses = licenses;
         this.notifications = notifications;
@@ -66,6 +70,7 @@ public class PopolatoreTenantDemo implements ApplicationRunner {
             }
             tenants.save(new Tenant(DEMO_TENANT_ID, "Azienda Demo", "demo", TipoTenant.DEMO));
             insertSampleData();
+            ruoli.assicuraRuoli(DEMO_TENANT_ID);
             log.info("Tenant demo creato");
         }));
     }
@@ -83,6 +88,7 @@ public class PopolatoreTenantDemo implements ApplicationRunner {
             licenses.deleteByTenantId(DEMO_TENANT_ID);
             licenses.flush();
             insertSampleData();
+            ruoli.assicuraRuoli(DEMO_TENANT_ID);
             log.info("Tenant demo ripristinato");
         }));
     }

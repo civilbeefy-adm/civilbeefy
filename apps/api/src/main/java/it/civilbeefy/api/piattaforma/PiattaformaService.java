@@ -15,6 +15,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import it.civilbeefy.api.accesso.Permesso;
+import it.civilbeefy.api.accesso.RuoliAziendaService;
 import it.civilbeefy.api.accesso.Ruolo;
 import it.civilbeefy.api.allegati.ArchivioAllegati;
 import it.civilbeefy.api.contratti.ContrattoService;
@@ -81,11 +82,13 @@ public class PiattaformaService {
     private final AnagraficaService anagrafica;
     private final ArchivioAllegati archivio;
     private final ContrattoService contratti;
+    private final RuoliAziendaService ruoli;
 
     public PiattaformaService(TenantRepository tenants, LicenzaRepository licenses, AmministrazioneIdentita identity,
                            AccessoTenantService tenantAccess, JdbcTemplate jdbc, TransactionTemplate tx,
                            ObjectMapper json, Clock clock, AnagraficaService anagrafica, ArchivioAllegati archivio,
-                           ContrattoService contratti) {
+                           ContrattoService contratti, RuoliAziendaService ruoli) {
+        this.ruoli = ruoli;
         this.contratti = contratti;
         this.anagrafica = anagrafica;
         this.archivio = archivio;
@@ -203,6 +206,7 @@ public class PiattaformaService {
                     l.features(), l.aiQuotaMonthly(), now, l.validUntil()));
             tenants.flush();
             licenses.flush();
+            ruoli.assicuraRuoli(tenant.getId());
             anagrafica.salvaProfilo(tenant.getId(), profile);
             for (ContattoInput c : contacts) {
                 anagrafica.salvaContatto(tenant.getId(), UUID.randomUUID(), c);

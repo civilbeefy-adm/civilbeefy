@@ -87,6 +87,15 @@ class AnagraficaAziendaApiTest extends TestIntegrazioneBase {
     }
 
     @Test
+    void creatingACompanyPreparesItsRoles() throws Exception {
+        UUID id = newCompany(3);
+        assertThat(countAsPlatform("select count(*) from tenant_roles where tenant_id = ?", id))
+                .isEqualTo(1 + it.civilbeefy.api.accesso.ModelliRuolo.STANDARD.size());
+        assertThat(countAsPlatform("select count(*) from tenant_roles where tenant_id = ? and kind = 'system'", id))
+                .isEqualTo(1);
+    }
+
+    @Test
     void aCompanyDoesNotSeeTheRegistryTables() throws Exception {
         UUID id = newCompany(3);
         assertThat(countAsPlatform("select count(*) from tenant_profiles where tenant_id = ?", id)).isEqualTo(1);
