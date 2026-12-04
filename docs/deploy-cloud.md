@@ -175,6 +175,14 @@ Per ripartire da zero, con database vuoto e **nessun utente** in Keycloak:
   *Commits* su GitHub). Le migrazioni del database non si annullano: un ritorno indietro va bene
   finché la versione precedente è compatibile con lo schema.
 - La versione installata è `IMAGE_TAG` nel `.env` della macchina.
+- **Senza interruzioni** ([ADR 0036](decisioni/0036-rilascio-senza-interruzioni.md)): per `api` e `web` il deploy
+  esegue `rilascia.sh`, che avvia la replica con l'immagine nuova accanto a quella in funzione, aspetta lo
+  stato *healthy* (fino a 5 minuti) e solo dopo ferma la vecchia. Se la nuova non parte viene tolta e la
+  vecchia resta in funzione. Caddy ritenta la connessione fino a 10 secondi nel passaggio. Per qualche decina
+  di secondi girano due API insieme: l'API ha `mem_limit` 1536 MB (cambiabile con `API_MEM_LIMIT` nel `.env`,
+  facoltativa) e una JVM usa il 75% di quel limite. Keycloak e database restano riavviati con `up -d`, quindi
+  accesso e rinnovo del token si interrompono solo quando cambiano realm o tema. A mano:
+  `cd /opt/civilbeefy && bash rilascia.sh api web`.
 - **Ripristino automatico** ([ADR 0036](decisioni/0036-rilascio-senza-interruzioni.md)): prima di
   aggiornare, il deploy salva in `.tag-precedente` la versione in funzione. Se l'aggiornamento o la
   verifica di `/api/health` falliscono, il passo *Ripristina la versione precedente* rimette le immagini

@@ -15,6 +15,8 @@
 	respond @amministrazione_negata "Accesso amministrativo non consentito da questa rete" 403
 }
 
+# Rilascio senza interruzioni (ADR 0036): nel passaggio tra la replica vecchia e la nuova di api e web
+# (rilascia.sh) la connessione si ritenta fino a 10 secondi invece di rispondere 502 (lb_try_*).
 {$APP_DOMAIN} {
 	encode zstd gzip
 
@@ -28,20 +30,29 @@
 	# l'API riconosce così l'indirizzo pubblico (controllo CORS sullo stesso sito).
 	handle /api/* {
 		import solo_reti_amministrative /api/platform/*
-		reverse_proxy api:8080
+		reverse_proxy api:8080 {
+			lb_try_duration 10s
+			lb_try_interval 250ms
+		}
 	}
 
 	# Osservabilità (metriche Prometheus, salute): solo rete amministrativa, come /console e
 	# /api/platform/*. Senza questo blocco /actuator/* finirebbe nel catch-all sotto (web:80, SPA).
 	handle /actuator/* {
 		import solo_reti_amministrative /actuator/*
-		reverse_proxy api:8080
+		reverse_proxy api:8080 {
+			lb_try_duration 10s
+			lb_try_interval 250ms
+		}
 	}
 
 	# Tutto il resto: web app (nginx con i file statici e config.json), console compresa.
 	handle {
 		import solo_reti_amministrative /console /console/*
-		reverse_proxy web:80
+		reverse_proxy web:80 {
+			lb_try_duration 10s
+			lb_try_interval 250ms
+		}
 	}
 
 	header {

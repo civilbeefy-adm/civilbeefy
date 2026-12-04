@@ -172,6 +172,9 @@ services:
   api:
     image: ${IMAGE_REGISTRY:?impostare IMAGE_REGISTRY nel .env}/civil-beefy-api:${IMAGE_TAG:-latest}
     restart: unless-stopped
+    # Durante il rilascio (rilascia.sh, ADR 0036) girano due repliche insieme: la JVM usa il 75% di questo
+    # limite (MaxRAMPercentage), non della RAM della macchina.
+    mem_limit: ${API_MEM_LIMIT:-1536m}
     logging: *logging
     depends_on:
       db-init:
