@@ -76,7 +76,9 @@ Ogni modulo ha un file in `docs/moduli/` (modello: `_modello.md`): si conferma p
    Le letture filtrano `deleted_at IS NULL` (portalo nel nome del metodo del repository, come
    `findByTenantIdAndDeletedAtIsNullOrderByNameAsc`); l'utente arriva al servizio come
    `jwt.getSubject()` passato dal controller, per `created_by`/`updated_by`.
-3. **Permesso nuovo**: `accesso/Permesso.java` + realm in `infra/keycloak/realm` + etichette nel
+3. **Permesso nuovo**: dichiaralo nel catalogo con un bean `ContributoCatalogo` del tuo modulo (ADR 0035;
+   `CatalogoPermessiTest` fallisce se un `hasAuthority` non è catalogato) e, finché la migrazione dei ruoli
+   non è finita (voci 2.x), anche `accesso/Permesso.java` + realm in `infra/keycloak/realm` + etichette nel
    frontend + `docs/gestione-utenti-e-aziende.md`.
 4. **Funzionalità di piano nuova**: `licenze/Funzionalita.java` + console di piattaforma.
 5. **Frontend**: crea service e page in `features/<entità>/`, rotta in `app.routes.ts` con
