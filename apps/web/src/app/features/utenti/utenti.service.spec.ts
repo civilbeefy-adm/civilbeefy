@@ -55,4 +55,18 @@ describe('UtentiService', () => {
       .flush({ detail: 'Raggiunto il numero massimo di utenti del piano (10)' }, { status: 409, statusText: 'Conflict' });
     await expect(pending).rejects.toThrow('Raggiunto il numero massimo');
   });
+
+  it('legge i ruoli dell’azienda dal database (codice, etichetta, origine)', async () => {
+    const pending = service.roles();
+    const req = http.expectOne('/api/users/roles');
+    expect(req.request.method).toBe('GET');
+    req.flush([{ code: 'admin', label: 'Amministratore', kind: 'system' }]);
+    expect((await pending)[0].label).toBe('Amministratore');
+  });
+
+  it('mostra il messaggio dell’API quando un invito è rifiutato (nessuna escalation)', async () => {
+    const pending = service.invite({ username: 'x', email: 'x@e.it', firstName: 'x', lastName: 'x', roles: ['admin'] });
+    http.expectOne('/api/users').flush({ detail: 'Non puoi concedere permessi che non hai: users:manage' }, { status: 403, statusText: 'Forbidden' });
+    await expect(pending).rejects.toThrow('Non puoi concedere permessi che non hai');
+  });
 });

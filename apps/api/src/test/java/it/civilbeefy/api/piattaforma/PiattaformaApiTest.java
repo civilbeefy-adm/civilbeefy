@@ -193,7 +193,9 @@ class PiattaformaApiTest extends TestIntegrazioneBase {
                 .andExpect(jsonPath("$[0].action").value("license.update"))
                 .andExpect(jsonPath("$[0].actorName").value("Ada Admin"))
                 .andExpect(jsonPath("$[1].action").value("user.create"))
-                .andExpect(jsonPath("$[2].action").value("tenant.create"));
+                // Il primo amministratore riceve il ruolo di sistema nel database (voce 2.7).
+                .andExpect(jsonPath("$[2].action").value("role.assign"))
+                .andExpect(jsonPath("$[3].action").value("tenant.create"));
     }
 
     @Test

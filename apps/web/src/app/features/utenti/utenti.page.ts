@@ -13,22 +13,31 @@ import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { openConfirm } from '../../shared/dialogo-conferma';
-import { normalizeRoles, roleLabel, rolesLabel } from '../console/console-labels';
-import { EsitoInvito, RuoliDisponibili, UtenteAzienda, UtentiService } from './utenti.service';
+import { EsitoInvito, RuoloDisponibile, UtenteAzienda, UtentiService } from './utenti.service';
 
-/** Selettore dei ruoli: un ruolo d'account e uno di sito al massimo, più quelli dell'azienda. */
+/** Etichetta di un ruolo dal suo codice; un codice che l'azienda non ha più si mostra com'è. */
+export function etichettaRuolo(code: string, ruoli: readonly RuoloDisponibile[]): string {
+  return ruoli.find((r) => r.code === code)?.label ?? code;
+}
+
+/** Ruoli di un utente per l'elenco: più ruoli si sommano (i permessi sono l'unione). */
+export function etichetteRuoli(codes: readonly string[] | null | undefined, ruoli: readonly RuoloDisponibile[]): string {
+  return codes && codes.length ? codes.map((c) => etichettaRuolo(c, ruoli)).join(' + ') : '—';
+}
+
+/** Selettore multiplo dei ruoli dell'azienda (dal database): un utente può averne quanti serve. */
 @Component({
   selector: 'app-selettore-ruoli',
   imports: [MatFormFieldModule, MatSelectModule],
   template: `
     <mat-form-field>
       <mat-label>Ruoli</mat-label>
-      <mat-select multiple required [value]="value()" (selectionChange)="change($event.value)" data-testid="roles">
-        @for (role of available(); track role) {
-          <mat-option [value]="role">{{ label(role) }}</mat-option>
+      <mat-select multiple required [value]="value()" (selectionChange)="value.set($event.value)" data-testid="roles">
+        @for (role of roles(); track role.code) {
+          <mat-option [value]="role.code">{{ role.label }}</mat-option>
         }
       </mat-select>
-      <mat-hint>Un ruolo d'account e, se serve, uno di settore; i ruoli dell'azienda si aggiungono.</mat-hint>
+      <mat-hint>Si possono scegliere più ruoli: i permessi dell'utente sono la somma dei loro.</mat-hint>
     </mat-form-field>
   `,
   styles: `
@@ -38,18 +47,8 @@ import { EsitoInvito, RuoliDisponibili, UtenteAzienda, UtentiService } from './u
   `,
 })
 export class SelettoreRuoli {
-  readonly roles = input.required<RuoliDisponibili>();
+  readonly roles = input.required<RuoloDisponibile[]>();
   readonly value = model<string[]>([]);
-  readonly label = roleLabel;
-
-  available(): string[] {
-    const r = this.roles();
-    return [...r.base.map((b) => b.code), ...r.custom.map((c) => c.name)];
-  }
-
-  change(selected: string[]): void {
-    this.value.set(normalizeRoles(selected, this.value()));
-  }
 }
 
 /** Invito di un nuovo utente: riceve per email il link per scegliere la password. */
@@ -118,11 +117,11 @@ export class SelettoreRuoli {
   `,
 })
 export class InvitaUtenteDialog {
-  readonly data = inject<{ roles: RuoliDisponibili }>(MAT_DIALOG_DATA);
+  readonly data = inject<{ roles: RuoloDisponibile[] }>(MAT_DIALOG_DATA);
   private readonly service = inject(UtentiService);
   private readonly ref = inject(MatDialogRef<InvitaUtenteDialog, EsitoInvito>);
   readonly user = { username: '', email: '', firstName: '', lastName: '' };
-  readonly roles = signal<string[]>(['operator']);
+  readonly roles = signal<string[]>(this.data.roles.some((r) => r.code === 'operator') ? ['operator'] : []);
   readonly saving = signal(false);
   readonly error = signal<string | null>(null);
 
@@ -138,7 +137,7 @@ export class InvitaUtenteDialog {
   }
 }
 
-/** Cambio dei ruoli di un utente: vale dal prossimo rinnovo del token (pochi minuti). */
+/** Cambio dei ruoli di un utente: i permessi si applicano al prossimo accesso o rinnovo della sessione. */
 @Component({
   selector: 'app-ruoli-utente',
   imports: [MatButtonModule, MatDialogModule, SelettoreRuoli],
@@ -146,6 +145,9 @@ export class InvitaUtenteDialog {
     <h2 mat-dialog-title>Ruoli di {{ data.user.username }}</h2>
     <mat-dialog-content class="form">
       <app-selettore-ruoli [roles]="data.roles" [(value)]="roles" />
+      <p class="muted" data-testid="roles-timing">
+        I permessi si applicano all'utente dal suo prossimo accesso o rinnovo della sessione. Togliere un ruolo non revoca subito ciò che la sessione già porta: per bloccare una persona, disattivala.
+      </p>
       @if (error()) {
         <div class="banner error" role="alert">{{ error() }}</div>
       }
@@ -161,10 +163,13 @@ export class InvitaUtenteDialog {
     .form {
       min-width: min(480px, 80vw);
     }
+    .muted {
+      color: var(--mat-sys-on-surface-variant);
+    }
   `,
 })
 export class RuoliUtenteDialog {
-  readonly data = inject<{ user: UtenteAzienda; roles: RuoliDisponibili }>(MAT_DIALOG_DATA);
+  readonly data = inject<{ user: UtenteAzienda; roles: RuoloDisponibile[] }>(MAT_DIALOG_DATA);
   private readonly service = inject(UtentiService);
   private readonly ref = inject(MatDialogRef<RuoliUtenteDialog, UtenteAzienda>);
   readonly roles = signal<string[]>([...this.data.user.roles]);
@@ -213,7 +218,7 @@ export class RuoliUtenteDialog {
           </ng-container>
           <ng-container matColumnDef="roles">
             <th mat-header-cell *matHeaderCellDef>Ruoli</th>
-            <td mat-cell *matCellDef="let u">{{ rolesLabel(u.roles) }}</td>
+            <td mat-cell *matCellDef="let u">{{ ruoliDi(u) }}</td>
           </ng-container>
           <ng-container matColumnDef="status">
             <th mat-header-cell *matHeaderCellDef>Stato</th>
@@ -276,14 +281,17 @@ export class UtentiPage implements OnInit {
 
   readonly columns = ['name', 'roles', 'status', 'actions'];
   readonly users = signal<UtenteAzienda[]>([]);
-  readonly roles = signal<RuoliDisponibili | null>(null);
+  readonly roles = signal<RuoloDisponibile[] | null>(null);
   readonly loading = signal(true);
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
-  readonly rolesLabel = rolesLabel;
 
   async ngOnInit(): Promise<void> {
     await this.reload();
+  }
+
+  ruoliDi(u: UtenteAzienda): string {
+    return etichetteRuoli(u.roles, this.roles() ?? []);
   }
 
   fullName(u: UtenteAzienda): string {

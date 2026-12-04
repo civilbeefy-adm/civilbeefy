@@ -17,7 +17,7 @@ public final class UtentiAziendaDtos {
     private UtentiAziendaDtos() {
     }
 
-    /** Invito: i ruoli seguono le regole della console (un ruolo d'account e/o uno di sito, più i personalizzati). */
+    /** Invito: i ruoli sono codici di ruoli dell'azienda (database, ADR 0035); un utente può averne più d'uno. */
     public record InvitoInput(@NotBlank @Pattern(regexp = USERNAME) String username,
                               @NotBlank @Email @Size(max = 255) String email,
                               @NotBlank @Size(max = 100) String firstName,
@@ -36,15 +36,11 @@ public final class UtentiAziendaDtos {
     public record AggiornamentoInput(Boolean enabled, List<@NotBlank String> roles) {
     }
 
-    /** Ruolo personalizzato dell'azienda: {@code name} è il nome completo da assegnare agli utenti. */
-    public record RuoloPersonalizzato(String name, List<String> permissions) {
-    }
-
-    /** Ruoli assegnabili: i base (codici di {@code Ruolo}, con il gruppo) e quelli dell'azienda. */
-    public record RuoliDisponibili(List<RuoloBase> base, List<RuoloPersonalizzato> custom) {
-    }
-
-    /** {@code group}: {@code account} o {@code site}. */
-    public record RuoloBase(String code, String group) {
+    /**
+     * Ruolo dell'azienda assegnabile agli utenti, dal database.
+     *
+     * @param kind {@code system}, {@code standard} o {@code custom}
+     */
+    public record RuoloDisponibile(String code, String label, String kind) {
     }
 }

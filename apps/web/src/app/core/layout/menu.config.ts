@@ -68,7 +68,7 @@ export const MENU: VoceMenu[] = [
     icona: 'manage_accounts',
     figli: [
       { etichetta: 'Utenti', rotta: '/utenti', permesso: 'users:manage' },
-      voce('Permessi per ruolo', '/utenti/permessi', RUOLI),
+      { etichetta: 'Permessi per ruolo', rotta: '/utenti/permessi', permesso: RUOLI },
     ],
   },
   {

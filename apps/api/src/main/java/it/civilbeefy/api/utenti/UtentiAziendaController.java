@@ -2,14 +2,17 @@ package it.civilbeefy.api.utenti;
 
 import java.util.List;
 
+import it.civilbeefy.api.accesso.GestioneRuoliService;
 import it.civilbeefy.api.identita.UtenteTenant;
 import it.civilbeefy.api.utenti.UtentiAziendaDtos.AggiornamentoInput;
 import it.civilbeefy.api.utenti.UtentiAziendaDtos.EsitoInvito;
 import it.civilbeefy.api.utenti.UtentiAziendaDtos.InvitoInput;
-import it.civilbeefy.api.utenti.UtentiAziendaDtos.RuoliDisponibili;
+import it.civilbeefy.api.utenti.UtentiAziendaDtos.RuoloDisponibile;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -39,26 +42,32 @@ public class UtentiAziendaController {
     }
 
     @GetMapping("/roles")
-    public RuoliDisponibili roles() {
+    public List<RuoloDisponibile> roles() {
         return service.roles();
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public EsitoInvito invite(@Valid @RequestBody InvitoInput input, @AuthenticationPrincipal Jwt jwt) {
-        return service.invite(input, jwt.getSubject(), name(jwt));
+    public EsitoInvito invite(@Valid @RequestBody InvitoInput input, @AuthenticationPrincipal Jwt jwt,
+                              Authentication auth) {
+        return service.invite(input, attore(jwt, auth), name(jwt));
     }
 
     @PutMapping("/{id}")
     public UtenteTenant update(@PathVariable String id, @Valid @RequestBody AggiornamentoInput update,
-                               @AuthenticationPrincipal Jwt jwt) {
-        return service.update(id, update, jwt.getSubject(), name(jwt));
+                               @AuthenticationPrincipal Jwt jwt, Authentication auth) {
+        return service.update(id, update, attore(jwt, auth), name(jwt));
     }
 
     @PostMapping("/{id}/invite")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void reinvite(@PathVariable String id, @AuthenticationPrincipal Jwt jwt) {
         service.reinvite(id, jwt.getSubject(), name(jwt));
+    }
+
+    private static GestioneRuoliService.Attore attore(Jwt jwt, Authentication auth) {
+        return new GestioneRuoliService.Attore(jwt.getSubject(),
+                auth.getAuthorities().stream().map(GrantedAuthority::getAuthority).toList());
     }
 
     private static String name(Jwt jwt) {

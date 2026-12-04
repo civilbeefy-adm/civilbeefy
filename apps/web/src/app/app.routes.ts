@@ -52,6 +52,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/utenti/utenti.page').then((m) => m.UtentiPage),
       },
       {
+        path: 'utenti/permessi',
+        canActivate: [permissionGuard('roles:manage')],
+        loadComponent: () => import('./features/ruoli/ruoli.page').then((m) => m.RuoliPage),
+      },
+      {
         path: 'notifiche',
         loadComponent: () => import('./features/notifiche/notifiche.page').then((m) => m.NotifichePage),
       },

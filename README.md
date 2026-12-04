@@ -277,6 +277,10 @@ e menu laterale. Scelta e alternative: [ADR 0006](docs/decisioni/0006-interfacci
   `tenant_id` (azienda). Guida per chi amministra (utenti, ruoli, nuove aziende e licenze):
   [docs/gestione-utenti-e-aziende.md](docs/gestione-utenti-e-aziende.md); dettagli tecnici:
   [infra/keycloak/README.md](infra/keycloak/README.md).
+- I ruoli dell'azienda si gestiscono dall'app: pagina **Utenti → Permessi per ruolo** (`roles:manage`) e selettore
+  multiplo dei ruoli nella pagina **Utenti** (un utente può averne più d'uno). Stanno nel database
+  ([ADR 0035](docs/decisioni/0035-ruoli-e-permessi-dinamici-per-azienda.md)); finché la sorgente dei permessi è `ibrido`
+  il token porta ancora i ruoli base `admin`/`operator`/`viewer` qui sotto.
 - Ogni ruolo concede dei permessi, definiti nel backend (`apps/api/.../accesso/Ruolo.java`):
 
 | Permesso | admin | operator | viewer |

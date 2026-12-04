@@ -248,6 +248,14 @@ Dettagli e motivazioni (anche per la rivendita): [ADR 0003](decisioni/0003-ident
   stessa transazione. `updateUser`/`createUser` mandano al provider solo i ruoli base (e lasciano intatti i
   compositi già assegnati) e i ruoli personalizzati al database. Dopo la prima scrittura della console il backfill
   si limita ai ruoli nuovi, come dopo quella dell'azienda (le righe `bootstrap` del backfill non contano).
+  Utenti dell'azienda (voce 2.7, `utenti/UtentiAziendaService` → `GestioneRuoliService`): `GET/POST/PUT /api/users` e
+  `GET /api/users/roles` leggono e scrivono le assegnazioni nel database (`user_roles`), con le stesse regole della 2.5
+  (nessuna escalation, ultimo titolare, audit `tenant_admin`, cache espulsa dopo il commit); l'invito verifica i ruoli
+  prima di creare l'utente nel provider. Un utente può avere più ruoli (permessi = unione). Al provider va un solo ruolo
+  base (`admin` > `operator` > `viewer`, `viewer` se nessuno), perché il token continui a funzionare finché la sorgente è
+  `ibrido`; i compositi già assegnati non si toccano. `PiattaformaService.createTenant` assegna il ruolo di sistema a
+  `<sigla>.admin` (audit `platform_admin`; se fallisce l'azienda non nasce). Frontend: `features/ruoli/` (pagina,
+  editor per modulo e livello, logica pura in `permessi-editor.ts`).
 - L'attributo `tenant_id` lo modificano solo gli amministratori di Keycloak.
 - Passkey facoltativa (ADR 0026): nel realm `civil-beefy` accesso con passkey (WebAuthn, conditional UI) accanto alla password, registrazione volontaria dalla console account (link «Aggiungi una passkey» nel profilo); il realm `piattaforma` resta password + OTP. Nessun cambiamento all'API.
 
