@@ -61,6 +61,7 @@ class SorgentePermessiDbTest extends TestIntegrazioneBase {
 
     @BeforeEach
     void setUp() {
+        DatiDiTest.registraEntitaDiProva();
         tenantA = DatiDiTest.createTenant(tx, tenants, licenses, "base", Set.of(), 0);
         tenantB = DatiDiTest.createTenant(tx, tenants, licenses, "base", Set.of(), 0);
         ContestoTenant.runAs(tenantA, () -> ruoli.assicuraRuoli(tenantA));
