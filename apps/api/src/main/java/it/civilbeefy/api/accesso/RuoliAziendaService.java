@@ -112,7 +112,7 @@ public class RuoliAziendaService {
      * Il chiamante fissa il contesto {@code platform-admin}.
      *
      * <p>Appena l'azienda modifica ruoli o assegnazioni con la propria API (voce 2.5: una riga di
-     * {@code audit_ruoli} con origine {@code tenant_admin}) il database prevale sul provider: il backfill si
+     * {@code audit_ruoli} con origine {@code tenant_admin}, o della console: {@code platform_admin}) il database prevale sul provider: il backfill si
      * limita ai ruoli che nel database non esistono ancora (e alle loro assegnazioni), non riallinea né i permessi
      * dei ruoli esistenti né le loro assegnazioni, e non ricrea i ruoli che l'azienda ha eliminato. Così non
      * annulla mai le modifiche fatte nel database ({@link RapportoBackfill#limitatoAiNuovi()}).
@@ -133,6 +133,8 @@ public class RuoliAziendaService {
         // e quelli personalizzati nuovi. Servono a limitare il backfill quando l'azienda ha già scritto.
         Set<String> creatiOra = new HashSet<>();
         if (applica) {
+            // Stesso blocco di riga delle altre scritture sui ruoli: non si sovrascrive una modifica concorrente.
+            jdbc.queryForList("SELECT id FROM tenants WHERE id = ? FOR UPDATE", UUID.class, tenantId);
             creatiOra.addAll(assicuraRuoli(tenantId));
         }
         Map<String, RuoloDb> ruoliDb = new HashMap<>();
@@ -145,12 +147,13 @@ public class RuoliAziendaService {
                     .add(rs.getString("permission_code"));
         }, tenantId);
 
-        // Il database prevale appena l'azienda ha scritto con la propria API (voce 2.5).
+        // Il database prevale appena l'azienda (voce 2.5) o la console (voce 2.6) hanno scritto sui ruoli. Le righe
+        // 'bootstrap' sono quelle del backfill stesso (anche con origine platform_admin): non contano.
         boolean limitato = Boolean.TRUE.equals(jdbc.queryForObject(
-                "SELECT EXISTS (SELECT 1 FROM audit_ruoli WHERE tenant_id = ? AND source = 'tenant_admin')",
+                "SELECT EXISTS (SELECT 1 FROM audit_ruoli WHERE tenant_id = ? AND source IN ('tenant_admin', 'platform_admin') AND action <> 'bootstrap')",
                 Boolean.class, tenantId));
         Set<String> eliminatiDallAzienda = limitato ? new HashSet<>(jdbc.queryForList(
-                "SELECT DISTINCT role_code FROM audit_ruoli WHERE tenant_id = ? AND source = 'tenant_admin' "
+                "SELECT DISTINCT role_code FROM audit_ruoli WHERE tenant_id = ? AND source IN ('tenant_admin', 'platform_admin') "
                         + "AND action = 'role.delete' AND role_code IS NOT NULL", String.class, tenantId))
                 : Set.of();
         if (!applica) {
@@ -183,7 +186,7 @@ public class RuoliAziendaService {
                 esistente = new RuoloDb(null, predisposto);
             }
             if (esistente == null && eliminatiDallAzienda.contains(ruolo.codice())) {
-                conflitti.add(ruolo.codice() + ": eliminato dall'azienda, non si ricrea");
+                conflitti.add(ruolo.codice() + ": eliminato dal database, non si ricrea");
                 inConflitto.add(ruolo.codice());
             } else if (esistente == null) {
                 nuovi++;

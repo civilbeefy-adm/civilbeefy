@@ -94,4 +94,12 @@ public final class PiattaformaDtos {
     /** Ruolo personalizzato di un'azienda: {@code name} è il nome breve, senza la sigla dell'azienda. */
     public record RuoloDto(String name, List<String> permissions) {
     }
+
+    /** Conferma esplicita del rimedio di emergenza (ruolo di sistema a un utente): {@code confirm} deve essere vero. */
+    public record ConfermaRimedio(@jakarta.validation.constraints.AssertTrue(message = "Serve la conferma esplicita") boolean confirm) {
+    }
+
+    /** Esito del rimedio: {@code false} se l'utente era già titolare del ruolo di sistema (nessuna modifica). */
+    public record EsitoRimedio(boolean assigned) {
+    }
 }

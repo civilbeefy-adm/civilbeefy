@@ -4,6 +4,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
+import it.civilbeefy.api.accesso.GestioneRuoliDtos;
 import it.civilbeefy.api.accesso.Permesso;
 import it.civilbeefy.api.accesso.Ruolo;
 import it.civilbeefy.api.licenze.Funzionalita;
@@ -12,6 +13,8 @@ import it.civilbeefy.api.piattaforma.PiattaformaDtos.AggiornamentoUtente;
 import it.civilbeefy.api.piattaforma.PiattaformaDtos.AmministratoreDto;
 import it.civilbeefy.api.piattaforma.PiattaformaDtos.AuditDto;
 import it.civilbeefy.api.piattaforma.PiattaformaDtos.Catalog;
+import it.civilbeefy.api.piattaforma.PiattaformaDtos.ConfermaRimedio;
+import it.civilbeefy.api.piattaforma.PiattaformaDtos.EsitoRimedio;
 import it.civilbeefy.api.piattaforma.PiattaformaDtos.LicenzaInput;
 import it.civilbeefy.api.piattaforma.PiattaformaDtos.NuovoTenantInput;
 import it.civilbeefy.api.piattaforma.PiattaformaDtos.NuovoUtenteInput;
@@ -176,6 +179,35 @@ public class PiattaformaController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteRole(@PathVariable UUID id, @PathVariable String name, @AuthenticationPrincipal Jwt jwt) {
         service.deleteRole(id, name, AmministratorePiattaforma.from(jwt));
+    }
+
+    /** Assegnazioni dei ruoli nel database (solo {@code sub} e codici). */
+    @GetMapping("/tenants/{id}/roles/assignments")
+    public List<GestioneRuoliDtos.AssegnazioneDto> roleAssignments(@PathVariable UUID id) {
+        return service.assegnazioniRuoli(id);
+    }
+
+    /** Assegna un ruolo dell'azienda (anche standard o di sistema) a un utente; ripetibile. */
+    @PutMapping("/tenants/{id}/roles/{code}/users/{userId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void assignRole(@PathVariable UUID id, @PathVariable String code, @PathVariable String userId,
+                           @AuthenticationPrincipal Jwt jwt) {
+        service.assignRole(id, code, userId, AmministratorePiattaforma.from(jwt));
+    }
+
+    /** 409 se è l'ultimo titolare del ruolo di sistema; ripetibile. */
+    @DeleteMapping("/tenants/{id}/roles/{code}/users/{userId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void unassignRole(@PathVariable UUID id, @PathVariable String code, @PathVariable String userId,
+                             @AuthenticationPrincipal Jwt jwt) {
+        service.unassignRole(id, code, userId, AmministratorePiattaforma.from(jwt));
+    }
+
+    /** Rimedio di emergenza (ADR 0035, sezione 6): ruolo di sistema a un utente dell'azienda, con conferma. */
+    @PostMapping("/tenants/{id}/users/{userId}/emergency-owner")
+    public EsitoRimedio emergencyOwner(@PathVariable UUID id, @PathVariable String userId,
+                                       @Valid @RequestBody ConfermaRimedio confirm, @AuthenticationPrincipal Jwt jwt) {
+        return new EsitoRimedio(service.emergencyOwner(id, userId, AmministratorePiattaforma.from(jwt)));
     }
 
     @GetMapping("/tenants/{id}/audit")

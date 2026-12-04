@@ -87,9 +87,22 @@ piattaforma crea ruoli propri dell'azienda scegliendo i **permessi** (combinazio
 per chi non rientra nei ruoli base. Flusso: crea l'azienda → crea i ruoli → crea gli utenti → assegna i
 ruoli (selettore **Ruoli** dell'utente: un ruolo base più, a piacere, quelli personalizzati).
 
-- Il nome è di 2-40 caratteri tra minuscole, cifre e trattini; in Keycloak diventa `<sigla>.<nome>`.
-- Modificare i permessi di un ruolo disconnette gli utenti che lo hanno: rientrano con i permessi nuovi.
+- Il nome è di 2-40 caratteri tra minuscole, cifre e trattini. **Dalla voce 2.6 i ruoli personalizzati e le loro
+  assegnazioni stanno nel database** (`tenant_roles`, `user_roles`), non più nei ruoli compositi di Keycloak: la
+  console scrive solo lì (origine `platform_admin` nel registro dei ruoli). I ruoli base (`admin`, `operator`,
+  `viewer`) restano sul provider; l'elenco utenti mostra quelli personalizzati dal database.
+- **Finché la sorgente dei permessi è `ibrido`** il token concede ancora ciò che i compositi di Keycloak gli
+  hanno già dato: togliere un ruolo o restringerne i permessi dalla console vale subito per il database ma **non
+  revoca** ciò che il token porta fino al suo rinnovo e fino al passaggio a `db` (voce 2.9). Per bloccare subito
+  una persona, *disattivala* (chiude le sessioni). Ogni differenza compare nella metrica
+  `civilbeefy.permessi.differenze` ed è attesa; prima di passare a `db` si rilancia il backfill e si riporta a zero.
+- Un ruolo creato dalla console esiste solo nel database: la pagina Utenti dell'azienda (`/api/users`, ancora sul
+  provider) non lo offre finché non arriva il frontend dei ruoli (voce 2.7).
 - Un ruolo ancora assegnato non si cancella (errore 409): toglilo prima dagli utenti.
+- **Rimedio di emergenza**: se l'azienda non ha più nessuno che possa amministrarla, nella scheda *Utenti* il
+  pulsante «Rimedio di emergenza» (con conferma) rende un utente titolare del ruolo di sistema. Solo aggiunge: non
+  toglie nessuno; è registrato come `role.emergency-owner` e in `audit_ruoli` con origine `platform_admin`.
+- Dalla console si può togliere il ruolo di sistema, ma l'ultimo titolare resta (409).
 - Il piano dell'azienda prevale: un ruolo non concede ciò che la licenza esclude.
 - Ogni modifica va nel registro delle operazioni (nome e permessi, mai dati degli utenti). Dettagli: [ADR 0025](decisioni/0025-ruoli-personalizzati-per-azienda.md).
 
@@ -135,8 +148,8 @@ ruolo di sistema (409), controllato nella stessa transazione con un blocco di ri
 (modificare implica vedere) si salvano insieme. «Titolare» = assegnazione nel database, **senza guardare se l'utente è
 attivo** nel provider: se l'ultimo titolare viene disattivato, il rimedio è la console (voce 2.6). Ogni scrittura va in
 `audit_ruoli` con origine `tenant_admin` (fissa) e `sub` di chi agisce, e le assegnazioni anche in `audit_utenti`;
-nessun nome, email o password. La cache dei permessi si espelle dopo il commit. Finché l'azienda non ha scritto con
-queste API il backfill dal provider (console) riallinea normalmente; **dopo la prima scrittura** il database prevale e il
+nessun nome, email o password. La cache dei permessi si espelle dopo il commit. Finché l'azienda (o la console, voce 2.6) non ha scritto
+con queste API il backfill dal provider riallinea normalmente; **dopo la prima scrittura** il database prevale e il
 backfill aggiunge solo i ruoli nuovi (non ricrea i ruoli eliminati né rimette le assegnazioni tolte). Le aziende che
 hanno già il Manager v1 con `roles:manage` lo perdono con il riconciliatore dei modelli (voce 2.8), se non
 personalizzato.

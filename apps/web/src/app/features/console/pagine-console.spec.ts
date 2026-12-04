@@ -45,10 +45,14 @@ const scheda: SchedaTenant = {
   ],
 };
 
+let utenti: unknown[] = [];
+let titolari: { userId: string; roles: string[] }[] = [];
+
 const api = {
   catalog: () => Promise.resolve({ features: ['aiAssistant'], roles: ['admin'], permissions: [] }),
   tenant: () => Promise.resolve(scheda),
-  users: () => Promise.resolve([]),
+  users: () => Promise.resolve(utenti),
+  assegnazioniRuoli: () => Promise.resolve(titolari),
   roles: () => Promise.resolve([]),
   backfillRuoli: (_id: string, apply: boolean) =>
     Promise.resolve({
@@ -113,6 +117,40 @@ describe('Pagine della console', () => {
     expect(rapporto).toContain('Anteprima (nessuna scrittura)');
     expect(rapporto).toContain('Ruoli nuovi: 1');
     expect(rapporto).toContain('manager');
+  });
+
+  it('il rimedio di emergenza compare solo per chi non è già titolare del ruolo di sistema', async () => {
+    const utente = (id: string) => ({
+      id,
+      username: id,
+      email: `${id}@rossi.example`,
+      firstName: 'N',
+      lastName: 'C',
+      enabled: true,
+      roles: ['viewer'],
+      createdAt: '2026-01-01T00:00:00Z',
+    });
+    utenti = [utente('u1'), utente('u2')];
+    titolari = [{ userId: 'u1', roles: ['admin'] }];
+    const fixture = TestBed.createComponent(DettaglioTenantPage);
+    fixture.componentRef.setInput('id', 't1');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const scheda = [...el.querySelectorAll('[role="tab"]')].find((t) =>
+      t.textContent?.trim().startsWith('Utenti'),
+    );
+    (scheda as HTMLElement).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const righe = [...el.querySelectorAll('tr.mat-mdc-row')];
+    expect(righe.length).toBe(2);
+    expect(righe[0].querySelector('[data-testid="emergency-owner"]')).toBeNull();
+    expect(righe[1].querySelector('[data-testid="emergency-owner"]')).not.toBeNull();
+    utenti = [];
+    titolari = [];
   });
 
   it('la nuova azienda è una pagina con le sezioni e non si invia se vuota', async () => {

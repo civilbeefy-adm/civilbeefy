@@ -291,18 +291,20 @@ class PiattaformaApiTest extends TestIntegrazioneBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("contabile"))
                 .andExpect(jsonPath("$.permissions[0]").value("assistant:use"));
-        assertThat(identity.roles).containsOnlyKeys(a[1] + ".contabile");
+        // Dalla voce 2.6 i ruoli personalizzati stanno solo nel database: il provider non viene toccato.
+        assertThat(identity.roles).isEmpty();
 
-        // Sostituzione: i permessi cambiano e chi ha il ruolo viene disconnesso.
+        // Sostituzione dei permessi.
         mvc.perform(put("/api/platform/tenants/{id}/roles/{n}", a[0], "contabile").with(admin())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"permissions\":[\"attachments:write\"]}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.permissions.length()").value(1));
-        assertThat(identity.sessionsClosedFor).containsExactly(a[1] + ".contabile");
+                // attachments:write implica attachments:read (stesse regole dell'API dell'azienda).
+                .andExpect(status().isOk()).andExpect(jsonPath("$.permissions.length()").value(2));
+        assertThat(identity.sessionsClosedFor).isEmpty();
 
         mvc.perform(get("/api/platform/tenants/{id}/roles", a[0]).with(admin()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].name").value("contabile"))
-                .andExpect(jsonPath("$[0].permissions[0]").value("attachments:write"));
+                .andExpect(jsonPath("$[0].permissions[1]").value("attachments:write"));
 
         String details = ContestoTenant.callAs(UUID.fromString(a[0]), () -> jdbc.queryForObject(
                 "select string_agg(action || details::text, ' ') from platform_audit where tenant_id = ?", String.class,
@@ -374,7 +376,6 @@ class PiattaformaApiTest extends TestIntegrazioneBase {
 
         mvc.perform(delete("/api/platform/tenants/{id}/roles/{n}", a[0], "contabile").with(admin()))
                 .andExpect(status().isConflict());
-        assertThat(identity.roles).containsKey(a[1] + ".contabile");
 
         String userId = identity.users.get(UUID.fromString(a[0])).get(1).user().id();
         mvc.perform(put("/api/platform/tenants/{id}/users/{u}", a[0], userId).with(admin())

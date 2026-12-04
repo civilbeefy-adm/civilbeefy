@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -21,8 +22,12 @@ import it.civilbeefy.api.accesso.GestioneRuoliDtos.NuovoRuoloInput;
 import it.civilbeefy.api.accesso.GestioneRuoliDtos.PermessoConcedibileDto;
 import it.civilbeefy.api.accesso.GestioneRuoliDtos.RuoloDto;
 import it.civilbeefy.api.accesso.GestioneRuoliDtos.RuoloInput;
+import it.civilbeefy.api.licenze.Abilitazioni;
 import it.civilbeefy.api.licenze.AbilitazioniService;
+import it.civilbeefy.api.licenze.Licenza;
+import it.civilbeefy.api.licenze.LicenzaRepository;
 import it.civilbeefy.api.tenant.ContestoTenant;
+import java.time.Clock;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -58,10 +63,24 @@ public class GestioneRuoliService {
     /** Origine fissa delle scritture di questo servizio: non viene mai dalla richiesta. */
     static final String ORIGINE = "tenant_admin";
 
+    /** Origine fissa delle scritture della console di piattaforma (voce 2.6): mai dalla richiesta. */
+    static final String ORIGINE_PIATTAFORMA = "platform_admin";
+
     private static final Pattern UTENTE = Pattern.compile("[A-Za-z0-9._:@-]{1,128}");
 
     /** Chi agisce: il {@code sub} e le autorità con cui ha superato {@code @PreAuthorize}. */
     public record Attore(String id, Collection<String> autorita) {
+    }
+
+    /**
+     * Chi scrive e per quale azienda. Per l'azienda ({@code piattaforma = false}) valgono tutte le regole; la
+     * console di piattaforma è l'operatore del prodotto: non è soggetta alla regola «nessuna escalation» né
+     * all'obbligo di essere titolare del ruolo di sistema (il rimedio di emergenza), ma l'ultimo titolare e il
+     * piano dell'azienda valgono anche per lei. {@code registro}, se presente, riceve (nella stessa transazione)
+     * azione e dettagli di ogni modifica, per {@code platform_audit}.
+     */
+    private record Contesto(UUID tenantId, Attore attore, String origine, boolean piattaforma,
+            BiConsumer<String, Map<String, Object>> registro) {
     }
 
     private record RuoloDb(UUID id, String codice, String etichetta, String tipo, boolean personalizzato,
@@ -75,10 +94,12 @@ public class GestioneRuoliService {
     private final AbilitazioniService abilitazioni;
     private final PermessiEffettiviService permessiEffettivi;
     private final VerificaUtentiAzienda utenti;
+    private final LicenzaRepository licenze;
+    private final Clock clock;
 
     public GestioneRuoliService(JdbcTemplate jdbc, TransactionTemplate tx, ObjectMapper json,
             CatalogoPermessi catalogo, AbilitazioniService abilitazioni, PermessiEffettiviService permessiEffettivi,
-            VerificaUtentiAzienda utenti) {
+            VerificaUtentiAzienda utenti, LicenzaRepository licenze, Clock clock) {
         this.jdbc = jdbc;
         this.tx = tx;
         this.json = json;
@@ -86,12 +107,17 @@ public class GestioneRuoliService {
         this.abilitazioni = abilitazioni;
         this.permessiEffettivi = permessiEffettivi;
         this.utenti = utenti;
+        this.licenze = licenze;
+        this.clock = clock;
     }
 
     // ---------------------------------------------------------------- letture
 
     public List<RuoloDto> elenca() {
-        UUID tenantId = ContestoTenant.require();
+        return elencaDi(ContestoTenant.require());
+    }
+
+    private List<RuoloDto> elencaDi(UUID tenantId) {
         return tx.execute(status -> {
             Map<UUID, Set<String>> permessi = permessiPerRuolo(tenantId);
             Map<UUID, Integer> utenti = new HashMap<>();
@@ -107,8 +133,8 @@ public class GestioneRuoliService {
     /** Il catalogo con, per ogni permesso, se chi agisce può concederlo ora (lo ha e il piano lo include). */
     public List<PermessoConcedibileDto> permessiConcedibili(Attore attore) {
         UUID tenantId = ContestoTenant.require();
-        Set<String> funzioni = funzioniDelPiano();
-        Set<String> posseduti = tx.execute(status -> permessiDi(tenantId, attore));
+        Set<String> funzioni = funzioniDelPiano(ctxAzienda(attore));
+        Set<String> posseduti = tx.execute(status -> permessiDi(ctxAzienda(attore)));
         return catalogo.tutti().stream().map(p -> {
             String motivo = null;
             if (!posseduti.contains(p.codice())) {
@@ -123,7 +149,10 @@ public class GestioneRuoliService {
 
     /** Ruoli assegnati a ogni utente (solo {@code sub} e codici). */
     public List<AssegnazioneDto> assegnazioni() {
-        UUID tenantId = ContestoTenant.require();
+        return assegnazioniDi(ContestoTenant.require());
+    }
+
+    private List<AssegnazioneDto> assegnazioniDi(UUID tenantId) {
         return tx.execute(status -> {
             Map<String, List<String>> perUtente = new LinkedHashMap<>();
             jdbc.query("""
@@ -140,89 +169,100 @@ public class GestioneRuoliService {
     // ---------------------------------------------------------------- ruoli
 
     public RuoloDto crea(NuovoRuoloInput input, Attore attore) {
-        UUID tenantId = ContestoTenant.require();
-        Set<String> richiesti = espandi(input.permissions());
-        Set<String> funzioni = funzioniDelPiano();
-        RuoloDto creato = tx.execute(status -> {
-            bloccaAzienda(tenantId);
-            if (trova(tenantId, input.code()) != null || riservato(input.code())) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Esiste già un ruolo con questo codice");
-            }
-            verificaConcessione(richiesti, permessiDi(tenantId, attore), funzioni);
-            UUID id = UUID.randomUUID();
-            String ambito = input.dataScope() == null ? "all" : input.dataScope();
-            jdbc.update("INSERT INTO tenant_roles (id, tenant_id, code, label, kind, data_scope, created_by, "
-                    + "updated_by) VALUES (?, ?, ?, ?, 'custom', ?, ?, ?)", id, tenantId, input.code(),
-                    input.label().trim(), ambito, attore.id(), attore.id());
-            richiesti.forEach(p -> jdbc.update("INSERT INTO tenant_role_permissions (tenant_id, role_id, "
-                    + "permission_code) VALUES (?, ?, ?)", tenantId, id, p));
-            audit(tenantId, attore, "role.create", input.code(), null,
-                    Map.of("added", new TreeSet<>(richiesti), "dataScope", ambito));
-            return dto(trova(tenantId, input.code()), permessiPerRuolo(tenantId), 0);
-        });
+        Contesto ctx = ctxAzienda(attore);
         // Nessuno ha ancora il ruolo: non c'è nulla da espellere dalla cache.
-        return creato;
+        return tx.execute(status -> {
+            bloccaAzienda(ctx.tenantId());
+            return creaInTx(ctx, input.code(), input.label().trim(), input.permissions(), input.dataScope());
+        });
     }
 
     public RuoloDto modifica(String codice, RuoloInput input, Attore attore) {
-        UUID tenantId = ContestoTenant.require();
-        Set<String> richiesti = espandi(input.permissions());
-        Set<String> funzioni = funzioniDelPiano();
+        Contesto ctx = ctxAzienda(attore);
         boolean[] cambiato = {false};
         RuoloDto risultato = tx.execute(status -> {
-            bloccaAzienda(tenantId);
-            RuoloDb ruolo = trovaOppure404(tenantId, codice);
-            if ("system".equals(ruolo.tipo())) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Il ruolo di sistema non si modifica");
-            }
-            if (input.version() != null && input.version() != ruolo.versione()) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT,
-                        "Il ruolo è stato modificato da un altro utente: ricarica i dati e riprova");
-            }
-            Set<String> attuali = permessiPerRuolo(tenantId).getOrDefault(ruolo.id(), Set.of());
-            Set<String> aggiunti = new TreeSet<>(richiesti);
-            aggiunti.removeAll(attuali);
-            Set<String> tolti = new TreeSet<>(attuali);
-            tolti.removeAll(richiesti);
-            // Solo ciò che si aggiunge è una concessione: i permessi già presenti restano, anche se il piano li
-            // esclude o chi agisce non li ha, e toglierli è sempre ammesso.
-            verificaConcessione(aggiunti, permessiDi(tenantId, attore), funzioni);
-            String etichetta = input.label().trim();
-            String ambito = input.dataScope() == null ? ruolo.ambito() : input.dataScope();
-            boolean etichettaCambiata = !etichetta.equals(ruolo.etichetta());
-            boolean ambitoCambiato = !ambito.equals(ruolo.ambito());
-            if (aggiunti.isEmpty() && tolti.isEmpty() && !etichettaCambiata && !ambitoCambiato) {
-                return dto(ruolo, permessiPerRuolo(tenantId), utentiDel(tenantId, ruolo.id()));
-            }
-            tolti.forEach(p -> jdbc.update("DELETE FROM tenant_role_permissions WHERE tenant_id = ? AND role_id = ? "
-                    + "AND permission_code = ?", tenantId, ruolo.id(), p));
-            aggiunti.forEach(p -> jdbc.update("INSERT INTO tenant_role_permissions (tenant_id, role_id, "
-                    + "permission_code) VALUES (?, ?, ?)", tenantId, ruolo.id(), p));
-            jdbc.update("UPDATE tenant_roles SET label = ?, data_scope = ?, version = version + 1, "
-                    + "customized = (customized OR kind = 'standard'), updated_at = now(), updated_by = ? "
-                    + "WHERE tenant_id = ? AND id = ?", etichetta, ambito, attore.id(), tenantId, ruolo.id());
-            Map<String, Object> dettagli = new LinkedHashMap<>();
-            dettagli.put("added", aggiunti);
-            dettagli.put("removed", tolti);
-            dettagli.put("labelChanged", etichettaCambiata);
-            dettagli.put("dataScopeChanged", ambitoCambiato);
-            if (ruolo.versioneModello() != null) {
-                dettagli.put("templateVersion", ruolo.versioneModello());
-            }
-            audit(tenantId, attore, "role.update", codice, null, dettagli);
-            cambiato[0] = true;
-            return dto(trovaOppure404(tenantId, codice), permessiPerRuolo(tenantId),
-                    utentiDel(tenantId, ruolo.id()));
+            bloccaAzienda(ctx.tenantId());
+            return modificaInTx(ctx, codice, input.label(), input.permissions(), input.dataScope(), input.version(),
+                    cambiato);
         });
         if (cambiato[0]) {
-            permessiEffettivi.espelliAzienda(tenantId);
+            permessiEffettivi.espelliAzienda(ctx.tenantId());
         }
         return risultato;
     }
 
     /** Elimina un ruolo personalizzato non assegnato. Idempotente: un ruolo che non c'è più non è un errore. */
     public void elimina(String codice, Attore attore) {
-        UUID tenantId = ContestoTenant.require();
+        eliminaDi(ctxAzienda(attore), codice);
+    }
+
+    private RuoloDto creaInTx(Contesto ctx, String codice, String etichetta, Set<String> permessi, String dataScope) {
+        UUID tenantId = ctx.tenantId();
+        Set<String> richiesti = espandi(permessi);
+        if (trova(tenantId, codice) != null || riservato(codice)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Esiste già un ruolo con questo codice");
+        }
+        verificaConcessione(richiesti, permessiDi(ctx), funzioniDelPiano(ctx));
+        UUID id = UUID.randomUUID();
+        String ambito = dataScope == null ? "all" : dataScope;
+        jdbc.update("INSERT INTO tenant_roles (id, tenant_id, code, label, kind, data_scope, created_by, "
+                + "updated_by) VALUES (?, ?, ?, ?, 'custom', ?, ?, ?)", id, tenantId, codice, etichetta, ambito,
+                ctx.attore().id(), ctx.attore().id());
+        richiesti.forEach(p -> jdbc.update("INSERT INTO tenant_role_permissions (tenant_id, role_id, "
+                + "permission_code) VALUES (?, ?, ?)", tenantId, id, p));
+        audit(ctx, "role.create", codice, null, Map.of("added", new TreeSet<>(richiesti), "dataScope", ambito));
+        return dto(trova(tenantId, codice), permessiPerRuolo(tenantId), 0);
+    }
+
+    private RuoloDto modificaInTx(Contesto ctx, String codice, String etichettaRichiesta, Set<String> permessi,
+            String dataScope, Long versione, boolean[] cambiato) {
+        UUID tenantId = ctx.tenantId();
+        Set<String> richiesti = espandi(permessi);
+        RuoloDb ruolo = trovaOppure404(tenantId, codice);
+        if ("system".equals(ruolo.tipo())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Il ruolo di sistema non si modifica");
+        }
+        if (versione != null && versione != ruolo.versione()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Il ruolo è stato modificato da un altro utente: ricarica i dati e riprova");
+        }
+        Set<String> attuali = permessiPerRuolo(tenantId).getOrDefault(ruolo.id(), Set.of());
+        Set<String> aggiunti = new TreeSet<>(richiesti);
+        aggiunti.removeAll(attuali);
+        Set<String> tolti = new TreeSet<>(attuali);
+        tolti.removeAll(richiesti);
+        // Solo ciò che si aggiunge è una concessione: i permessi già presenti restano, anche se il piano li
+        // esclude o chi agisce non li ha, e toglierli è sempre ammesso.
+        verificaConcessione(aggiunti, permessiDi(ctx), funzioniDelPiano(ctx));
+        String etichetta = etichettaRichiesta == null ? ruolo.etichetta() : etichettaRichiesta.trim();
+        String ambito = dataScope == null ? ruolo.ambito() : dataScope;
+        boolean etichettaCambiata = !etichetta.equals(ruolo.etichetta());
+        boolean ambitoCambiato = !ambito.equals(ruolo.ambito());
+        if (aggiunti.isEmpty() && tolti.isEmpty() && !etichettaCambiata && !ambitoCambiato) {
+            return dto(ruolo, permessiPerRuolo(tenantId), utentiDel(tenantId, ruolo.id()));
+        }
+        tolti.forEach(p -> jdbc.update("DELETE FROM tenant_role_permissions WHERE tenant_id = ? AND role_id = ? "
+                + "AND permission_code = ?", tenantId, ruolo.id(), p));
+        aggiunti.forEach(p -> jdbc.update("INSERT INTO tenant_role_permissions (tenant_id, role_id, "
+                + "permission_code) VALUES (?, ?, ?)", tenantId, ruolo.id(), p));
+        jdbc.update("UPDATE tenant_roles SET label = ?, data_scope = ?, version = version + 1, "
+                + "customized = (customized OR kind = 'standard'), updated_at = now(), updated_by = ? "
+                + "WHERE tenant_id = ? AND id = ?", etichetta, ambito, ctx.attore().id(), tenantId, ruolo.id());
+        Map<String, Object> dettagli = new LinkedHashMap<>();
+        dettagli.put("added", aggiunti);
+        dettagli.put("removed", tolti);
+        dettagli.put("labelChanged", etichettaCambiata);
+        dettagli.put("dataScopeChanged", ambitoCambiato);
+        if (ruolo.versioneModello() != null) {
+            dettagli.put("templateVersion", ruolo.versioneModello());
+        }
+        audit(ctx, "role.update", codice, null, dettagli);
+        cambiato[0] = true;
+        return dto(trovaOppure404(tenantId, codice), permessiPerRuolo(tenantId), utentiDel(tenantId, ruolo.id()));
+    }
+
+    private void eliminaDi(Contesto ctx, String codice) {
+        UUID tenantId = ctx.tenantId();
         boolean[] eliminato = {false};
         tx.executeWithoutResult(status -> {
             bloccaAzienda(tenantId);
@@ -240,7 +280,7 @@ public class GestioneRuoliService {
             }
             Set<String> permessi = permessiPerRuolo(tenantId).getOrDefault(ruolo.id(), Set.of());
             jdbc.update("DELETE FROM tenant_roles WHERE tenant_id = ? AND id = ?", tenantId, ruolo.id());
-            audit(tenantId, attore, "role.delete", codice, null, Map.of("removed", new TreeSet<>(permessi)));
+            audit(ctx, "role.delete", codice, null, Map.of("removed", new TreeSet<>(permessi)));
             eliminato[0] = true;
         });
         if (eliminato[0]) {
@@ -252,7 +292,16 @@ public class GestioneRuoliService {
 
     /** Assegna il ruolo all'utente. Idempotente: se l'utente lo ha già non si scrive nulla. */
     public void assegna(String codice, String utente, Attore attore) {
-        UUID tenantId = ContestoTenant.require();
+        assegnaDi(ctxAzienda(attore), codice, utente, Map.of());
+    }
+
+    /** Toglie il ruolo all'utente. Idempotente. L'ultimo titolare del ruolo di sistema non può perderlo. */
+    public void togli(String codice, String utente, Attore attore) {
+        togliDi(ctxAzienda(attore), codice, utente);
+    }
+
+    private void assegnaDi(Contesto ctx, String codice, String utente, Map<String, Object> dettagli) {
+        UUID tenantId = ctx.tenantId();
         validaUtente(utente);
         // Fuori dalla transazione e dal blocco: è una chiamata al provider. Un utente che non c'è (o è di un'altra
         // azienda) non riceve ruoli: contare come titolare un identificativo inventato aggirerebbe «almeno un titolare».
@@ -262,60 +311,205 @@ public class GestioneRuoliService {
         boolean[] cambiato = {false};
         tx.executeWithoutResult(status -> {
             bloccaAzienda(tenantId);
-            RuoloDb ruolo = trovaOppure404(tenantId, codice);
-            Set<String> posseduti = permessiDi(tenantId, attore);
-            if ("system".equals(ruolo.tipo())) {
-                richiediTitolare(tenantId, attore);
-            } else {
-                Set<String> daConcedere = permessiPerRuolo(tenantId).getOrDefault(ruolo.id(), Set.of());
-                verificaConcessione(daConcedere, posseduti, null);
-            }
-            int righe = jdbc.update("INSERT INTO user_roles (tenant_id, user_id, role_id, assigned_by) "
-                    + "VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING", tenantId, utente, ruolo.id(), attore.id());
-            if (righe == 0) {
-                return;
-            }
-            audit(tenantId, attore, "role.assign", codice, utente, Map.of());
-            auditUtenti(tenantId, attore, "user.role", Map.of("userId", utente, "role", codice, "assigned", true));
-            cambiato[0] = true;
+            cambiato[0] = assegnaInTx(ctx, codice, utente, dettagli);
         });
         if (cambiato[0]) {
             permessiEffettivi.espelliUtente(tenantId, utente);
         }
     }
 
-    /** Toglie il ruolo all'utente. Idempotente. L'ultimo titolare del ruolo di sistema non può perderlo. */
-    public void togli(String codice, String utente, Attore attore) {
-        UUID tenantId = ContestoTenant.require();
+    /** Dentro la transazione e il blocco dell'azienda. {@code true} se ha scritto qualcosa. */
+    private boolean assegnaInTx(Contesto ctx, String codice, String utente, Map<String, Object> dettagli) {
+        UUID tenantId = ctx.tenantId();
+        RuoloDb ruolo = trovaOppure404(tenantId, codice);
+        if ("system".equals(ruolo.tipo())) {
+            richiediTitolare(ctx);
+        } else {
+            Set<String> daConcedere = permessiPerRuolo(tenantId).getOrDefault(ruolo.id(), Set.of());
+            verificaConcessione(daConcedere, permessiDi(ctx), null);
+        }
+        int righe = jdbc.update("INSERT INTO user_roles (tenant_id, user_id, role_id, assigned_by) "
+                + "VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING", tenantId, utente, ruolo.id(), ctx.attore().id());
+        if (righe == 0) {
+            return false;
+        }
+        audit(ctx, "role.assign", codice, utente, dettagli);
+        auditUtenti(ctx, "user.role", Map.of("userId", utente, "role", codice, "assigned", true));
+        return true;
+    }
+
+    private void togliDi(Contesto ctx, String codice, String utente) {
+        UUID tenantId = ctx.tenantId();
         validaUtente(utente);
         boolean[] cambiato = {false};
         tx.executeWithoutResult(status -> {
             bloccaAzienda(tenantId);
-            RuoloDb ruolo = trova(tenantId, codice);
-            if (ruolo == null) {
-                return;
-            }
-            if ("system".equals(ruolo.tipo())) {
-                richiediTitolare(tenantId, attore);
-                Boolean ce = jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM user_roles WHERE tenant_id = ? "
-                        + "AND role_id = ? AND user_id = ?)", Boolean.class, tenantId, ruolo.id(), utente);
-                if (Boolean.TRUE.equals(ce) && utentiDel(tenantId, ruolo.id()) <= 1) {
-                    throw new ResponseStatusException(HttpStatus.CONFLICT,
-                            "Deve restare almeno un titolare del ruolo di sistema");
-                }
-            }
-            int righe = jdbc.update("DELETE FROM user_roles WHERE tenant_id = ? AND role_id = ? AND user_id = ?",
-                    tenantId, ruolo.id(), utente);
-            if (righe == 0) {
-                return;
-            }
-            audit(tenantId, attore, "role.unassign", codice, utente, Map.of());
-            auditUtenti(tenantId, attore, "user.role", Map.of("userId", utente, "role", codice, "assigned", false));
-            cambiato[0] = true;
+            cambiato[0] = togliInTx(ctx, codice, utente);
         });
         if (cambiato[0]) {
             permessiEffettivi.espelliUtente(tenantId, utente);
         }
+    }
+
+    private boolean togliInTx(Contesto ctx, String codice, String utente) {
+        UUID tenantId = ctx.tenantId();
+        RuoloDb ruolo = trova(tenantId, codice);
+        if (ruolo == null) {
+            return false;
+        }
+        if ("system".equals(ruolo.tipo())) {
+            richiediTitolare(ctx);
+            Boolean ce = jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM user_roles WHERE tenant_id = ? "
+                    + "AND role_id = ? AND user_id = ?)", Boolean.class, tenantId, ruolo.id(), utente);
+            if (Boolean.TRUE.equals(ce) && utentiDel(tenantId, ruolo.id()) <= 1) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Deve restare almeno un titolare del ruolo di sistema");
+            }
+        }
+        int righe = jdbc.update("DELETE FROM user_roles WHERE tenant_id = ? AND role_id = ? AND user_id = ?",
+                tenantId, ruolo.id(), utente);
+        if (righe == 0) {
+            return false;
+        }
+        audit(ctx, "role.unassign", codice, utente, Map.of());
+        auditUtenti(ctx, "user.role", Map.of("userId", utente, "role", codice, "assigned", false));
+        return true;
+    }
+
+    // ---------------------------------------------------------------- console di piattaforma (voce 2.6)
+
+    /**
+     * Scritture della console di piattaforma su QUALUNQUE azienda (ADR 0035, sezioni 6 e 9). Il chiamante fissa
+     * il contesto worker {@code platform-admin} (la RLS lo richiede) e verifica che l'azienda esista; qui si
+     * riusano le stesse regole dell'API dell'azienda (blocco di riga, ultimo titolare, piano, codici riservati)
+     * con queste differenze: origine {@code platform_admin} fissa, nessuna regola di escalation, il ruolo di
+     * sistema lo può assegnare e togliere anche chi non ne è titolare. {@code registro} riceve (nella stessa
+     * transazione) le modifiche per {@code platform_audit}.
+     */
+    public final class Piattaforma {
+
+        private final Contesto ctx;
+
+        private Piattaforma(UUID tenantId, String amministratore,
+                BiConsumer<String, Map<String, Object>> registro) {
+            this.ctx = new Contesto(tenantId, new Attore(amministratore, List.of()), ORIGINE_PIATTAFORMA, true,
+                    registro);
+        }
+
+        public List<RuoloDto> elenca() {
+            return elencaDi(ctx.tenantId());
+        }
+
+        public List<AssegnazioneDto> assegnazioni() {
+            return assegnazioniDi(ctx.tenantId());
+        }
+
+        /** Ruoli personalizzati dell'utente (codici brevi), per mostrarli accanto ai ruoli base. */
+        public Map<String, List<String>> personalizzatiPerUtente() {
+            return tx.execute(status -> personalizzatiDi(ctx.tenantId()));
+        }
+
+        /**
+         * Crea il ruolo se manca, altrimenti ne sostituisce i permessi (mantiene etichetta e ambito): un ruolo
+         * di sistema non si modifica, i codici riservati non si creano.
+         */
+        public RuoloDto salva(String codice, Set<String> permessi) {
+            boolean[] cambiato = {false};
+            RuoloDto risultato = tx.execute(status -> {
+                bloccaAzienda(ctx.tenantId());
+                RuoloDb esistente = trova(ctx.tenantId(), codice);
+                if (esistente == null) {
+                    return creaInTx(ctx, codice, codice, permessi, null);
+                }
+                if (!"custom".equals(esistente.tipo())) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT,
+                            "I ruoli standard e di sistema non si modificano dalla console come ruoli personalizzati");
+                }
+                return modificaInTx(ctx, codice, null, permessi, null, null, cambiato);
+            });
+            if (cambiato[0]) {
+                permessiEffettivi.espelliAzienda(ctx.tenantId());
+            }
+            return risultato;
+        }
+
+        public void elimina(String codice) {
+            eliminaDi(ctx, codice);
+        }
+
+        public void assegna(String codice, String utente) {
+            assegnaDi(ctx, codice, utente, Map.of());
+        }
+
+        public void togli(String codice, String utente) {
+            togliDi(ctx, codice, utente);
+        }
+
+        /**
+         * Rimedio di emergenza (ADR 0035, sezione 6): fa dell'utente un titolare del ruolo di sistema. Solo
+         * aggiunge, quindi non può togliere l'ultimo titolare. Restituisce {@code false} se lo era già.
+         */
+        public boolean rimedioTitolare(String utente) {
+            boolean[] cambiato = {false};
+            validaUtente(utente);
+            if (!utenti.esiste(ctx.tenantId(), utente)) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Utente non trovato");
+            }
+            tx.executeWithoutResult(status -> {
+                bloccaAzienda(ctx.tenantId());
+                cambiato[0] = assegnaInTx(ctx, ModelliRuolo.CODICE_SISTEMA, utente, Map.of("emergency", true));
+                if (cambiato[0] && ctx.registro() != null) {
+                    ctx.registro().accept("role.emergency-owner", Map.of("userId", utente));
+                }
+            });
+            if (cambiato[0]) {
+                permessiEffettivi.espelliUtente(ctx.tenantId(), utente);
+            }
+            return cambiato[0];
+        }
+
+        /**
+         * Sostituisce i ruoli personalizzati dell'utente con {@code codici} (tutti esistenti nell'azienda), in una
+         * sola transazione. Gli altri ruoli (base, standard, di sistema) non si toccano. L'utente deve esistere:
+         * lo verifica il chiamante, che ha già letto l'utente dal provider.
+         */
+        public void impostaPersonalizzati(String utente, Set<String> codici) {
+            validaUtente(utente);
+            boolean[] cambiato = {false};
+            tx.executeWithoutResult(status -> {
+                bloccaAzienda(ctx.tenantId());
+                Map<String, RuoloDb> ruoliAzienda = new HashMap<>();
+                ruoli(ctx.tenantId()).forEach(r -> ruoliAzienda.put(r.codice(), r));
+                List<String> mancanti = codici.stream()
+                        .filter(c -> ruoliAzienda.get(c) == null || !"custom".equals(ruoliAzienda.get(c).tipo()))
+                        .sorted().toList();
+                if (!mancanti.isEmpty()) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "Ruoli personalizzati inesistenti: " + String.join(", ", mancanti));
+                }
+                Set<String> attuali = new TreeSet<>(personalizzatiDi(ctx.tenantId())
+                        .getOrDefault(utente, List.of()));
+                for (String c : new TreeSet<>(codici)) {
+                    if (!attuali.contains(c)) {
+                        cambiato[0] |= assegnaInTx(ctx, c, utente, Map.of());
+                    }
+                }
+                for (String c : attuali) {
+                    if (!codici.contains(c)) {
+                        cambiato[0] |= togliInTx(ctx, c, utente);
+                    }
+                }
+            });
+            if (cambiato[0]) {
+                permessiEffettivi.espelliUtente(ctx.tenantId(), utente);
+            }
+        }
+    }
+
+    /** Punto d'ingresso della console: azienda, amministratore ({@code sub}) e registro di piattaforma. */
+    public Piattaforma perPiattaforma(UUID tenantId, String amministratore,
+            BiConsumer<String, Map<String, Object>> registro) {
+        return new Piattaforma(tenantId, amministratore, registro);
     }
 
     // ---------------------------------------------------------------- interni
@@ -327,13 +521,23 @@ public class GestioneRuoliService {
         }
     }
 
-    private Set<String> funzioniDelPiano() {
-        return abilitazioni.current().features();
+    private Contesto ctxAzienda(Attore attore) {
+        return new Contesto(ContestoTenant.require(), attore, ORIGINE, false, null);
+    }
+
+    /** Funzionalità del piano dell'azienda: dal tenant corrente, o (console) dalla licenza dell'azienda indicata. */
+    private Set<String> funzioniDelPiano(Contesto ctx) {
+        if (!ctx.piattaforma()) {
+            return abilitazioni.current().features();
+        }
+        return licenze.findValid(ctx.tenantId(), clock.instant()).stream().findFirst()
+                .map(Licenza::toEntitlements).orElseGet(Abilitazioni::none).features();
     }
 
     /** Chi agisce ha tutto il catalogo se è titolare del ruolo di sistema, altrimenti i permessi delle sue autorità. */
-    private Set<String> permessiDi(UUID tenantId, Attore attore) {
-        if (eTitolare(tenantId, attore.id())) {
+    private Set<String> permessiDi(Contesto ctx) {
+        Attore attore = ctx.attore();
+        if (ctx.piattaforma() || eTitolare(ctx.tenantId(), attore.id())) {
             return catalogo.tutti().stream().map(DefinizionePermesso::codice).collect(Collectors.toSet());
         }
         return attore.autorita().stream().filter(catalogo::contiene).collect(Collectors.toSet());
@@ -347,8 +551,8 @@ public class GestioneRuoliService {
                 """, Boolean.class, tenantId, utente));
     }
 
-    private void richiediTitolare(UUID tenantId, Attore attore) {
-        if (!eTitolare(tenantId, attore.id())) {
+    private void richiediTitolare(Contesto ctx) {
+        if (!ctx.piattaforma() && !eTitolare(ctx.tenantId(), ctx.attore().id())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Il ruolo di sistema lo assegna e lo toglie solo chi ne è titolare");
         }
@@ -457,25 +661,50 @@ public class GestioneRuoliService {
                 r.modello(), r.versioneModello(), codici, utenti);
     }
 
-    private void audit(UUID tenantId, Attore attore, String azione, String ruolo, String utenteDestinatario,
+    private void audit(Contesto ctx, String azione, String ruolo, String utenteDestinatario,
             Map<String, Object> dettagli) {
         try {
             jdbc.update("INSERT INTO audit_ruoli (id, tenant_id, actor, source, action, role_code, target_user, "
-                    + "details) VALUES (?, ?, ?, ?, ?, ?, ?, ?::jsonb)", UUID.randomUUID(), tenantId, attore.id(),
-                    ORIGINE, azione, ruolo, utenteDestinatario, json.writeValueAsString(dettagli));
+                    + "details) VALUES (?, ?, ?, ?, ?, ?, ?, ?::jsonb)", UUID.randomUUID(), ctx.tenantId(),
+                    ctx.attore().id(), ctx.origine(), azione, ruolo, utenteDestinatario,
+                    json.writeValueAsString(dettagli));
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
+        if (ctx.registro() != null && !dettagli.containsKey("emergency")) {
+            Map<String, Object> registro = new LinkedHashMap<>(dettagli);
+            registro.put("role", ruolo);
+            if (utenteDestinatario != null) {
+                registro.put("userId", utenteDestinatario);
+            }
+            ctx.registro().accept(azione, registro);
+        }
+    }
+
+    /** Le assegnazioni dell'azienda compaiono anche nel registro delle operazioni sugli utenti (ADR 0027), senza nomi. */
+    private void auditUtenti(Contesto ctx, String azione, Map<String, Object> dettagli) {
+        if (ctx.piattaforma()) {
+            return; // la console ha il proprio registro (platform_audit)
+        }
+        try {
+            jdbc.update("INSERT INTO audit_utenti (id, tenant_id, actor_id, action, details) "
+                    + "VALUES (?, ?, ?, ?, ?::jsonb)", UUID.randomUUID(), ctx.tenantId(), ctx.attore().id(), azione,
+                    json.writeValueAsString(dettagli));
         } catch (JsonProcessingException e) {
             throw new IllegalStateException(e);
         }
     }
 
-    /** Le assegnazioni compaiono anche nel registro delle operazioni sugli utenti (ADR 0027), senza nomi. */
-    private void auditUtenti(UUID tenantId, Attore attore, String azione, Map<String, Object> dettagli) {
-        try {
-            jdbc.update("INSERT INTO audit_utenti (id, tenant_id, actor_id, action, details) "
-                    + "VALUES (?, ?, ?, ?, ?::jsonb)", UUID.randomUUID(), tenantId, attore.id(), azione,
-                    json.writeValueAsString(dettagli));
-        } catch (JsonProcessingException e) {
-            throw new IllegalStateException(e);
-        }
+    /** Ruoli personalizzati assegnati a ogni utente (codici brevi), dal database. */
+    private Map<String, List<String>> personalizzatiDi(UUID tenantId) {
+        Map<String, List<String>> perUtente = new HashMap<>();
+        jdbc.query("""
+                SELECT ur.user_id, r.code FROM user_roles ur
+                JOIN tenant_roles r ON r.tenant_id = ur.tenant_id AND r.id = ur.role_id
+                WHERE ur.tenant_id = ? AND r.kind = 'custom' ORDER BY r.code
+                """, rs -> {
+            perUtente.computeIfAbsent(rs.getString("user_id"), k -> new ArrayList<>()).add(rs.getString("code"));
+        }, tenantId);
+        return perUtente;
     }
 }

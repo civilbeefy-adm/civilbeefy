@@ -416,3 +416,30 @@ Decisioni prese implementando `GestioneRuoliController` / `GestioneRuoliService`
 - **Ibrido**: finché le assegnazioni non sono nel database (backfill) nessuno è titolare per il database, quindi
   nessuno può assegnare o togliere il ruolo di sistema con queste API; i permessi per l'escalation di chi non è titolare
   vengono dal token. Il backfill è il passo che precede l'uso reale.
+
+## Esito della voce 2.6 (console di piattaforma sul database)
+
+- **Stesso servizio, contesto diverso.** `GestioneRuoliService` espone `Piattaforma` (azienda e amministratore
+  espliciti, worker `platform-admin`): le regole della 2.5 non sono duplicate. Differenze volute: origine
+  `platform_admin` fissa in `audit_ruoli` (`actor` = `sub` dell'amministratore); nessuna regola di escalation (la
+  console è l'operatore del prodotto) e il ruolo di sistema può assegnarlo e toglierlo anche chi non ne è titolare;
+  restano l'ultimo titolare (409), il piano dell'azienda (licenza dell'azienda indicata), i codici riservati, il
+  ruolo di sistema non modificabile e il `DELETE` idempotente. Ogni modifica scrive anche in `platform_audit`, nella
+  stessa transazione, senza dati personali; la cache si espelle dopo il commit.
+- **Rimedio di emergenza** (sezione 6): `POST /api/platform/tenants/{id}/users/{userId}/emergency-owner` con
+  `{"confirm":true}` (senza conferma 400). L'utente deve esistere nell'azienda (404 altrimenti). Solo aggiunge, quindi
+  non può togliere l'ultimo titolare; audit `role.assign` con `details.emergency = true` e `role.emergency-owner` in
+  `platform_audit`; idempotente (`assigned: false` se lo era già).
+- **Transizione (punto 4 dell'incarico): solo database, nessuna scrittura sul provider.** Scelta per non togliere
+  accessi in produzione: finché la sorgente è `ibrido` il token concede ancora, e scrivere anche i compositi
+  significherebbe modificare permessi e chiudere sessioni in produzione, con un fallimento a metà tra due sistemi;
+  il database da solo può solo *aggiungere* accessi. Conseguenze: (1) un ruolo tolto o ristretto dalla console non
+  revoca ciò che il token già porta (per bloccare subito si disattiva l'utente, che resta sul provider); (2) le
+  differenze con il token crescono e compaiono in `civilbeefy.permessi.differenze`: sono attese, e il criterio
+  «differenze zero» prima del passaggio a `db` (voce 2.9) va verificato dopo un ultimo backfill; (3) un ruolo creato
+  dalla console non è visibile in `/api/users` (ancora sul provider) fino alla voce 2.7. `updateUser` e `createUser`
+  della console mandano al provider solo i ruoli base e conservano i compositi che l'utente ha già: non si tolgono
+  accessi per effetto collaterale.
+- **Backfill**: le scritture della console (origine `platform_admin`, escluse le righe `bootstrap` del backfill
+  stesso) limitano il backfill ai ruoli nuovi, come le scritture dell'azienda.
+
