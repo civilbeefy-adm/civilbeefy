@@ -33,7 +33,7 @@ export const PERMISSION_LABELS: Record<string, string> = {
   'site:work': 'Vedere le voci di chi lavora in cantiere (ore, DDT, materiale)',
   'site:view': 'Consultare i dati di cantiere (cantieri, Gantt, rapportino, richieste di offerta, ore e gasolio)',
   'site:team': 'Vedere le voci del caposquadra (la mia squadra)',
-  'roles:manage': 'Vedere i permessi per ruolo',
+  'roles:manage': 'Gestire i ruoli e le assegnazioni dell\'azienda',
 };
 
 /**

@@ -103,13 +103,43 @@ I permessi dei ruoli operativi sono una bozza, da confermare modulo per modulo (
 | Ruolo (codice) | Permessi del modello |
 |---|---|
 | Operatore (`operator`), Consultazione (`viewer`) | come oggi |
-| Manager (`manager`) | `management:view`, `site:coordinate`, `site:view`, `roles:manage` |
+| Manager (`manager`, modello v2) | `management:view`, `site:coordinate`, `site:view` (la v1, bozza, aveva anche `roles:manage`: tolto, vedi sotto) |
 | Amministrativo (`amministrativo`) | `management:view` |
 | Responsabile (`responsabile`) | `management:view`, `site:coordinate`, `site:view` |
 | Capocantiere (`capocantiere`) | `site:coordinate`, `site:view`, `users:manage` |
 | Caposquadra (`caposquadra`) | `site:work`, `site:view`, `site:team` |
 | Operaio (`operaio`) | `site:work`, `site:view` |
 | Subappaltatore (`subappaltatore`) | nessuno, finché non si decide cosa può fare |
+
+## Ruoli e assegnazioni dell'azienda (voce 2.5)
+
+L'amministratore dell'azienda gestisce **i ruoli e le assegnazioni della propria azienda** con `roles:manage`
+([ADR 0035](decisioni/0035-ruoli-e-permessi-dinamici-per-azienda.md), sezioni 6 e 9), assegnato per impostazione
+**solo al ruolo di sistema** (`admin`, «Proprietà»): il Manager del modello non lo ha. Un'azienda può concederlo a un
+altro ruolo personalizzando quel ruolo, ma chi lo ha senza essere titolare del ruolo di sistema **non può assegnarlo né
+toglierlo**. La schermata arriva con la voce 2.7; le API sono già pronte:
+
+| Metodo e URL | Cosa fa |
+|---|---|
+| `GET /api/roles` | ruoli dell'azienda con permessi, tipo (`system`, `standard`, `custom`), `customized`, `version`, utenti assegnati |
+| `GET /api/roles/permissions` | catalogo con `grantable`: se chi chiama può concederlo ora (lo ha e il piano lo include) |
+| `GET /api/roles/assignments` | ruoli di ogni utente (solo `sub` e codici) |
+| `POST /api/roles` | crea un ruolo personalizzato (`code`, `label`, `permissions`, `dataScope`) |
+| `PUT /api/roles/{code}` | sostituisce etichetta, permessi e ambito; un ruolo standard diventa `customized`; `version` opzionale (409 se obsoleta); il ruolo di sistema non si modifica (409) |
+| `DELETE /api/roles/{code}` | elimina un ruolo personalizzato non assegnato (409 se assegnato, standard o di sistema); ripetuto → 204 |
+| `PUT` / `DELETE /api/roles/{code}/users/{userId}` | assegna / toglie il ruolo a un utente (`sub`); idempotenti → 204 |
+
+Regole, tutte nel backend: **nessuna escalation** (si aggiunge a un ruolo o si assegna solo ciò che si ha; togliere è
+sempre ammesso); un permesso che il piano esclude non si può aggiungere a un ruolo (400); **almeno un titolare** del
+ruolo di sistema (409), controllato nella stessa transazione con un blocco di riga sull'azienda; i permessi implicati
+(modificare implica vedere) si salvano insieme. «Titolare» = assegnazione nel database, **senza guardare se l'utente è
+attivo** nel provider: se l'ultimo titolare viene disattivato, il rimedio è la console (voce 2.6). Ogni scrittura va in
+`audit_ruoli` con origine `tenant_admin` (fissa) e `sub` di chi agisce, e le assegnazioni anche in `audit_utenti`;
+nessun nome, email o password. La cache dei permessi si espelle dopo il commit. Finché l'azienda non ha scritto con
+queste API il backfill dal provider (console) riallinea normalmente; **dopo la prima scrittura** il database prevale e il
+backfill aggiunge solo i ruoli nuovi (non ricrea i ruoli eliminati né rimette le assegnazioni tolte). Le aziende che
+hanno già il Manager v1 con `roles:manage` lo perdono con il riconciliatore dei modelli (voce 2.8), se non
+personalizzato.
 
 ## Ruoli
 
@@ -121,11 +151,11 @@ I permessi dei ruoli operativi sono una bozza, da confermare modulo per modulo (
 
 I permessi `management:view` (direzione), `site:coordinate` (coordinamento cantiere), `site:work` (lavoro in
 cantiere), `site:view` (consultazione dei dati di cantiere), `site:team` («La mia squadra», caposquadra) e
-`roles:manage` («Permessi per ruolo», proprietà e manager) decidono solo quali voci del menu si vedono: i ruoli
+decidono solo quali voci del menu si vedono (`roles:manage` invece è un permesso vero, vedi «Ruoli e assegnazioni dell'azienda»): i ruoli
 della specifica del menu non esistono ancora come ruoli (si compongono per azienda, ADR 0025). Combinazioni
 indicative: Operaio `site:work`+`site:view`; Caposquadra in più `site:team`; Capocantiere `site:coordinate`+
-`site:view`+`users:manage`; Amministrativo `management:view`; Manager e Proprietà `management:view`+
-`site:coordinate`+`site:view`+`roles:manage`.
+`site:view`+`users:manage`; Amministrativo `management:view`; Manager `management:view`+
+`site:coordinate`+`site:view`; Proprietà tutto il catalogo (compreso `roles:manage`).
 
 I permessi esatti di ogni ruolo sono in `Ruolo` (backend, `apps/api/.../accesso/Ruolo.java`): Keycloak
 assegna solo il ruolo, il significato lo decide l'applicazione (così il provider di identità resta

@@ -39,8 +39,8 @@ class ModelliRuoloTest {
         assertThat(permessi("capocantiere")).containsExactlyInAnyOrder("site:coordinate", "site:view",
                 "users:manage");
         assertThat(permessi("amministrativo")).containsExactly("management:view");
-        assertThat(permessi("manager")).containsExactlyInAnyOrder("management:view", "site:coordinate", "site:view",
-                "roles:manage");
+        // roles:manage per impostazione solo al ruolo di sistema (ADR 0035, sezione 9): il Manager non lo ha.
+        assertThat(permessi("manager")).containsExactlyInAnyOrder("management:view", "site:coordinate", "site:view");
         assertThat(permessi("subappaltatore")).isEmpty();
     }
 
@@ -51,5 +51,12 @@ class ModelliRuoloTest {
 
     private static Set<String> codici(Ruolo ruolo) {
         return ruolo.permissions().stream().map(Permesso::code).collect(Collectors.toSet());
+    }
+
+    @Test
+    void soloIlRuoloDiSistemaHaRolesManagePerImpostazione() {
+        assertThat(ModelliRuolo.STANDARD).noneMatch(m -> m.permessi().contains("roles:manage"));
+        assertThat(ModelliRuolo.STANDARD.stream().filter(m -> m.codice().equals("manager")).findFirst().orElseThrow()
+                .versione()).isEqualTo(2);
     }
 }

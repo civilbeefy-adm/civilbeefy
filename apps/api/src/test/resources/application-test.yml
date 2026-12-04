@@ -1,5 +1,10 @@
 # Profilo dei test: le connessioni al database arrivano da AbstractIntegrationTest.
 spring:
+  datasource:
+    hikari:
+      # Ogni contesto di test in cache tiene il suo pool: con quello predefinito (10) le configurazioni di
+      # test diverse esauriscono le connessioni di PostgreSQL (100).
+      maximum-pool-size: 5
   flyway:
     # Oltre alle migrazioni vere, la tabella di prova per i test di isolamento tra tenant.
     locations: classpath:db/migration,classpath:db/migration-test

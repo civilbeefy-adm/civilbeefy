@@ -170,7 +170,8 @@ class PiattaformaApiTest extends TestIntegrazioneBase {
                 .andExpect(jsonPath("$.admin.user.roles[0]").value("admin"))
                 .andExpect(jsonPath("$.admin.temporaryPassword").isString());
 
-        mvc.perform(get("/api/platform/tenants").with(admin()))
+        // Il database è condiviso tra i test: la pagina deve contenere anche le aziende create dagli altri.
+        mvc.perform(get("/api/platform/tenants?size=100").with(admin()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[?(@.id == '%s')].name".formatted(id)).value("Rossi S.r.l."))
                 .andExpect(jsonPath("$.content[?(@.id == '%s')].usedUsers".formatted(id)).value(1))

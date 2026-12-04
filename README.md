@@ -291,7 +291,7 @@ e menu laterale. Scelta e alternative: [ADR 0006](docs/decisioni/0006-interfacci
 | `site:work` — voci di menu di chi lavora in cantiere (ore, ferie, carica DDT, materiale usato) | ✓ | ✓ | |
 | `site:view` — consultare i dati di cantiere nel menu (cantieri, Gantt e WBS, rapportino del giorno, richieste di offerta, ore e gasolio) | ✓ | ✓ | |
 | `site:team` — voce «La mia squadra» del caposquadra | ✓ | | |
-| `roles:manage` — voce «Permessi per ruolo» (proprietà e manager; distinta da `users:manage`) | ✓ | | |
+| `roles:manage` — gestire ruoli e assegnazioni dell'azienda (`/api/roles`, [ADR 0035](docs/decisioni/0035-ruoli-e-permessi-dinamici-per-azienda.md); per impostazione solo il ruolo di sistema; distinta da `users:manage`) | ✓ | | |
 
 Ogni entità di dominio aggiunge i propri permessi `<entità>:read` e `<entità>:write` (vedi il
 ricettario in [CLAUDE.md](CLAUDE.md)), con i loro valori nei ruoli e nel realm. I ruoli specifici di un

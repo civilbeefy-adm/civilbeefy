@@ -28,7 +28,7 @@ const COORDINAMENTO = 'site:coordinate'; // Capocantiere+
 const LAVORO = 'site:work'; // Operaio, Caposquadra
 const SQUADRA = 'site:team'; // Caposquadra
 const CANTIERE = 'site:view'; // consultazione dei dati di cantiere
-const RUOLI = 'roles:manage'; // Proprietà, Manager
+const RUOLI = 'roles:manage'; // Proprietà (per impostazione; si può concedere a un ruolo, ADR 0035)
 
 const voce = (etichetta: string, rotta: string, permesso?: string): VoceMenu => ({
   etichetta,

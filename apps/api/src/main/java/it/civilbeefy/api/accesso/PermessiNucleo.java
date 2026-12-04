@@ -3,6 +3,7 @@ package it.civilbeefy.api.accesso;
 import java.util.Arrays;
 import java.util.List;
 
+import it.civilbeefy.api.licenze.Funzionalita;
 import org.springframework.stereotype.Component;
 
 /**
@@ -22,7 +23,7 @@ class PermessiNucleo implements ContributoCatalogo {
         String codice = permesso.code();
         return switch (permesso) {
             case ASSISTANT_USE -> DefinizionePermesso.di(codice, "assistente", LivelloPermesso.EDIT,
-                    "Usare l'assistente");
+                    "Usare l'assistente").richiedendoFunzionalita(Funzionalita.AI_ASSISTANT);
             case NOTIFICATIONS_SEND -> DefinizionePermesso.di(codice, "notifiche", LivelloPermesso.EDIT,
                     "Inviare comunicazioni ai dipendenti");
             case USERS_MANAGE -> DefinizionePermesso.di(codice, "utenti", LivelloPermesso.MANAGE,
@@ -42,7 +43,7 @@ class PermessiNucleo implements ContributoCatalogo {
             case SITE_TEAM -> DefinizionePermesso.di(codice, "cantiere", LivelloPermesso.VIEW,
                     "Voce di menu del caposquadra («La mia squadra»)").soloPerInterfaccia();
             case ROLES_MANAGE -> DefinizionePermesso.di(codice, "utenti", LivelloPermesso.MANAGE,
-                    "Voce di menu «Permessi per ruolo»").soloPerInterfaccia();
+                    "Gestire i ruoli e le assegnazioni dell'azienda");
         };
     }
 }

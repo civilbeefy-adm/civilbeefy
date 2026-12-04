@@ -77,6 +77,11 @@ class CatalogoPermessiTest {
     }
 
     @Test
+    void rolesManageEUnPermessoVeroControllatoDaiRuoli() {
+        assertThat(catalogo.trova("roles:manage")).hasValueSatisfying(p -> assertThat(p.soloInterfaccia()).isFalse());
+    }
+
+    @Test
     void theCatalogCoversEveryValueOfThePermissionEnum() {
         assertThat(catalogo.tutti().stream().map(DefinizionePermesso::codice))
                 .containsExactlyInAnyOrderElementsOf(Arrays.stream(Permesso.values()).map(Permesso::code).toList());
