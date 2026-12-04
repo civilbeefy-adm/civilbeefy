@@ -7,8 +7,8 @@
 #
 # Rifiuta di partire (e non elimina nulla) se:
 #   - SORGENTE_PERMESSI non è «db» nel .env oppure nel container api in esecuzione;
-#   - per qualche azienda con ruoli compositi nel provider non risulta il backfill
-#     (riga di audit_ruoli con origine «backfill»);
+#   - un ruolo composito del provider non esiste nel database (tenant_roles, tipo custom) per la
+#     stessa azienda: backfill non eseguito o ruolo in conflitto di nome;
 #   - con --applica manca KEYCLOAK_PULIZIA_RUOLI=conferma.
 # Non è mai eseguita dal Deploy. Variabili: COMPOSE (predefinito «docker compose»; con Podman
 # «podman compose»), ENV_FILE (predefinito .env).
@@ -47,35 +47,38 @@ errfile=$(mktemp)
 trap 'rm -f "$errfile"' EXIT
 anteprima=$($COMPOSE --profile pulizia run --rm -T keycloak-pulizia --lista 2> "$errfile")
 stato=$?
-echo "$anteprima" | grep -v '^AZIENDA'
+echo "$anteprima" | grep -Ev '^(AZIENDA|RUOLO)'
 if [ "$stato" -ne 0 ]; then
   cat "$errfile" >&2
   echo "RIFIUTO: l'anteprima non è riuscita." >&2
   exit 1
 fi
 
-# Backfill: ogni azienda con ruoli nel provider deve avere la riga di audit del backfill.
+# Backfill: ogni ruolo composito di un'azienda deve esistere nel database come ruolo personalizzato
+# della stessa azienda (è ciò che il backfill copia; vale anche se il backfill non ha cambiato nulla
+# perché i ruoli c'erano già). Le assegnazioni degli utenti si verificano con la metrica
+# civilbeefy.permessi.differenze a zero, prima di passare a db.
 mancanti=()
-while IFS=$'\t' read -r _ slug _; do
+while IFS=$'\t' read -r _ slug nome; do
   [ -z "$slug" ] && continue
-  if ! [[ "$slug" =~ ^[a-z0-9-]+$ ]]; then
-    echo "RIFIUTO: nome azienda inatteso nel provider: controlla a mano." >&2
-    exit 1
+  if ! [[ "$slug" =~ ^[a-z0-9-]+$ ]] || ! [[ "$nome" =~ ^[a-z0-9-]{2,40}$ ]]; then
+    mancanti+=("$slug (nome di ruolo non valido o in conflitto: da rinominare)")
+    continue
   fi
   # shellcheck disable=SC2086
   trovato=$($COMPOSE exec -T db sh -c 'psql -X -At -U "$POSTGRES_USER" civil_beefy' <<SQL 2> /dev/null
-SELECT count(*) FROM audit_ruoli a JOIN tenants t ON t.id = a.tenant_id
- WHERE t.slug = '$slug' AND a.action = 'bootstrap' AND a.details->>'origine' = 'backfill';
+SELECT count(*) FROM tenant_roles r JOIN tenants t ON t.id = r.tenant_id
+ WHERE t.slug = '$slug' AND r.kind = 'custom' AND r.code = '$nome';
 SQL
 )
   trovato="${trovato//[[:space:]]/}"
   if ! [[ "$trovato" =~ ^[0-9]+$ ]] || [ "$trovato" -eq 0 ]; then
-    mancanti+=("$slug")
+    mancanti+=("$slug.$nome")
   fi
-done < <(echo "$anteprima" | grep '^AZIENDA')
+done < <(echo "$anteprima" | grep '^RUOLO')
 
 if [ "${#mancanti[@]}" -gt 0 ]; then
-  echo "RIFIUTO: backfill non risulta eseguito per: ${mancanti[*]}. Eseguilo dalla console (scheda Ruoli) e rilancia." >&2
+  echo "RIFIUTO: ruoli non presenti nel database (backfill non eseguito?): ${mancanti[*]}. Eseguilo dalla console (scheda Ruoli) e rilancia." >&2
   exit 3
 fi
 echo "Controlli superati: sorgente db attiva, backfill eseguito per tutte le aziende con ruoli nel provider."

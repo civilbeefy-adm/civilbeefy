@@ -18,7 +18,7 @@
 #   PULIZIA_BACKFILL_VERIFICATO=si    backfill verificato per ogni azienda con ruoli nel provider
 # Idempotente: ogni passo controlla se l'elemento esiste ancora.
 #
-# Uscita: righe «AZIENDA<TAB><slug><TAB><n>» (ruoli compositi per azienda) per il wrapper.
+# Uscita per il wrapper: righe «AZIENDA<TAB><slug><TAB><n>» e «RUOLO<TAB><slug><TAB><nome>».
 set -uo pipefail
 
 KC="${KCADM:-/opt/keycloak/bin/kcadm.sh}"
@@ -78,7 +78,7 @@ if [ -r "$REALM_JSON" ]; then
     if "$KC" get "roles/$perm" --config "$CFG" -r "$REALM" --fields name > /dev/null 2>&1; then
       permessi+=("$perm")
     fi
-  done < <(grep -o '"name": *"[a-z-]*:[a-z]*"' "$REALM_JSON" | sed 's/.*: *"\(.*\)"/\1/' | sort -u)
+  done < <(grep -o '"name": *"[a-z][a-z0-9-]*:[a-z][a-z0-9-]*"' "$REALM_JSON" | sed 's/.*: *"\(.*\)"/\1/' | sort -u)
 else
   echo "ERRORE: $REALM_JSON non leggibile: i ruoli-permesso non si possono elencare." >&2
   exit 1
@@ -105,6 +105,9 @@ if [ -n "$ruoli_id" ]; then
   if [ "${#compositi[@]}" -gt 0 ]; then
     printf '%s\n' "${compositi[@]}" | cut -d. -f1 | sort | uniq -c | while read -r n slug; do
       printf 'AZIENDA\t%s\t%s\n' "$slug" "$n"
+    done
+    for nome in "${compositi[@]}"; do
+      printf 'RUOLO\t%s\t%s\n' "${nome%%.*}" "${nome#*.}"
     done
   fi
 else

@@ -543,8 +543,8 @@ tornare: per questo la PR **non elimina nulla** in Keycloak e non tocca realm, l
 - **Strumento opt-in**: `infra/keycloak/setup/pulizia-ruoli.sh` (wrapper, sulla macchina) e `keycloak-pulizia-ruoli.sh`
   (nel servizio compose `keycloak-pulizia`, profilo `pulizia`: non parte con `up` né col Deploy). Anteprima di default
   (solo nomi e conteggi). Rifiuta se `SORGENTE_PERMESSI` non è `db` nel `.env` **e** nel container api in esecuzione, se
-  per un'azienda con ruoli compositi nel provider manca la riga `audit_ruoli` del backfill
-  (`action='bootstrap'`, `details.origine='backfill'`), se manca `KEYCLOAK_PULIZIA_RUOLI=conferma`.
+  un ruolo composito del provider non esiste in `tenant_roles` come `custom` della stessa azienda (vale anche per un
+  backfill senza modifiche; le assegnazioni degli utenti si verificano con `civilbeefy.permessi.differenze` a zero), se manca `KEYCLOAK_PULIZIA_RUOLI=conferma`.
 - **Elimina** (solo `--applica`): client `civil-beefy-ruoli` e i suoi compositi, ruoli-permesso del realm, permessi v2
   `sa-ruoli-client` e `sa-ruoli-composizione` (`map-role`/`map-role-composite`) e la policy `sa-console`. **Non elimina**
   utenti, ruoli base, client e ruoli di gestione utenti del service account, `adminPermissionsEnabled`.

@@ -321,7 +321,7 @@ KEYCLOAK_PULIZIA_RUOLI=conferma bash keycloak/setup/pulizia-ruoli.sh --applica
 ```
 
 Lo strumento rifiuta (esce con 3, senza eliminare) se la sorgente non è `db` (nel `.env` e nel container api), se per
-un'azienda con ruoli nel provider non risulta il backfill, o se manca la conferma. Elimina client dei ruoli, ruoli-permesso
+un ruolo composito del provider non esiste nel database come ruolo personalizzato della stessa azienda (backfill non eseguito o nome in conflitto con un ruolo standard: da rinominare), o se manca la conferma. Elimina client dei ruoli, ruoli-permesso
 e permessi v2 (`sa-ruoli-client`, `sa-ruoli-composizione`) con la policy `sa-console`; è ripetibile. Dopo: accedi con un
 utente di prova e controlla `/api/me`. **Irreversibile**: per tornare a `ibrido` servirebbe ripetere il setup
 (`keycloak-setup` ricrea client e ruoli vuoti) e il backfill non avrebbe più sorgente. Finché non c'è la voce 2.11,
