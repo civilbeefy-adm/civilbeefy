@@ -40,7 +40,7 @@ Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md), con un file
   rotta, permesso, funzionalità di piano, figli) da cui `filtraMenu` ricava le voci consentite (i gruppi
   rimasti vuoti spariscono) e `rotteSegnaposto` le rotte «In arrivo» dei moduli non ancora esistenti, con
   `permissionGuard`/`featureGuard`. La visibilità usa solo permessi (`management:view`, `site:coordinate`,
-  `site:work`, più quelli già esistenti), mai il nome del ruolo; il backend resta la protezione. Tre
+  `site:work`, `site:view`, `site:team`, `roles:manage`, più quelli già esistenti), mai il nome del ruolo; il backend resta la protezione. Tre
   varianti di presentazione in prova, con selettore provvisorio nella barra superiore (lo stato non è salvato
   nel browser).
 - **Marchio**: tema Material 3 di prodotto; nome, logo e colore principale personalizzabili per

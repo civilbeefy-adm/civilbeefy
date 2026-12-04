@@ -15,7 +15,13 @@ public enum Permesso {
     /** Menu: voci di coordinamento del cantiere (personale, inventario, DDT, archivio contratti). */
     SITE_COORDINATE("site:coordinate"),
     /** Menu: voci di chi lavora in cantiere (ore, squadra, carica DDT, materiale usato). */
-    SITE_WORK("site:work");
+    SITE_WORK("site:work"),
+    /** Menu: consultare i dati di cantiere (cantieri, Gantt e WBS, rapportino del giorno, richieste di offerta, ore e gasolio). */
+    SITE_VIEW("site:view"),
+    /** Menu: voci del caposquadra («La mia squadra»), distinte da quelle di chi lavora in cantiere. */
+    SITE_TEAM("site:team"),
+    /** Menu: schermata «Permessi per ruolo», riservata a proprietà e manager (distinta da {@code users:manage}). */
+    ROLES_MANAGE("roles:manage");
 
     private final String code;
 

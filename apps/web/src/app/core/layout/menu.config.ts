@@ -26,6 +26,9 @@ export interface VoceMenu {
 const DIREZIONE = 'management:view'; // Proprietà, Manager, Amministrativo
 const COORDINAMENTO = 'site:coordinate'; // Capocantiere+
 const LAVORO = 'site:work'; // Operaio, Caposquadra
+const SQUADRA = 'site:team'; // Caposquadra
+const CANTIERE = 'site:view'; // consultazione dei dati di cantiere
+const RUOLI = 'roles:manage'; // Proprietà, Manager
 
 const voce = (etichetta: string, rotta: string, permesso?: string): VoceMenu => ({
   etichetta,
@@ -39,7 +42,7 @@ export const MENU: VoceMenu[] = [
     etichetta: 'Home',
     icona: 'home',
     figli: [
-      { etichetta: 'Operativa di oggi', rotta: '/' },
+      { etichetta: 'Operativa di oggi', rotta: '/', permesso: DIREZIONE },
       voce('Numeri', '/home/numeri', DIREZIONE),
       voce('Costi operativi', '/home/costi', DIREZIONE),
     ],
@@ -47,6 +50,7 @@ export const MENU: VoceMenu[] = [
   {
     etichetta: 'Cantieri',
     icona: 'construction',
+    permesso: CANTIERE,
     figli: [
       voce('Elenco cantieri', '/cantieri'),
       {
@@ -64,7 +68,7 @@ export const MENU: VoceMenu[] = [
     icona: 'manage_accounts',
     figli: [
       { etichetta: 'Utenti', rotta: '/utenti', permesso: 'users:manage' },
-      voce('Permessi per ruolo', '/utenti/permessi', 'users:manage'),
+      voce('Permessi per ruolo', '/utenti/permessi', RUOLI),
     ],
   },
   {
@@ -73,7 +77,7 @@ export const MENU: VoceMenu[] = [
     figli: [
       voce('Le mie ore', '/maestranze/ore', LAVORO),
       voce('Ferie e malattia', '/maestranze/ferie', LAVORO),
-      voce('La mia squadra', '/maestranze/squadra', LAVORO),
+      voce('La mia squadra', '/maestranze/squadra', SQUADRA),
       voce('Personale della ditta', '/maestranze/personale', COORDINAMENTO),
       voce('Subappalto e cottimo', '/maestranze/subappalto', COORDINAMENTO),
       voce('Elenco personale', '/maestranze/elenco', COORDINAMENTO),
@@ -84,11 +88,11 @@ export const MENU: VoceMenu[] = [
     etichetta: 'Attrezzature',
     icona: 'build',
     figli: [
-      voce('Ore attrezzature', '/attrezzature/ore'),
+      voce('Ore attrezzature', '/attrezzature/ore', CANTIERE),
       voce('Inventario di cantiere', '/attrezzature/inventario', COORDINAMENTO),
       voce('Noleggi e acquisti', '/attrezzature/noleggi', COORDINAMENTO),
       voce('Parco di proprietà', '/attrezzature/parco', COORDINAMENTO),
-      voce('Registro gasolio', '/attrezzature/gasolio'),
+      voce('Registro gasolio', '/attrezzature/gasolio', CANTIERE),
       voce('Segnalazioni', '/attrezzature/segnalazioni', COORDINAMENTO),
     ],
   },
@@ -96,7 +100,7 @@ export const MENU: VoceMenu[] = [
     etichetta: 'Rapportini',
     icona: 'assignment',
     figli: [
-      voce('Rapportino del giorno', '/rapportini/giorno'),
+      voce('Rapportino del giorno', '/rapportini/giorno', CANTIERE),
       voce('Lista da fare', '/rapportini/lista', COORDINAMENTO),
       voce('Archivio rapportini', '/rapportini/archivio', COORDINAMENTO),
     ],
@@ -116,7 +120,7 @@ export const MENU: VoceMenu[] = [
     icona: 'local_shipping',
     figli: [
       voce('Indagine di mercato', '/fornitori/indagine', COORDINAMENTO),
-      voce('Richieste di offerta', '/fornitori/offerte'),
+      voce('Richieste di offerta', '/fornitori/offerte', CANTIERE),
       voce('Fatture manutenzioni', '/fornitori/fatture', DIREZIONE),
     ],
   },
@@ -133,6 +137,7 @@ export const MENU: VoceMenu[] = [
   {
     etichetta: 'Gantt e WBS',
     icona: 'timeline',
+    permesso: CANTIERE,
     figli: [voce('Gantt', '/gantt'), voce('Confronto', '/gantt/confronto'), voce('WBS', '/gantt/wbs')],
   },
   {

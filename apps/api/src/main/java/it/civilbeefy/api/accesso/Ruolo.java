@@ -14,7 +14,7 @@ public enum Ruolo {
     ADMIN("admin", EnumSet.allOf(Permesso.class)),
     /** Operatore: lavora sui dati e usa l'assistente. */
     OPERATOR("operator", EnumSet.of(Permesso.ASSISTANT_USE, Permesso.ATTACHMENTS_READ, Permesso.ATTACHMENTS_WRITE,
-            Permesso.SITE_WORK)),
+            Permesso.SITE_WORK, Permesso.SITE_VIEW)),
     /** Consultazione: sola lettura. */
     VIEWER("viewer", EnumSet.of(Permesso.ATTACHMENTS_READ));
 

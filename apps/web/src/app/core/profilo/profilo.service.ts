@@ -30,7 +30,10 @@ export const PERMISSION_LABELS: Record<string, string> = {
   'attachments:write': 'Aggiungere e rimuovere allegati e foto',
   'management:view': 'Vedere le voci di direzione (numeri, costi, contabilità, fatture)',
   'site:coordinate': 'Vedere le voci di coordinamento del cantiere',
-  'site:work': 'Vedere le voci di chi lavora in cantiere (ore, squadra, DDT, materiale)',
+  'site:work': 'Vedere le voci di chi lavora in cantiere (ore, DDT, materiale)',
+  'site:view': 'Consultare i dati di cantiere (cantieri, Gantt, rapportino, richieste di offerta, ore e gasolio)',
+  'site:team': 'Vedere le voci del caposquadra (la mia squadra)',
+  'roles:manage': 'Vedere i permessi per ruolo',
 };
 
 /**
