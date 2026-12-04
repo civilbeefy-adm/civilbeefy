@@ -50,7 +50,7 @@ le funzionalità si definiscono qui, una alla volta. Per ognuna si scrive prima 
 | 1.4 | [Dashboard clienti](moduli/dashboard-clienti.md) 🔐 (console: clienti, ricavi, costi inseriti a mano, margine) | V4 | 🟨 |
 | 1.5 | [Condizioni economiche](moduli/condizioni-economiche.md) 🔐 (console: prezzo, quota mensile e pagamenti per azienda, solo per i due amministratori). In tre PR: **1.5a** dati e API, 1.5b processo giornaliero/sospensione/email, 1.5c schermate | V5 | 🟨 |
 | 1.6 | [Errori](moduli/errori.md) 🔐 (console: avvisi ed errori dell'API raccolti da Logback, raggruppati per impronta, conservati 30 giorni) | V6 | ✅ |
-| 1.7 | Navigazione a menu e sottomenu (frontend): definizione unica `core/layout/menu.config.ts`, tre varianti da confrontare (A fisarmonica, B barra con tendine, C icone con pannello), voci senza modulo come pagina «In arrivo», permessi `management:view`, `site:coordinate`, `site:work`. Resta da scegliere la variante e togliere le altre due con la pulsantiera | — | 🟨 |
+| 1.7 | Navigazione a menu e sottomenu (frontend): definizione unica `core/layout/menu.config.ts`, tre varianti da confrontare (A fisarmonica, B barra con tendine, C icone con pannello), voci senza modulo come pagina «In arrivo», permessi `management:view`, `site:coordinate`, `site:work`, `site:view`, `site:team`, `roles:manage`. Resta da scegliere la variante e togliere le altre due con la pulsantiera | — | 🟨 |
 
 ## Fase 2 — Ruoli e permessi configurabili per azienda
 
