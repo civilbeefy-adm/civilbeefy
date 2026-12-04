@@ -213,3 +213,16 @@ vedrebbe anche gli utenti delle altre aziende.
 - Per i clienti più grandi: un **realm** o un'**installazione dedicata** per cliente,
   con il loro amministratore e, se serve, l'accesso con l'account aziendale (Microsoft Entra ID,
   Google Workspace) tramite *Identity providers* di Keycloak.
+
+## Allineamento dei ruoli al database (transizione, ADR 0035 voce 2.4)
+
+Nella scheda di un'azienda, scheda **Ruoli**, la sezione «Allineamento dei ruoli al database» copia nel
+database i ruoli personalizzati e le assegnazioni dei ruoli degli utenti che oggi vivono nel provider di identità.
+Si usa **prima l'anteprima**, poi **Applica**. È sicuro ripeterlo: aggiunge e riallinea, non cancella nulla (le
+assegnazioni presenti solo nel database sono solo contate) e non modifica il provider.
+
+- **Conflitti di nome**: un ruolo personalizzato che si chiama come un ruolo standard (es. `manager`) non si
+  importa, né si importano le sue assegnazioni: va rinominato nella console prima di ripetere.
+- **Permessi sconosciuti** e **ruoli assegnati ma assenti nel database** sono elencati nel rapporto.
+- Finché le scritture sui ruoli vanno ancora al provider (fino alle voci 2.5–2.9), conviene ripetere
+  l'allineamento dopo ogni modifica dei ruoli nella console.

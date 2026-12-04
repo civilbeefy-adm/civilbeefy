@@ -28,6 +28,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'user.password-reset': 'Nuova password provvisoria',
   'role.save': 'Ruolo salvato',
   'role.delete': 'Ruolo eliminato',
+  'roles.backfill': 'Ruoli allineati al database',
 };
 
 /**

@@ -420,9 +420,14 @@ class PiattaformaApiTest extends TestIntegrazioneBase {
         final Map<String, Set<String>> roles = new ConcurrentHashMap<>();
         final List<String> sessionsClosedFor = new ArrayList<>();
         volatile boolean failCreate;
+        /** Simula un provider non raggiungibile nella lettura degli utenti. */
+        volatile boolean failList;
 
         @Override
         public List<UtenteTenant> listUsers(UUID tenantId, String slug) {
+            if (failList) {
+                throw new AmministrazioneIdentitaException(AmministrazioneIdentitaException.Kind.UNAVAILABLE, "Provider non raggiungibile");
+            }
             return users.getOrDefault(tenantId, List.of()).stream().map(Stored::user).toList();
         }
 
