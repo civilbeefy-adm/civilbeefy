@@ -96,6 +96,22 @@ class AnagraficaAziendaApiTest extends TestIntegrazioneBase {
     }
 
     @Test
+    void theFirstAdministratorOfANewCompanyOwnsTheSystemRoleInTheDatabase() throws Exception {
+        UUID id = UUID.randomUUID();
+        JsonNode created = create(id, "az-" + id.toString().substring(0, 8), 3);
+        String adminId = created.at("/admin/user/id").asText();
+        assertThat(countAsPlatform("select count(*) from user_roles ur join tenant_roles r "
+                + "on r.tenant_id = ur.tenant_id and r.id = ur.role_id "
+                + "where ur.tenant_id = ? and ur.user_id = ? and r.kind = 'system'", id, adminId)).isEqualTo(1);
+        assertThat(countAsPlatform("select count(*) from user_roles where tenant_id = ?", id)).isEqualTo(1);
+        // Registrato come scrittura della console (platform_admin), non dell'azienda.
+        assertThat(countAsPlatform("select count(*) from audit_ruoli where tenant_id = ? and action = 'role.assign' "
+                + "and source = 'platform_admin' and target_user = ?", id, adminId)).isEqualTo(1);
+        assertThat(countAsPlatform("select count(*) from platform_audit where tenant_id = ? and action = 'role.assign'",
+                id)).isEqualTo(1);
+    }
+
+    @Test
     void aCompanyDoesNotSeeTheRegistryTables() throws Exception {
         UUID id = newCompany(3);
         assertThat(countAsPlatform("select count(*) from tenant_profiles where tenant_id = ?", id)).isEqualTo(1);

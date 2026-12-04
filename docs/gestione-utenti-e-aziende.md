@@ -68,12 +68,16 @@ assegna da solo). A mano, nella console di Keycloak:
 L'amministratore dell'azienda (ruolo `admin`, permesso `users:manage`) gestisce da solo i propri utenti
 dalla pagina **Utenti** dell'app, senza passare dalla console di piattaforma:
 
-- **Invita utente**: nome, cognome, email, nome utente e ruoli (un ruolo d'account, uno di sito se
-  serve, più gli eventuali ruoli personalizzati). L'utente riceve un'email con un link, valido 72 ore, per
+- **Invita utente**: nome, cognome, email, nome utente e ruoli (anche più d'uno: i permessi sono l'unione; il
+  selettore elenca i ruoli dell'azienda dal database: di sistema, standard e personalizzati). L'utente riceve un'email con un link, valido 72 ore, per
   scegliere la password; *Reinvia invito* ne manda uno nuovo. Serve l'SMTP del server (`SMTP_*` nel
   `.env`, vedi [deploy](deploy-cloud.md#9-email-delle-notifiche-facoltativo)): senza, l'invito dà
   errore e l'utente va invitato dalla console con una password provvisoria.
-- **Cambia ruoli**: vale dal prossimo rinnovo del token (pochi minuti).
+- **Cambia ruoli**: selettore multiplo, salvato nel database (`user_roles`) con le regole dei ruoli dell'azienda
+  (sotto): nessuna escalation, l'ultimo titolare del ruolo di sistema resta. I permessi si applicano dal prossimo
+  accesso o rinnovo della sessione; **finché la sorgente è `ibrido` il token porta solo i ruoli base**: al provider va
+  un solo ruolo base (il più alto tra `admin`, `operator`, `viewer` che l'utente ha; senza nessuno dei tre `viewer`), gli
+  altri ruoli contano nel database e diventano effettivi con la voce 2.9.
 - **Disattiva / riattiva**: l'utente non può più accedere e le sue sessioni si chiudono subito; i dati
   restano. Ripetere l'operazione non ha effetti. Un amministratore non può disattivarsi né togliersi il
   ruolo, e l'azienda deve avere sempre almeno un amministratore attivo.
@@ -96,8 +100,8 @@ ruoli (selettore **Ruoli** dell'utente: un ruolo base più, a piacere, quelli pe
   revoca** ciò che il token porta fino al suo rinnovo e fino al passaggio a `db` (voce 2.9). Per bloccare subito
   una persona, *disattivala* (chiude le sessioni). Ogni differenza compare nella metrica
   `civilbeefy.permessi.differenze` ed è attesa; prima di passare a `db` si rilancia il backfill e si riporta a zero.
-- Un ruolo creato dalla console esiste solo nel database: la pagina Utenti dell'azienda (`/api/users`, ancora sul
-  provider) non lo offre finché non arriva il frontend dei ruoli (voce 2.7).
+- Un ruolo creato dalla console esiste solo nel database e compare nel selettore della pagina Utenti dell'azienda
+  (dalla voce 2.7 `/api/users` legge e scrive sul database).
 - Un ruolo ancora assegnato non si cancella (errore 409): toglilo prima dagli utenti.
 - **Rimedio di emergenza**: se l'azienda non ha più nessuno che possa amministrarla, nella scheda *Utenti* il
   pulsante «Rimedio di emergenza» (con conferma) rende un utente titolare del ruolo di sistema. Solo aggiunge: non
@@ -269,3 +273,23 @@ assegnazioni presenti solo nel database sono solo contate) e non modifica il pro
 - **Permessi sconosciuti** e **ruoli assegnati ma assenti nel database** sono elencati nel rapporto.
 - Finché le scritture sui ruoli vanno ancora al provider (fino alle voci 2.5–2.9), conviene ripetere
   l'allineamento dopo ogni modifica dei ruoli nella console.
+
+## Pagina «Permessi per ruolo» e utenti con più ruoli (voce 2.7)
+
+Chi ha `roles:manage` (per impostazione il ruolo di sistema) trova nel menu **Utenti → Permessi per ruolo** la pagina
+dei ruoli dell'azienda (`/utenti/permessi`, API `/api/roles`):
+
+- **Elenco**: tutti i ruoli (di sistema, standard, personalizzati) con origine e numero di utenti.
+- **Editor**: i permessi sono raggruppati per modulo e livello (vedere, modificare, approvare, gestire) a partire dal
+  catalogo. Scegliere «modificare» seleziona anche «vedere»; togliere «vedere» toglie anche «modificare». Non si
+  vedono i permessi che il piano dell'azienda esclude (restano visibili, per poterli togliere, se il ruolo li ha già);
+  quelli che chi agisce non possiede sono disattivati. I permessi «solo menu» decidono solo cosa compare nel menu.
+- **Regole**: il ruolo di sistema è in sola lettura (ha tutto il catalogo); i ruoli standard si personalizzano ma non si
+  eliminano; un ruolo assegnato a degli utenti non si elimina (409). La pagina mostra il testo che l'API restituisce per
+  403 (permessi che non hai) e 409 (ruolo assegnato, modifica concorrente, ultimo titolare).
+- **Tempi**: la pagina avverte che le modifiche valgono dal prossimo accesso o rinnovo e che, nella transizione, contano
+  ancora i ruoli base.
+
+Nella pagina **Utenti** l'elenco mostra i ruoli di ciascuno (dal database) e il selettore è multiplo: la regola «al più un
+ruolo d'account e uno di sito» è abolita. Un'azienda nuova nasce con il primo amministratore (`<sigla>.admin`) già
+titolare del ruolo di sistema nel database, con audit `platform_admin`.

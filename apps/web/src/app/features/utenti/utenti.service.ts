@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, firstValueFrom } from 'rxjs';
 import { API_URL } from '../../core/api/api-url';
-import { describeError } from '../console/console-api.service';
+import { descriviErroreRuoli } from '../ruoli/ruoli.service';
 
 export interface UtenteAzienda {
   id: string;
@@ -29,9 +29,11 @@ export interface InvitoInput {
   roles: string[];
 }
 
-export interface RuoliDisponibili {
-  base: { code: string; group: 'account' | 'site' }[];
-  custom: { name: string; permissions: string[] }[];
+/** Ruolo dell'azienda assegnabile agli utenti, dal database (voce 2.7): `roles` degli utenti sono questi codici. */
+export interface RuoloDisponibile {
+  code: string;
+  label: string;
+  kind: 'system' | 'standard' | 'custom';
 }
 
 /**
@@ -48,8 +50,8 @@ export class UtentiService {
     return this.call(this.http.get<UtenteAzienda[]>(this.apiUrl));
   }
 
-  roles(): Promise<RuoliDisponibili> {
-    return this.call(this.http.get<RuoliDisponibili>(`${this.apiUrl}/roles`));
+  roles(): Promise<RuoloDisponibile[]> {
+    return this.call(this.http.get<RuoloDisponibile[]>(`${this.apiUrl}/roles`));
   }
 
   invite(input: InvitoInput): Promise<EsitoInvito> {
@@ -68,7 +70,7 @@ export class UtentiService {
     try {
       return await firstValueFrom(request);
     } catch (error) {
-      throw new Error(describeError(error));
+      throw new Error(descriviErroreRuoli(error));
     }
   }
 }

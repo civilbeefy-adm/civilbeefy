@@ -443,3 +443,33 @@ Decisioni prese implementando `GestioneRuoliController` / `GestioneRuoliService`
 - **Backfill**: le scritture della console (origine `platform_admin`, escluse le righe `bootstrap` del backfill
   stesso) limitano il backfill ai ruoli nuovi, come le scritture dell'azienda.
 
+## Esito della voce 2.7 (pagina dei ruoli e utenti sul database)
+
+- **`/api/users` sul database.** Elenco, invito e modifica dei ruoli leggono e scrivono `user_roles` tramite
+  `GestioneRuoliService` (`ruoliPerUtente`, `verificaAssegnabili`, `impostaRuoli`): una transazione con blocco di riga,
+  nessuna escalation, ultimo titolare, audit `tenant_admin`, cache espulsa dopo il commit. Il campo `roles` degli utenti
+  contiene ora i **codici dei ruoli dell'azienda**; `GET /api/users/roles` restituisce `[{code, label, kind}]` (nessun
+  permesso né conteggio). Contratto cambiato di proposito (la 2.6 lo aveva annunciato).
+- **Il provider riceve un solo ruolo base** (decisione nuova): il più alto tra `admin`, `operator`, `viewer` che
+  l'utente ha, altrimenti `viewer` (il minimo, perché il provider vuole sempre un ruolo base valido). Si aggiorna solo se
+  cambia; i compositi già presenti restano. Con la sorgente `ibrido` un utente con soli ruoli non base (es. Manager) ha
+  quindi nel token i permessi di `viewer` finché la 2.9 non cambia la sorgente: la differenza è attesa e compare nella
+  metrica `civilbeefy.permessi.differenze`. La UI lo dichiara senza promettere effetti immediati.
+- **Più ruoli per utente.** La regola «al più un ruolo d'account e uno di sito» vale ancora nella console di
+  piattaforma (che continua a usare il provider per i ruoli base, 2.6) ma è abolita per `/api/users` e per la pagina
+  Utenti. Serve almeno un ruolo, senza doppioni.
+- **Invito in due tempi senza utenti a metà** nel caso normale: esistenza dei ruoli e nessuna escalation si verificano
+  *prima* di creare l'utente nel provider; la scrittura nel database avviene subito dopo. Se quest'ultima fallisse per una
+  gara (ruolo eliminato nel frattempo) l'utente resterebbe nel provider con un ruolo base e senza ruoli nel database:
+  è recuperabile cambiandogli i ruoli.
+- **Primo amministratore.** `createTenant` assegna il ruolo di sistema a `<sigla>.admin` nel database (stesso ordine
+  della 2.6: prima il provider, poi il database, con audit `platform_admin`); se la scrittura fallisce l'azienda e
+  l'utente si eliminano.
+- **Editor.** Mostra il catalogo da `GET /api/roles/permissions` (include la concedibilità). Non mostra i permessi
+  esclusi dal piano, salvo quelli già nel ruolo; disattiva quelli che chi agisce non ha o che implicano un permesso non
+  concedibile; i permessi «solo interfaccia» restano visibili con l'etichetta «solo menu» perché i modelli standard li
+  usano per il menu. Le implicazioni del catalogo sono applicate nell'editor (salva i permessi già espansi) e dal backend.
+- **Etichette dei permessi.** `PERMISSION_LABELS` resta com'è: la console di piattaforma usa un altro realm e non è
+  verificato che `GET /api/permissions/catalog` risponda ai suoi token, e le etichette del catalogo (brevi, per
+  l'editor) sono diverse da quelle estese del profilo. La rimozione della duplicazione è rimandata.
+

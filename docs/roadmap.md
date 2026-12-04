@@ -66,7 +66,7 @@ Le questioni D2–D7 sono decise (raccomandazioni accettate il 04/12/2026); rest
 | 2.4 | Backfill dai ruoli compositi dell'ADR 0025 (job da console, idempotente, con anteprima e rapporto) 🔐 | — | ✅ |
 | 2.5 | API di ruoli e assegnazioni lato azienda (`roles:manage`), protezione «almeno un titolare del ruolo di sistema» transazionale, nessuna escalation, scrittura in `audit_ruoli`; bloccare il backfill (2.4) o limitarlo ai ruoli nuovi, perché non annulli le modifiche fatte nel database 🔐 | — | ✅ |
 | 2.6 | Console di piattaforma: ruoli e assegnazioni sul database (sostituisce le chiamate sui compositi), rimedio di emergenza 🔐 | — | ✅ |
-| 2.7 | Frontend: pagina dei ruoli (editor per modulo e livello) e assegnazione dei ruoli nella pagina Utenti | — | ⬜ |
+| 2.7 | Frontend: pagina dei ruoli (editor per modulo e livello) e assegnazione dei ruoli nella pagina Utenti; `/api/users` e il selettore dei ruoli sul database; il primo amministratore di un'azienda nuova è titolare del ruolo di sistema 🔐 | — | ✅ |
 | 2.8 | Riconciliatore dei modelli: aggiornamento dei ruoli non personalizzati, segnalazione e differenza per quelli personalizzati 🔐 | — | ⬜ |
 | 2.9 | Passaggio alla sorgente `db` (fine della doppia lettura) e contratto `AmbitoDati`; la prima applicazione dell'ambito sui dati arriva con il modulo cantieri | — | ⬜ |
 | 2.10 | Pulizia di Keycloak: compositi, client `civil-beefy-ruoli`, ruoli-permesso del realm, permessi v2 del service account, `RealmPermessiTest`; aggiornare ADR 0025, 0027 e `gestione-utenti-e-aziende.md` | — | ⬜ |

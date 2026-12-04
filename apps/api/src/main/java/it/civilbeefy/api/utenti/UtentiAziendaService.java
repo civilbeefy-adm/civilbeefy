@@ -1,14 +1,19 @@
 package it.civilbeefy.api.utenti;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import it.civilbeefy.api.accesso.GestioneRuoliService;
+import it.civilbeefy.api.accesso.ModelliRuolo;
 import it.civilbeefy.api.accesso.Ruolo;
 import it.civilbeefy.api.identita.AmministrazioneIdentita;
 import it.civilbeefy.api.identita.AmministrazioneIdentitaException;
@@ -20,9 +25,7 @@ import it.civilbeefy.api.tenant.TenantRepository;
 import it.civilbeefy.api.utenti.UtentiAziendaDtos.AggiornamentoInput;
 import it.civilbeefy.api.utenti.UtentiAziendaDtos.EsitoInvito;
 import it.civilbeefy.api.utenti.UtentiAziendaDtos.InvitoInput;
-import it.civilbeefy.api.utenti.UtentiAziendaDtos.RuoliDisponibili;
-import it.civilbeefy.api.utenti.UtentiAziendaDtos.RuoloBase;
-import it.civilbeefy.api.utenti.UtentiAziendaDtos.RuoloPersonalizzato;
+import it.civilbeefy.api.utenti.UtentiAziendaDtos.RuoloDisponibile;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -36,11 +39,17 @@ import org.springframework.web.server.ResponseStatusException;
  * azienda dal chiamante. Il confine verso le altre aziende lo impone {@link AmministrazioneIdentita}
  * (appartenenza dell'utente e prefisso {@code <sigla>.} dei ruoli); qui si aggiungono il limite di
  * utenti del piano, le protezioni contro il blocco dell'azienda e il registro delle operazioni.
+ *
+ * <p>Voce 2.7 (ADR 0035): i ruoli degli utenti si leggono e si scrivono nel DATABASE ({@code user_roles},
+ * tramite {@link GestioneRuoliService}: nessuna escalation, ultimo titolare, audit {@code tenant_admin}, cache
+ * espulsa dopo il commit). Il provider riceve solo un ruolo base ({@code admin}, {@code operator} o
+ * {@code viewer}, vedi {@link #ruoloBase}) finché la sorgente dei permessi è {@code ibrido}: il token continua a
+ * funzionare, ma concede solo ciò che concedono i ruoli base. I compositi del provider già assegnati non si toccano.
  */
 @Service
 public class UtentiAziendaService {
 
-    private static final String ADMIN = Ruolo.ADMIN.code();
+    private static final String ADMIN = ModelliRuolo.CODICE_SISTEMA;
     private static final Map<UUID, ReentrantLock> LOCKS = new ConcurrentHashMap<>();
 
     private final AmministrazioneIdentita identity;
@@ -49,42 +58,82 @@ public class UtentiAziendaService {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
     private final ObjectMapper json;
+    private final GestioneRuoliService ruoli;
 
     public UtentiAziendaService(AmministrazioneIdentita identity, AbilitazioniService entitlements,
-                                TenantRepository tenants, JdbcTemplate jdbc, TransactionTemplate tx, ObjectMapper json) {
+                                TenantRepository tenants, JdbcTemplate jdbc, TransactionTemplate tx, ObjectMapper json,
+                                GestioneRuoliService ruoli) {
         this.identity = identity;
         this.entitlements = entitlements;
         this.tenants = tenants;
         this.jdbc = jdbc;
         this.tx = tx;
         this.json = json;
+        this.ruoli = ruoli;
     }
 
+    /** Utenti dell'azienda con i ruoli del database (codici dei ruoli dell'azienda). */
     public List<UtenteTenant> list() {
-        return identity.listUsers(ContestoTenant.require(), slug());
+        List<UtenteTenant> utenti = identity.listUsers(ContestoTenant.require(), slug());
+        Map<String, List<String>> perUtente = ruoli.ruoliPerUtente();
+        return utenti.stream().map(u -> conRuoli(u, perUtente.getOrDefault(u.id(), List.of()))).toList();
     }
 
-    public RuoliDisponibili roles() {
-        List<RuoloBase> base = java.util.Arrays.stream(Ruolo.values())
-                .map(r -> new RuoloBase(r.code(), r.isDiAccount() ? "account" : "site")).toList();
-        List<RuoloPersonalizzato> custom = identity.listRoles(slug()).stream()
-                .map(r -> new RuoloPersonalizzato(r.name(), r.permissions())).toList();
-        return new RuoliDisponibili(base, custom);
+    /** Ruoli dell'azienda dal database: di sistema, standard e personalizzati, con l'etichetta. */
+    public List<RuoloDisponibile> roles() {
+        return ruoli.elenca().stream().map(r -> new RuoloDisponibile(r.code(), r.label(), r.kind())).toList();
     }
 
-    /** Crea l'utente senza password e gli manda il link per sceglierla. */
-    public EsitoInvito invite(InvitoInput input, String actorId, String actorName) {
+    /**
+     * Il ruolo base da dare al provider per un utente con questi ruoli: il più alto tra {@code admin},
+     * {@code operator} e {@code viewer} che l'utente ha; senza nessuno dei tre, {@code viewer} (il minimo: il
+     * provider vuole sempre un ruolo base valido). Serve finché il token è la sorgente dei permessi (2.9).
+     */
+    static String ruoloBase(Set<String> codici) {
+        for (Ruolo r : Ruolo.values()) {
+            if (codici.contains(r.code())) {
+                return r.code();
+            }
+        }
+        return Ruolo.VIEWER.code();
+    }
+
+    private static UtenteTenant conRuoli(UtenteTenant u, List<String> codici) {
+        return new UtenteTenant(u.id(), u.username(), u.email(), u.firstName(), u.lastName(), u.enabled(), codici,
+                u.createdAt());
+    }
+
+    private static Set<String> validaRuoli(List<String> roles) {
+        if (roles == null || roles.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Serve almeno un ruolo");
+        }
+        Set<String> codici = new LinkedHashSet<>(roles);
+        if (codici.size() != roles.size()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ruoli ripetuti");
+        }
+        return codici;
+    }
+
+    /**
+     * Crea l'utente senza password e gli manda il link per sceglierla. I ruoli si verificano PRIMA di creare
+     * l'utente (esistono, nessuna escalation), poi si scrivono nel database; al provider va un solo ruolo base.
+     */
+    public EsitoInvito invite(InvitoInput input, GestioneRuoliService.Attore attore, String actorName) {
         UUID tenantId = ContestoTenant.require();
         String slug = slug();
-        AmministrazioneIdentita.validaRuoli(input.roles(), slug);
+        Set<String> codici = validaRuoli(input.roles());
+        ruoli.verificaAssegnabili(codici, attore);
         int maxUsers = entitlements.current().maxUsers();
         if (identity.countUsers(tenantId) >= maxUsers) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Raggiunto il numero massimo di utenti del piano (" + maxUsers + "): chiedi un piano più ampio");
         }
-        UtenteTenant user = identity.createUser(tenantId, slug, new NuovoUtenteTenant(input.username().trim(),
-                input.email().trim(), input.firstName().trim(), input.lastName().trim(), input.roles()), null);
-        record(tenantId, actorId, actorName, "user.invite", Map.of("userId", user.id(), "username", user.username(),
+        UtenteTenant created = identity.createUser(tenantId, slug, new NuovoUtenteTenant(input.username().trim(),
+                input.email().trim(), input.firstName().trim(), input.lastName().trim(),
+                List.of(ruoloBase(codici))), null);
+        ruoli.impostaRuoli(created.id(), codici, attore);
+        UtenteTenant user = conRuoli(created, new ArrayList<>(codici));
+        record(tenantId, attore.id(), actorName, "user.invite", Map.of("userId", user.id(), "username", user.username(),
                 "roles", input.roles()));
         // L'utente esiste già: se la posta non parte non è un errore dell'operazione, ma un invito da reinviare.
         try {
@@ -112,61 +161,70 @@ public class UtentiAziendaService {
     }
 
     /**
-     * Attiva o disattiva e/o cambia i ruoli. Idempotente: ripetere lo stesso stato non ha effetti.
+     * Attiva o disattiva e/o sostituisce i ruoli. Idempotente: ripetere lo stesso stato non ha effetti.
      * Disattivare chiude le sessioni aperte dell'utente (i token già emessi scadono da soli).
      */
-    public UtenteTenant update(String userId, AggiornamentoInput update, String actorId, String actorName) {
+    public UtenteTenant update(String userId, AggiornamentoInput update, GestioneRuoliService.Attore attore,
+                               String actorName) {
         UUID tenantId = ContestoTenant.require();
-        // Controllo «resta un amministratore» e modifica sono due chiamate al provider: si serializzano per
+        // Controllo «resta un amministratore» e modifica sono più chiamate (database e provider): si serializzano per
         // azienda, così due amministratori non si disattivano a vicenda nello stesso istante (per istanza).
         ReentrantLock lock = LOCKS.computeIfAbsent(tenantId, k -> new ReentrantLock());
         lock.lock();
         try {
-            return applyUpdate(tenantId, userId, update, actorId, actorName);
+            return applyUpdate(tenantId, userId, update, attore, actorName);
         } finally {
             lock.unlock();
         }
     }
 
-    private UtenteTenant applyUpdate(UUID tenantId, String userId, AggiornamentoInput update, String actorId, String actorName) {
+    private UtenteTenant applyUpdate(UUID tenantId, String userId, AggiornamentoInput update,
+                                     GestioneRuoliService.Attore attore, String actorName) {
         String slug = slug();
-        if (update.roles() != null) {
-            AmministrazioneIdentita.validaRuoli(update.roles(), slug);
-        }
-        UtenteTenant current = identity.listUsers(tenantId, slug).stream()
-                .filter(u -> u.id().equals(userId)).findFirst()
+        Set<String> nuoviRuoli = update.roles() == null ? null : validaRuoli(update.roles());
+        List<UtenteTenant> utenti = identity.listUsers(tenantId, slug);
+        UtenteTenant current = utenti.stream().filter(u -> u.id().equals(userId)).findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Utente non trovato"));
+        Set<String> titolari = ruoli.titolari();
         boolean willBeEnabled = update.enabled() == null ? current.enabled() : update.enabled();
-        List<String> willHaveRoles = update.roles() == null ? current.roles() : update.roles();
-        boolean staysAdmin = willBeEnabled && willHaveRoles.contains(ADMIN);
-        boolean isAdminNow = current.enabled() && current.roles().contains(ADMIN);
+        boolean staysAdmin = willBeEnabled && (nuoviRuoli == null ? titolari.contains(userId) : nuoviRuoli.contains(ADMIN));
+        boolean isAdminNow = current.enabled() && titolari.contains(userId);
         if (isAdminNow && !staysAdmin) {
-            if (userId.equals(actorId)) {
+            if (userId.equals(attore.id())) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                         "Non puoi disattivarti né toglierti il ruolo di amministratore: chiedilo a un altro amministratore");
             }
-            boolean anotherAdmin = identity.listUsers(tenantId, slug).stream()
-                    .anyMatch(u -> !u.id().equals(userId) && u.enabled() && u.roles().contains(ADMIN));
+            boolean anotherAdmin = utenti.stream()
+                    .anyMatch(u -> !u.id().equals(userId) && u.enabled() && titolari.contains(u.id()));
             if (!anotherAdmin) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                         "L'azienda deve avere almeno un amministratore attivo");
             }
         }
-        UtenteTenant user = identity.updateUser(tenantId, slug, userId, update.enabled(), update.roles());
+        // Prima il database: se un ruolo non esiste, manca un permesso o l'ultimo titolare lo vieta, il provider non è toccato.
+        if (nuoviRuoli != null) {
+            ruoli.impostaRuoli(userId, nuoviRuoli, attore);
+        }
+        List<String> perProvider = null;
+        if (nuoviRuoli != null) {
+            String base = ruoloBase(nuoviRuoli);
+            List<String> attualiBase = current.roles().stream().filter(r -> Ruolo.fromCode(r).isPresent()).toList();
+            if (!attualiBase.equals(List.of(base))) {
+                perProvider = new ArrayList<>(List.of(base));
+                // I compositi del provider (ruoli personalizzati di prima della 2.6) restano com'erano.
+                current.roles().stream().filter(r -> Ruolo.fromCode(r).isEmpty()).forEach(perProvider::add);
+            }
+        }
+        UtenteTenant user = identity.updateUser(tenantId, slug, userId, update.enabled(), perProvider);
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("userId", user.id());
         details.put("username", user.username());
         if (update.enabled() != null && update.enabled() != current.enabled()) {
             details.put("enabled", update.enabled());
+            // I ruoli hanno già il loro registro (audit_ruoli e audit_utenti, una riga per ruolo): qui solo lo stato.
+            record(tenantId, attore.id(), actorName, update.enabled() ? "user.enable" : "user.disable", details);
         }
-        if (update.roles() != null && !java.util.Set.copyOf(update.roles()).equals(java.util.Set.copyOf(current.roles()))) {
-            details.put("roles", update.roles());
-        }
-        if (details.size() > 2) {
-            String action = details.containsKey("enabled") ? (update.enabled() ? "user.enable" : "user.disable") : "user.role";
-            record(tenantId, actorId, actorName, action, details);
-        }
-        return user;
+        return conRuoli(user, ruoli.ruoliPerUtente().getOrDefault(userId, List.of()));
     }
 
     private String slug() {

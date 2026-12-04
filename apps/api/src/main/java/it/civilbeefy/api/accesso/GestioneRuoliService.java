@@ -376,6 +376,111 @@ public class GestioneRuoliService {
         return true;
     }
 
+    // ---------------------------------------------------------------- utenti dell'azienda (voce 2.7)
+
+    /** Ruoli (codici) di ogni utente dell'azienda, dal database. Solo {@code sub} e codici, nessun dato personale. */
+    public Map<String, List<String>> ruoliPerUtente() {
+        return tx.execute(status -> ruoliPerUtenteDi(ContestoTenant.require()));
+    }
+
+    /** Utenti (sub) che hanno il ruolo di sistema. */
+    public Set<String> titolari() {
+        UUID tenantId = ContestoTenant.require();
+        return new HashSet<>(tx.execute(status -> jdbc.queryForList("""
+                SELECT ur.user_id FROM user_roles ur
+                JOIN tenant_roles r ON r.tenant_id = ur.tenant_id AND r.id = ur.role_id
+                WHERE ur.tenant_id = ? AND r.kind = 'system'
+                """, String.class, tenantId)));
+    }
+
+    /**
+     * Verifica, senza scrivere, che l'attore possa assegnare questi ruoli: esistono nell'azienda (400), il ruolo
+     * di sistema lo concede solo un titolare (403) e nessun permesso supera quelli dell'attore (403). Serve a
+     * rifiutare un invito prima di creare l'utente nel provider.
+     */
+    public void verificaAssegnabili(Set<String> codici, Attore attore) {
+        Contesto ctx = ctxAzienda(attore);
+        tx.executeWithoutResult(status -> {
+            Map<String, RuoloDb> azienda = ruoliPerCodice(ctx.tenantId());
+            Map<UUID, Set<String>> permessi = permessiPerRuolo(ctx.tenantId());
+            Set<String> posseduti = null;
+            for (String codice : new TreeSet<>(codici)) {
+                RuoloDb ruolo = ruoloOppure400(azienda, codice);
+                if ("system".equals(ruolo.tipo())) {
+                    richiediTitolare(ctx);
+                } else {
+                    if (posseduti == null) {
+                        posseduti = permessiDi(ctx);
+                    }
+                    verificaConcessione(permessi.getOrDefault(ruolo.id(), Set.of()), posseduti, null);
+                }
+            }
+        });
+    }
+
+    /**
+     * Sostituisce TUTTI i ruoli dell'utente con {@code codici}, in una sola transazione con il blocco
+     * dell'azienda: stesse regole di {@link #assegna} e {@link #togli} (nessuna escalation, ultimo titolare,
+     * audit {@code tenant_admin}) e cache dei permessi espulsa dopo il commit. Un utente può avere più ruoli: i
+     * permessi sono l'unione. L'esistenza dell'utente la garantisce il chiamante (l'ha appena letto dal
+     * provider). Restituisce {@code true} se qualcosa è cambiato.
+     */
+    public boolean impostaRuoli(String utente, Set<String> codici, Attore attore) {
+        Contesto ctx = ctxAzienda(attore);
+        validaUtente(utente);
+        boolean[] cambiato = {false};
+        tx.executeWithoutResult(status -> {
+            bloccaAzienda(ctx.tenantId());
+            Map<String, RuoloDb> azienda = ruoliPerCodice(ctx.tenantId());
+            for (String codice : codici) {
+                ruoloOppure400(azienda, codice);
+            }
+            Set<String> attuali = new TreeSet<>(ruoliPerUtenteDi(ctx.tenantId()).getOrDefault(utente, List.of()));
+            // Prima si aggiunge, poi si toglie: chi passa da un ruolo di sistema a un altro non resta mai a metà.
+            for (String codice : new TreeSet<>(codici)) {
+                if (!attuali.contains(codice)) {
+                    cambiato[0] |= assegnaInTx(ctx, codice, utente, Map.of());
+                }
+            }
+            for (String codice : attuali) {
+                if (!codici.contains(codice)) {
+                    cambiato[0] |= togliInTx(ctx, codice, utente);
+                }
+            }
+        });
+        if (cambiato[0]) {
+            permessiEffettivi.espelliUtente(ctx.tenantId(), utente);
+        }
+        return cambiato[0];
+    }
+
+    private Map<String, RuoloDb> ruoliPerCodice(UUID tenantId) {
+        Map<String, RuoloDb> perCodice = new HashMap<>();
+        ruoli(tenantId).forEach(r -> perCodice.put(r.codice(), r));
+        return perCodice;
+    }
+
+    private static RuoloDb ruoloOppure400(Map<String, RuoloDb> azienda, String codice) {
+        RuoloDb ruolo = azienda.get(codice);
+        if (ruolo == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ruolo inesistente: " + codice);
+        }
+        return ruolo;
+    }
+
+    /** Tutti i ruoli di ogni utente (codici), dal database, in ordine di codice. */
+    private Map<String, List<String>> ruoliPerUtenteDi(UUID tenantId) {
+        Map<String, List<String>> perUtente = new HashMap<>();
+        jdbc.query("""
+                SELECT ur.user_id, r.code FROM user_roles ur
+                JOIN tenant_roles r ON r.tenant_id = ur.tenant_id AND r.id = ur.role_id
+                WHERE ur.tenant_id = ? ORDER BY r.code
+                """, rs -> {
+            perUtente.computeIfAbsent(rs.getString("user_id"), k -> new ArrayList<>()).add(rs.getString("code"));
+        }, tenantId);
+        return perUtente;
+    }
+
     // ---------------------------------------------------------------- console di piattaforma (voce 2.6)
 
     /**

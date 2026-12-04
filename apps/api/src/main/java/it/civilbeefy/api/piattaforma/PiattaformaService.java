@@ -17,6 +17,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import it.civilbeefy.api.accesso.Permesso;
 import it.civilbeefy.api.accesso.GestioneRuoliDtos;
 import it.civilbeefy.api.accesso.GestioneRuoliService;
+import it.civilbeefy.api.accesso.ModelliRuolo;
 import it.civilbeefy.api.accesso.RuoliAziendaService;
 import it.civilbeefy.api.accesso.Ruolo;
 import it.civilbeefy.api.allegati.ArchivioAllegati;
@@ -229,6 +230,26 @@ public class PiattaformaService {
         } catch (RuntimeException e) {
             // Niente aziende a metà: senza account amministratore l'azienda non nasce.
             try {
+                asPlatform(() -> {
+                    jdbc.update("DELETE FROM tenants WHERE id = ?", input.id());
+                    return null;
+                });
+            } catch (RuntimeException compensation) {
+                e.addSuppressed(compensation);
+            }
+            throw e;
+        }
+        // Il primo amministratore è titolare del ruolo di sistema nel database (voce 2.7): senza, con la sorgente
+        // `db` non avrebbe permessi. Stesso ordine della 2.6: prima il provider, poi il database; se il database
+        // fallisce l'azienda non nasce (niente aziende a metà).
+        try {
+            ContestoWorker.callAs(WORKER, () -> {
+                ruoliAzienda(input.id(), admin).assegna(ModelliRuolo.CODICE_SISTEMA, user.id());
+                return null;
+            });
+        } catch (RuntimeException e) {
+            try {
+                identity.eliminaAzienda(input.id(), input.slug());
                 asPlatform(() -> {
                     jdbc.update("DELETE FROM tenants WHERE id = ?", input.id());
                     return null;
