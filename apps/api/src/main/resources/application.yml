@@ -60,6 +60,8 @@ civil-beefy:
   security:
     # Claim JWT con i ruoli applicativi (admin, operator, viewer).
     roles-claim: roles
+    # Origine dei permessi (ADR 0035): claim (solo token, come prima) | ibrido (il token concede, il database è confrontato).
+    sorgente-permessi: ibrido
   tenancy:
     # Nome del claim JWT che contiene l'id del tenant.
     tenant-claim: tenant_id
