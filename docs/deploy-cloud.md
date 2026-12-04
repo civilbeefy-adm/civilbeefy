@@ -202,7 +202,9 @@ Si cambia nel `.env` della macchina e si riavvia l'API; non serve una nuova rele
 Sequenza per passare a `db`:
 
 1. **Release → Deploy** della versione che contiene la sorgente `db` (resta `ibrido`).
-2. **Backfill** dei ruoli per **tutte** le aziende dalla console di piattaforma (scheda Ruoli di ogni azienda).
+2. **Backfill** dei ruoli: lo fa l'API da sola a ogni avvio, per tutte le aziende (riga `roles.backfill` in `platform_audit`,
+   attore «Avvio automatico»). Dalla console resta possibile un'anteprima o un'applicazione per una sola azienda.
+   Si disattiva con `civil-beefy.security.backfill-ruoli-avvio=false`.
 3. Verifica: la metrica `civilbeefy.permessi.differenze` (lati `solo_token` e `solo_database`) deve essere a zero.
 4. Nel `.env`: `SORGENTE_PERMESSI=db`, poi riavvia l'API (`docker compose up -d api`).
 5. Controlla il log di avvio: nessun WARN «aziende senza titolare del ruolo di sistema» (gauge

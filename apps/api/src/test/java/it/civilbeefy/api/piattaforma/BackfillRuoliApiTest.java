@@ -49,6 +49,7 @@ class BackfillRuoliApiTest extends TestIntegrazioneBase {
     @Autowired ObjectMapper json;
     @Autowired RuoliAziendaService ruoli;
     @Autowired PermessiEffettiviService effettivi;
+    @Autowired BackfillRuoliService servizio;
     @MockitoBean ArchivioAllegati archivio;
     @MockitoBean ArchivioContratti archivioContratti;
 
@@ -129,6 +130,35 @@ class BackfillRuoliApiTest extends TestIntegrazioneBase {
         assertThat(seconda.get("assegnazioniInvariate").asInt()).isEqualTo(3);
         assertThat(conta("select count(*) from platform_audit where tenant_id = ? and action = 'roles.backfill'",
                 tenantId)).isEqualTo(1);
+    }
+
+    @Test
+    void ilBackfillAllAvvioAllineaSenzaLaConsoleENonAnnullaLeModificheDelDatabase() {
+        identity.saveRole(slug, slug + ".contabile", Set.of("home-numeri:view"));
+        String u1 = utente("u1", "viewer", slug + ".contabile");
+        BackfillRuoliAvvio avvio = new BackfillRuoliAvvio(servizio);
+
+        assertThat(avvio.esegui()).isZero();
+        assertThat(conta("select count(*) from user_roles where tenant_id = ?", tenantId)).isEqualTo(2);
+        assertThat(effettivi.permessi(tenantId, u1)).contains("home-numeri:view");
+        assertThat(conta("select count(*) from platform_audit where tenant_id = ? and action = 'roles.backfill' "
+                + "and actor_id = 'system'", tenantId)).isEqualTo(1);
+
+        // L'azienda toglie un'assegnazione con la propria API (riga di audit): al riavvio non torna.
+        ContestoWorker.callAs("platform-admin", () -> {
+            jdbc.update("DELETE FROM user_roles WHERE tenant_id = ? AND user_id = ?", tenantId, u1);
+            return jdbc.update("INSERT INTO audit_ruoli (id, tenant_id, actor, source, action) "
+                    + "VALUES (?, ?, 'x', 'tenant_admin', 'role.unassign')", UUID.randomUUID(), tenantId);
+        });
+        assertThat(avvio.esegui()).isZero();
+        assertThat(conta("select count(*) from user_roles where tenant_id = ? and user_id = ?", tenantId, u1))
+                .isZero();
+    }
+
+    @Test
+    void ilBackfillAllAvvioContaLeAziendeNonLette() {
+        identity.failList = true;
+        assertThat(new BackfillRuoliAvvio(servizio).esegui()).isPositive();
     }
 
     @Test
