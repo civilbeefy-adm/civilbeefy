@@ -1,6 +1,6 @@
 # ADR 0025 — Ruoli personalizzati per azienda, gestiti dalla console
 
-- Stato: accettata (30/11/2026; la prima formulazione, con ruoli compositi del realm, è stata corretta dopo la verifica del rischio; **in parte superata dall'[ADR 0035](0035-ruoli-e-permessi-dinamici-per-azienda.md) se verrà accettata**: oggi è ancora in vigore)
+- Stato: accettata (30/11/2026; la prima formulazione, con ruoli compositi del realm, è stata corretta dopo la verifica del rischio; **in parte superata dall'[ADR 0035](0035-ruoli-e-permessi-dinamici-per-azienda.md)**, accettata il 04/12/2026: resta in vigore finché la migrazione non è completata)
 - Data: 2026-11-30
 
 ## Contesto

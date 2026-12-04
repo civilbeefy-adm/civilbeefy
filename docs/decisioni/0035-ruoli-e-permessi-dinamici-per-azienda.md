@@ -1,11 +1,12 @@
 # ADR 0035 — Ruoli e permessi configurabili per azienda, definiti nel database
 
-- Stato: **proposta** (non accettata: la decisione spetta al responsabile del prodotto dopo la lettura)
+- Stato: **accettata** (2026-12-04) con **D1 come raccomandato**: le assegnazioni utente → ruolo stanno nel database.
+  Le questioni D2–D7 sono state decise accettando le raccomandazioni (sezione «Da decidere»).
 - Data: 2026-12-04
-- Se accettata, **supera in parte** l'[ADR 0025](0025-ruoli-personalizzati-per-azienda.md) (dove vivono i ruoli
+- **Supera in parte** l'[ADR 0025](0025-ruoli-personalizzati-per-azienda.md) (dove vivono i ruoli
   personalizzati e come i permessi arrivano all'API) e ne integra l'[ADR 0027](0027-gestione-utenti-da-parte-dell-azienda.md)
   (l'assegnazione dei ruoli passa dal database; il resto di quell'ADR resta).
-- Voci di roadmap: 2.1–2.10 (tutte in attesa di questa decisione)
+- Voci di roadmap: 2.1–2.10
 
 ## Contesto
 
@@ -352,15 +353,19 @@ Non ho potuto verificare (letti solo i file indicati nel task, nessun altro):
 
 Da decidere (responsabile del prodotto):
 
-- **D1.** Assegnazioni utente → ruolo nel database (raccomandato) o ruoli *semplici* (senza permessi) mantenuti in Keycloak
+- **D1 (deciso: database).** Assegnazioni utente → ruolo nel database (raccomandato) o ruoli *semplici* (senza permessi) mantenuti in Keycloak
   come solo nome. La seconda mantiene un'operazione sul provider per ogni ruolo e il doppio posto, ma riduce la
   migrazione degli utenti.
-- **D2.** Abolire il limite «un ruolo d'account e uno di sito» (raccomandato: i permessi sono l'unione).
-- **D3.** Il ruolo di sistema coincide con «Proprietà» o c'è anche un «Amministratore» con meno potere? E quali sono i
+- **D2 (deciso: abolito).** Abolire il limite «un ruolo d'account e uno di sito» (raccomandato: i permessi sono l'unione).
+- **D3 (deciso in parte).** Il ruolo di sistema coincide con «Proprietà» o c'è anche un «Amministratore» con meno potere? E quali sono i
   permessi dei nuovi ruoli operativi (contenuto dei modelli)?
-- **D4.** Può l'amministratore dell'azienda creare ruoli (raccomandato, con `roles:manage` e senza escalation) o solo
+- **D4 (deciso: sì, con `roles:manage` e senza escalation).** Può l'amministratore dell'azienda creare ruoli (raccomandato, con `roles:manage` e senza escalation) o solo
   assegnare quelli esistenti?
-- **D5.** Ambito dei dati per ruolo (semplice) o per modulo dentro il ruolo.
-- **D6.** Le due eccezioni di policy (console di piattaforma, riconciliatore): confermare che ruoli e assegnazioni sono
+- **D5 (deciso: ambito per ruolo, `data_scope`).** Ambito dei dati per ruolo (semplice) o per modulo dentro il ruolo.
+- **D6 (deciso: confermate).** Le due eccezioni di policy (console di piattaforma, riconciliatore): confermare che ruoli e assegnazioni sono
   metadati di accesso e non dati di dominio.
-- **D7.** Etichette dei permessi: dal backend (raccomandato) o ancora nel frontend.
+- **D7 (deciso: dal backend).** Etichette dei permessi: dal backend (raccomandato) o ancora nel frontend.
+
+Nota su D3: il ruolo di sistema ha il codice `admin` (invariato) e l'etichetta «Proprietà»; non esiste un «Amministratore»
+distinto con meno potere. I permessi dei nuovi ruoli operativi **non** sono decisi: si definiscono modulo per modulo,
+con il proprietario del prodotto, nelle voci che introducono i permessi (i modelli crescono con i moduli).

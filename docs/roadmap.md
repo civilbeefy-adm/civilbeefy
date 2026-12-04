@@ -54,19 +54,19 @@ le funzionalità si definiscono qui, una alla volta. Per ognuna si scrive prima 
 
 ## Fase 2 — Ruoli e permessi configurabili per azienda
 
-Tutte le voci sono ⏸️ finché l'[ADR 0035](decisioni/0035-ruoli-e-permessi-dinamici-per-azienda.md) (proposta) non è
-accettata; se cambia, si aggiornano qui. Ogni voce è una PR; non si inizia la successiva prima del merge della precedente
+[ADR 0035](decisioni/0035-ruoli-e-permessi-dinamici-per-azienda.md) accettata il 04/12/2026 (D1: assegnazioni nel database).
+Le questioni D2–D7 sono decise (raccomandazioni accettate il 04/12/2026); resta aperto solo il contenuto dei modelli dei nuovi ruoli operativi, da definire modulo per modulo. Ogni voce è una PR; non si inizia la successiva prima del merge della precedente
 (l'ordine è quello della migrazione dell'ADR, sezione 8).
 
 | PR | Contenuto | Migr. | Stato |
 |----|-----------|-------|-------|
-| 2.1 | Catalogo dei permessi autoregistrante (`ContributoCatalogo`), l'enum `Permesso` diventa il contributo del nucleo, `CatalogoPermessiTest` (ogni `hasAuthority` dei controller è nel catalogo), `GET /api/permissions/catalog`. Nessuna tabella | — | ⏸️ |
-| 2.2 | Tabelle `tenant_roles`, `tenant_role_permissions`, `user_roles`, `audit_ruoli` con RLS e policy dedicate (console, riconciliatore); modelli standard in codice; creazione azienda con i modelli e il ruolo di sistema; seed delle aziende esistenti 🔐 (RLS nuova: revisione `high`) | V7 | ⏸️ |
-| 2.3 | `PermessiEffettiviService` con cache (TTL 60 s, espulsione dopo commit), `RuoloAutoritaConverter` e `/api/me` in modalità `ibrido` (database + claim), metrica delle differenze 🔐 | — | ⏸️ |
-| 2.4 | Backfill dai ruoli compositi dell'ADR 0025 (job da console, idempotente, con anteprima e rapporto) 🔐 | — | ⏸️ |
-| 2.5 | API di ruoli e assegnazioni lato azienda (`roles:manage`), protezione «almeno un titolare del ruolo di sistema» transazionale, nessuna escalation, scrittura in `audit_ruoli` 🔐 | — | ⏸️ |
-| 2.6 | Console di piattaforma: ruoli e assegnazioni sul database (sostituisce le chiamate sui compositi), rimedio di emergenza 🔐 | — | ⏸️ |
-| 2.7 | Frontend: pagina dei ruoli (editor per modulo e livello) e assegnazione dei ruoli nella pagina Utenti | — | ⏸️ |
-| 2.8 | Riconciliatore dei modelli: aggiornamento dei ruoli non personalizzati, segnalazione e differenza per quelli personalizzati 🔐 | — | ⏸️ |
-| 2.9 | Passaggio alla sorgente `db` (fine della doppia lettura) e contratto `AmbitoDati`; la prima applicazione dell'ambito sui dati arriva con il modulo cantieri | — | ⏸️ |
-| 2.10 | Pulizia di Keycloak: compositi, client `civil-beefy-ruoli`, ruoli-permesso del realm, permessi v2 del service account, `RealmPermessiTest`; aggiornare ADR 0025, 0027 e `gestione-utenti-e-aziende.md` | — | ⏸️ |
+| 2.1 | Catalogo dei permessi autoregistrante (`ContributoCatalogo`), l'enum `Permesso` diventa il contributo del nucleo, `CatalogoPermessiTest` (ogni `hasAuthority` dei controller è nel catalogo), `GET /api/permissions/catalog`. Nessuna tabella | — | ⬜ |
+| 2.2 | Tabelle `tenant_roles`, `tenant_role_permissions`, `user_roles`, `audit_ruoli` con RLS e policy dedicate (console, riconciliatore); modelli standard in codice; creazione azienda con i modelli e il ruolo di sistema; seed delle aziende esistenti 🔐 (RLS nuova: revisione `high`) | V7 | ⬜ |
+| 2.3 | `PermessiEffettiviService` con cache (TTL 60 s, espulsione dopo commit), `RuoloAutoritaConverter` e `/api/me` in modalità `ibrido` (database + claim), metrica delle differenze 🔐 | — | ⬜ |
+| 2.4 | Backfill dai ruoli compositi dell'ADR 0025 (job da console, idempotente, con anteprima e rapporto) 🔐 | — | ⬜ |
+| 2.5 | API di ruoli e assegnazioni lato azienda (`roles:manage`), protezione «almeno un titolare del ruolo di sistema» transazionale, nessuna escalation, scrittura in `audit_ruoli` 🔐 | — | ⬜ |
+| 2.6 | Console di piattaforma: ruoli e assegnazioni sul database (sostituisce le chiamate sui compositi), rimedio di emergenza 🔐 | — | ⬜ |
+| 2.7 | Frontend: pagina dei ruoli (editor per modulo e livello) e assegnazione dei ruoli nella pagina Utenti | — | ⬜ |
+| 2.8 | Riconciliatore dei modelli: aggiornamento dei ruoli non personalizzati, segnalazione e differenza per quelli personalizzati 🔐 | — | ⬜ |
+| 2.9 | Passaggio alla sorgente `db` (fine della doppia lettura) e contratto `AmbitoDati`; la prima applicazione dell'ambito sui dati arriva con il modulo cantieri | — | ⬜ |
+| 2.10 | Pulizia di Keycloak: compositi, client `civil-beefy-ruoli`, ruoli-permesso del realm, permessi v2 del service account, `RealmPermessiTest`; aggiornare ADR 0025, 0027 e `gestione-utenti-e-aziende.md` | — | ⬜ |
