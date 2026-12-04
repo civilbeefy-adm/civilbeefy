@@ -202,6 +202,11 @@ jobs:
           for _ in $(seq 1 30); do
             if curl -fsS "https://$DOMAIN/api/health"; then
               echo
+              # Il tag delle immagini in funzione deve essere quello richiesto, non solo "l'API risponde".
+              in_funzione=$(ssh server "cd '$APP_DIR' && docker compose ps api web --format '{{.Image}}'")
+              if [ "$(printf '%s\n' "$in_funzione" | grep -vc ":$TAG\$")" -ne 0 ]; then
+                echo "::error::In funzione non c'è $TAG:"; echo "$in_funzione"; exit 1
+              fi
               echo "Installata la versione $TAG"
               echo "Installata **$TAG** su https://$DOMAIN" >> "$GITHUB_STEP_SUMMARY"
               ssh server "rm -f '$APP_DIR/.tag-precedente'"

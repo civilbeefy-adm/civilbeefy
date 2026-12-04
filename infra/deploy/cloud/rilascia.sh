@@ -57,6 +57,16 @@ for servizio in "${servizi[@]}"; do
     exit 1
   fi
 
+  # La replica nuova deve usare l'immagine che il compose richiede ora (IMAGE_TAG del .env): se è
+  # un'altra, il rilascio installerebbe una versione diversa da quella voluta e va fermato.
+  immagine_attesa=$(docker compose config --images "$servizio" 2> /dev/null | head -n 1)
+  immagine_nuova=$(docker inspect -f '{{.Config.Image}}' "${nuovi[0]}" 2> /dev/null || true)
+  if [ -n "$immagine_attesa" ] && [ "$immagine_nuova" != "$immagine_attesa" ]; then
+    echo "::error::[$servizio] la replica nuova usa '$immagine_nuova' invece di '$immagine_attesa': la tolgo e lascio quella in funzione."
+    docker rm -f "${nuovi[@]}" > /dev/null
+    exit 1
+  fi
+
   sano=false
   fine=$((SECONDS + attesa_sano))
   while [ "$SECONDS" -lt "$fine" ]; do
