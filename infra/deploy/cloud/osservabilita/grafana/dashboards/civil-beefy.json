@@ -51,7 +51,9 @@
      },
      "expr": "up",
      "refId": "A",
-     "legendFormat": "{{job}} {{instance}}"
+     "legendFormat": "{{job}} {{instance}}",
+     "instant": true,
+     "range": false
     }
    ],
    "gridPos": {
@@ -60,7 +62,7 @@
     "w": 12,
     "h": 5
    },
-   "description": "1 = risponde, 0 = non risponde. L'API appare con un'istanza per replica (due durante il rilascio).",
+   "description": "1 = risponde, 0 = non risponde. Solo le istanze presenti ora: durante un rilascio compare anche la replica nuova accanto alla vecchia, poi la vecchia sparisce.",
    "fieldConfig": {
     "defaults": {
      "mappings": [
@@ -115,7 +117,9 @@
      },
      "expr": "count(up{job=\"api\"} == 1)",
      "refId": "A",
-     "legendFormat": "repliche"
+     "legendFormat": "repliche",
+     "instant": true,
+     "range": false
     }
    ],
    "gridPos": {
