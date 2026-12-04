@@ -12,20 +12,17 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Rubrica locale degli utenti del tenant, aggiornata dai claim del token a ogni accesso
- * (GET /api/me). Serve a risolvere i destinatari per ruolo e per azienda senza usare
+ * (GET /api/me); {@code ruoli} sono quelli della sorgente dei permessi in uso. Serve a risolvere i destinatari per ruolo e per azienda senza usare
  * le API specifiche del provider di identità.
  */
 @Service
 public class RubricaUtentiService {
 
     private final JdbcTemplate jdbc;
-    private final RuoloAutoritaConverter rolesConverter;
     private final ApplicationEventPublisher events;
 
-    public RubricaUtentiService(JdbcTemplate jdbc, RuoloAutoritaConverter rolesConverter,
-                                ApplicationEventPublisher events) {
+    public RubricaUtentiService(JdbcTemplate jdbc, ApplicationEventPublisher events) {
         this.jdbc = jdbc;
-        this.rolesConverter = rolesConverter;
         this.events = events;
     }
 
@@ -34,8 +31,8 @@ public class RubricaUtentiService {
      * ancora valide che richiedono la presa visione (es. un neoassunto riceve le regole aziendali).
      */
     @Transactional
-    public void sync(Jwt jwt) {
-        String[] roles = rolesConverter.roles(jwt).stream().map(Ruolo::code).toArray(String[]::new);
+    public void sync(Jwt jwt, List<String> ruoli) {
+        String[] roles = ruoli.toArray(String[]::new);
         Boolean inserted = jdbc.queryForObject("""
                 INSERT INTO app_users (tenant_id, user_id, username, name, email, roles)
                 VALUES (?, ?, ?, ?, ?, ?)

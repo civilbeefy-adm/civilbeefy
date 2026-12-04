@@ -171,6 +171,8 @@ services:
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/sso/realms/civil-beefy/protocol/openid-connect/certs
       # Azienda demo con dati di esempio (utile per far provare il prodotto).
       DEMO_ENABLED: ${DEMO_ENABLED:-false}
+      # Origine dei permessi: claim | ibrido | db (ADR 0035). Predefinito ibrido; vedi docs/deploy-cloud.md.
+      SORGENTE_PERMESSI: ${SORGENTE_PERMESSI:-ibrido}
       APP_PUBLIC_URL: https://${APP_DOMAIN}
       EMAIL_ENABLED: ${EMAIL_ENABLED:-false}
       SPRING_MAIL_HOST: ${SMTP_HOST:-}

@@ -500,3 +500,37 @@ Decisioni prese implementando `GestioneRuoliController` / `GestioneRuoliService`
 - **Console.** Pulsanti Anteprima/Applica nella scheda Ruoli di ogni azienda (con conferma), per azienda; l'endpoint per
   tutte le aziende esiste ma non ha ancora un pulsante: la vista singola basta finché le aziende sono poche. Ogni
   applicazione che scrive lascia `roles.reconcile` in `platform_audit` con soli codici e conteggi.
+
+## Esito della voce 2.9 (sorgente `db` e contratto `AmbitoDati`)
+
+- **Interruttore, non passaggio.** Esiste la sorgente `SorgentePermessi.DB`, ma il valore predefinito resta `ibrido`:
+  la variabile di produzione `SORGENTE_PERMESSI` (`claim` | `ibrido` | `db`) è letta da `application.yml` e passata al
+  servizio API da `infra/deploy/cloud/compose.yml`. Il ritorno a `ibrido` è cambiare la variabile e riavviare, senza
+  nuova release (Keycloak è ancora intatto, voce 2.10).
+- **Con `db`** `RuoloAutoritaConverter` ignora il claim `roles`: le autorità sono i permessi di
+  `PermessiEffettiviService` per `(azienda, sub)` (via `PermessiDaDatabase`) più `ROLE_<codice>` per i ruoli
+  dell'azienda il cui codice coincide con un ruolo base (`admin`, `operator`, `viewer`; nessun codice del token).
+  **Fail-closed**: se la lettura fallisce l'utente resta autenticato ma senza autorità (gli endpoint rispondono 403) e
+  `/api/me` risponde 503 (`PermessiNonDisponibiliException`); la cache non conserva gli errori e non serve voci scadute.
+  Metrica `civilbeefy.permessi.letture_fallite`. Token senza azienda valida o senza `sub`: nessun permesso.
+  `/api/me` e la rubrica (`app_users.roles`) usano gli stessi ruoli della sorgente; con `db` sono i codici dei ruoli
+  dell'azienda (anche personalizzati), non più quelli del token. Il piano (`AbilitazioniService`) continua a prevalere.
+- **Controllo all'avvio** (solo con `db`): `ControlloTitolariAvvio` conta le aziende senza alcun titolare del ruolo di
+  sistema, WARN con conteggio e id (mai nomi), gauge `civilbeefy.permessi.aziende_senza_titolare`; non blocca l'avvio.
+- **`AmbitoDati`** (sezione 7): `AmbitoDati.risorseVisibili(azienda, utente, tipo)` → `AmbitoRisorse` (`Tutte` oppure
+  `Insieme` di id); i moduli di dominio pubblicano un bean (`gestisce(tipo)`), raccolto da `AmbitiDati`. Ripiego
+  `AmbitoDatiNucleo`: «tutte» se **ogni** ruolo dell'utente è `all` (il ruolo di sistema lo è sempre), altrimenti
+  nessuna (un ruolo `assigned` senza implementazione di dominio non vede nulla: fail-closed; utente senza ruoli
+  idem). Nessuna implementazione di dominio né dati: la prima applicazione arriva con il modulo cantieri.
+- **Doppia lettura.** `ConfrontoPermessi` resta, ma solo per `ibrido` (con `claim` e `db` non legge nulla);
+  `claim` e `ibrido` restano funzionanti e testati perché servono al ritorno indietro.
+
+### Procedura di attivazione (a cura dell'utente)
+
+1. Release e Deploy di questa versione (sorgente ancora `ibrido`).
+2. Backfill (voce 2.4) per **tutte** le aziende dalla console.
+3. Controllare che `civilbeefy.permessi.differenze` sia a zero (ed eventualmente `civilbeefy.permessi.letture_fallite`).
+4. Impostare `SORGENTE_PERMESSI=db` nel `.env` della macchina e riavviare l'API; leggere il log di avvio: nessun WARN
+   «aziende senza titolare» (gauge `civilbeefy.permessi.aziende_senza_titolare` a zero).
+5. Ritorno indietro: `SORGENTE_PERMESSI=ibrido` (o `claim`) e riavvio.
+

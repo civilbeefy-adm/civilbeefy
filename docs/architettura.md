@@ -219,11 +219,11 @@ Dettagli e motivazioni (anche per la rivendita): [ADR 0003](decisioni/0003-ident
   che non vede le assegnazioni). I modelli dei ruoli standard sono dati nel codice (`accesso/ModelliRuolo`) e
   `RuoliAziendaService` li copia in ogni azienda (creazione, tenant demo, avvio per quelle esistenti). Nessuna
   lettura concede ancora permessi dalle tabelle: in modalità `ibrido` (voce 2.3, proprietà
-  `civil-beefy.security.sorgente-permessi`, valori `claim` | `ibrido`) il token continua a concedere e
+  `civil-beefy.security.sorgente-permessi`, valori `claim` | `ibrido` | `db`, variabile di produzione `SORGENTE_PERMESSI`, predefinito `ibrido`) il token continua a concedere e
   `PermessiEffettiviService` calcola i permessi dal database (unione dei ruoli; ruolo di sistema = tutto il
   catalogo; cache Caffeine 60 s, fail-closed), che `ConfrontoPermessi` confronta con quelli del token. Le
   differenze sono nelle metriche `civilbeefy.permessi.differenze{lato}` (`solo_token`, `solo_database`),
-  `civilbeefy.permessi.letture_fallite` e `civilbeefy.permessi.codici_sconosciuti`; un errore del database non
+  `civilbeefy.permessi.letture_fallite` e `civilbeefy.permessi.codici_sconosciuti`; con `db` (voce 2.9) concede solo il database (`PermessiDaDatabase`, fail-closed, claim ignorato) e il contratto `AmbitoDati`/`AmbitiDati` dice quali risorse vede un utente (ripiego `AmbitoDatiNucleo`, nessun dominio ancora); un errore del database non
   fa mai fallire l'autenticazione. Finché le assegnazioni non sono state riportate nel database (backfill, voce
   2.4) ogni permesso del token risulta «solo token»: è atteso. `/api/me` resta calcolato dal token.
   Il backfill (voce 2.4, solo console: `POST /api/platform/tenants/{id}/roles/backfill` e
