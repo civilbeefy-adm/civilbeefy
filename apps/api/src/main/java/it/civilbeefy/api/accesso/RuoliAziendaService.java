@@ -133,6 +133,8 @@ public class RuoliAziendaService {
         // e quelli personalizzati nuovi. Servono a limitare il backfill quando l'azienda ha già scritto.
         Set<String> creatiOra = new HashSet<>();
         if (applica) {
+            // Stesso blocco di riga delle altre scritture sui ruoli: non si sovrascrive una modifica concorrente.
+            jdbc.queryForList("SELECT id FROM tenants WHERE id = ? FOR UPDATE", UUID.class, tenantId);
             creatiOra.addAll(assicuraRuoli(tenantId));
         }
         Map<String, RuoloDb> ruoliDb = new HashMap<>();

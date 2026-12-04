@@ -417,8 +417,13 @@ public class GestioneRuoliService {
             boolean[] cambiato = {false};
             RuoloDto risultato = tx.execute(status -> {
                 bloccaAzienda(ctx.tenantId());
-                if (trova(ctx.tenantId(), codice) == null) {
+                RuoloDb esistente = trova(ctx.tenantId(), codice);
+                if (esistente == null) {
                     return creaInTx(ctx, codice, codice, permessi, null);
+                }
+                if (!"custom".equals(esistente.tipo())) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT,
+                            "I ruoli standard e di sistema non si modificano dalla console come ruoli personalizzati");
                 }
                 return modificaInTx(ctx, codice, null, permessi, null, null, cambiato);
             });

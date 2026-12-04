@@ -178,6 +178,8 @@ class RuoliConsoleApiTest extends TestIntegrazioneBase {
                 .andExpect(status().isConflict());
         mvc.perform(delete("/api/platform/tenants/{id}/roles/admin", acme).with(admin()))
                 .andExpect(status().isConflict());
+        mvc.perform(put("/api/platform/tenants/{id}/roles/operator", acme).with(admin()).contentType(JSON)
+                .content("{\"permissions\":[\"site:view\"]}")).andExpect(status().isConflict());
         // Un permesso fuori catalogo non entra.
         mvc.perform(put("/api/platform/tenants/{id}/roles/posa", acme).with(admin()).contentType(JSON)
                 .content("{\"permissions\":[\"platform:admin\"]}")).andExpect(status().isBadRequest());
@@ -204,21 +206,22 @@ class RuoliConsoleApiTest extends TestIntegrazioneBase {
 
     @Test
     void assegnareETogliereEIdempotenteEAggiornaSubitoLaCache() throws Exception {
+        salva(acme, "squadra", "site:work", "site:view");
         String u = utente(acme, "u1", "viewer");
         assertThat(effettivi.permessi(acme, u)).isEmpty(); // riempie la cache
-        assegna(acme, "operaio", u, 204);
-        assegna(acme, "operaio", u, 204);
+        assegna(acme, "squadra", u, 204);
+        assegna(acme, "squadra", u, 204);
         assertThat(effettivi.permessi(acme, u)).containsExactlyInAnyOrder("site:work", "site:view");
         assertThat(conta("select count(*) from audit_ruoli where tenant_id = ? and action = 'role.assign' "
                 + "and source = 'platform_admin' and target_user = ?", acme, u)).isEqualTo(1);
 
         // Modificare la definizione espelle la cache dell'azienda.
-        mvc.perform(put("/api/platform/tenants/{id}/roles/operaio", acme).with(admin()).contentType(JSON)
+        mvc.perform(put("/api/platform/tenants/{id}/roles/squadra", acme).with(admin()).contentType(JSON)
                 .content("{\"permissions\":[\"site:view\"]}")).andExpect(status().isOk());
         assertThat(effettivi.permessi(acme, u)).containsExactly("site:view");
 
-        togli(acme, "operaio", u, 204);
-        togli(acme, "operaio", u, 204);
+        togli(acme, "squadra", u, 204);
+        togli(acme, "squadra", u, 204);
         assertThat(effettivi.permessi(acme, u)).isEmpty();
         assertThat(conta("select count(*) from audit_ruoli where tenant_id = ? and action = 'role.unassign'", acme))
                 .isEqualTo(1);

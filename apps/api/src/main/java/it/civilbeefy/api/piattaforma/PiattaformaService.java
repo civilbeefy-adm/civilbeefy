@@ -596,7 +596,9 @@ public class PiattaformaService {
                 admin == null ? null : (azione, dettagli) -> {
                     Map<String, Object> d = new LinkedHashMap<>(dettagli);
                     Object ruolo = d.remove("role");
-                    d.put("name", ruolo);
+                    if (ruolo != null) {
+                        d.put("name", ruolo);
+                    }
                     audit(tenantId, admin, azione.equals("role.create") || azione.equals("role.update")
                             ? "role.save" : azione, d);
                 });

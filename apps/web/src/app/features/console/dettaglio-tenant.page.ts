@@ -847,11 +847,12 @@ export class DettaglioTenantPage {
       case 'role.save':
         return `${d['name']}`;
       case 'role.delete':
+        return `${d['name']}`;
       case 'role.assign':
       case 'role.unassign':
-        return `${d['name']}`;
+        return `${d['name']} · utente ${d['userId']}`;
       case 'role.emergency-owner':
-        return '';
+        return `utente ${d['userId']}`;
       case 'contact.save':
       case 'contact.delete':
       case 'profile.update':
