@@ -4,7 +4,6 @@ import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,7 +21,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
  *
  * <p>Con la sorgente {@code db} (ADR 0035, voce 2.9) il claim non concede nulla: permessi e {@code ROLE_*}
  * vengono dai ruoli dell'azienda nel database ({@link PermessiDaDatabase}); se la lettura fallisce
- * l'utente resta autenticato ma senza autorità (fail-closed).
+ * l'utente resta senza autorità (fail-closed) e la richiesta riceve 503 da {@link PermessiNonDisponibiliFilter}.
  */
 public class RuoloAutoritaConverter implements Converter<Jwt, Collection<GrantedAuthority>> {
 
@@ -87,6 +86,7 @@ public class RuoloAutoritaConverter implements Converter<Jwt, Collection<Granted
             // Fail-closed: autenticato ma senza permessi (gli endpoint rispondono 403), mai valori scaduti.
             log.warn("Permessi non leggibili dal database: l'utente non ottiene autorità ({})",
                     e.getCause() == null ? e.getMessage() : e.getCause().getClass().getSimpleName());
+            PermessiNonDisponibiliFilter.segna();
             return Set.of();
         }
         return authorities;
@@ -109,7 +109,7 @@ public class RuoloAutoritaConverter implements Converter<Jwt, Collection<Granted
             return profiloDaDatabase(jwt);
         }
         return new Profilo(roles(jwt).stream().sorted().map(Ruolo::code).toList(),
-                permissions(jwt).stream().map(Permesso::code).sorted().collect(Collectors.toList()));
+                permissions(jwt).stream().sorted().map(Permesso::code).toList());
     }
 
     /** Permessi dell'utente: quelli dei ruoli noti più i codici-permesso presenti nel claim (ruoli personalizzati). */

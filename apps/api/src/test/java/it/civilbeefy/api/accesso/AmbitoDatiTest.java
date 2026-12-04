@@ -65,6 +65,15 @@ class AmbitoDatiTest extends TestIntegrazioneBase {
     }
 
     @Test
+    void bastaUnRuoloConAmbitoTuttiPerVedereTutto() {
+        ContestoTenant.runAs(tenant, () -> jdbc.update(
+                "UPDATE tenant_roles SET data_scope = 'assigned' WHERE tenant_id = ? AND code = 'operaio'", tenant));
+        assegna("u-misto", "operaio");
+        assegna("u-misto", "operator");
+        assertThat(ambiti.risorseVisibili(tenant, "u-misto", "cantiere")).isInstanceOf(AmbitoRisorse.Tutte.class);
+    }
+
+    @Test
     void unUtenteSenzaRuoliNonVedeNulla() {
         assertThat(ambiti.risorseVisibili(tenant, "u-nessuno", "cantiere")).isEqualTo(AmbitoRisorse.nessuna());
     }

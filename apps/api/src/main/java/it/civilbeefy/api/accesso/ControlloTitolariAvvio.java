@@ -11,8 +11,8 @@ import it.civilbeefy.api.tenant.ContestoTenant;
 import it.civilbeefy.api.tenant.ContestoWorker;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.ApplicationArguments;
-import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -23,7 +23,7 @@ import org.springframework.stereotype.Component;
  * l'assegnazione dalla console di piattaforma. Con le altre sorgenti non fa nulla.
  */
 @Component
-class ControlloTitolariAvvio implements ApplicationRunner {
+class ControlloTitolariAvvio {
 
     private static final Logger log = LoggerFactory.getLogger(ControlloTitolariAvvio.class);
 
@@ -39,8 +39,9 @@ class ControlloTitolariAvvio implements ApplicationRunner {
                 .register(metriche);
     }
 
-    @Override
-    public void run(ApplicationArguments args) {
+    /** A avvio completato, dopo i runner che predispongono i ruoli (non c'è un ordine tra i runner). */
+    @EventListener(ApplicationReadyEvent.class)
+    void controlla() {
         if (sicurezza.sorgentePermessi() != SorgentePermessi.DB) {
             return;
         }

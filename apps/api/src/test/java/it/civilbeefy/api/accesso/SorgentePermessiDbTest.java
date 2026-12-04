@@ -108,6 +108,8 @@ class SorgentePermessiDbTest extends TestIntegrazioneBase {
                 .andExpect(jsonPath("$.permissions.length()").value(0));
     }
 
+    // Nota: con MockMvc il token è convertito prima dei filtri, quindi qui si vede il 403 di «nessuna autorità»;
+    // il 503 del filtro è coperto da PermessiNonDisponibiliFilterTest.
     @Test
     void laLetturaFallitaNonDaPermessiNeUsaValoriVecchi() throws Exception {
         assegna(tenantA, "u-guasto", "operator");

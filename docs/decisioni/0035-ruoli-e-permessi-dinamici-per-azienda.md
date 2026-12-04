@@ -510,8 +510,8 @@ Decisioni prese implementando `GestioneRuoliController` / `GestioneRuoliService`
 - **Con `db`** `RuoloAutoritaConverter` ignora il claim `roles`: le autorità sono i permessi di
   `PermessiEffettiviService` per `(azienda, sub)` (via `PermessiDaDatabase`) più `ROLE_<codice>` per i ruoli
   dell'azienda il cui codice coincide con un ruolo base (`admin`, `operator`, `viewer`; nessun codice del token).
-  **Fail-closed**: se la lettura fallisce l'utente resta autenticato ma senza autorità (gli endpoint rispondono 403) e
-  `/api/me` risponde 503 (`PermessiNonDisponibiliException`); la cache non conserva gli errori e non serve voci scadute.
+  **Fail-closed**: se la lettura fallisce l'utente resta autenticato ma senza autorità e la richiesta riceve 503 con `Retry-After` da `PermessiNonDisponibiliFilter` (un 403 sarebbe
+  trattato come definitivo dalla coda offline dei client); `/api/me` risponde 503 (`PermessiNonDisponibiliException`); la cache non conserva gli errori e non serve voci scadute.
   Metrica `civilbeefy.permessi.letture_fallite`. Token senza azienda valida o senza `sub`: nessun permesso.
   `/api/me` e la rubrica (`app_users.roles`) usano gli stessi ruoli della sorgente; con `db` sono i codici dei ruoli
   dell'azienda (anche personalizzati), non più quelli del token. Il piano (`AbilitazioniService`) continua a prevalere.
@@ -519,7 +519,7 @@ Decisioni prese implementando `GestioneRuoliController` / `GestioneRuoliService`
   sistema, WARN con conteggio e id (mai nomi), gauge `civilbeefy.permessi.aziende_senza_titolare`; non blocca l'avvio.
 - **`AmbitoDati`** (sezione 7): `AmbitoDati.risorseVisibili(azienda, utente, tipo)` → `AmbitoRisorse` (`Tutte` oppure
   `Insieme` di id); i moduli di dominio pubblicano un bean (`gestisce(tipo)`), raccolto da `AmbitiDati`. Ripiego
-  `AmbitoDatiNucleo`: «tutte» se **ogni** ruolo dell'utente è `all` (il ruolo di sistema lo è sempre), altrimenti
+  `AmbitoDatiNucleo`: «tutte» se **almeno un** ruolo dell'utente è `all` (unione dei ruoli; il ruolo di sistema lo è sempre), altrimenti
   nessuna (un ruolo `assigned` senza implementazione di dominio non vede nulla: fail-closed; utente senza ruoli
   idem). Nessuna implementazione di dominio né dati: la prima applicazione arriva con il modulo cantieri.
 - **Doppia lettura.** `ConfrontoPermessi` resta, ma solo per `ibrido` (con `claim` e `db` non legge nulla);

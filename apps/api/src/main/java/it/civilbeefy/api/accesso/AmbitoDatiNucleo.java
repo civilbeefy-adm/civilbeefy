@@ -7,10 +7,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * Ambito di nucleo, senza conoscenza di nessun dominio: «tutte» se ogni ruolo dell'utente ha
- * {@code data_scope = 'all'} (il ruolo di sistema lo ha sempre). Se l'utente ha un ruolo {@code assigned}
- * non sa quali risorse gli siano assegnate (lo sa solo il modulo di dominio): niente, fail-closed. Un utente
- * senza ruoli non vede nulla. Non è tra i bean raccolti da {@link AmbitiDati}: è il ripiego.
+ * Ambito di nucleo, senza conoscenza di nessun dominio: «tutte» se almeno un ruolo dell'utente ha
+ * {@code data_scope = 'all'} (il ruolo di sistema lo ha sempre). Come i permessi, l'ambito è l'unione dei ruoli:
+ * basta un ruolo {@code all}. Con soli ruoli {@code assigned} non sa quali risorse siano assegnate (lo sa solo
+ * il modulo di dominio): niente, fail-closed. Un utente senza ruoli non vede nulla. Non è tra i bean raccolti da {@link AmbitiDati}: è il ripiego.
  */
 @Component
 public class AmbitoDatiNucleo implements AmbitoDati {
@@ -28,7 +28,7 @@ public class AmbitoDatiNucleo implements AmbitoDati {
 
     @Override
     public AmbitoRisorse risorseVisibili(UUID tenantId, String utente, String tipo) {
-        // Una sola query: numero di ruoli e di ruoli «all» (kind system ha sempre «all», ma si guarda il dato).
+        // Basta un ruolo «all» (unione dei ruoli, come i permessi); kind system ha sempre «all».
         int[] conti = ContestoTenant.callAs(tenantId, () -> jdbc.query("""
                 SELECT count(*) AS totali, count(*) FILTER (WHERE r.kind = 'system' OR r.data_scope = 'all') AS tutte
                 FROM user_roles ur
@@ -38,6 +38,6 @@ public class AmbitoDatiNucleo implements AmbitoDati {
             rs.next();
             return new int[] { rs.getInt("totali"), rs.getInt("tutte") };
         }, tenantId, utente));
-        return conti[0] > 0 && conti[0] == conti[1] ? AmbitoRisorse.tutte() : AmbitoRisorse.nessuna();
+        return conti[1] > 0 ? AmbitoRisorse.tutte() : AmbitoRisorse.nessuna();
     }
 }
