@@ -9,6 +9,7 @@ import it.civilbeefy.api.tenant.TenantFilter;
 import it.civilbeefy.api.tenant.TenantProperties;
 import java.util.List;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -44,8 +45,10 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 public class SicurezzaConfig {
 
     @Bean
-    RuoloAutoritaConverter roleAuthoritiesConverter(SicurezzaProperties properties, ConfrontoPermessi confronto) {
-        return new RuoloAutoritaConverter(properties.rolesClaim(), confronto);
+    RuoloAutoritaConverter roleAuthoritiesConverter(SicurezzaProperties properties,
+            ObjectProvider<ConfrontoPermessi> confronto) {
+        // Assente nei test «a fetta» solo web, che non hanno il database: il confronto allora non c'è.
+        return new RuoloAutoritaConverter(properties.rolesClaim(), confronto.getIfAvailable());
     }
 
     @Bean
