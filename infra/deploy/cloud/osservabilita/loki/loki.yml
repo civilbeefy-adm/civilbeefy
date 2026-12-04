@@ -1,5 +1,6 @@
 # Loki di Civil Beefy (ADR 0037): un solo processo, archivio su file system nel volume loki-data.
-# I valori ${...} vengono dall'ambiente del container (-config.expand-env=true), con i predefiniti del compose.
+# I valori con il simbolo del dollaro e le graffe vengono dall'ambiente del container (-config.expand-env=true).
+# Attenzione: l'espansione vale anche nei commenti, quindi qui non si scrive mai quel simbolo.
 auth_enabled: false
 
 server:
@@ -37,7 +38,7 @@ compactor:
   compaction_interval: 10m
 
 limits_config:
-  retention_period: ${LOKI_RETENTION:336h}
+  retention_period: ${LOKI_RETENTION:-336h}
   # Loki non ha un limite di dimensione su disco: lo spazio si contiene limitando quanto entra.
   ingestion_rate_mb: 4
   ingestion_burst_size_mb: 8

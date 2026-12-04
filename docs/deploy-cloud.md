@@ -359,7 +359,7 @@ Variabili facoltative (tutte con un valore predefinito nel `compose.yml`):
 | `GRAFANA_ADMIN_USER` | `admin` | utente locale di Grafana |
 | `GRAFANA_ADMIN_PASSWORD` | — (obbligatoria) | password dell'amministratore, generata da *Prepara server* |
 | `ALLARMI_EMAIL` | `HEALTH_ALERT_EMAIL` | destinatario degli allarmi |
-| `GRAFANA_MAIL_FROM` | `noreply@localhost` | mittente delle email di Grafana (usa lo stesso dominio di `MAIL_FROM`) |
+| `GRAFANA_MAIL_FROM` | `noreply@<APP_DOMAIN>` | mittente delle email di Grafana (usa lo stesso dominio di `MAIL_FROM`) |
 | `GRAFANA_SMTP_ENABLED` | `EMAIL_ENABLED` | invio email di Grafana |
 | `GRAFANA_SMTP_STARTTLS_POLICY` | `OpportunisticStartTLS` | `MandatoryStartTLS` se il server SMTP lo richiede |
 | `LOKI_RETENTION` | `336h` | conservazione dei log (14 giorni) |
