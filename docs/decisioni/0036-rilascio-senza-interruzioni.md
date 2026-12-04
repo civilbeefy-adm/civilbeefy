@@ -1,6 +1,6 @@
 # ADR 0036 — Rilascio senza interruzioni su Docker Compose
 
-- **Stato**: proposta (da accettare prima della voce 3.1 della roadmap)
+- **Stato**: accettata il 2026-12-04 (voce 3.1 in corso)
 - **Data**: 2026-12-04
 
 ## Contesto

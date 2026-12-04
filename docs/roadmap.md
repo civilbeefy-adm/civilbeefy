@@ -73,11 +73,11 @@ Le questioni D2–D7 sono decise (raccomandazioni accettate il 04/12/2026); rest
 
 ## Fase 3 — Esercizio: rilasci senza interruzioni
 
-[ADR 0036](decisioni/0036-rilascio-senza-interruzioni.md) (proposta): si resta su Docker Compose e si elimina
+[ADR 0036](decisioni/0036-rilascio-senza-interruzioni.md) (accettata il 04/12/2026): si resta su Docker Compose e si elimina
 l'interruzione dei rilasci di API e web, con rollback automatico. Ogni voce è una PR, in ordine.
 
 | PR | Contenuto | Migr. | Stato |
 |----|-----------|-------|-------|
-| 3.1 | Accettare l'ADR 0036; `healthcheck` di `api`, `web` e `keycloak` nel compose con `depends_on: service_healthy`; il deploy salva il tag precedente e, se la verifica finale fallisce, ripristina le immagini precedenti; aggiornare `.env.example` e `docs/deploy-cloud.md` | — | ⬜ |
+| 3.1 | ADR 0036 accettata; `healthcheck` di `api`, `web` e `keycloak` nel compose con `depends_on: service_healthy`; il deploy salva il tag precedente e, se la verifica finale fallisce, ripristina le immagini precedenti; `docs/deploy-cloud.md` (nessuna nuova variabile: `.env.example` invariato) | — | 🟨 |
 | 3.2 | `infra/deploy/cloud/rilascia.sh` (blu/verde di `api` e `web`: due repliche, attesa dello stato *healthy*, rimozione della vecchia), Caddy con upstream dinamici e controllo di salute, `deploy.yml` che lo usa, verifica dei limiti di memoria; prova su un'installazione di test | — | ⬜ |
 | 3.3 | Regola «migrazioni compatibili con la versione precedente»: controllo in CI sulle istruzioni distruttive delle nuove migrazioni, sezione in ADR 0013 e in `docs/deploy-cloud.md`; indicazione dei rilasci con riavvio di Keycloak fuori orario | — | ⬜ |

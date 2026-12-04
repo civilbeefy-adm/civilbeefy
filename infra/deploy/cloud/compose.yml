@@ -22,10 +22,14 @@ services:
     image: docker.io/library/caddy:2.11.9
     restart: unless-stopped
     logging: *logging
+    # web e api devono essere sani (ADR 0036): un'immagine che non parte non sostituisce il servizio in funzione.
     depends_on:
-      - web
-      - api
-      - keycloak
+      web:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
     environment:
       APP_DOMAIN: ${APP_DOMAIN:?impostare APP_DOMAIN nel .env}
       ACME_EMAIL: ${ACME_EMAIL:?impostare ACME_EMAIL nel .env}
@@ -125,6 +129,19 @@ services:
       # Cartella dei temi intera (non la sottocartella): il deploy ne sostituisce il contenuto e
       # Keycloak deve vedere i file nuovi anche senza ricreare il container.
       - ./keycloak/themes:/opt/keycloak/themes:ro
+    # L'immagine non ha curl: la richiesta passa dal /dev/tcp di bash. Salute sul canale di gestione
+    # (9000), sotto lo stesso percorso relativo (/sso). Informativo: nessun servizio ne dipende.
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /sso/health/ready HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 &&
+          head -n 1 <&3 | grep -q ' 200'
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 120s
 
   # Allinea Keycloak nelle installazioni esistenti (client di servizio della console, ruoli
   # personalizzati delle aziende e relativi permessi amministrativi): idempotente.
@@ -201,6 +218,19 @@ services:
       S3_AMMINISTRAZIONE_BUCKET: ${S3_AMMINISTRAZIONE_BUCKET:-}
       S3_AMMINISTRAZIONE_ACCESS_KEY: ${S3_AMMINISTRAZIONE_ACCESS_KEY:-}
       S3_AMMINISTRAZIONE_SECRET_KEY: ${S3_AMMINISTRAZIONE_SECRET_KEY:-}
+    # Sana quando /api/health risponde 200 (avvio di Spring e migrazioni Flyway compresi).
+    # Immagine senza curl: richiesta HTTP dal /dev/tcp di bash.
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/8080 &&
+          printf 'GET /api/health HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 &&
+          head -n 1 <&3 | grep -q ' 200'
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 90s
 
   web:
     image: ${IMAGE_REGISTRY:?impostare IMAGE_REGISTRY nel .env}/civil-beefy-web:${IMAGE_TAG:-latest}
@@ -218,6 +248,12 @@ services:
       LEGAL_TERMS_URL: ${LEGAL_TERMS_URL:-}
       # Console di piattaforma su /console: login nel realm degli amministratori.
       CONSOLE_OIDC_AUTHORITY: https://${APP_DOMAIN}/sso/realms/piattaforma
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
 
 volumes:
   db-data:
