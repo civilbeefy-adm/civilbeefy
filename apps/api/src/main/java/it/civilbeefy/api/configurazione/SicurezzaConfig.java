@@ -4,6 +4,7 @@ import it.civilbeefy.api.accesso.ConfrontoPermessi;
 import it.civilbeefy.api.accesso.PermessiDaDatabase;
 import it.civilbeefy.api.accesso.PermessiNonDisponibiliFilter;
 import io.micrometer.core.instrument.MeterRegistry;
+import org.springframework.beans.factory.ObjectProvider;
 import it.civilbeefy.api.accesso.RuoloAutoritaConverter;
 import it.civilbeefy.api.accesso.SicurezzaProperties;
 import it.civilbeefy.api.osservabilita.ContestoLogRichiestaFilter;
@@ -79,7 +80,7 @@ public class SicurezzaConfig {
     SecurityFilterChain securityFilterChain(HttpSecurity http, TenantProperties tenancyProperties,
                                             AccessoTenantService tenantAccess,
                                             JwtAuthenticationConverter jwtAuthenticationConverter,
-                                            MeterRegistry metriche) throws Exception {
+                                            ObjectProvider<MeterRegistry> metriche) throws Exception {
         http
             .csrf(csrf -> csrf.disable())
             .cors(Customizer.withDefaults())
@@ -94,7 +95,7 @@ public class SicurezzaConfig {
             .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)))
             .addFilterAfter(new PermessiNonDisponibiliFilter(), BearerTokenAuthenticationFilter.class)
             .addFilterAfter(new TenantFilter(tenancyProperties, tenantAccess), BearerTokenAuthenticationFilter.class)
-            .addFilterAfter(new ContestoLogRichiestaFilter(metriche), TenantFilter.class);
+            .addFilterAfter(new ContestoLogRichiestaFilter(metriche.getIfAvailable()), TenantFilter.class);
         return http.build();
     }
 }
