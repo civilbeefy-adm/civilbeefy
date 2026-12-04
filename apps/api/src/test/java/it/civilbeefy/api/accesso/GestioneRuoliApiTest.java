@@ -354,7 +354,8 @@ class GestioneRuoliApiTest extends TestIntegrazioneBase {
             ContestoTenant.runAs(acme, () -> gestione.togli("admin", utente, attore));
             return true;
         } catch (ResponseStatusException e) {
-            assertThat(e.getStatusCode().value()).isEqualTo(409);
+            // Chi perde la gara o non è più titolare (403, già tolto dal vincitore) o sarebbe l'ultimo (409).
+            assertThat(e.getStatusCode().value()).isIn(403, 409);
             return false;
         }
     }
