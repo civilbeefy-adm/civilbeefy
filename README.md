@@ -50,7 +50,7 @@ Monolite modulare: un pacchetto per modulo, in italiano, con dipendenze solo ver
 
 | Modulo | Contenuto |
 |--------|-----------|
-| `accesso/`      | ruoli d'azienda (`admin`, `operator`, `viewer`) → permessi, `GET /api/me` (profilo utente) |
+| `accesso/`      | ruoli d'azienda (`admin`, `operator`, `viewer`) → permessi, catalogo dei permessi autoregistrante (`ContributoCatalogo`, `GET /api/permissions/catalog`, [ADR 0035](docs/decisioni/0035-ruoli-e-permessi-dinamici-per-azienda.md)), `GET /api/me` (profilo utente) |
 | `tenant/`   | `ContestoTenant`, `TenantFilter` (tenant dal JWT), `DataSourceTenant` (imposta `app.tenant_id` sulla connessione) |
 | `licenze/` | `Abilitazioni`, `AbilitazioniService`, `VerificatoreLicenze` (licenze offline Ed25519), `GET /api/entitlements` |
 | `allegati/` | allegati ([ADR 0016](docs/decisioni/0016-archivio-allegati.md)): metadati soltanto, mai i byte — `POST /api/attachments/upload-url` ed `.../{id}/download-url` emettono URL firmati verso l'archivio compatibile S3 (MinIO in sviluppo); `PUT /api/attachments/{id}` conferma i metadati dopo il caricamento, idempotente |

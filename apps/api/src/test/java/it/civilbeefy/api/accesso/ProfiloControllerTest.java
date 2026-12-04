@@ -53,4 +53,15 @@ class ProfiloControllerTest extends TestIntegrazioneBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.tenant").doesNotExist());
     }
+
+    @Test
+    void catalogIsAvailableToAnyAuthenticatedUser() throws Exception {
+        UUID tenant = DatiDiTest.createTenant(tx, tenants, licenses, "catalogo", Set.of(), 0);
+
+        mvc.perform(get("/api/permissions/catalog").with(JwtDiTest.user(tenant, "viewer")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.code=='attachments:write')].implies[0]").value("attachments:read"))
+                .andExpect(jsonPath("$[?(@.code=='site:work')].interfaceOnly").value(true));
+        mvc.perform(get("/api/permissions/catalog")).andExpect(status().isUnauthorized());
+    }
 }
