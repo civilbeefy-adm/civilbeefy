@@ -55,7 +55,7 @@ le funzionalità si definiscono qui, una alla volta. Per ognuna si scrive prima 
 ## Fase 2 — Ruoli e permessi configurabili per azienda
 
 [ADR 0035](decisioni/0035-ruoli-e-permessi-dinamici-per-azienda.md) accettata il 04/12/2026 (D1: assegnazioni nel database).
-Le questioni D2–D7 dell'ADR sono ancora da confermare prima delle voci che le toccano: D2 e D3 prima della 2.2, D4 prima della 2.5, D5 prima della 2.9, D6 prima della 2.2, D7 prima della 2.1. Ogni voce è una PR; non si inizia la successiva prima del merge della precedente
+Le questioni D2–D7 sono decise (raccomandazioni accettate il 04/12/2026); resta aperto solo il contenuto dei modelli dei nuovi ruoli operativi, da definire modulo per modulo. Ogni voce è una PR; non si inizia la successiva prima del merge della precedente
 (l'ordine è quello della migrazione dell'ADR, sezione 8).
 
 | PR | Contenuto | Migr. | Stato |
