@@ -213,6 +213,12 @@ Dettagli e motivazioni (anche per la rivendita): [ADR 0003](decisioni/0003-ident
   `@PreAuthorize`. `GET /api/me` restituisce profilo, tenant, ruoli
   e permessi.
 - Accesso a una funzione = **ruolo** dell'utente (permesso) **e** **piano** del tenant (entitlement).
+- Ruoli per azienda nel database ([ADR 0035](decisioni/0035-ruoli-e-permessi-dinamici-per-azienda.md), voce 2.2,
+  migrazione V7): `tenant_roles`, `tenant_role_permissions`, `user_roles`, `audit_ruoli`, tutte con RLS (il registro
+  è di sola aggiunta; policy dedicate per la console `platform-admin` e per il riconciliatore `riconciliatore-ruoli`,
+  che non vede le assegnazioni). I modelli dei ruoli standard sono dati nel codice (`accesso/ModelliRuolo`) e
+  `RuoliAziendaService` li copia in ogni azienda (creazione, tenant demo, avvio per quelle esistenti). Nessuna
+  lettura usa ancora queste tabelle: i permessi effettivi vengono dal token fino alla voce 2.3.
 - L'attributo `tenant_id` lo modificano solo gli amministratori di Keycloak.
 - Passkey facoltativa (ADR 0026): nel realm `civil-beefy` accesso con passkey (WebAuthn, conditional UI) accanto alla password, registrazione volontaria dalla console account (link «Aggiungi una passkey» nel profilo); il realm `piattaforma` resta password + OTP. Nessun cambiamento all'API.
 

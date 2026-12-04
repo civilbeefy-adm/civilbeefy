@@ -93,6 +93,24 @@ ruoli (selettore **Ruoli** dell'utente: un ruolo base più, a piacere, quelli pe
 - Il piano dell'azienda prevale: un ruolo non concede ciò che la licenza esclude.
 - Ogni modifica va nel registro delle operazioni (nome e permessi, mai dati degli utenti). Dettagli: [ADR 0025](decisioni/0025-ruoli-personalizzati-per-azienda.md).
 
+## Ruoli standard di ogni azienda (in preparazione, ADR 0035)
+
+Alla creazione di un'azienda (e, all'avvio, per quelle esistenti) si predispongono in `tenant_roles` il ruolo di
+sistema (`admin`, tutto il catalogo) e i modelli standard sotto. **Per ora nessuna schermata né nessun controllo li
+usa**: i permessi effettivi restano quelli del token (ADR 0025). Diventano visibili con le voci 2.3–2.7 della roadmap.
+I permessi dei ruoli operativi sono una bozza, da confermare modulo per modulo (`ModelliRuolo.java`).
+
+| Ruolo (codice) | Permessi del modello |
+|---|---|
+| Operatore (`operator`), Consultazione (`viewer`) | come oggi |
+| Manager (`manager`) | `management:view`, `site:coordinate`, `site:view`, `roles:manage` |
+| Amministrativo (`amministrativo`) | `management:view` |
+| Responsabile (`responsabile`) | `management:view`, `site:coordinate`, `site:view` |
+| Capocantiere (`capocantiere`) | `site:coordinate`, `site:view`, `users:manage` |
+| Caposquadra (`caposquadra`) | `site:work`, `site:view`, `site:team` |
+| Operaio (`operaio`) | `site:work`, `site:view` |
+| Subappaltatore (`subappaltatore`) | nessuno, finché non si decide cosa può fare |
+
 ## Ruoli
 
 | Ruolo | Etichetta nell'app | Permessi |
