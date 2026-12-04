@@ -17,18 +17,35 @@
   "list": [
    {
     "name": "request_id",
-    "label": "request_id",
+    "label": "request_id (.* = tutti)",
     "type": "textbox",
-    "query": "",
+    "query": ".*",
     "current": {
-     "text": "",
-     "value": ""
+     "text": ".*",
+     "value": ".*"
     },
     "options": [
      {
       "selected": true,
-      "text": "",
-      "value": ""
+      "text": ".*",
+      "value": ".*"
+     }
+    ]
+   },
+   {
+    "name": "tenant_id",
+    "label": "tenant_id (.* = tutti)",
+    "type": "textbox",
+    "query": ".*",
+    "current": {
+     "text": ".*",
+     "value": ".*"
+    },
+    "options": [
+     {
+      "selected": true,
+      "text": ".*",
+      "value": ".*"
      }
     ]
    }
@@ -51,7 +68,9 @@
      },
      "expr": "up",
      "refId": "A",
-     "legendFormat": "{{job}} {{instance}}"
+     "legendFormat": "{{job}} {{instance}}",
+     "instant": true,
+     "range": false
     }
    ],
    "gridPos": {
@@ -60,7 +79,7 @@
     "w": 12,
     "h": 5
    },
-   "description": "1 = risponde, 0 = non risponde. L'API appare con un'istanza per replica (due durante il rilascio).",
+   "description": "1 = risponde, 0 = non risponde. Solo le istanze presenti ora: durante un rilascio compare anche la replica nuova accanto alla vecchia, poi la vecchia sparisce.",
    "fieldConfig": {
     "defaults": {
      "mappings": [
@@ -115,7 +134,9 @@
      },
      "expr": "count(up{job=\"api\"} == 1)",
      "refId": "A",
-     "legendFormat": "repliche"
+     "legendFormat": "repliche",
+     "instant": true,
+     "range": false
     }
    ],
    "gridPos": {
@@ -372,7 +393,7 @@
   },
   {
    "id": 10,
-   "title": "Ricerca log per request_id",
+   "title": "Ricerca log (request_id e tenant)",
    "type": "logs",
    "datasource": {
     "type": "loki",
@@ -384,9 +405,10 @@
       "type": "loki",
       "uid": "loki"
      },
-     "expr": "{service=\"api\"} |= \"$request_id\"",
-     "refId": "A",
-     "legendFormat": ""
+     "expr": "{service=\"api\"} |~ \"$request_id\" | json | tenant_id =~ \"$tenant_id\" | line_format \"{{.level}}  {{.message}}  [{{.logger_name}}]  request_id={{.request_id}}  tenant={{.tenant_id}}\"",
+     "queryType": "range",
+     "maxLines": 500,
+     "refId": "A"
     }
    ],
    "gridPos": {
@@ -395,11 +417,15 @@
     "w": 24,
     "h": 12
    },
-   "description": "Inserire il request_id (lo restituisce l'API nell'intestazione X-Request-Id e compare nell'errore in console) nella casella in alto. Vuoto = tutti i log dell'API.",
+   "description": "Caselle in alto: «request_id» e «tenant_id». Lascia «.*» per non filtrare; incolla un valore per restringere (il tenant_id compare nei pannelli per tenant e nei log). Clicca su una riga per vedere tutti i campi (eccezione compresa).",
    "options": {
     "showTime": true,
+    "showLabels": false,
+    "showCommonLabels": false,
     "wrapLogMessage": true,
+    "prettifyLogMessage": false,
     "enableLogDetails": true,
+    "dedupStrategy": "none",
     "sortOrder": "Descending"
    }
   }

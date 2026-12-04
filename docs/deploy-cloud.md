@@ -344,7 +344,7 @@ stimato **1–1,5 GB di RAM** (limiti sommati 1,4 GB) e qualche GB di disco, **d
   la genera nel `.env` (`grep GRAFANA_ADMIN_PASSWORD .env`); **il Deploy si ferma se manca**. Loki e Prometheus non
   sono raggiungibili da fuori.
 - **Cosa c'è**: dashboard *Civil Beefy — panoramica* (stato dei servizi, richieste ed errori per tenant, memoria JVM,
-  disco, ricerca log per `request_id`) e 3 allarmi via email: servizio non sano oltre 2 minuti, 5xx sopra il 5% per
+  disco, ricerca log per `request_id` e per `tenant_id`) e 3 allarmi via email: servizio non sano oltre 2 minuti, 5xx sopra il 5% per
   5 minuti, disco oltre l'80%. Configurazione in `infra/deploy/cloud/osservabilita/`, copiata dal Deploy; se cambia,
   il Deploy riavvia i quattro servizi.
 - **Email degli allarmi**: stesso SMTP delle notifiche (`EMAIL_ENABLED`, `SMTP_*`); destinatario `ALLARMI_EMAIL`
