@@ -82,7 +82,9 @@ export const ORIGINE: Record<Ruolo['kind'], string> = {
                 <span matListItemTitle>{{ r.label }}</span>
                 <span matListItemLine>
                   {{ origine[r.kind] }}{{ r.kind === 'standard' && r.customized ? ' (personalizzato)' : '' }} ·
-                  {{ r.userCount }} {{ r.userCount === 1 ? 'utente' : 'utenti' }}
+                  {{ r.userCount }} {{ r.userCount === 1 ? 'utente' : 'utenti' }}{{
+                    r.templateUpdate ? ' · nuova versione del modello' : ''
+                  }}
                 </span>
               </button>
             }
@@ -101,6 +103,33 @@ export const ORIGINE: Record<Ruolo['kind'], string> = {
                   <p class="muted" data-testid="readonly-note">
                     Il ruolo di sistema ha tutti i permessi e non si modifica. Chi lo ha può gestire anche i ruoli.
                   </p>
+                }
+                @if (selezionato()?.templateUpdate; as agg) {
+                  <section class="aggiornamento" role="region" aria-label="Nuova versione del modello" data-testid="template-update">
+                    <h3>Nuova versione del modello «{{ agg.label }}»</h3>
+                    <p>
+                      Hai personalizzato questo ruolo: non lo modifichiamo da soli. Applicando il modello il ruolo torna
+                      alla versione {{ agg.version }}; ignorando, la tua configurazione resta e questa versione non ti
+                      viene riproposta.
+                    </p>
+                    <p data-testid="template-added">
+                      <strong>Riceverebbe:</strong>
+                      {{ agg.added.length ? nomiPermessi(agg.added) : 'nessun permesso nuovo' }}
+                    </p>
+                    <p data-testid="template-removed">
+                      <strong>Perderebbe:</strong>
+                      {{ agg.removed.length ? nomiPermessi(agg.removed) : 'nessun permesso' }}
+                    </p>
+                    <div class="actions">
+                      <span class="spacer"></span>
+                      <button mat-button type="button" (click)="decidi('ignore')" [disabled]="busy()" data-testid="template-ignore">
+                        Ignora questa versione
+                      </button>
+                      <button mat-flat-button type="button" (click)="decidi('apply')" [disabled]="busy()" data-testid="template-apply">
+                        Applica il modello
+                      </button>
+                    </div>
+                  </section>
                 }
                 <mat-form-field>
                   <mat-label>Nome del ruolo</mat-label>
@@ -189,6 +218,20 @@ export const ORIGINE: Record<Ruolo['kind'], string> = {
     }
     .actions .spacer {
       flex: 1;
+    }
+    .aggiornamento {
+      margin-bottom: 12px;
+      padding: 12px 16px;
+      border-radius: var(--mat-sys-corner-medium);
+      background: var(--mat-sys-tertiary-container);
+      color: var(--mat-sys-on-tertiary-container);
+    }
+    .aggiornamento h3 {
+      margin: 0 0 8px;
+      font: var(--mat-sys-title-medium);
+    }
+    .aggiornamento p {
+      margin: 4px 0;
     }
     .empty {
       padding: 16px;
@@ -295,6 +338,36 @@ export class RuoliPage implements OnInit {
         await this.carica(corrente.code);
         this.snack.open('Ruolo salvato', 'Chiudi', { duration: 4000 });
       }
+    });
+  }
+
+  /** Etichette dei permessi (dal catalogo); un codice sconosciuto si mostra com'è. */
+  nomiPermessi(codici: string[]): string {
+    const etichette = new Map(this.permessi().map((p) => [p.code, p.label]));
+    return codici.map((c) => etichette.get(c) ?? c).join(', ');
+  }
+
+  /** Applica o ignora la nuova versione del modello per il ruolo selezionato (voce 2.8). */
+  async decidi(azione: 'apply' | 'ignore'): Promise<void> {
+    const r = this.selezionato();
+    const agg = r?.templateUpdate;
+    if (!r || !agg) {
+      return;
+    }
+    if (azione === 'apply') {
+      const ok = await openConfirm(this.dialog, {
+        title: 'Applicare il modello?',
+        message: `Il ruolo «${r.label}» torna alla versione ${agg.version} del modello: perde le tue personalizzazioni. Gli utenti lo vedono dal prossimo accesso.`,
+        confirm: 'Applica',
+      });
+      if (!ok) {
+        return;
+      }
+    }
+    await this.run(async () => {
+      await this.service.decideTemplateUpdate(r.code, azione, agg.version);
+      await this.carica(r.code);
+      this.snack.open(azione === 'apply' ? 'Modello applicato' : 'Versione ignorata', 'Chiudi', { duration: 4000 });
     });
   }
 

@@ -40,6 +40,11 @@ public final class ModelliRuolo {
     private ModelliRuolo() {
     }
 
+    /** Il modello con questo codice, se esiste nel codice di questa versione dell'applicazione. */
+    public static java.util.Optional<ModelloRuolo> trova(String codice) {
+        return STANDARD.stream().filter(m -> m.codice().equals(codice)).findFirst();
+    }
+
     private static java.util.Set<String> codici(Ruolo ruolo) {
         return ruolo.permissions().stream().map(Permesso::code).collect(java.util.stream.Collectors.toSet());
     }

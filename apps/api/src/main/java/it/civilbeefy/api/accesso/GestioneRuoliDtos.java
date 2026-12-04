@@ -25,7 +25,23 @@ public final class GestioneRuoliDtos {
      * @param userCount utenti a cui il ruolo è assegnato
      */
     public record RuoloDto(String code, String label, String kind, boolean customized, String dataScope,
-            long version, String templateCode, Integer templateVersion, Set<String> permissions, int userCount) {
+            long version, String templateCode, Integer templateVersion, Set<String> permissions, int userCount,
+            AggiornamentoModelloDto templateUpdate) {
+    }
+
+    /**
+     * Nuova versione del modello di un ruolo standard personalizzato (voce 2.8): che cosa cambierebbe se
+     * l'amministratore la applicasse. {@code added} sono i permessi che il ruolo riceverebbe, {@code removed} quelli
+     * che perderebbe (aggiunti dall'azienda e assenti dal modello).
+     */
+    public record AggiornamentoModelloDto(int version, String label, String dataScope, Set<String> added,
+            Set<String> removed) {
+    }
+
+    /** Scelta sulla nuova versione del modello: {@code apply} o {@code ignore}, per la versione indicata. */
+    public record DecisioneModelloInput(
+            @NotNull @Pattern(regexp = "apply|ignore") String action,
+            @NotNull Integer templateVersion) {
     }
 
     /** Permesso del catalogo, con l'indicazione se chi agisce può concederlo in questo momento. */

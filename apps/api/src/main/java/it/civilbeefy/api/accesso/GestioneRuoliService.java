@@ -17,6 +17,7 @@ import java.util.stream.Collectors;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import it.civilbeefy.api.accesso.GestioneRuoliDtos.AggiornamentoModelloDto;
 import it.civilbeefy.api.accesso.GestioneRuoliDtos.AssegnazioneDto;
 import it.civilbeefy.api.accesso.GestioneRuoliDtos.NuovoRuoloInput;
 import it.civilbeefy.api.accesso.GestioneRuoliDtos.PermessoConcedibileDto;
@@ -84,7 +85,7 @@ public class GestioneRuoliService {
     }
 
     private record RuoloDb(UUID id, String codice, String etichetta, String tipo, boolean personalizzato,
-            String ambito, long versione, String modello, Integer versioneModello) {
+            String ambito, long versione, String modello, Integer versioneModello, Integer ignorata) {
     }
 
     private final JdbcTemplate jdbc;
@@ -722,11 +723,12 @@ public class GestioneRuoliService {
 
     private List<RuoloDb> ruoli(UUID tenantId) {
         return jdbc.query("SELECT id, code, label, kind, customized, data_scope, version, template_code, "
-                + "template_version FROM tenant_roles WHERE tenant_id = ?", (rs, i) -> new RuoloDb(
+                + "template_version, ignored_template_version FROM tenant_roles WHERE tenant_id = ?", (rs, i) -> new RuoloDb(
                         UUID.fromString(rs.getString("id")), rs.getString("code"), rs.getString("label"),
                         rs.getString("kind"), rs.getBoolean("customized"), rs.getString("data_scope"),
                         rs.getLong("version"), rs.getString("template_code"),
-                        (Integer) rs.getObject("template_version")), tenantId);
+                        (Integer) rs.getObject("template_version"), (Integer) rs.getObject("ignored_template_version")),
+                tenantId);
     }
 
     private RuoloDb trova(UUID tenantId, String codice) {
@@ -763,7 +765,97 @@ public class GestioneRuoliService {
         // I codici che il catalogo non conosce più si ignorano, come nel calcolo dei permessi effettivi.
         codici.removeIf(c -> !catalogo.contiene(c));
         return new RuoloDto(r.codice(), r.etichetta(), r.tipo(), r.personalizzato(), r.ambito(), r.versione(),
-                r.modello(), r.versioneModello(), codici, utenti);
+                r.modello(), r.versioneModello(), codici, utenti, aggiornamentoModello(r, codici));
+    }
+
+    /**
+     * La differenza tra un ruolo standard personalizzato e la nuova versione del suo modello, finché
+     * l'amministratore non ha deciso (voce 2.8). {@code null} se non c'è nulla da decidere.
+     */
+    private AggiornamentoModelloDto aggiornamentoModello(RuoloDb r, Set<String> attuali) {
+        if (!"standard".equals(r.tipo()) || !r.personalizzato() || r.versioneModello() == null) {
+            return null;
+        }
+        ModelloRuolo modello = ModelliRuolo.trova(r.modello()).orElse(null);
+        if (modello == null || r.versioneModello() >= modello.versione()
+                || (r.ignorata() != null && r.ignorata() >= modello.versione())) {
+            return null;
+        }
+        Set<String> aggiunti = new TreeSet<>(modello.permessi());
+        aggiunti.removeAll(attuali);
+        Set<String> tolti = new TreeSet<>(attuali);
+        tolti.removeAll(modello.permessi());
+        if (aggiunti.isEmpty() && tolti.isEmpty() && modello.ambito().equals(r.ambito())) {
+            return null;
+        }
+        return new AggiornamentoModelloDto(modello.versione(), modello.etichetta(), modello.ambito(), aggiunti, tolti);
+    }
+
+    // ---------------------------------------------------------------- aggiornamento del modello (voce 2.8)
+
+    /**
+     * L'amministratore decide che cosa fare di una nuova versione del modello per un suo ruolo standard
+     * personalizzato: {@code apply} riporta il ruolo al modello (permessi, ambito, etichetta; torna non
+     * personalizzato), {@code ignore} ricorda la scelta per quella versione. Idempotente: se non c'è più nulla da
+     * decidere per quella versione non cambia nulla. Valgono le regole delle altre scritture (nessuna escalation,
+     * piano dell'azienda, origine {@code tenant_admin}).
+     */
+    public RuoloDto decidiAggiornamento(String codice, GestioneRuoliDtos.DecisioneModelloInput input, Attore attore) {
+        Contesto ctx = ctxAzienda(attore);
+        boolean[] cambiato = {false};
+        RuoloDto risultato = tx.execute(status -> {
+            bloccaAzienda(ctx.tenantId());
+            UUID tenantId = ctx.tenantId();
+            RuoloDb ruolo = trovaOppure404(tenantId, codice);
+            ModelloRuolo modello = "standard".equals(ruolo.tipo()) ? ModelliRuolo.trova(ruolo.modello()).orElse(null)
+                    : null;
+            if (modello == null) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Il ruolo non ha un modello da aggiornare");
+            }
+            if (input.templateVersion() != modello.versione()) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Il modello è cambiato: ricarica i dati e riprova");
+            }
+            if (ruolo.versioneModello() >= modello.versione()) {
+                return dto(ruolo, permessiPerRuolo(tenantId), utentiDel(tenantId, ruolo.id()));
+            }
+            Map<String, Object> dettagli = new LinkedHashMap<>();
+            dettagli.put("fromVersion", ruolo.versioneModello());
+            dettagli.put("toVersion", modello.versione());
+            if ("ignore".equals(input.action())) {
+                if (ruolo.ignorata() != null && ruolo.ignorata() >= modello.versione()) {
+                    return dto(ruolo, permessiPerRuolo(tenantId), utentiDel(tenantId, ruolo.id()));
+                }
+                jdbc.update("UPDATE tenant_roles SET ignored_template_version = ? WHERE tenant_id = ? AND id = ?",
+                        modello.versione(), tenantId, ruolo.id());
+                audit(ctx, "template.ignore", codice, null, dettagli);
+            } else {
+                Set<String> attuali = permessiPerRuolo(tenantId).getOrDefault(ruolo.id(), Set.of());
+                Set<String> richiesti = espandi(modello.permessi());
+                Set<String> aggiunti = new TreeSet<>(richiesti);
+                aggiunti.removeAll(attuali);
+                Set<String> tolti = new TreeSet<>(attuali);
+                tolti.removeAll(richiesti);
+                verificaConcessione(aggiunti, permessiDi(ctx), funzioniDelPiano(ctx));
+                tolti.forEach(p -> jdbc.update("DELETE FROM tenant_role_permissions WHERE tenant_id = ? "
+                        + "AND role_id = ? AND permission_code = ?", tenantId, ruolo.id(), p));
+                aggiunti.forEach(p -> jdbc.update("INSERT INTO tenant_role_permissions (tenant_id, role_id, "
+                        + "permission_code) VALUES (?, ?, ?)", tenantId, ruolo.id(), p));
+                jdbc.update("UPDATE tenant_roles SET template_version = ?, label = ?, data_scope = ?, customized = false, "
+                        + "version = version + 1, updated_at = now(), updated_by = ? WHERE tenant_id = ? AND id = ?",
+                        modello.versione(), modello.etichetta(), modello.ambito(), ctx.attore().id(), tenantId,
+                        ruolo.id());
+                dettagli.put("added", aggiunti);
+                dettagli.put("removed", tolti);
+                audit(ctx, "template.apply", codice, null, dettagli);
+                cambiato[0] = true;
+            }
+            return dto(trovaOppure404(tenantId, codice), permessiPerRuolo(tenantId), utentiDel(tenantId, ruolo.id()));
+        });
+        if (cambiato[0]) {
+            permessiEffettivi.espelliAzienda(ctx.tenantId());
+        }
+        return risultato;
     }
 
     private void audit(Contesto ctx, String azione, String ruolo, String utenteDestinatario,

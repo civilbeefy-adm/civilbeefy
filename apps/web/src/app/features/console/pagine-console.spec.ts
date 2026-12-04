@@ -54,6 +54,16 @@ const api = {
   users: () => Promise.resolve(utenti),
   assegnazioniRuoli: () => Promise.resolve(titolari),
   roles: () => Promise.resolve([]),
+  riconciliaModelli: (_id: string, apply: boolean) =>
+    Promise.resolve({
+      tenantId: 't1',
+      applicato: apply,
+      ruoliAggiunti: [],
+      ruoliAggiornati: ['manager'],
+      ruoliSegnalati: ['capocantiere'],
+      permessiRimossi: 0,
+      errore: null,
+    }),
   backfillRuoli: (_id: string, apply: boolean) =>
     Promise.resolve({
       tenantId: 't1',
@@ -117,6 +127,28 @@ describe('Pagine della console', () => {
     expect(rapporto).toContain('Anteprima (nessuna scrittura)');
     expect(rapporto).toContain('Ruoli nuovi: 1');
     expect(rapporto).toContain('manager');
+  });
+
+  it("l'anteprima della riconciliazione dei modelli mostra il rapporto di soli codici", async () => {
+    const fixture = TestBed.createComponent(DettaglioTenantPage);
+    fixture.componentRef.setInput('id', 't1');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const scheda = [...el.querySelectorAll('[role="tab"]')].find((t) => t.textContent?.trim() === 'Ruoli');
+    (scheda as HTMLElement).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="reconcile-report"]')).toBeNull();
+    (el.querySelector('[data-testid="reconcile-preview"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const rapporto = el.querySelector('[data-testid="reconcile-report"]')?.textContent ?? '';
+    expect(rapporto).toContain('Anteprima (nessuna scrittura)');
+    expect(rapporto).toContain('Ruoli aggiornati: manager');
+    expect(rapporto).toContain('segnalati: capocantiere');
   });
 
   it('il rimedio di emergenza compare solo per chi non è già titolare del ruolo di sistema', async () => {

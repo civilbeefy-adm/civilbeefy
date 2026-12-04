@@ -473,3 +473,30 @@ Decisioni prese implementando `GestioneRuoliController` / `GestioneRuoliService`
   verificato che `GET /api/permissions/catalog` risponda ai suoi token, e le etichette del catalogo (brevi, per
   l'editor) sono diverse da quelle estese del profilo. La rimozione della duplicazione è rimandata.
 
+## Esito della voce 2.8 (riconciliatore dei modelli)
+
+- **Migrazione V8.** Colonne `flagged_template_version` (segnalazione già fatta) e `ignored_template_version` (scelta
+  «ignora») su `tenant_roles`; policy `DELETE` per il worker `riconciliatore-ruoli` **solo** su
+  `tenant_role_permissions` (nessun DELETE su `tenant_roles`, nessun accesso a `user_roles`); nuove azioni di
+  `audit_ruoli`: `template.apply`, `template.ignore`, `catalog.cleanup` (si aggiungono a `template.upgrade` e
+  `template.flagged`, già previste).
+- **Una sola logica, due ingressi.** `RiconciliatoreModelli.azienda/tutte` è eseguito all'avvio e dalla console; in
+  scrittura riusa `assicuraRuoli` per i modelli nuovi. Anteprima senza scritture né blocchi; in scrittura prende il blocco
+  di riga (`FOR UPDATE`) sui ruoli standard dell'azienda. Il worker non può bloccare `tenants`: il blocco di riga sui
+  ruoli serializza il job con le modifiche dell'azienda sugli stessi ruoli; una modifica già iniziata prima del job
+  prevale (il job aspetta il suo commit).
+- **Ruolo non personalizzato**: permessi, ambito ed etichetta della versione corrente, `template_version` e `version`
+  aggiornati, audit con soli codici e versioni, cache espulsa **dopo** il commit. **Ruolo personalizzato**: mai
+  modificato; la segnalazione si scrive solo se esiste una differenza (permessi o ambito) e una sola volta per versione.
+  Senza differenza non si scrive nulla.
+- **Scelta dell'amministratore** (`PUT /api/roles/{code}/template-update`, `{action, templateVersion}`): la versione
+  deve essere quella corrente del modello (altrimenti 409, decisione su dati vecchi). *Applica*: il ruolo torna al modello
+  (`customized=false`, `template_version` = versione), con le regole della 2.5 (nessuna escalation, piano, audit
+  `tenant_admin`). *Ignora*: si ricorda la versione e non si tocca il ruolo; non concede nulla. Entrambe idempotenti.
+  `GET /api/roles` espone `templateUpdate` (versione, aggiunti, tolti) finché c'è qualcosa da decidere.
+- **Pulizia del catalogo.** I codici non più nel catalogo si cancellano da tutte le righe di `tenant_role_permissions`
+  (anche dei ruoli personalizzati: la lettura li ignorava già, quindi non cambiano i permessi effettivi e non si espelle la
+  cache né si incrementa `version`).
+- **Console.** Pulsanti Anteprima/Applica nella scheda Ruoli di ogni azienda (con conferma), per azienda; l'endpoint per
+  tutte le aziende esiste ma non ha ancora un pulsante: la vista singola basta finché le aziende sono poche. Ogni
+  applicazione che scrive lascia `roles.reconcile` in `platform_audit` con soli codici e conteggi.
