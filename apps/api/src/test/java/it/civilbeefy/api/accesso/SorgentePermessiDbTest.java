@@ -61,8 +61,8 @@ class SorgentePermessiDbTest extends TestIntegrazioneBase {
 
     @BeforeEach
     void setUp() {
-        tenantA = DatiDiTest.createTenant(tx, tenants, licenses, "pro", Set.of(), 0);
-        tenantB = DatiDiTest.createTenant(tx, tenants, licenses, "pro", Set.of(), 0);
+        tenantA = DatiDiTest.createTenant(tx, tenants, licenses, "base", Set.of(), 0);
+        tenantB = DatiDiTest.createTenant(tx, tenants, licenses, "base", Set.of(), 0);
         ContestoTenant.runAs(tenantA, () -> ruoli.assicuraRuoli(tenantA));
         ContestoTenant.runAs(tenantB, () -> ruoli.assicuraRuoli(tenantB));
     }
@@ -138,7 +138,7 @@ class SorgentePermessiDbTest extends TestIntegrazioneBase {
         assegna(tenantA, "u-piano", "admin");
         mvc.perform(post("/api/ai/chat").with(token(tenantA, "u-piano"))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"messages\":[{\"role\":\"user\",\"content\":\"ciao\"}]}"))
+                        .content("{\"messages\":[{\"role\":\"USER\",\"content\":\"ciao\"}]}"))
                 .andExpect(status().isForbidden());
     }
 
