@@ -388,7 +388,7 @@
       "type": "loki",
       "uid": "loki"
      },
-     "expr": "{service=\"api\"} |~ \"$request_id\"",
+     "expr": "{service=\"api\"} |~ \"$request_id\" | json | line_format \"{{.level}}  {{.message}}  [{{.logger_name}}]  request_id={{.request_id}}  tenant={{.tenant_id}}\"",
      "queryType": "range",
      "maxLines": 500,
      "refId": "A"
@@ -400,11 +400,15 @@
     "w": 24,
     "h": 12
    },
-   "description": "Casella «request_id» in alto: lascia «.*» per vedere tutti i log dell'API, oppure incolla un request_id (lo restituisce l'API nell'intestazione X-Request-Id e compare nell'errore in console).",
+   "description": "Casella «request_id» in alto: lascia «.*» per vedere tutti i log dell'API, oppure incolla un request_id (lo restituisce l'API nell'intestazione X-Request-Id e compare nell'errore in console). Clicca su una riga per vedere tutti i campi (eccezione compresa).",
    "options": {
     "showTime": true,
+    "showLabels": false,
+    "showCommonLabels": false,
     "wrapLogMessage": true,
+    "prettifyLogMessage": false,
     "enableLogDetails": true,
+    "dedupStrategy": "none",
     "sortOrder": "Descending"
    }
   }
