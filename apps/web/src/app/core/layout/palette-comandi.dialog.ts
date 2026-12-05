@@ -1,8 +1,22 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { Router } from '@angular/router';
 import { normalizzaRicerca, VocePercorso } from './menu.filter';
+
+/** Apre la ricerca rapida (una sola alla volta). */
+export function apriRicercaMenu(dialog: MatDialog, voci: VocePercorso[]): void {
+  if (dialog.openDialogs.length > 0) {
+    return;
+  }
+  dialog.open(PaletteComandiDialog, {
+    data: voci,
+    width: '560px',
+    maxWidth: '92vw',
+    position: { top: '12vh' },
+    autoFocus: 'first-tabbable',
+  });
+}
 
 /**
  * Ricerca rapida nel menu (Ctrl+K): scrivi per filtrare le pagine, frecce per scegliere, Invio per aprire.

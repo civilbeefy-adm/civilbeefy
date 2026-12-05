@@ -36,6 +36,10 @@ Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md), con un file
 
 - **Una sola web app Angular** in `apps/web`, con componenti **Angular Material** e layout per il PC
   (barra superiore e menu laterale; [ADR 0006](decisioni/0006-interfaccia-angular-material.md)).
+- **Dashboard** (pagina iniziale, [ADR 0040](decisioni/0040-dashboard-a-blocchi-per-permessi.md), voce 1.8): registro
+  tipizzato dei blocchi (`features/dashboard/blocchi.registro.ts`) in cui ogni blocco dichiara permesso, funzionalità
+  di piano, dimensione e componente; la pagina mostra solo quelli consentiti. I blocchi dei moduli non ancora
+  esistenti sono segnaposto in una sezione a parte. Un modulo nuovo aggiunge il proprio blocco qui, senza toccare la pagina.
 - **Menu di navigazione**: un'unica definizione tipizzata (`core/layout/menu.config.ts`: voce, icona,
   rotta, permesso, funzionalità di piano, figli) da cui `filtraMenu` ricava le voci consentite (i gruppi
   rimasti vuoti spariscono) e `rotteSegnaposto` le rotte «In arrivo» dei moduli non ancora esistenti, con

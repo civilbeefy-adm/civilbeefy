@@ -25,6 +25,19 @@ import { contieneRotta, righeGruppo } from './menu.filter';
         </button>
       }
       @for (g of voci(); track g.etichetta) {
+        @if (!g.figli) {
+          <a
+            class="gruppo"
+            [routerLink]="g.rotta"
+            routerLinkActive="attivo"
+            ariaCurrentWhenActive="page"
+            [routerLinkActiveOptions]="{ exact: !g.prefisso }"
+            (click)="chiudi(); scelta.emit()"
+          >
+            <mat-icon aria-hidden="true">{{ g.icona }}</mat-icon>
+            <span>{{ g.etichetta }}</span>
+          </a>
+        } @else {
         <button
           type="button"
           class="gruppo"
@@ -38,6 +51,7 @@ import { contieneRotta, righeGruppo } from './menu.filter';
           <mat-icon aria-hidden="true">{{ g.icona }}</mat-icon>
           <span>{{ g.etichetta }}</span>
         </button>
+        }
       }
     </nav>
     @if (aperto(); as g) {
@@ -95,6 +109,7 @@ import { contieneRotta, righeGruppo } from './menu.filter';
       color: var(--rail-testo);
     }
     .gruppo {
+      text-decoration: none;
       display: flex;
       flex-direction: column;
       align-items: center;

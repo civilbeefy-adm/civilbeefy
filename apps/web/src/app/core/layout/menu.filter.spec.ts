@@ -35,7 +35,7 @@ const figli = (voci: VoceMenu[], gruppo: string): string[] =>
 describe('filtraMenu', () => {
   it('senza permessi lascia solo le voci aperte a tutti e nasconde i gruppi rimasti vuoti', () => {
     const menu = filtraMenu(MENU, vis([]));
-    expect(nomi(menu)).not.toContain('Home');
+    expect(nomi(menu)).not.toContain('Dashboard');
     expect(nomi(menu)).not.toContain('Cantieri');
     expect(nomi(menu)).not.toContain('Contabilità');
     expect(nomi(menu)).not.toContain('Utenti');
@@ -79,7 +79,7 @@ describe('filtraMenu', () => {
 
   it('la direzione vede numeri, costi, contabilità e fatture', () => {
     const menu = filtraMenu(MENU, vis(DIREZIONE));
-    expect(figli(menu, 'Home')).toEqual(['Operativa di oggi', 'Numeri', 'Costi operativi']);
+    expect(nomi(menu)).toContain('Dashboard');
     expect(figli(menu, 'Contabilità')).toHaveLength(3);
     expect(figli(menu, 'Fornitori')).toEqual(['Fatture manutenzioni']);
   });

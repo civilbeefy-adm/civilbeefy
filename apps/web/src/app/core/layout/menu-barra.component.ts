@@ -15,6 +15,18 @@ import { contieneRotta, righeGruppo } from './menu.filter';
   template: `
     <nav class="barra" aria-label="Menu principale">
       @for (g of voci(); track g.etichetta) {
+        @if (!g.figli) {
+          <a
+            class="gruppo"
+            [routerLink]="g.rotta"
+            routerLinkActive="attivo"
+            ariaCurrentWhenActive="page"
+            [routerLinkActiveOptions]="{ exact: !g.prefisso }"
+          >
+            <mat-icon aria-hidden="true">{{ g.icona }}</mat-icon>
+            <span>{{ g.etichetta }}</span>
+          </a>
+        } @else {
         <button
           type="button"
           class="gruppo"
@@ -27,6 +39,7 @@ import { contieneRotta, righeGruppo } from './menu.filter';
           <span>{{ g.etichetta }}</span>
           <mat-icon class="freccia" aria-hidden="true">arrow_drop_down</mat-icon>
         </button>
+        }
       }
     </nav>
 
@@ -68,6 +81,7 @@ import { contieneRotta, righeGruppo } from './menu.filter';
       color: var(--mat-sys-inverse-on-surface);
     }
     .gruppo {
+      text-decoration: none;
       display: inline-flex;
       align-items: center;
       gap: 6px;

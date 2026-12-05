@@ -78,6 +78,9 @@ import { contieneRotta } from './menu.filter';
             [routerLinkActiveOptions]="{ exact: !v.prefisso }"
             (click)="scelta.emit()"
           >
+            @if (v.icona) {
+              <mat-icon aria-hidden="true">{{ v.icona }}</mat-icon>
+            }
             <span class="testo">{{ v.etichetta }}</span>
             @if (v.rotta === '/notifiche' && badgeNotifiche() > 0) {
               <span class="count">{{ badgeNotifiche() }}</span>
