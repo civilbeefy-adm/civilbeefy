@@ -28,13 +28,14 @@ import { ProfiloService, ROLE_LABELS } from '../profilo/profilo.service';
 import { MENU } from './menu.config';
 import { filtraMenu } from './menu.filter';
 import { MenuBarraComponent } from './menu-barra.component';
+import { MenuComandiComponent } from './menu-comandi.component';
 import { MenuFisarmonicaComponent } from './menu-fisarmonica.component';
 import { MenuIconeComponent } from './menu-icone.component';
 import { ConflittiDialog } from '../sincronizzazione/conflitti-dialog';
 import { SincronizzazioneService } from '../sincronizzazione/sincronizzazione.service';
 
-/** Varianti di presentazione del menu in prova: A fisarmonica, B barra con tendine, C icone con pannello. */
-type VarianteMenu = 'fisarmonica' | 'barra' | 'icone';
+/** Varianti di presentazione del menu in prova: A fisarmonica, B barra con tendine, C icone con pannello, D chiaro con ricerca. */
+type VarianteMenu = 'fisarmonica' | 'barra' | 'icone' | 'comandi';
 
 /**
  * Layout principale (pensato per il PC): barra superiore con logo, azienda, notifiche e menu
@@ -57,6 +58,7 @@ type VarianteMenu = 'fisarmonica' | 'barra' | 'icone';
     CampanellaNotificheComponent,
     LogoComponent,
     MenuBarraComponent,
+    MenuComandiComponent,
     MenuFisarmonicaComponent,
     MenuIconeComponent,
     SelettoreTemaComponent,
@@ -114,6 +116,7 @@ type VarianteMenu = 'fisarmonica' | 'barra' | 'icone';
           <mat-button-toggle value="fisarmonica" aria-label="Menu versione A: barra laterale a fisarmonica">A</mat-button-toggle>
           <mat-button-toggle value="barra" aria-label="Menu versione B: barra con tendine">B</mat-button-toggle>
           <mat-button-toggle value="icone" aria-label="Menu versione C: icone con pannello">C</mat-button-toggle>
+          <mat-button-toggle value="comandi" aria-label="Menu versione D: chiaro con ricerca rapida">D</mat-button-toggle>
         </mat-button-toggle-group>
       }
       <app-selettore-tema />
@@ -150,9 +153,12 @@ type VarianteMenu = 'fisarmonica' | 'barra' | 'icone';
           [mode]="handset() ? 'over' : 'side'"
           [opened]="!handset()"
           class="sidenav"
-          [class.icone]="!handset() && (variante() === 'icone' || compatto())"
+          [class.icone]="!handset() && (variante() === 'icone' || (variante() === 'fisarmonica' && compatto()))"
+          [class.chiaro]="variante() === 'comandi'"
         >
-          @if (!handset() && variante() === 'icone') {
+          @if (variante() === 'comandi') {
+            <app-menu-comandi [voci]="nav()" [badgeNotifiche]="notifications.badge()" (scelta)="handset() && sidenav()?.close()" />
+          } @else if (!handset() && variante() === 'icone') {
             <app-menu-icone [voci]="nav()" [badgeNotifiche]="notifications.badge()" />
           } @else if (!handset() && compatto()) {
             <!-- Variante A compressa: diventa la barra di icone della C, nel colore del tema. -->
@@ -275,6 +281,11 @@ type VarianteMenu = 'fisarmonica' | 'barra' | 'icone';
     .sidenav.icone {
       width: auto;
     }
+    /* Variante D: barra chiara con filetto, al posto dello sfondo scuro. */
+    .sidenav.chiaro {
+      background: var(--mat-sys-surface-container-lowest);
+      border-right: 1px solid var(--mat-sys-outline-variant);
+    }
     .varianti {
       margin-right: 8px;
       --mat-button-toggle-height: 32px;
@@ -323,7 +334,7 @@ export class ShellComponent {
   readonly compatto = signal(false);
 
   readonly nav = computed(() =>
-    filtraMenu(MENU, { permessi: this.profile.permissions(), funzionalita: this.entitlements.features(), nascondiSegnaposto: true }),
+    filtraMenu(MENU, { permessi: this.profile.permissions(), funzionalita: this.entitlements.features() }),
   );
 
   readonly displayName = computed(() => this.profile.me()?.name ?? this.profile.me()?.username ?? '');

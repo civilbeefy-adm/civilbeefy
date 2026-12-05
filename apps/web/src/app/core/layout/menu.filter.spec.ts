@@ -1,5 +1,5 @@
 import { MENU, VoceMenu, permessiInOrdineDiMenu } from './menu.config';
-import { contieneRotta, filtraMenu, righeGruppo } from './menu.filter';
+import { contieneRotta, filtraMenu, normalizzaRicerca, righeGruppo, vociNavigabili } from './menu.filter';
 import { rotteSegnaposto } from './menu.rotte';
 
 const CANTIERE = [
@@ -164,5 +164,22 @@ describe('voci segnaposto', () => {
     const visibile = filtraMenu(voci, { ...vis([]), nascondiSegnaposto: true });
     expect(nomi(visibile)).toEqual(['Pronto', 'Gruppo']);
     expect(nomi(visibile[1].figli ?? [])).toEqual(['Esiste']);
+  });
+});
+
+describe('ricerca nel menu', () => {
+  it('elenca le voci con rotta e il percorso dei gruppi', () => {
+    const voci: VoceMenu[] = [
+      { etichetta: 'Home', rotta: '/' },
+      { etichetta: 'Cantieri', icona: 'x', figli: [{ etichetta: 'Elenco', rotta: '/cantieri' }, { etichetta: 'Senza rotta' }] },
+    ];
+    expect(vociNavigabili(voci).map((r) => [r.voce.etichetta, r.percorso.join('>')])).toEqual([
+      ['Home', ''],
+      ['Elenco', 'Cantieri'],
+    ]);
+  });
+
+  it('normalizza accenti e maiuscole', () => {
+    expect(normalizzaRicerca('  Contabilità ')).toBe('contabilita');
   });
 });
