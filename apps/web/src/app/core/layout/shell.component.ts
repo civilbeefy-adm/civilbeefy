@@ -72,7 +72,9 @@ type VarianteMenu = 'fisarmonica' | 'barra' | 'icone';
       </a>
       <span class="spacer"></span>
       @if (profile.me()?.tenant; as tenant) {
-        <span class="tenant" data-testid="tenant">{{ tenant.name }}</span>
+        <span class="tenant" data-testid="tenant">
+          <mat-icon aria-hidden="true">apartment</mat-icon>{{ tenant.name }}
+        </span>
       }
       @if (sync.conflicts() > 0) {
         <button
@@ -222,9 +224,19 @@ type VarianteMenu = 'fisarmonica' | 'barra' | 'icone';
       outline: none;
     }
     .tenant {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-right: 8px;
+      padding-right: 16px;
+      border-right: 1px solid var(--mat-sys-outline-variant);
       font: var(--mat-sys-label-large);
       color: var(--mat-sys-on-surface-variant);
-      margin-right: 8px;
+    }
+    .tenant mat-icon {
+      font-size: 20px;
+      width: 20px;
+      height: 20px;
     }
     .pending-changes {
       background: none;
