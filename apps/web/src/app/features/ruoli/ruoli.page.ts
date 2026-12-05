@@ -149,6 +149,7 @@ export const ORIGINE: Record<Ruolo['kind'], string> = {
                     <mat-label>Codice</mat-label>
                     <input
                       matInput
+                      autocomplete="off" spellcheck="false"
                       name="code"
                       [(ngModel)]="b.code"
                       (ngModelChange)="codiceModificato = true"

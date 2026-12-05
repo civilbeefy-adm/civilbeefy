@@ -109,9 +109,7 @@ import { contieneRotta, righeGruppo } from './menu.filter';
     }
     .titolo {
       padding: 12px 16px 4px;
-      font: var(--mat-sys-label-medium);
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
+      font: var(--mat-sys-title-small);
       color: var(--mat-sys-on-surface-variant);
     }
     .corrente {

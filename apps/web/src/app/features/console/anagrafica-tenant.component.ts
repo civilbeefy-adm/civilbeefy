@@ -50,7 +50,7 @@ const VUOTO: ProfiloAzienda = {
           <div class="row">
             <mat-form-field>
               <mat-label>Partita IVA</mat-label>
-              <input matInput name="vat" [(ngModel)]="p.vatNumber" maxlength="11" />
+              <input matInput inputmode="numeric" autocomplete="off" name="vat" [(ngModel)]="p.vatNumber" maxlength="11" />
             </mat-form-field>
             <mat-form-field>
               <mat-label>Codice fiscale</mat-label>
@@ -59,7 +59,7 @@ const VUOTO: ProfiloAzienda = {
           </div>
           <mat-form-field>
             <mat-label>Email dell'azienda</mat-label>
-            <input matInput type="email" name="email" [(ngModel)]="p.email" maxlength="255" />
+            <input matInput autocomplete="off" spellcheck="false" type="email" name="email" [(ngModel)]="p.email" maxlength="255" />
           </mat-form-field>
           <div class="row">
             <mat-form-field>
@@ -68,7 +68,7 @@ const VUOTO: ProfiloAzienda = {
             </mat-form-field>
             <mat-form-field>
               <mat-label>PEC</mat-label>
-              <input matInput type="email" name="pec" [(ngModel)]="pecValue" maxlength="255" />
+              <input matInput autocomplete="off" spellcheck="false" type="email" name="pec" [(ngModel)]="pecValue" maxlength="255" />
             </mat-form-field>
           </div>
           <mat-form-field>

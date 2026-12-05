@@ -125,7 +125,14 @@ import { RiepilogoComunicazione, ComunicazioniService, TipoPubblico, UtenteRubri
                 </td>
               </ng-container>
               <tr mat-header-row *matHeaderRowDef="columns"></tr>
-              <tr mat-row *matRowDef="let row; columns: columns" class="clickable" (click)="open(row)"></tr>
+              <tr
+                mat-row
+                *matRowDef="let row; columns: columns"
+                class="clickable"
+                tabindex="0"
+                (click)="open(row)"
+                (keydown.enter)="open(row)"
+              ></tr>
               <tr class="mat-row" *matNoDataRow>
                 <td class="mat-cell empty" [attr.colspan]="columns.length">Nessuna comunicazione inviata.</td>
               </tr>

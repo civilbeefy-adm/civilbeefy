@@ -31,6 +31,9 @@ import { ConfigurazioneAppService } from '../../core/configurazione/configurazio
               <input
                 matInput
                 name="url"
+                inputmode="url"
+                autocomplete="url"
+                spellcheck="false"
                 placeholder="es. civil-beefy.miaazienda.it"
                 [(ngModel)]="url"
               />

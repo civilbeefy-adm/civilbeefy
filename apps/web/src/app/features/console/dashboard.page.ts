@@ -151,7 +151,7 @@ import { CONSOLE_BASE } from './console-base';
                 class="chart"
                 viewBox="0 0 400 140"
                 role="img"
-                aria-label="Costi per mese"
+                [attr.aria-label]="descrizioneBarre()"
                 data-testid="chart-months"
               >
                 @for (b of barre(); track b.month) {
@@ -162,7 +162,9 @@ import { CONSOLE_BASE } from './console-base';
                     [attr.width]="b.w"
                     [attr.height]="b.h"
                     rx="2"
-                  />
+                  >
+                    <title>{{ b.label }}: {{ euro(b.costs) }}</title>
+                  </rect>
                   <text class="label" [attr.x]="b.x + b.w / 2" y="136" text-anchor="middle">
                     {{ b.label }}
                   </text>
@@ -286,7 +288,8 @@ import { CONSOLE_BASE } from './console-base';
     }
     .chart .label {
       fill: var(--mat-sys-on-surface-variant);
-      font-size: 10px;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
     }
     .cat {
       display: grid;
@@ -340,6 +343,7 @@ export class DashboardPage {
       const h = (m.costs / max) * 110;
       return {
         month: m.month,
+        costs: m.costs,
         label: m.month.slice(5),
         x: i * slot + slot * 0.15,
         w: slot * 0.7,
@@ -348,6 +352,15 @@ export class DashboardPage {
       };
     });
   });
+
+  /** Il grafico è un'immagine: i lettori di schermo ricevono i valori come testo. */
+  readonly descrizioneBarre = computed(
+    () =>
+      'Costi per mese: ' +
+      this.barre()
+        .map((b) => `${b.label} ${this.euro(b.costs)}`)
+        .join(', '),
+  );
 
   readonly categorie = computed(() => {
     const entries = Object.entries(this.d()?.costsByCategory ?? {});

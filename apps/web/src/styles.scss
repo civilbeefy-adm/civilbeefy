@@ -94,6 +94,44 @@ a {
   color: var(--mat-sys-primary);
 }
 
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+// Selezione del testo nei colori del tema, non quelli predefiniti del browser.
+::selection {
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+
+// Cifre a larghezza fissa nelle tabelle: importi, conteggi e date restano incolonnati.
+table.mat-mdc-table {
+  font-variant-numeric: tabular-nums;
+}
+
+// Link «Vai al contenuto» (layout principale): fuori schermo finché non riceve il focus da tastiera.
+.skip-link {
+  position: absolute;
+  top: calc(8px + var(--app-safe-top));
+  left: calc(8px + var(--app-safe-left));
+  z-index: 1000;
+  padding: 8px 16px;
+  border-radius: var(--mat-sys-corner-small);
+  background: var(--mat-sys-primary);
+  color: var(--mat-sys-on-primary);
+  font: var(--mat-sys-label-large);
+  text-decoration: none;
+  transform: translateY(calc(-100% - 16px - var(--app-safe-top)));
+
+  &:focus {
+    transform: none;
+    outline: 2px solid var(--mat-sys-on-surface);
+    outline-offset: 2px;
+  }
+}
+
 // ---------------------------------------------------------------- layout comune delle pagine
 
 .page {
@@ -371,5 +409,10 @@ tr.clickable {
 
   &:hover {
     background: var(--mat-sys-surface-container-high);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: -2px;
   }
 }

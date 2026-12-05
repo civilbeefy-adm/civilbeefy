@@ -72,7 +72,7 @@ export class SelettoreRuoli {
         </div>
         <mat-form-field>
           <mat-label>Email</mat-label>
-          <input matInput type="email" name="email" [(ngModel)]="user.email" required email />
+          <input matInput autocomplete="off" spellcheck="false" type="email" name="email" [(ngModel)]="user.email" required email />
         </mat-form-field>
         <mat-form-field>
           <mat-label>Nome utente</mat-label>
