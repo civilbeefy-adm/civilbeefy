@@ -1,6 +1,4 @@
 import { Component, computed, inject } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { AbilitazioniService } from '../../core/abilitazioni/abilitazioni.service';
@@ -10,7 +8,7 @@ import { ProfiloService } from '../../core/profilo/profilo.service';
 /** Pagina iniziale: saluto, comunicazioni da confermare, accessi rapidi. */
 @Component({
   selector: 'app-home',
-  imports: [RouterLink, MatButtonModule, MatCardModule, MatIconModule],
+  imports: [RouterLink, MatIconModule],
   template: `
     <div class="page">
       <div class="page-header">
@@ -30,74 +28,128 @@ import { ProfiloService } from '../../core/profilo/profilo.service';
         </a>
       }
 
-      <div class="cards">
-        <a routerLink="/notifiche" class="tile">
-          <mat-card appearance="outlined">
-            <mat-card-content>
-              <mat-icon>notifications</mat-icon>
-              <h2>Notifiche</h2>
-              <p class="muted">
+      <section aria-labelledby="accessi-titolo">
+        <h2 id="accessi-titolo" class="sezione">Accessi rapidi</h2>
+        <nav class="accessi" aria-labelledby="accessi-titolo">
+          <a routerLink="/notifiche" class="accesso">
+            <span class="icona" aria-hidden="true"><mat-icon>notifications</mat-icon></span>
+            <span class="testo">
+              <span class="titolo">Notifiche</span>
+              <span class="descrizione">
                 @if (notifications.counts().unread > 0) {
                   {{ notifications.counts().unread }} da leggere
                 } @else {
                   Nessuna notifica da leggere
                 }
-              </p>
-            </mat-card-content>
-          </mat-card>
-        </a>
-        @if (can('notifications:send')) {
-          <a routerLink="/comunicazioni" class="tile">
-            <mat-card appearance="outlined">
-              <mat-card-content>
-                <mat-icon>campaign</mat-icon>
-                <h2>Comunicazioni</h2>
-                <p class="muted">Avvisi ai dipendenti e presa visione</p>
-              </mat-card-content>
-            </mat-card>
+              </span>
+            </span>
+            @if (notifications.counts().unread > 0) {
+              <span class="conteggio" aria-hidden="true">{{ notifications.counts().unread }}</span>
+            }
+            <mat-icon class="freccia" aria-hidden="true">chevron_right</mat-icon>
           </a>
-        }
-        @if (can('assistant:use') && entitlements.features().has('aiAssistant')) {
-          <a routerLink="/assistente" class="tile">
-            <mat-card appearance="outlined">
-              <mat-card-content>
-                <mat-icon>smart_toy</mat-icon>
-                <h2>Assistente</h2>
-                <p class="muted">Chiedi aiuto all'assistente</p>
-              </mat-card-content>
-            </mat-card>
-          </a>
-        }
-      </div>
+          @if (can('notifications:send')) {
+            <a routerLink="/comunicazioni" class="accesso">
+              <span class="icona" aria-hidden="true"><mat-icon>campaign</mat-icon></span>
+              <span class="testo">
+                <span class="titolo">Comunicazioni</span>
+                <span class="descrizione">Avvisi ai dipendenti e presa visione</span>
+              </span>
+              <mat-icon class="freccia" aria-hidden="true">chevron_right</mat-icon>
+            </a>
+          }
+          @if (can('assistant:use') && entitlements.features().has('aiAssistant')) {
+            <a routerLink="/assistente" class="accesso">
+              <span class="icona" aria-hidden="true"><mat-icon>smart_toy</mat-icon></span>
+              <span class="testo">
+                <span class="titolo">Assistente</span>
+                <span class="descrizione">Chiedi aiuto all'assistente</span>
+              </span>
+              <mat-icon class="freccia" aria-hidden="true">chevron_right</mat-icon>
+            </a>
+          }
+        </nav>
+      </section>
     </div>
   `,
   styles: `
+    h1 {
+      font: var(--mat-sys-headline-medium);
+    }
     .banner {
       text-decoration: none;
     }
-    .tile {
-      text-decoration: none;
-      color: inherit;
+    .sezione {
+      font: var(--mat-sys-title-small);
+      color: var(--mat-sys-on-surface-variant);
+      margin: 32px 0 8px;
     }
-    .tile mat-card {
-      height: 100%;
+    /* Un'unica superficie con righe separate: le voci sono dello stesso tipo, non card equivalenti. */
+    .accessi {
+      display: flex;
+      flex-direction: column;
+      max-width: 720px;
+      border: 1px solid var(--mat-sys-outline-variant);
+      border-radius: var(--mat-sys-corner-medium);
+      background: var(--mat-sys-surface-container-lowest);
+      overflow: hidden;
+    }
+    .accesso {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 14px 16px;
+      min-height: 48px;
+      color: inherit;
+      text-decoration: none;
       transition: background 0.15s;
     }
-    .tile:hover mat-card {
-      background: var(--mat-sys-surface-container-high);
+    .accesso + .accesso {
+      border-top: 1px solid var(--mat-sys-outline-variant);
     }
-    .tile mat-icon {
-      color: var(--mat-sys-primary);
-      font-size: 32px;
-      width: 32px;
-      height: 32px;
+    .accesso:hover {
+      background: var(--mat-sys-surface-container-low);
     }
-    .tile h2 {
+    .accesso:focus-visible {
+      outline: 2px solid var(--mat-sys-primary);
+      outline-offset: -2px;
+    }
+    .icona {
+      display: grid;
+      place-items: center;
+      flex: none;
+      width: 40px;
+      height: 40px;
+      border-radius: var(--mat-sys-corner-small);
+      background: var(--mat-sys-primary-container);
+      color: var(--mat-sys-on-primary-container);
+    }
+    .testo {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-width: 0;
+    }
+    .titolo {
       font: var(--mat-sys-title-medium);
-      margin: 12px 0 4px;
     }
-    .tile p {
-      margin: 0;
+    .descrizione {
+      font: var(--mat-sys-body-medium);
+      color: var(--mat-sys-on-surface-variant);
+    }
+    .conteggio {
+      min-width: 24px;
+      padding: 2px 8px;
+      border-radius: 12px;
+      text-align: center;
+      font: var(--mat-sys-label-large);
+      font-variant-numeric: tabular-nums;
+      background: var(--mat-sys-tertiary);
+      color: var(--mat-sys-on-tertiary);
+    }
+    .freccia {
+      flex: none;
+      color: var(--mat-sys-on-surface-variant);
     }
   `,
 })
