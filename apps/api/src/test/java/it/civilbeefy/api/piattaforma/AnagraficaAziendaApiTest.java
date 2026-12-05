@@ -134,8 +134,11 @@ class AnagraficaAziendaApiTest extends TestIntegrazioneBase {
         assertThat(account).singleElement().satisfies(u -> {
             assertThat(u.user().email()).isEqualTo("mario@rossi.example");
             assertThat(u.user().firstName()).isEqualTo("Mario");
-            assertThat(u.user().roles()).containsExactly("admin");
         });
+        // Il ruolo di sistema è nel database, non nel provider.
+        assertThat(ContestoTenant.callAs(id, () -> jdbc.queryForList("SELECT r.code FROM user_roles ur JOIN tenant_roles r "
+                + "ON r.tenant_id = ur.tenant_id AND r.id = ur.role_id WHERE ur.tenant_id = ?", String.class, id)))
+                .containsExactly("admin");
         // L'account conta come utente acquistato: resta un solo posto.
         mvc.perform(get("/api/platform/tenants").param("q", "atom-").with(admin()))
                 .andExpect(jsonPath("$.content[0].usedUsers").value(1))
@@ -205,7 +208,7 @@ class AnagraficaAziendaApiTest extends TestIntegrazioneBase {
     @Test
     void purchasedUsersCannotGoBelowTheExistingOnes() throws Exception {
         UUID id = newCompany(3);
-        String user = "{\"username\":\"anna.verdi\",\"email\":\"anna@rossi.example\",\"firstName\":\"Anna\",\"lastName\":\"Verdi\",\"roles\":[\"viewer\"]}";
+        String user = "{\"username\":\"anna.verdi\",\"email\":\"anna@rossi.example\",\"firstName\":\"Anna\",\"lastName\":\"Verdi\",\"roles\":[\"operaio\"]}";
         mvc.perform(post("/api/platform/tenants/{id}/users", id).with(admin()).contentType(MediaType.APPLICATION_JSON)
                 .content(user)).andExpect(status().isCreated());
         String license = "{\"plan\":\"standard\",\"maxUsers\":%d,\"features\":[],\"aiQuotaMonthly\":0}";
