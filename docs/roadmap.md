@@ -51,7 +51,7 @@ le funzionalità si definiscono qui, una alla volta. Per ognuna si scrive prima 
 | 1.5 | [Condizioni economiche](moduli/condizioni-economiche.md) 🔐 (console: prezzo, quota mensile e pagamenti per azienda, solo per i due amministratori). In tre PR: **1.5a** dati e API, 1.5b processo giornaliero/sospensione/email, 1.5c schermate | V5 | 🟨 |
 | 1.6 | [Errori](moduli/errori.md) 🔐 (console: avvisi ed errori dell'API raccolti da Logback, raggruppati per impronta, conservati 30 giorni) | V6 | ✅ |
 | 1.7 | Navigazione a menu e sottomenu (frontend): definizione unica `core/layout/menu.config.ts`, quattro varianti da confrontare (A fisarmonica, B barra con tendine, C icone con pannello, D chiara con ricerca rapida Ctrl+K, ADR 0039), voci senza modulo come pagina «In arrivo», permessi per voce `<voce>:view`/`<voce>:edit` (sostituiscono `management:view` e `site:*`) e `roles:manage`. Resta da scegliere la variante e togliere le altre tre con la pulsantiera | — | 🟨 |
-| 1.8 | [Dashboard](moduli/dashboard.md): pagina iniziale per permessi al posto di «Home». **1.8a** struttura, blocchi, indicatori e semaforo, ricerca; **1.8b** personalizzazione sul server per utente; **1.8c** barra «Chiedi» con l'assistente 🔐; 1.8d… un blocco per ogni modulo di dominio | V9 (1.8b) | ⬜ |
+| 1.8 | [Dashboard](moduli/dashboard.md): pagina iniziale per permessi al posto di «Home». **1.8a** struttura, blocchi, indicatori e semaforo, ricerca ✅; **1.8b** personalizzazione sul server per utente; **1.8c** barra «Chiedi» con l'assistente 🔐; 1.8d… un blocco per ogni modulo di dominio | V9 (1.8b) | 🟨 |
 
 ## Fase 2 — Ruoli e permessi configurabili per azienda
 

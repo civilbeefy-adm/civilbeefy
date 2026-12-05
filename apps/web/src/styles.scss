@@ -60,6 +60,9 @@ html {
   // Colori semantici non previsti da Material 3 (avvisi): tinte ambra fisse, leggibili con ogni marchio.
   --app-warning-container: light-dark(#fff1c7, #4d3800);
   --app-on-warning-container: light-dark(#4d3800, #ffe08a);
+  // Spie del semaforo (verde, ambra): colori semantici che Material 3 non prevede, sempre con icona e parola accanto.
+  --app-success: light-dark(#1b6b3a, #7fd99a);
+  --app-warning: light-dark(#8a5a00, #ffc94d);
 
   // Aree sicure (notch, barra di stato, barra di navigazione). Nell'app Android la finestra
   // occupa tutto lo schermo (edge-to-edge), quindi i contenuti vanno scostati dai bordi.
