@@ -50,3 +50,21 @@ export function contieneRotta(v: VoceMenu, url: string): boolean {
   }
   return (v.figli ?? []).some((f) => contieneRotta(f, url));
 }
+
+/** Voce con una rotta e il percorso dei gruppi che la contengono (per la ricerca nel menu). */
+export interface VocePercorso {
+  voce: VoceMenu;
+  percorso: string[];
+}
+
+/** Tutte le voci con una rotta, in ordine di menu, ciascuna con il percorso dei suoi gruppi. */
+export function vociNavigabili(voci: readonly VoceMenu[], percorso: string[] = []): VocePercorso[] {
+  return voci.flatMap((v): VocePercorso[] =>
+    v.figli ? vociNavigabili(v.figli, [...percorso, v.etichetta]) : v.rotta ? [{ voce: v, percorso }] : [],
+  );
+}
+
+/** Confronto di ricerca: minuscolo e senza accenti. */
+export function normalizzaRicerca(testo: string): string {
+  return testo.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
+}
