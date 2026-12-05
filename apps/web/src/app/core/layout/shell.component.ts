@@ -323,7 +323,7 @@ export class ShellComponent {
   readonly compatto = signal(false);
 
   readonly nav = computed(() =>
-    filtraMenu(MENU, { permessi: this.profile.permissions(), funzionalita: this.entitlements.features() }),
+    filtraMenu(MENU, { permessi: this.profile.permissions(), funzionalita: this.entitlements.features(), nascondiSegnaposto: true }),
   );
 
   readonly displayName = computed(() => this.profile.me()?.name ?? this.profile.me()?.username ?? '');

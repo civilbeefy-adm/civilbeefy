@@ -141,3 +141,28 @@ describe('rotte segnaposto', () => {
     expect(rotte.find((r) => r.path === 'cantieri')?.canActivate).toHaveLength(1);
   });
 });
+
+describe('voci segnaposto', () => {
+  const voci: VoceMenu[] = [
+    { etichetta: 'Pronto', rotta: '/pronto' },
+    {
+      etichetta: 'Gruppo',
+      icona: 'folder',
+      figli: [
+        { etichetta: 'Presto', rotta: '/presto', segnaposto: true },
+        { etichetta: 'Esiste', rotta: '/esiste' },
+      ],
+    },
+    { etichetta: 'Solo in arrivo', icona: 'schedule', figli: [{ etichetta: 'Dopo', rotta: '/dopo', segnaposto: true }] },
+  ];
+
+  it('le mostra per impostazione predefinita', () => {
+    expect(nomi(filtraMenu(voci, vis([])))).toEqual(['Pronto', 'Gruppo', 'Solo in arrivo']);
+  });
+
+  it('con nascondiSegnaposto toglie le voci e i gruppi che restano vuoti', () => {
+    const visibile = filtraMenu(voci, { ...vis([]), nascondiSegnaposto: true });
+    expect(nomi(visibile)).toEqual(['Pronto', 'Gruppo']);
+    expect(nomi(visibile[1].figli ?? [])).toEqual(['Esiste']);
+  });
+});
