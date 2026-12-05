@@ -32,46 +32,6 @@
   "accessTokenLifespan": 300,
   "ssoSessionIdleTimeout": 1800,
   "ssoSessionMaxLifespan": 36000,
-  "roles": {
-    "realm": [
-      {
-        "name": "admin",
-        "description": "Amministratore del tenant: tutte le funzioni"
-      },
-      {
-        "name": "operator",
-        "description": "Operatore: legge e modifica i dati di lavoro"
-      },
-      {
-        "name": "viewer",
-        "description": "Consultazione: sola lettura"
-      },
-      {
-        "name": "assistant:use",
-        "description": "Permesso applicativo: concesso ai ruoli personalizzati delle aziende (ADR 0025); non assegnarlo direttamente agli utenti"
-      },
-      {
-        "name": "notifications:send",
-        "description": "Permesso applicativo: concesso ai ruoli personalizzati delle aziende (ADR 0025); non assegnarlo direttamente agli utenti"
-      },
-      {
-        "name": "users:manage",
-        "description": "Permesso applicativo: concesso ai ruoli personalizzati delle aziende (ADR 0025); non assegnarlo direttamente agli utenti"
-      },
-      {
-        "name": "attachments:read",
-        "description": "Permesso applicativo: concesso ai ruoli personalizzati delle aziende (ADR 0025); non assegnarlo direttamente agli utenti"
-      },
-      {
-        "name": "attachments:write",
-        "description": "Permesso applicativo: concesso ai ruoli personalizzati delle aziende (ADR 0025); non assegnarlo direttamente agli utenti"
-      },
-      {
-        "name": "roles:manage",
-        "description": "Permesso applicativo: concesso ai ruoli personalizzati delle aziende (ADR 0025); non assegnarlo direttamente agli utenti"
-      }
-    ]
-  },
   "clients": [
     {
       "clientId": "civil-beefy-web",
@@ -120,21 +80,6 @@
             "userinfo.token.claim": "true",
             "introspection.token.claim": "true",
             "multivalued": "false"
-          }
-        },
-        {
-          "name": "roles",
-          "protocol": "openid-connect",
-          "protocolMapper": "oidc-usermodel-realm-role-mapper",
-          "consentRequired": false,
-          "config": {
-            "claim.name": "roles",
-            "jsonType.label": "String",
-            "multivalued": "true",
-            "id.token.claim": "true",
-            "access.token.claim": "true",
-            "userinfo.token.claim": "true",
-            "introspection.token.claim": "true"
           }
         },
         {
@@ -206,21 +151,6 @@
           }
         },
         {
-          "name": "roles",
-          "protocol": "openid-connect",
-          "protocolMapper": "oidc-usermodel-realm-role-mapper",
-          "consentRequired": false,
-          "config": {
-            "claim.name": "roles",
-            "jsonType.label": "String",
-            "multivalued": "true",
-            "id.token.claim": "true",
-            "access.token.claim": "true",
-            "userinfo.token.claim": "true",
-            "introspection.token.claim": "true"
-          }
-        },
-        {
           "name": "audience civil-beefy-api",
           "protocol": "openid-connect",
           "protocolMapper": "oidc-audience-mapper",
@@ -258,19 +188,6 @@
         "kc-admin-api"
       ],
       "optionalClientScopes": []
-    },
-    {
-      "clientId": "civil-beefy-ruoli",
-      "name": "Civil Beefy · contenitore dei ruoli personalizzati",
-      "description": "Client senza accessi: contiene solo i ruoli personalizzati delle aziende, <sigla>.<nome> (ADR 0025). Il service account della console può gestire solo questo client.",
-      "enabled": true,
-      "bearerOnly": true,
-      "publicClient": false,
-      "standardFlowEnabled": false,
-      "implicitFlowEnabled": false,
-      "directAccessGrantsEnabled": false,
-      "serviceAccountsEnabled": false,
-      "fullScopeAllowed": false
     }
   ],
   "components": {
@@ -311,6 +228,5 @@
         ]
       }
     ]
-  },
-  "adminPermissionsEnabled": true
+  }
 }

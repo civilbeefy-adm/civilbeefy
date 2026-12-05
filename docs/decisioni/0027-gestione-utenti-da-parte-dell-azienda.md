@@ -3,6 +3,7 @@
 - Stato: accettata
 - Data: 2026-11-30
 - Voce di roadmap: 5.4
+- Aggiornamento (voce 2.10 dell'ADR 0035, 05/12/2026): i ruoli degli utenti non passano più dal provider di identità, che gestisce solo identità, password e attivazione; `AmministrazioneIdentita` non ha più metodi sui ruoli e l'API restituisce i ruoli letti dal database. Dove sotto si parla di ruoli assegnati in Keycloak, vale questa nota.
 
 ## Contesto
 

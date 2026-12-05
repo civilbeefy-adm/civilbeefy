@@ -1,7 +1,5 @@
 package it.civilbeefy.api.ia;
 
-import it.civilbeefy.api.accesso.Ruolo;
-
 import java.util.List;
 
 import jakarta.validation.Valid;

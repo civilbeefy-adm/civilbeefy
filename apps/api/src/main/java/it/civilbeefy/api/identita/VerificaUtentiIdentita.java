@@ -20,8 +20,7 @@ class VerificaUtentiIdentita implements VerificaUtentiAzienda {
 
     @Override
     public boolean esiste(UUID tenantId, String utente) {
-        return tenants.findById(tenantId)
-                .map(t -> identita.listUsers(tenantId, t.getSlug()).stream().anyMatch(u -> u.id().equals(utente)))
-                .orElse(false);
+        return tenants.existsById(tenantId)
+                && identita.listUsers(tenantId).stream().anyMatch(u -> u.id().equals(utente));
     }
 }

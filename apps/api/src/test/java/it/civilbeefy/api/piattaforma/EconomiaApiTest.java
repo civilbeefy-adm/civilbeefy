@@ -64,7 +64,6 @@ class EconomiaApiTest extends TestIntegrazioneBase {
     @BeforeEach
     void setUp() {
         identity.users.clear();
-        identity.roles.clear();
     }
 
     JwtRequestPostProcessor admin() {

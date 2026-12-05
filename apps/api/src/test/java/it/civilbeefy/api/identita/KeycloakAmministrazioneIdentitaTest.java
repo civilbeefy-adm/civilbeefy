@@ -8,8 +8,6 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import java.time.Clock;
-import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 
 import it.civilbeefy.api.identita.IdentitaProperties;
@@ -21,7 +19,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
-/** Confini tra aziende dell'adattatore Keycloak: il prefisso del nome è l'unico isolamento dei ruoli. */
+/** Adattatore Keycloak: solo identità, confini tra aziende e nessuna gestione dei ruoli (ADR 0035). */
 class KeycloakAmministrazioneIdentitaTest {
 
     private static final String BASE = "http://keycloak.test";
@@ -35,59 +33,38 @@ class KeycloakAmministrazioneIdentitaTest {
         RestClient.Builder builder = RestClient.builder();
         server = MockRestServiceServer.bindTo(builder).build();
         identity = new KeycloakAmministrazioneIdentita(new IdentitaProperties(BASE, "civil-beefy",
-                "civil-beefy-platform-admin", "segreto", "civil-beefy-ruoli"), builder, Clock.systemUTC());
+                "civil-beefy-platform-admin", "segreto"), builder, Clock.systemUTC());
     }
 
     @Test
-    void namesOutsideTheCompanyPrefixAreRejectedBeforeAnyCallToTheProvider() {
-        // Nessuna richiesta attesa: il mock fallirebbe alla prima chiamata HTTP.
-        for (String name : new String[] {"beta.contabile", "acme-2.contabile", "acme.", "acme.A", "acme.x", "acme.con.punto",
-                "contabile", "acme.contabile/../x", "acme.con spazio"}) {
-            assertThatThrownBy(() -> identity.saveRole("acme", name, Set.of("attachments:read")))
-                    .as(name).isInstanceOfSatisfying(AmministrazioneIdentitaException.class,
-                            e -> assertThat(e.kind()).isEqualTo(AmministrazioneIdentitaException.Kind.INVALID));
-            assertThatThrownBy(() -> identity.deleteRole("acme", name))
-                    .as(name).isInstanceOf(AmministrazioneIdentitaException.class);
-        }
-        assertThatThrownBy(() -> identity.listRoles("Acme/../x")).isInstanceOf(AmministrazioneIdentitaException.class);
-        server.verify();
-    }
-
-    @Test
-    void aRoleOfAnotherCompanyIsNotAssignableToAUser() {
+    void creatingAUserSendsOnlyIdentityDataAndNeverTouchesRoles() {
         expectToken();
-        // Per l'azienda "acme" il ruolo "beta.contabile" non si assegna: rifiutato senza toccare l'utente.
+        server.expect(requestTo(ADMIN + "/users")).andExpect(method(HttpMethod.POST))
+                .andExpect(org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath("$.attributes.tenant_id[0]")
+                        .value(TENANT.toString()))
+                .andRespond(withStatus(HttpStatus.CREATED).location(java.net.URI.create(ADMIN + "/users/" + USER)));
         server.expect(requestTo(ADMIN + "/users/" + USER)).andExpect(method(HttpMethod.GET))
-                .andRespond(withSuccess("{\"id\":\"" + USER + "\",\"attributes\":{\"tenant_id\":[\"" + TENANT + "\"]}}",
+                .andRespond(withSuccess("{\"id\":\"" + USER + "\",\"username\":\"mario\",\"enabled\":true,"
+                        + "\"attributes\":{\"tenant_id\":[\"" + TENANT + "\"]}}", MediaType.APPLICATION_JSON));
+        // Nessuna chiamata ai ruoli attesa: il mock rifiuterebbe qualunque altra richiesta.
+        UtenteTenant created = identity.createUser(TENANT,
+                new NuovoUtenteTenant("mario", "m@example.com", "Mario", "Rossi"), "provvisoria1234");
+        assertThat(created.id()).isEqualTo(USER);
+        assertThat(created.roles()).isEmpty();
+        server.verify();
+    }
+
+    @Test
+    void deletingACompanyDeletesOnlyItsUsers() {
+        expectToken();
+        String other = "33333333-3333-3333-3333-333333333333";
+        server.expect(requestTo(ADMIN + "/users?briefRepresentation=false&max=1000&q=tenant_id:" + TENANT))
+                .andRespond(withSuccess("[{\"id\":\"" + USER + "\",\"attributes\":{\"tenant_id\":[\"" + TENANT + "\"]}},"
+                        + "{\"id\":\"" + other + "\",\"attributes\":{\"tenant_id\":[\"" + UUID.randomUUID() + "\"]}}]",
                         MediaType.APPLICATION_JSON));
-        assertThatThrownBy(() -> identity.updateUser(TENANT, "acme", USER, null, List.of("operator", "beta.contabile")))
-                .isInstanceOfSatisfying(AmministrazioneIdentitaException.class,
-                        e -> assertThat(e.kind()).isEqualTo(AmministrazioneIdentitaException.Kind.INVALID));
-        server.verify();
-    }
-
-    @Test
-    void aRoleStillAssignedIsNotDeletedEvenThoughTheProviderWouldAllowIt() {
-        expectToken();
-        expectRolesClient();
-        server.expect(requestTo(ADMIN + "/clients/ruoli-uuid/roles/acme.contabile")).andExpect(method(HttpMethod.GET))
-                .andRespond(withSuccess("{\"id\":\"r1\",\"name\":\"acme.contabile\"}", MediaType.APPLICATION_JSON));
-        server.expect(requestTo(ADMIN + "/clients/ruoli-uuid/roles/acme.contabile/users?max=1"))
-                .andRespond(withSuccess("[{\"id\":\"" + USER + "\"}]", MediaType.APPLICATION_JSON));
-        // Nessuna DELETE attesa: se partisse, il mock la rifiuterebbe.
-        assertThatThrownBy(() -> identity.deleteRole("acme", "acme.contabile"))
-                .isInstanceOfSatisfying(AmministrazioneIdentitaException.class,
-                        e -> assertThat(e.kind()).isEqualTo(AmministrazioneIdentitaException.Kind.CONFLICT));
-        server.verify();
-    }
-
-    @Test
-    void deletingAnUnassignedOrMissingRoleIsIdempotent() {
-        expectToken();
-        expectRolesClient();
-        server.expect(requestTo(ADMIN + "/clients/ruoli-uuid/roles/acme.contabile")).andExpect(method(HttpMethod.GET))
-                .andRespond(withStatus(HttpStatus.NOT_FOUND).contentType(MediaType.APPLICATION_JSON).body("{}"));
-        assertThat(identity.deleteRole("acme", "acme.contabile")).isFalse();
+        server.expect(requestTo(ADMIN + "/users/" + USER)).andExpect(method(HttpMethod.DELETE))
+                .andRespond(withStatus(HttpStatus.NO_CONTENT));
+        identity.eliminaAzienda(TENANT);
         server.verify();
     }
 
@@ -138,11 +115,5 @@ class KeycloakAmministrazioneIdentitaTest {
     private void expectToken() {
         server.expect(requestTo(BASE + "/realms/civil-beefy/protocol/openid-connect/token"))
                 .andRespond(withSuccess("{\"access_token\":\"t\",\"expires_in\":300}", MediaType.APPLICATION_JSON));
-    }
-
-    private void expectRolesClient() {
-        server.expect(requestTo(ADMIN + "/clients?clientId=civil-beefy-ruoli"))
-                .andRespond(withSuccess("[{\"id\":\"ruoli-uuid\",\"clientId\":\"civil-beefy-ruoli\"}]",
-                        MediaType.APPLICATION_JSON));
     }
 }

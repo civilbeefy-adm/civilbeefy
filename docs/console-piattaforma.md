@@ -91,7 +91,7 @@ generale). Ricavi, incassi, ritardi e contratti in scadenza arriveranno con i mo
 | Riattivarla | *Riattiva* |
 | Chi ha fatto cosa | *Registro delle operazioni* in fondo alla pagina dell'azienda |
 
-| Creare i ruoli personalizzati di un'azienda | Scheda *Ruoli* della pagina dell'azienda (poi assegnali nel selettore *Ruoli* di ogni utente). Dalla voce 2.6 stanno nel database, non in Keycloak; vedi [Ruoli personalizzati](gestione-utenti-e-aziende.md#ruoli-personalizzati-di-unazienda) per l'effetto in modalità `ibrido` |
+| Creare i ruoli personalizzati di un'azienda | Scheda *Ruoli* della pagina dell'azienda (poi assegnali nel selettore *Ruoli* di ogni utente). Stanno nel database, non in Keycloak: vedi [Ruoli personalizzati](gestione-utenti-e-aziende.md#ruoli-personalizzati-di-unazienda) |
 | Rimedio di emergenza (azienda senza amministratori) | scheda *Utenti*, pulsante «Rimedio di emergenza» sulla riga: con conferma assegna il ruolo di sistema. API: `POST /api/platform/tenants/{id}/users/{userId}/emergency-owner` con `{"confirm":true}` |
 
 Il limite di utenti della licenza è applicato: oltre il massimo la console rifiuta nuovi utenti.
@@ -112,13 +112,10 @@ Se `keycloak-setup` segnala che l'accesso amministrativo non riesce (utente `adm
 password cambiata), crea il client a mano nel realm **civil-beefy**: *Clients → Create client* →
 `civil-beefy-platform-admin`, *Client authentication* attivo, solo *Service accounts roles*;
 *Credentials*: il segreto del `.env`; *Service accounts roles*: `realm-management` →
-`view-users`, `query-users`, `manage-users`, `query-clients`; *Client scopes*: aggiungi `kc-admin-api`
+`view-users`, `query-users`, `manage-users`; *Client scopes*: aggiungi `kc-admin-api`
 come *Default*; *Dedicated scope → Scope*: disattiva *Full scope allowed* e aggiungi gli stessi ruoli.
 
-I **ruoli personalizzati** (ADR 0025) richiedono anche la configurazione che fa `keycloak-setup`:
-un ruolo del realm per ogni permesso, il client `civil-beefy-ruoli` e i permessi amministrativi fini
-del service account su quel solo client. Se `keycloak-setup` non riesce, vedi i passi in
-[infra/keycloak/README.md](../infra/keycloak/README.md#ruoli-personalizzati).
+I ruoli non stanno in Keycloak (ADR 0035): il service account non ha bisogno di altro che della gestione degli utenti.
 
 ## In locale
 

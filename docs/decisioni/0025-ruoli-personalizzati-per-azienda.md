@@ -1,6 +1,6 @@
 # ADR 0025 — Ruoli personalizzati per azienda, gestiti dalla console
 
-- Stato: accettata (30/11/2026; la prima formulazione, con ruoli compositi del realm, è stata corretta dopo la verifica del rischio; **in parte superata dall'[ADR 0035](0035-ruoli-e-permessi-dinamici-per-azienda.md)**, accettata il 04/12/2026: resta in vigore finché la migrazione non è completata)
+- Stato: accettata (30/11/2026; la prima formulazione, con ruoli compositi del realm, è stata corretta dopo la verifica del rischio; **superata dall'[ADR 0035](0035-ruoli-e-permessi-dinamici-per-azienda.md)**, accettata il 04/12/2026; con la voce 2.10 (05/12/2026) i compositi, il client `civil-beefy-ruoli` e i permessi v2 del service account sono stati tolti da Keycloak: i ruoli stanno solo nel database. Il testo sotto è storico)
 - Data: 2026-11-30
 
 ## Contesto

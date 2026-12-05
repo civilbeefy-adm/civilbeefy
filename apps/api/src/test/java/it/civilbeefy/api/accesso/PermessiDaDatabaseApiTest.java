@@ -24,18 +24,16 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Sorgente {@code db} (ADR 0035, voce 2.9): le autorità vengono dal database e il claim dei ruoli non
+ * Permessi dal database (ADR 0035): le autorità vengono dai ruoli dell'azienda e il claim dei ruoli non
  * conta. I token passano dal convertitore vero dell'applicazione, non da {@code JwtDiTest}.
  */
 @AutoConfigureMockMvc
-@TestPropertySource(properties = "civil-beefy.security.sorgente-permessi=db")
-class SorgentePermessiDbTest extends TestIntegrazioneBase {
+class PermessiDaDatabaseApiTest extends TestIntegrazioneBase {
 
     @Autowired
     MockMvc mvc;
@@ -75,7 +73,7 @@ class SorgentePermessiDbTest extends TestIntegrazioneBase {
                 utente, tenant, codiceRuolo));
     }
 
-    /** Token con i ruoli indicati nel claim, convertito dal convertitore dell'applicazione (sorgente db). */
+    /** Token con i ruoli indicati nel claim, convertito dal convertitore dell'applicazione. */
     private JwtRequestPostProcessor token(UUID tenant, String utente, String... claimRuoli) {
         return jwt().jwt(j -> j.subject(utente).claim("preferred_username", utente)
                 .claim("tenant_id", tenant.toString()).claim("roles", List.of(claimRuoli))).authorities(converter);
@@ -89,7 +87,7 @@ class SorgentePermessiDbTest extends TestIntegrazioneBase {
 
     @Test
     void iPermessiVengonoDalDatabase() throws Exception {
-        assegna(tenantA, "u-op", "operator");
+        assegna(tenantA, "u-op", "admin");
         leggiAllegati(token(tenantA, "u-op", "viewer")).andExpect(status().isOk());
     }
 
@@ -113,7 +111,7 @@ class SorgentePermessiDbTest extends TestIntegrazioneBase {
     // il 503 del filtro è coperto da PermessiNonDisponibiliFilterTest.
     @Test
     void laLetturaFallitaNonDaPermessiNeUsaValoriVecchi() throws Exception {
-        assegna(tenantA, "u-guasto", "operator");
+        assegna(tenantA, "u-guasto", "admin");
         leggiAllegati(token(tenantA, "u-guasto")).andExpect(status().isOk());
 
         permessiEffettivi.espelliUtente(tenantA, "u-guasto");
@@ -145,7 +143,7 @@ class SorgentePermessiDbTest extends TestIntegrazioneBase {
 
     @Test
     void unAziendaNonVedeIRuoliDiUnAltra() throws Exception {
-        assegna(tenantA, "u-doppio", "operator");
+        assegna(tenantA, "u-doppio", "admin");
         leggiAllegati(token(tenantA, "u-doppio")).andExpect(status().isOk());
         leggiAllegati(token(tenantB, "u-doppio", "admin")).andExpect(status().isForbidden());
     }

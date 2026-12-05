@@ -2,6 +2,7 @@
   "realm": "civil-beefy",
   "users": [
     {
+      "id": "00000000-0000-7000-8000-00000000de01",
       "username": "admin.demo",
       "email": "admin.demo@civil-beefy.example",
       "emailVerified": true,
@@ -10,9 +11,10 @@
       "enabled": true,
       "attributes": { "tenant_id": ["00000000-0000-7000-8000-00000000de00"] },
       "credentials": [{ "type": "password", "value": "demo-password", "temporary": false }],
-      "realmRoles": ["default-roles-civil-beefy", "admin"]
+      "realmRoles": ["default-roles-civil-beefy"]
     },
     {
+      "id": "00000000-0000-7000-8000-00000000de02",
       "username": "operatore.demo",
       "email": "operatore.demo@civil-beefy.example",
       "emailVerified": true,
@@ -21,9 +23,10 @@
       "enabled": true,
       "attributes": { "tenant_id": ["00000000-0000-7000-8000-00000000de00"] },
       "credentials": [{ "type": "password", "value": "demo-password", "temporary": false }],
-      "realmRoles": ["default-roles-civil-beefy", "operator"]
+      "realmRoles": ["default-roles-civil-beefy"]
     },
     {
+      "id": "00000000-0000-7000-8000-00000000de03",
       "username": "lettore.demo",
       "email": "lettore.demo@civil-beefy.example",
       "emailVerified": true,
@@ -32,7 +35,7 @@
       "enabled": true,
       "attributes": { "tenant_id": ["00000000-0000-7000-8000-00000000de00"] },
       "credentials": [{ "type": "password", "value": "demo-password", "temporary": false }],
-      "realmRoles": ["default-roles-civil-beefy", "viewer"]
+      "realmRoles": ["default-roles-civil-beefy"]
     }
   ]
 }

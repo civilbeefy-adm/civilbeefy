@@ -2,24 +2,20 @@ package it.civilbeefy.api.piattaforma;
 
 import java.time.Clock;
 import java.time.Instant;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import it.civilbeefy.api.accesso.Permesso;
 import it.civilbeefy.api.accesso.GestioneRuoliDtos;
 import it.civilbeefy.api.accesso.GestioneRuoliService;
 import it.civilbeefy.api.accesso.ModelliRuolo;
 import it.civilbeefy.api.accesso.RuoliAziendaService;
-import it.civilbeefy.api.accesso.Ruolo;
 import it.civilbeefy.api.allegati.ArchivioAllegati;
 import it.civilbeefy.api.contratti.ContrattoService;
 import it.civilbeefy.api.condiviso.PaginaDto;
@@ -48,7 +44,6 @@ import it.civilbeefy.api.piattaforma.PiattaformaDtos.TenantDto;
 import it.civilbeefy.api.piattaforma.PiattaformaDtos.UtenteConPassword;
 import it.civilbeefy.api.identita.AmministrazioneIdentita;
 import it.civilbeefy.api.identita.NuovoUtenteTenant;
-import it.civilbeefy.api.identita.RuoloAziendale;
 import it.civilbeefy.api.identita.UtenteTenant;
 import it.civilbeefy.api.tenant.AccessoTenantService;
 import it.civilbeefy.api.tenant.ContestoWorker;
@@ -222,11 +217,10 @@ public class PiattaformaService {
         });
         ContattoInput principale = contacts.stream().filter(ContattoInput::primary).findFirst().orElseThrow();
         String password = PasswordTemporanee.generate();
-        UtenteTenant user;
+        UtenteTenant creato;
         try {
-            user = identity.createUser(input.id(), input.slug(), new NuovoUtenteTenant(input.slug() + ".admin",
-                    principale.email(), principale.firstName(), principale.lastName(),
-                    List.of(Ruolo.ADMIN.code())), password);
+            creato = identity.createUser(input.id(), new NuovoUtenteTenant(input.slug() + ".admin",
+                    principale.email(), principale.firstName(), principale.lastName()), password);
         } catch (RuntimeException e) {
             // Niente aziende a metà: senza account amministratore l'azienda non nasce.
             try {
@@ -239,17 +233,17 @@ public class PiattaformaService {
             }
             throw e;
         }
-        // Il primo amministratore è titolare del ruolo di sistema nel database (voce 2.7): senza, con la sorgente
-        // `db` non avrebbe permessi. Stesso ordine della 2.6: prima il provider, poi il database; se il database
-        // fallisce l'azienda non nasce (niente aziende a metà).
+        // Il primo amministratore è titolare del ruolo di sistema nel database: senza non avrebbe permessi. Prima il
+        // provider, poi il database; se il database fallisce l'azienda non nasce (niente aziende a metà).
+        UtenteTenant user = conRuoli(creato, List.of(ModelliRuolo.CODICE_SISTEMA));
         try {
             ContestoWorker.callAs(WORKER, () -> {
-                ruoliAzienda(input.id(), admin).assegna(ModelliRuolo.CODICE_SISTEMA, user.id());
+                ruoliAzienda(input.id(), admin).assegna(ModelliRuolo.CODICE_SISTEMA, creato.id());
                 return null;
             });
         } catch (RuntimeException e) {
             try {
-                identity.eliminaAzienda(input.id(), input.slug());
+                identity.eliminaAzienda(input.id());
                 asPlatform(() -> {
                     jdbc.update("DELETE FROM tenants WHERE id = ?", input.id());
                     return null;
@@ -341,7 +335,7 @@ public class PiattaformaService {
         // I contratti stanno in un bucket separato (ADR 0032): passo dedicato, prima del database.
         contratti.eliminaFile(id, Boolean.TRUE.equals(asPlatform(() -> contratti.haFile(id))));
         archivio.eliminaTutti(id);
-        identity.eliminaAzienda(id, tenant.getSlug());
+        identity.eliminaAzienda(id);
         asPlatform(() -> {
             // Lo storico economico resta (ADR 0033): ragione sociale e P.IVA per renderlo leggibile.
             jdbc.update("""
@@ -428,49 +422,67 @@ public class PiattaformaService {
 
     // --- Utenti -----------------------------------------------------------------------------------
 
+    /** Nome breve di un ruolo personalizzato: minuscole, cifre e trattini. */
+    private static final java.util.regex.Pattern NOME_BREVE = java.util.regex.Pattern.compile("[a-z0-9-]{2,40}");
+
     public List<UtenteTenant> listUsers(UUID tenantId) {
-        Tenant tenant = asPlatform(() -> requireTenant(tenantId));
-        return conRuoliDelDatabase(tenantId, tenant.getSlug(), identity.listUsers(tenantId, tenant.getSlug()));
+        asPlatform(() -> requireTenant(tenantId));
+        return conRuoliDelDatabase(tenantId, identity.listUsers(tenantId));
     }
 
     /**
-     * I ruoli base vengono dal provider; quelli personalizzati dal database (voce 2.6): le tabelle sono la
-     * sorgente di verità, i compositi del provider restano solo finché la sorgente dei permessi è {@code ibrido}.
+     * I ruoli degli utenti vengono solo dal database (ADR 0035): i codici dei ruoli di sistema e standard come
+     * sono, i personalizzati con il nome completo {@code <sigla>.<nome>} che usa la console.
      */
-    private List<UtenteTenant> conRuoliDelDatabase(UUID tenantId, String slug, List<UtenteTenant> utenti) {
-        Map<String, List<String>> personalizzati = personalizzatiPerUtente(tenantId);
-        return utenti.stream().map(u -> conRuoliDelDatabase(slug, u, personalizzati)).toList();
+    private List<UtenteTenant> conRuoliDelDatabase(UUID tenantId, List<UtenteTenant> utenti) {
+        String slug = asPlatform(() -> requireTenant(tenantId)).getSlug();
+        return ContestoWorker.callAs(WORKER, () -> {
+            var ruoliAz = ruoliAzienda(tenantId, null);
+            java.util.Set<String> personalizzati = ruoliAz.elenca().stream().filter(r -> "custom".equals(r.kind()))
+                    .map(GestioneRuoliDtos.RuoloDto::code).collect(java.util.stream.Collectors.toSet());
+            Map<String, List<String>> perUtente = ruoliAz.ruoliPerUtente();
+            return utenti.stream().map(u -> conRuoli(u, perUtente.getOrDefault(u.id(), List.of()).stream()
+                    .map(c -> personalizzati.contains(c) ? slug + "." + c : c).toList())).toList();
+        });
     }
 
-    private Map<String, List<String>> personalizzatiPerUtente(UUID tenantId) {
-        return ContestoWorker.callAs(WORKER, () -> ruoliAzienda(tenantId, null).personalizzatiPerUtente());
-    }
-
-    private static UtenteTenant conRuoliDelDatabase(String slug, UtenteTenant u,
-            Map<String, List<String>> personalizzati) {
-        List<String> ruoli = new java.util.ArrayList<>(u.roles().stream()
-                .filter(r -> !AmministrazioneIdentita.isRuoloDi(slug, r)).toList());
-        personalizzati.getOrDefault(u.id(), List.of()).forEach(c -> ruoli.add(AmministrazioneIdentita.nomeRuolo(slug, c)));
+    private static UtenteTenant conRuoli(UtenteTenant u, List<String> ruoli) {
         return new UtenteTenant(u.id(), u.username(), u.email(), u.firstName(), u.lastName(), u.enabled(), ruoli,
                 u.createdAt());
     }
 
     /**
-     * Crea l'utente. I ruoli base vanno al provider; quelli personalizzati (voce 2.6) solo al database, dopo la
-     * creazione: prima si verifica che esistano tutti, per non lasciare un utente a metà.
+     * Codici dei ruoli nel database dai nomi usati dalla console ({@code <sigla>.<nome>} per i personalizzati).
+     * Almeno un ruolo, senza ripetizioni; l'esistenza la verifica il chiamante sul database.
+     */
+    private static java.util.Set<String> codiciRuoli(List<String> roles, String slug) {
+        if (roles == null || roles.isEmpty()) {
+            throw new PiattaformaException(HttpStatus.BAD_REQUEST, "Serve almeno un ruolo");
+        }
+        java.util.Set<String> codici = new java.util.LinkedHashSet<>();
+        for (String r : roles) {
+            String codice = r != null && r.startsWith(slug + ".") ? r.substring(slug.length() + 1) : r;
+            if (codice == null || codice.isBlank() || (r.startsWith(slug + ".") && !NOME_BREVE.matcher(codice).matches())) {
+                throw new PiattaformaException(HttpStatus.BAD_REQUEST, "Ruolo non valido: " + r);
+            }
+            if (!codici.add(codice)) {
+                throw new PiattaformaException(HttpStatus.BAD_REQUEST, "Ruoli ripetuti");
+            }
+        }
+        return codici;
+    }
+
+    /**
+     * Crea l'utente nel provider (solo identità) e ne scrive i ruoli nel database. Prima si verifica che i ruoli
+     * esistano, per non lasciare un utente a metà.
      */
     public UtenteConPassword createUser(UUID tenantId, NuovoUtenteInput input, AmministratorePiattaforma admin) {
         Tenant tenant = asPlatform(() -> requireTenant(tenantId));
-        String slug = tenant.getSlug();
-        AmministrazioneIdentita.validaRuoli(input.roles(), slug);
-        java.util.Set<String> personalizzati = input.roles().stream().filter(r -> AmministrazioneIdentita.isRuoloDi(slug, r))
-                .map(r -> r.substring(slug.length() + 1)).collect(java.util.stream.Collectors.toSet());
-        if (!personalizzati.isEmpty()) {
-            java.util.Set<String> esistenti = listRoles(tenantId).stream().map(RuoloDto::name)
-                    .collect(java.util.stream.Collectors.toSet());
-            if (!esistenti.containsAll(personalizzati)) {
-                throw new PiattaformaException(HttpStatus.BAD_REQUEST, "Ruolo personalizzato inesistente");
-            }
+        java.util.Set<String> codici = codiciRuoli(input.roles(), tenant.getSlug());
+        java.util.Set<String> esistenti = ContestoWorker.callAs(WORKER, () -> ruoliAzienda(tenantId, null).elenca())
+                .stream().map(GestioneRuoliDtos.RuoloDto::code).collect(java.util.stream.Collectors.toSet());
+        if (!esistenti.containsAll(codici)) {
+            throw new PiattaformaException(HttpStatus.BAD_REQUEST, "Ruolo inesistente");
         }
         Licenza license = asPlatform(() -> currentLicense(tenantId));
         int maxUsers = license == null ? 0 : license.getMaxUsers();
@@ -479,16 +491,23 @@ public class PiattaformaService {
                     "Raggiunto il numero massimo di utenti della licenza (" + maxUsers + "): aumentalo o disattiva un utente");
         }
         String password = PasswordTemporanee.generate();
-        List<String> base = input.roles().stream().filter(r -> !AmministrazioneIdentita.isRuoloDi(slug, r)).toList();
-        UtenteTenant created = identity.createUser(tenantId, slug, new NuovoUtenteTenant(input.username().trim(),
-                input.email().trim(), input.firstName().trim(), input.lastName().trim(), base), password);
-        if (!personalizzati.isEmpty()) {
+        UtenteTenant created = identity.createUser(tenantId, new NuovoUtenteTenant(input.username().trim(),
+                input.email().trim(), input.firstName().trim(), input.lastName().trim()), password);
+        try {
             ContestoWorker.callAs(WORKER, () -> {
-                ruoliAzienda(tenantId, admin).impostaPersonalizzati(created.id(), personalizzati);
+                ruoliAzienda(tenantId, admin).impostaRuoli(created.id(), codici);
                 return null;
             });
+        } catch (RuntimeException e) {
+            // Un ruolo tolto tra la verifica e la scrittura: l'utente non resta attivo senza ruoli.
+            try {
+                identity.updateUser(tenantId, created.id(), false);
+            } catch (RuntimeException compensation) {
+                e.addSuppressed(compensation);
+            }
+            throw e;
         }
-        UtenteTenant user = conRuoliDelDatabase(slug, created, personalizzatiPerUtente(tenantId));
+        UtenteTenant user = conRuoliDelDatabase(tenantId, List.of(created)).get(0);
         asPlatform(() -> {
             audit(tenantId, admin, "user.create", Map.of("userId", user.id(), "username", user.username(),
                     "roles", input.roles()));
@@ -498,31 +517,22 @@ public class PiattaformaService {
     }
 
     /**
-     * Attiva/disattiva l'utente e ne sostituisce i ruoli. I ruoli personalizzati (voce 2.6) vanno solo al
-     * database; i ruoli base restano sul provider, insieme agli eventuali compositi che l'utente vi ha già (non si
-     * toccano: toglierli ora toglierebbe accessi finché la sorgente è {@code ibrido}, ADR 0035 sezione 8).
+     * Attiva/disattiva l'utente e ne sostituisce i ruoli. I ruoli stanno solo nel database: si scrivono prima, e
+     * se un ruolo non esiste o la regola dell'ultimo titolare lo vieta il provider non è toccato.
      */
     public UtenteTenant updateUser(UUID tenantId, String userId, AggiornamentoUtente update, AmministratorePiattaforma admin) {
         Tenant tenant = asPlatform(() -> requireTenant(tenantId));
-        String slug = tenant.getSlug();
-        List<String> perProvider = null;
         if (update.roles() != null) {
-            AmministrazioneIdentita.validaRuoli(update.roles(), slug);
-            UtenteTenant attuale = identity.listUsers(tenantId, slug).stream().filter(u -> u.id().equals(userId))
-                    .findFirst().orElseThrow(() -> new AmministrazioneIdentitaException(
+            java.util.Set<String> codici = codiciRuoli(update.roles(), tenant.getSlug());
+            identity.listUsers(tenantId).stream().filter(u -> u.id().equals(userId)).findFirst()
+                    .orElseThrow(() -> new AmministrazioneIdentitaException(
                             AmministrazioneIdentitaException.Kind.NOT_FOUND, "Utente non trovato"));
-            perProvider = new java.util.ArrayList<>(update.roles().stream()
-                    .filter(r -> !AmministrazioneIdentita.isRuoloDi(slug, r)).toList());
-            attuale.roles().stream().filter(r -> AmministrazioneIdentita.isRuoloDi(slug, r)).forEach(perProvider::add);
-            // Prima il database: se un ruolo non esiste, o la regola dell'ultimo titolare lo vieta, il provider non è toccato.
             ContestoWorker.callAs(WORKER, () -> {
-                ruoliAzienda(tenantId, admin).impostaPersonalizzati(userId, update.roles().stream()
-                        .filter(r -> AmministrazioneIdentita.isRuoloDi(slug, r))
-                        .map(r -> r.substring(slug.length() + 1)).collect(java.util.stream.Collectors.toSet()));
+                ruoliAzienda(tenantId, admin).impostaRuoli(userId, codici);
                 return null;
             });
         }
-        UtenteTenant user = identity.updateUser(tenantId, slug, userId, update.enabled(), perProvider);
+        UtenteTenant user = identity.updateUser(tenantId, userId, update.enabled());
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("userId", user.id());
         details.put("username", user.username());
@@ -537,7 +547,7 @@ public class PiattaformaService {
             audit(tenantId, admin, action, details);
             return null;
         });
-        return conRuoliDelDatabase(slug, user, personalizzatiPerUtente(tenantId));
+        return conRuoliDelDatabase(tenantId, List.of(user)).get(0);
     }
 
     public String resetPassword(UUID tenantId, String userId, AmministratorePiattaforma admin) {
@@ -626,7 +636,7 @@ public class PiattaformaService {
     }
 
     private static void requireShortName(String name) {
-        if (!AmministrazioneIdentita.NOME_BREVE.matcher(name).matches()) {
+        if (!NOME_BREVE.matcher(name).matches()) {
             throw new PiattaformaException(HttpStatus.BAD_REQUEST,
                     "Nome del ruolo non valido: 2-40 caratteri tra minuscole, cifre e trattini");
         }

@@ -6,7 +6,8 @@ import java.util.UUID;
 
 import it.civilbeefy.api.accesso.GestioneRuoliDtos;
 import it.civilbeefy.api.accesso.Permesso;
-import it.civilbeefy.api.accesso.Ruolo;
+import it.civilbeefy.api.accesso.ModelliRuolo;
+import it.civilbeefy.api.accesso.ModelloRuolo;
 import it.civilbeefy.api.licenze.Funzionalita;
 import it.civilbeefy.api.piattaforma.PiattaformaDtos.AggiornamentoTenant;
 import it.civilbeefy.api.piattaforma.PiattaformaDtos.AggiornamentoUtente;
@@ -70,11 +71,12 @@ public class PiattaformaController {
         return new AmministratoreDto(admin.id(), admin.name(), admin.email());
     }
 
-    /** Funzionalità e ruoli tra cui scegliere nella console. */
+    /** Funzionalità, ruoli (di sistema e modelli standard) e permessi tra cui scegliere nella console. */
     @GetMapping("/catalog")
     public Catalog catalog() {
         return new Catalog(Funzionalita.ALL.stream().sorted().toList(),
-                Arrays.stream(Ruolo.values()).map(Ruolo::code).toList(),
+                java.util.stream.Stream.concat(java.util.stream.Stream.of(ModelliRuolo.CODICE_SISTEMA),
+                        ModelliRuolo.STANDARD.stream().map(ModelloRuolo::codice)).toList(),
                 Arrays.stream(Permesso.values()).map(Permesso::code).toList());
     }
 

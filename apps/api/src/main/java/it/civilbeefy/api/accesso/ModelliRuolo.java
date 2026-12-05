@@ -7,8 +7,7 @@ import it.civilbeefy.api.accesso.VociMenu.Area;
 
 /**
  * Modelli dei ruoli standard copiati in ogni azienda alla creazione (ADR 0035, sezione 5): Proprietà, Manager,
- * Responsabile, Amministrativo, Capocantiere, Caposquadra, Operaio e Subappaltatore/Cottimista (più i due ruoli base
- * tecnici, nascosti: {@link #BASE_TECNICI}). Il ruolo di sistema («Amministratore», il primo utente fornito
+ * Responsabile, Amministrativo, Capocantiere, Caposquadra, Operaio e Subappaltatore/Cottimista. Il ruolo di sistema («Amministratore», il primo utente fornito
  * all'azienda) non è un modello: ha tutto il catalogo, calcolato.
  *
  * <p>I permessi dei ruoli operativi sono una prima bozza, da confermare col proprietario del prodotto
@@ -17,16 +16,9 @@ import it.civilbeefy.api.accesso.VociMenu.Area;
  */
 public final class ModelliRuolo {
 
-    /** Codice e etichetta del ruolo di sistema (oggi il ruolo {@code admin}). */
-    public static final String CODICE_SISTEMA = Ruolo.ADMIN.code();
+    /** Codice e etichetta del ruolo di sistema (il ruolo {@code admin}). */
+    public static final String CODICE_SISTEMA = "admin";
     public static final String ETICHETTA_SISTEMA = "Amministratore";
-
-    /**
-     * Ruoli base tecnici del provider di identità ({@code operator}, {@code viewer}): servono finché i permessi
-     * possono arrivare dal token e al backfill (ADR 0035, sezione 8, fino alla voce 2.10). Non sono ruoli
-     * dell'azienda: l'elenco dei ruoli li nasconde finché nessun utente li ha.
-     */
-    public static final Set<String> BASE_TECNICI = Set.of(Ruolo.OPERATOR.code(), Ruolo.VIEWER.code());
 
     public static final List<ModelloRuolo> STANDARD = List.of(
             // Proprietà: tutte le voci di menu in modifica e le funzioni operative. Non ha roles:manage, che per
@@ -48,12 +40,7 @@ public final class ModelliRuolo {
                     VociMenu.consultazione(Area.CANTIERE))),
             modello("operaio", "Operaio", unisci(VociMenu.modifica(Area.LAVORO), VociMenu.consultazione(Area.CANTIERE))),
             // Nessun permesso finché non si decide cosa può fare un subappaltatore o un cottimista.
-            modello("subappaltatore", "Subappaltatore / Cottimista", Set.of()),
-            // Ruoli base tecnici (vedi BASE_TECNICI), con gli stessi permessi dei ruoli base. L'operatore: versione 2,
-            // le voci di menu sostituiscono i permessi site:*.
-            new ModelloRuolo(Ruolo.OPERATOR.code(), 2, "Operatore", unisci(codici(Ruolo.OPERATOR),
-                    Ruolo.OPERATOR.vociDiMenu()), "all"),
-            new ModelloRuolo(Ruolo.VIEWER.code(), 1, "Consultazione", codici(Ruolo.VIEWER), "all"));
+            modello("subappaltatore", "Subappaltatore / Cottimista", Set.of()));
 
     private ModelliRuolo() {
     }
@@ -66,10 +53,6 @@ public final class ModelliRuolo {
     /** Modello alla versione corrente (2: voci di menu con «vedere» e «modificare»). */
     private static ModelloRuolo modello(String codice, String etichetta, Set<String> permessi) {
         return new ModelloRuolo(codice, 2, etichetta, permessi, "all");
-    }
-
-    private static Set<String> codici(Ruolo ruolo) {
-        return ruolo.permissions().stream().map(Permesso::code).collect(java.util.stream.Collectors.toSet());
     }
 
     private static Set<String> unisci(Set<String> a, Set<String> b) {

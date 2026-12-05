@@ -205,34 +205,23 @@ Dettagli e motivazioni (anche per la rivendita): [ADR 0003](decisioni/0003-ident
 - La web app usa il flusso **Authorization Code + PKCE** con `oidc-client-ts` (client pubblico
   `civil-beefy-web`, nessun segreto nell'app); il token viaggia come `Authorization: Bearer`.
 - L'API valida firma, issuer e audience (`civil-beefy-api`) e legge solo claim neutri:
-  `sub`, `preferred_username`, `name`, `email`, `tenant_id`, `roles`.
-- **Profilazione**: in Keycloak si assegnano ruoli d'azienda (`admin`, `operator`, `viewer`) e di
-  sito (specifici di un verticale, in `Ruolo` e nel realm); il
-  backend li traduce in permessi (`attachments:read`, `attachments:write`,
-  `assistant:use`, `users:manage`) controllati con
-  `@PreAuthorize`. `GET /api/me` restituisce profilo, tenant, ruoli
-  e permessi.
+  `sub`, `preferred_username`, `name`, `email`, `tenant_id`.
+- **Profilazione** (ADR 0035): Keycloak gestisce solo l'identità (utenti, password, `tenant_id`); ruoli e permessi
+  stanno nel database e `RuoloAutoritaConverter` li legge con `PermessiDaDatabase` (ruoli dell'utente nella sua azienda,
+  senza il claim `roles`). Gli endpoint dichiarano il permesso con `@PreAuthorize`. Un utente senza ruoli nel database non ha permessi. `GET /api/me` restituisce profilo, tenant, ruoli
+  e permessi dal database.
 - Accesso a una funzione = **ruolo** dell'utente (permesso) **e** **piano** del tenant (entitlement).
 - Ruoli per azienda nel database ([ADR 0035](decisioni/0035-ruoli-e-permessi-dinamici-per-azienda.md), voce 2.2,
   migrazione V7): `tenant_roles`, `tenant_role_permissions`, `user_roles`, `audit_ruoli`, tutte con RLS (il registro
   è di sola aggiunta; policy dedicate per la console `platform-admin` e per il riconciliatore `riconciliatore-ruoli`,
   che non vede le assegnazioni). I modelli dei ruoli standard sono dati nel codice (`accesso/ModelliRuolo`) e
   `RuoliAziendaService` li copia in ogni azienda (creazione, tenant demo, avvio per quelle esistenti). Nessuna
-  lettura concede ancora permessi dalle tabelle: in modalità `ibrido` (voce 2.3, proprietà
-  `civil-beefy.security.sorgente-permessi`, valori `claim` | `ibrido` | `db`, variabile di produzione `SORGENTE_PERMESSI`, predefinito `ibrido`) il token continua a concedere e
   `PermessiEffettiviService` calcola i permessi dal database (unione dei ruoli; ruolo di sistema = tutto il
-  catalogo; cache Caffeine 60 s, fail-closed), che `ConfrontoPermessi` confronta con quelli del token. Le
-  differenze sono nelle metriche `civilbeefy.permessi.differenze{lato}` (`solo_token`, `solo_database`),
-  `civilbeefy.permessi.letture_fallite` e `civilbeefy.permessi.codici_sconosciuti`; con `db` (voce 2.9) concede solo il database (`PermessiDaDatabase`, fail-closed, claim ignorato) e il contratto `AmbitoDati`/`AmbitiDati` dice quali risorse vede un utente (ripiego `AmbitoDatiNucleo`, nessun dominio ancora); un errore del database non
-  fa mai fallire l'autenticazione. Finché le assegnazioni non sono state riportate nel database (backfill, voce
-  2.4) ogni permesso del token risulta «solo token»: è atteso. `/api/me` resta calcolato dal token.
-  Il backfill (voce 2.4, solo console: `POST /api/platform/tenants/{id}/roles/backfill` e
-  `POST /api/platform/roles/backfill`, anteprima di default, `apply=true` per scrivere) legge da
-  `AmministrazioneIdentita` i ruoli personalizzati e i ruoli degli utenti e li allinea alle tabelle
-  (`RuoliAziendaService.allinea`): solo additivo e idempotente, nessuna modifica al provider, nessuna
-  cancellazione; un ruolo personalizzato con il nome di un ruolo standard è un conflitto e non si importa. Dopo la
-  prima scrittura dell'azienda con la propria API (riga di `audit_ruoli` con origine `tenant_admin`) il backfill si
-  limita ai ruoli nuovi (`RapportoBackfill.limitatoAiNuovi`): il database prevale e le sue modifiche non si annullano.
+  catalogo; cache Caffeine 60 s, fail-closed) e `PermessiDaDatabase` li concede (claim dei ruoli ignorato); il
+  contratto `AmbitoDati`/`AmbitiDati` dice quali risorse vede un utente (ripiego `AmbitoDatiNucleo`, nessun dominio
+  ancora). Metriche: `civilbeefy.permessi.letture_fallite` e `civilbeefy.permessi.codici_sconosciuti`; se la lettura fallisce l'utente non ha
+  permessi (503 da `PermessiNonDisponibiliFilter`). Il backfill dal provider (voce 2.4) e le sorgenti `claim` e `ibrido`
+  sono stati tolti con la voce 2.10.
   API dell'azienda (voce 2.5, `accesso/GestioneRuoliController` e `GestioneRuoliService`, `/api/roles`, permesso
   `roles:manage` assegnato per impostazione solo al ruolo di sistema): crea, modifica ed elimina i ruoli, assegna e
   toglie ruoli agli utenti. Ogni scrittura è una transazione con blocco di riga sull'azienda (`SELECT … FOR UPDATE`),
@@ -245,9 +234,8 @@ Dettagli e motivazioni (anche per la rivendita): [ADR 0003](decisioni/0003-ident
   `GET …/roles/assignments`, `PUT/DELETE …/roles/{code}/users/{userId}` e il rimedio di emergenza
   `POST …/users/{userId}/emergency-owner`. Riusa le regole della 2.5 (blocco di riga, ultimo titolare, piano, codici
   riservati) con origine `platform_admin` fissa, nessuna regola di escalation, e riga in `platform_audit` nella
-  stessa transazione. `updateUser`/`createUser` mandano al provider solo i ruoli base (e lasciano intatti i
-  compositi già assegnati) e i ruoli personalizzati al database. Dopo la prima scrittura della console il backfill
-  si limita ai ruoli nuovi, come dopo quella dell'azienda (le righe `bootstrap` del backfill non contano).
+  stessa transazione. `updateUser`/`createUser` scrivono tutti i ruoli solo nel database (`Piattaforma.impostaRuoli`);
+  al provider vanno solo i dati dell'utente. I ruoli personalizzati hanno nella console il nome `<sigla>.<nome>`.
   Riconciliatore dei modelli (voce 2.8, `accesso/RiconciliatoreModelli`): all'avvio (`RiconciliatoreModelliAvvio`) e su
   richiesta dalla console (`POST /api/platform/tenants/{id}/roles/reconcile` e `POST /api/platform/roles/reconcile`,
   anteprima di default, `apply=true` per scrivere, riga `roles.reconcile` in `platform_audit`) porta i ruoli standard non
@@ -261,9 +249,8 @@ Dettagli e motivazioni (anche per la rivendita): [ADR 0003](decisioni/0003-ident
   Utenti dell'azienda (voce 2.7, `utenti/UtentiAziendaService` → `GestioneRuoliService`): `GET/POST/PUT /api/users` e
   `GET /api/users/roles` leggono e scrivono le assegnazioni nel database (`user_roles`), con le stesse regole della 2.5
   (nessuna escalation, ultimo titolare, audit `tenant_admin`, cache espulsa dopo il commit); l'invito verifica i ruoli
-  prima di creare l'utente nel provider. Un utente può avere più ruoli (permessi = unione). Al provider va un solo ruolo
-  base (`admin` > `operator` > `viewer`, `viewer` se nessuno), perché il token continui a funzionare finché la sorgente è
-  `ibrido`; i compositi già assegnati non si toccano. `PiattaformaService.createTenant` assegna il ruolo di sistema a
+  prima di creare l'utente nel provider. Un utente può avere più ruoli (permessi = unione); il provider non ha ruoli.
+  `PiattaformaService.createTenant` assegna il ruolo di sistema a
   `<sigla>.admin` (audit `platform_admin`; se fallisce l'azienda non nasce). Frontend: `features/ruoli/` (pagina,
   editor per modulo e livello, logica pura in `permessi-editor.ts`).
 - L'attributo `tenant_id` lo modificano solo gli amministratori di Keycloak.
@@ -307,7 +294,7 @@ amministratore ── realm "piattaforma" (password + OTP) ──▶ /console �
 - Token accettati solo dal realm `piattaforma` con ruolo `platform-admin`; i token delle aziende sono rifiutati.
 - I dati di dominio delle aziende restano invisibili alla console; ogni modifica va in `platform_audit`.
 - Errori dell'API ([ADR 0034](decisioni/0034-errori-console-piattaforma.md)): `RegistroErroriAppender` (Logback) raccoglie `WARN`/`ERROR` in una coda limitata, `ScrittoreErrori` li scrive in `platform_errors` con il worker `error-log` e li cancella dopo 30 giorni; la console li legge con `platform-admin` (`registroerrori/`, solo lettura). Le eccezioni non gestite le registra `ContestoLogRichiestaFilter` con `request_id` e `tenant_id` ancora nel contesto.
-- Ruoli personalizzati per azienda (ADR 0025): ruoli compositi del client `civil-beefy-ruoli` in Keycloak, nome `<sigla>.<nome>`; il token porta i ruoli-permesso (`roles`), `RuoloAutoritaConverter` li trasforma in permessi. L'adattatore `identita` impone il prefisso dell'azienda.
+- Ruoli personalizzati per azienda (ADR 0025, superata dall'ADR 0035): stanno nel database; Keycloak non ha ruoli né il client `civil-beefy-ruoli`. L'adattatore `identita` gestisce solo gli utenti.
 - Gestione utenti da parte dell'azienda (ADR 0027): `/api/users/**` con `users:manage`, azienda sempre dal token; inviti con il link di Keycloak (`execute-actions-email`, SMTP del realm configurato da `keycloak-setup`), disattivazione che chiude le sessioni, registro `audit_utenti`.
 - Un'azienda sospesa viene bloccata nel `TenantFilter`; il limite di utenti della licenza è applicato.
 - Facoltativo `ADMIN_ALLOWED_IPS` in Caddy per console, login degli amministratori e console di Keycloak.

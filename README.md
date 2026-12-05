@@ -50,7 +50,7 @@ Monolite modulare: un pacchetto per modulo, in italiano, con dipendenze solo ver
 
 | Modulo | Contenuto |
 |--------|-----------|
-| `accesso/`      | ruoli d'azienda (`admin`, `operator`, `viewer`) → permessi, catalogo dei permessi autoregistrante (`ContributoCatalogo`, `GET /api/permissions/catalog`, [ADR 0035](docs/decisioni/0035-ruoli-e-permessi-dinamici-per-azienda.md)), `GET /api/me` (profilo utente) |
+| `accesso/`      | ruoli d'azienda nel database → permessi (`PermessiDaDatabase`), catalogo dei permessi autoregistrante (`ContributoCatalogo`, `GET /api/permissions/catalog`, [ADR 0035](docs/decisioni/0035-ruoli-e-permessi-dinamici-per-azienda.md)), `GET /api/me` (profilo utente) |
 | `tenant/`   | `ContestoTenant`, `TenantFilter` (tenant dal JWT), `DataSourceTenant` (imposta `app.tenant_id` sulla connessione) |
 | `licenze/` | `Abilitazioni`, `AbilitazioniService`, `VerificatoreLicenze` (licenze offline Ed25519), `GET /api/entitlements` |
 | `allegati/` | allegati ([ADR 0016](docs/decisioni/0016-archivio-allegati.md)): metadati soltanto, mai i byte — `POST /api/attachments/upload-url` ed `.../{id}/download-url` emettono URL firmati verso l'archivio compatibile S3 (MinIO in sviluppo); `PUT /api/attachments/{id}` conferma i metadati dopo il caricamento, idempotente |
@@ -279,25 +279,21 @@ e menu laterale. Scelta e alternative: [ADR 0006](docs/decisioni/0006-interfacci
   [infra/keycloak/README.md](infra/keycloak/README.md).
 - I ruoli dell'azienda si gestiscono dall'app: pagina **Utenti → Permessi per ruolo** (`roles:manage`) e selettore
   multiplo dei ruoli nella pagina **Utenti** (un utente può averne più d'uno). Stanno nel database
-  ([ADR 0035](docs/decisioni/0035-ruoli-e-permessi-dinamici-per-azienda.md)); finché la sorgente dei permessi è `ibrido`
-  il token porta ancora i ruoli base `admin`/`operator`/`viewer` qui sotto (ruoli tecnici, non più mostrati come ruoli dell'azienda: l'azienda ha Amministratore, Proprietà, Manager, Responsabile, Amministrativo, Capocantiere, Caposquadra, Operaio e Subappaltatore / Cottimista; nella pagina «Permessi per ruolo» ogni voce di menu ha una casella e la scelta Consultazione / Modifica).
-- Ogni ruolo concede dei permessi, definiti nel backend (`apps/api/.../accesso/Ruolo.java`):
+  ([ADR 0035](docs/decisioni/0035-ruoli-e-permessi-dinamici-per-azienda.md)); Keycloak non ha ruoli. L'azienda ha Amministratore, Proprietà, Manager, Responsabile, Amministrativo, Capocantiere, Caposquadra, Operaio e Subappaltatore / Cottimista; nella pagina «Permessi per ruolo» ogni voce di menu ha una casella e la scelta Consultazione / Modifica.
+- Il ruolo di sistema `admin` ha tutto il catalogo; gli altri ruoli concedono i permessi scelti dall'azienda (modelli in `ModelliRuolo`). Permessi principali:
 
-| Permesso | admin | operator | viewer |
-|----------|:-----:|:--------:|:------:|
-| `assistant:use` — usare l'assistente (se incluso nel piano) | ✓ | ✓ | |
-| `notifications:send` — inviare comunicazioni ai dipendenti e vederne la presa visione | ✓ | | |
-| `users:manage` — gestire gli utenti dell'azienda ([ADR 0027](docs/decisioni/0027-gestione-utenti-da-parte-dell-azienda.md)) | ✓ | | |
-| `attachments:read` — consultare gli allegati, se si può leggere anche l'entità a cui sono appesi | ✓ | ✓ | ✓ |
-| `attachments:write` — aggiungere e rimuovere allegati, se si può scrivere anche l'entità a cui sono appesi | ✓ | ✓ | |
-| `<voce>:view` / `<voce>:edit` — **ogni voce di menu e sottomenu** (es. `cantieri-elenco`, `maestranze-ore`): la vede / la può anche modificare; elenco in `VociMenu.java`. Per questi ruoli base: `admin` tutte, `operator` quelle di chi lavora e di consultazione del cantiere | ✓ | ✓ | |
-| `roles:manage` — gestire ruoli e assegnazioni dell'azienda (`/api/roles`, [ADR 0035](docs/decisioni/0035-ruoli-e-permessi-dinamici-per-azienda.md); per impostazione solo il ruolo di sistema; distinta da `users:manage`) | ✓ | | |
+| Permesso | ruolo di sistema (`admin`) |
+|----------|:-----:|
+| `assistant:use` — usare l'assistente (se incluso nel piano) | ✓ |
+| `notifications:send` — inviare comunicazioni ai dipendenti e vederne la presa visione | ✓ |
+| `users:manage` — gestire gli utenti dell'azienda ([ADR 0027](docs/decisioni/0027-gestione-utenti-da-parte-dell-azienda.md)) | ✓ |
+| `attachments:read` — consultare gli allegati, se si può leggere anche l'entità a cui sono appesi | ✓ |
+| `attachments:write` — aggiungere e rimuovere allegati, se si può scrivere anche l'entità a cui sono appesi | ✓ |
+| `<voce>:view` / `<voce>:edit` — **ogni voce di menu e sottomenu** (es. `cantieri-elenco`, `maestranze-ore`): la vede / la può anche modificare; elenco in `VociMenu.java`. Il ruolo di sistema le ha tutte | ✓ |
+| `roles:manage` — gestire ruoli e assegnazioni dell'azienda (`/api/roles`, [ADR 0035](docs/decisioni/0035-ruoli-e-permessi-dinamici-per-azienda.md); per impostazione solo il ruolo di sistema; distinta da `users:manage`) | ✓ |
 
-Ogni entità di dominio aggiunge i propri permessi `<entità>:read` e `<entità>:write` (vedi il
-ricettario in [CLAUDE.md](CLAUDE.md)), con i loro valori nei ruoli e nel realm. I ruoli specifici di un
-verticale (ad esempio di reparto o di sede) si aggiungono in `Ruolo`, distinti dai ruoli d'account con
-`Ruolo.isDiAccount()`: un utente ha al più un ruolo d'account e uno di sito
-([ADR 0025](docs/decisioni/0025-ruoli-personalizzati-per-azienda.md)).
+Ogni entità di dominio aggiunge i propri permessi `<entità>:read` e `<entità>:write` con un `ContributoCatalogo` (vedi il
+ricettario in [CLAUDE.md](CLAUDE.md)) e li concede ai modelli di ruolo giusti in `ModelliRuolo`.
 
 ## Console di piattaforma
 

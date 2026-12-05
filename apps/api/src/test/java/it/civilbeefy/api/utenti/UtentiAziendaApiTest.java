@@ -9,7 +9,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -20,12 +19,10 @@ import it.civilbeefy.api.DatiDiTest;
 import it.civilbeefy.api.JwtDiTest;
 import it.civilbeefy.api.TestIntegrazioneBase;
 import it.civilbeefy.api.accesso.RuoliAziendaService;
-import it.civilbeefy.api.accesso.Ruolo;
 import it.civilbeefy.api.identita.AmministrazioneIdentita;
 import it.civilbeefy.api.identita.AmministrazioneIdentitaException;
 import it.civilbeefy.api.identita.AmministrazioneIdentitaException.Kind;
 import it.civilbeefy.api.identita.NuovoUtenteTenant;
-import it.civilbeefy.api.identita.RuoloAziendale;
 import it.civilbeefy.api.identita.UtenteTenant;
 import it.civilbeefy.api.licenze.LicenzaRepository;
 import it.civilbeefy.api.tenant.ContestoTenant;
@@ -131,7 +128,7 @@ class UtentiAziendaApiTest extends TestIntegrazioneBase {
         mvc.perform(get("/api/users")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/users").with(as(acme, "u1", "operator"))).andExpect(status().isForbidden());
         mvc.perform(post("/api/users").with(as(acme, "u1", "viewer")).contentType(MediaType.APPLICATION_JSON)
-                .content(invito("mario", "operator"))).andExpect(status().isForbidden());
+                .content(invito("mario", "operaio"))).andExpect(status().isForbidden());
         mvc.perform(get("/api/users").with(as(acme, adminAcme, "admin"))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1));
     }
@@ -139,7 +136,7 @@ class UtentiAziendaApiTest extends TestIntegrazioneBase {
     @Test
     void inviteCreatesTheUserWithoutPasswordSendsTheLinkAndLeavesAnAuditTrail() throws Exception {
         mvc.perform(post("/api/users").with(as(acme, adminAcme, "admin")).contentType(MediaType.APPLICATION_JSON)
-                        .content(invito("mario", "operator")))
+                        .content(invito("mario", "operaio")))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.user.username").value("mario"))
                 .andExpect(jsonPath("$.invitoInviato").value(true))
@@ -157,7 +154,7 @@ class UtentiAziendaApiTest extends TestIntegrazioneBase {
 
     @Test
     void aCompanyNeitherSeesNorChangesTheUsersOfAnother() throws Exception {
-        UtenteTenant ofBeta = identity.add(beta, "carla", List.of("operator"));
+        UtenteTenant ofBeta = identity.add(beta, "carla", List.of());
         mvc.perform(get("/api/users").with(as(acme, adminAcme, "admin")))
                 .andExpect(jsonPath("$[?(@.username == 'carla')]").isEmpty());
         mvc.perform(put("/api/users/{id}", ofBeta.id()).with(as(acme, adminAcme, "admin"))
@@ -173,7 +170,7 @@ class UtentiAziendaApiTest extends TestIntegrazioneBase {
     void aCompanyCannotAssignTheCustomRolesOfAnother() throws Exception {
         ruoloPersonalizzato(beta, "contabile", "attachments:read");
         mvc.perform(post("/api/users").with(as(acme, adminAcme, "admin")).contentType(MediaType.APPLICATION_JSON)
-                        .content(invito("mario", "operator", "contabile")))
+                        .content(invito("mario", "operaio", "contabile")))
                 .andExpect(status().isBadRequest());
         assertThat(identity.users.getOrDefault(acme, List.of())).hasSize(1);
         mvc.perform(get("/api/users/roles").with(as(acme, adminAcme, "admin")))
@@ -197,7 +194,7 @@ class UtentiAziendaApiTest extends TestIntegrazioneBase {
 
     @Test
     void theListShowsTheRolesOfTheDatabaseNotThoseOfTheProvider() throws Exception {
-        UtenteTenant mario = identity.add(acme, "mario", List.of("viewer"));
+        UtenteTenant mario = identity.add(acme, "mario", List.of());
         daiRuoli(acme, mario.id(), "manager", "caposquadra");
         mvc.perform(get("/api/users").with(as(acme, adminAcme, "admin")))
                 .andExpect(jsonPath("$[?(@.username == 'mario')].roles[0]").value("caposquadra"))
@@ -206,23 +203,22 @@ class UtentiAziendaApiTest extends TestIntegrazioneBase {
     }
 
     @Test
-    void aUserCanHaveSeveralRolesAndTheProviderOnlyGetsOneBaseRole() throws Exception {
+    void aUserCanHaveSeveralRolesAndTheProviderHasNone() throws Exception {
         mvc.perform(post("/api/users").with(as(acme, adminAcme, "admin")).contentType(MediaType.APPLICATION_JSON)
-                        .content(invito("mario", "operator", "viewer", "caposquadra")))
+                        .content(invito("mario", "operaio", "responsabile", "caposquadra")))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.user.roles.length()").value(3));
         UtenteTenant created = identity.find(acme, "mario");
-        assertThat(ruoliDb(acme, created.id())).containsExactly("caposquadra", "operator", "viewer");
-        assertThat(created.roles()).as("al provider va un solo ruolo base, il più alto").containsExactly("operator");
+        assertThat(ruoliDb(acme, created.id())).containsExactly("caposquadra", "operaio", "responsabile");
+        assertThat(created.roles()).as("il provider non ha ruoli").isEmpty();
 
-        // Solo ruoli non base: il provider riceve comunque un ruolo base valido (il minimo).
         mvc.perform(put("/api/users/{id}", created.id()).with(as(acme, adminAcme, "admin"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"roles\":[\"manager\",\"caposquadra\"]}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.roles[0]").value("caposquadra"))
                 .andExpect(jsonPath("$.roles[1]").value("manager"));
         assertThat(ruoliDb(acme, identity.find(acme, "mario").id())).containsExactly("caposquadra", "manager");
-        assertThat(identity.find(acme, "mario").roles()).containsExactly("viewer");
+        assertThat(identity.find(acme, "mario").roles()).isEmpty();
 
         // Ripetere lo stesso insieme non scrive altro nel registro.
         int prima = audit(acme, "SELECT count(*) FROM audit_ruoli WHERE source = 'tenant_admin'");
@@ -234,9 +230,9 @@ class UtentiAziendaApiTest extends TestIntegrazioneBase {
 
     @Test
     void roleChangesAreAuditedAsTheCompanyAdministratorWithoutPersonalData() throws Exception {
-        UtenteTenant mario = identity.add(acme, "mario", List.of("viewer"));
+        UtenteTenant mario = identity.add(acme, "mario", List.of());
         mvc.perform(put("/api/users/{id}", mario.id()).with(as(acme, adminAcme, "admin"))
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"roles\":[\"operator\"]}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"roles\":[\"operaio\"]}"))
                 .andExpect(status().isOk());
         assertThat(audit(acme, "SELECT count(*) FROM audit_ruoli WHERE source = 'tenant_admin' AND action = 'role.assign'"))
                 .isEqualTo(1);
@@ -250,11 +246,11 @@ class UtentiAziendaApiTest extends TestIntegrazioneBase {
         mvc.perform(post("/api/users").with(as(acme, adminAcme, "admin")).contentType(MediaType.APPLICATION_JSON)
                         .content(invito("mario", "inventato"))).andExpect(status().isBadRequest());
         mvc.perform(post("/api/users").with(as(acme, adminAcme, "admin")).contentType(MediaType.APPLICATION_JSON)
-                        .content(invito("mario", "operator", "operator"))).andExpect(status().isBadRequest());
+                        .content(invito("mario", "operaio", "operaio"))).andExpect(status().isBadRequest());
         mvc.perform(post("/api/users").with(as(acme, adminAcme, "admin")).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"mario\",\"email\":\"m@example.com\",\"firstName\":\"M\","
                                 + "\"lastName\":\"R\",\"roles\":[]}")).andExpect(status().isBadRequest());
-        UtenteTenant luigi = identity.add(acme, "luigi", List.of("viewer"));
+        UtenteTenant luigi = identity.add(acme, "luigi", List.of());
         mvc.perform(put("/api/users/{id}", luigi.id()).with(as(acme, adminAcme, "admin"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"roles\":[\"inventato\"]}"))
                 .andExpect(status().isBadRequest());
@@ -268,7 +264,7 @@ class UtentiAziendaApiTest extends TestIntegrazioneBase {
     @Test
     void whoManagesUsersCannotGrantMoreThanTheyHave() throws Exception {
         // Un capocantiere ha users:manage ma non i permessi di direzione né il ruolo di sistema.
-        String capo = identity.add(acme, "capo", List.of("viewer")).id();
+        String capo = identity.add(acme, "capo", List.of()).id();
         mvc.perform(post("/api/users").with(as(acme, capo, "users:manage", "cantieri-elenco:view", "maestranze-personale:view"))
                         .contentType(MediaType.APPLICATION_JSON).content(invito("mario", "manager")))
                 .andExpect(status().isForbidden());
@@ -296,21 +292,21 @@ class UtentiAziendaApiTest extends TestIntegrazioneBase {
         daiRuoli(acme, second.id(), "admin");
         // Ada toglie il ruolo di sistema al secondo: resta lei.
         mvc.perform(put("/api/users/{id}", second.id()).with(as(acme, adminAcme, "admin"))
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"roles\":[\"operator\"]}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"roles\":[\"operaio\"]}"))
                 .andExpect(status().isOk());
-        assertThat(ruoliDb(acme, second.id())).containsExactly("operator");
+        assertThat(ruoliDb(acme, second.id())).containsExactly("operaio");
         // Nessuno può togliere il ruolo all'ultimo titolare: né lui stesso né un altro.
         mvc.perform(put("/api/users/{id}", adminAcme).with(as(acme, adminAcme, "admin"))
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"roles\":[\"operator\"]}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"roles\":[\"operaio\"]}"))
                 .andExpect(status().isConflict());
         assertThat(ruoliDb(acme, adminAcme)).containsExactly("admin");
     }
 
     @Test
     void aCompanyCannotChangeTheRolesOfTheUsersOfAnother() throws Exception {
-        UtenteTenant ofBeta = identity.add(beta, "carla", List.of("viewer"));
+        UtenteTenant ofBeta = identity.add(beta, "carla", List.of());
         mvc.perform(put("/api/users/{id}", ofBeta.id()).with(as(acme, adminAcme, "admin"))
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"roles\":[\"operator\"]}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"roles\":[\"operaio\"]}"))
                 .andExpect(status().isNotFound());
         assertThat(ruoliDb(beta, ofBeta.id())).isEmpty();
         assertThat(ruoliDb(acme, ofBeta.id())).isEmpty();
@@ -319,16 +315,16 @@ class UtentiAziendaApiTest extends TestIntegrazioneBase {
     @Test
     void theUserLimitOfThePlanApplies() throws Exception {
         for (int i = 0; i < 9; i++) {
-            identity.add(acme, "u" + i, List.of("viewer"));
+            identity.add(acme, "u" + i, List.of());
         }
         mvc.perform(post("/api/users").with(as(acme, adminAcme, "admin")).contentType(MediaType.APPLICATION_JSON)
-                        .content(invito("troppo", "viewer")))
+                        .content(invito("troppo", "operaio")))
                 .andExpect(status().isConflict());
     }
 
     @Test
     void disablingIsIdempotentAndClosesSessionsOnce() throws Exception {
-        UtenteTenant worker = identity.add(acme, "mario", List.of("operator"));
+        UtenteTenant worker = identity.add(acme, "mario", List.of());
         for (int i = 0; i < 2; i++) {
             mvc.perform(put("/api/users/{id}", worker.id()).with(as(acme, adminAcme, "admin"))
                             .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":false}"))
@@ -350,7 +346,7 @@ class UtentiAziendaApiTest extends TestIntegrazioneBase {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":false}"))
                 .andExpect(status().isConflict());
         mvc.perform(put("/api/users/{id}", adminAcme).with(as(acme, adminAcme, "admin"))
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"roles\":[\"operator\"]}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"roles\":[\"operaio\"]}"))
                 .andExpect(status().isConflict());
         // L'ultimo amministratore attivo non si toglie nemmeno da un altro: disattivo il secondo, poi provo sul primo.
         mvc.perform(put("/api/users/{id}", second.id()).with(as(acme, adminAcme, "admin"))
@@ -364,7 +360,7 @@ class UtentiAziendaApiTest extends TestIntegrazioneBase {
 
     @Test
     void anInviteIsNotResentToADisabledUser() throws Exception {
-        UtenteTenant gone = identity.add(acme, "ex", List.of("operator"));
+        UtenteTenant gone = identity.add(acme, "ex", List.of());
         mvc.perform(put("/api/users/{id}", gone.id()).with(as(acme, adminAcme, "admin"))
                 .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":false}")).andExpect(status().isOk());
         mvc.perform(post("/api/users/{id}/invite", gone.id()).with(as(acme, adminAcme, "admin")))
@@ -376,7 +372,7 @@ class UtentiAziendaApiTest extends TestIntegrazioneBase {
     void ifTheMailFailsTheUserExistsAndTheInviteCanBeResent() throws Exception {
         identity.mailDown = true;
         mvc.perform(post("/api/users").with(as(acme, adminAcme, "admin")).contentType(MediaType.APPLICATION_JSON)
-                        .content(invito("mario", "operator")))
+                        .content(invito("mario", "operaio")))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.invitoInviato").value(false))
                 .andExpect(jsonPath("$.errore").value("Invito non inviato"));
@@ -391,7 +387,6 @@ class UtentiAziendaApiTest extends TestIntegrazioneBase {
     static class IdentitaFinta implements AmministrazioneIdentita {
         final Map<UUID, List<UtenteTenant>> users = new ConcurrentHashMap<>();
         final Map<String, String> passwords = new ConcurrentHashMap<>();
-        final Map<String, Set<String>> roles = new ConcurrentHashMap<>();
         final List<String> sessionsClosedFor = new ArrayList<>();
         final List<String> invitati = new ArrayList<>();
         boolean mailDown;
@@ -399,7 +394,6 @@ class UtentiAziendaApiTest extends TestIntegrazioneBase {
         void reset() {
             users.clear();
             passwords.clear();
-            roles.clear();
             sessionsClosedFor.clear();
             invitati.clear();
             mailDown = false;
@@ -417,7 +411,7 @@ class UtentiAziendaApiTest extends TestIntegrazioneBase {
         }
 
         @Override
-        public List<UtenteTenant> listUsers(UUID tenantId, String slug) {
+        public List<UtenteTenant> listUsers(UUID tenantId) {
             return List.copyOf(users.getOrDefault(tenantId, List.of()));
         }
 
@@ -427,9 +421,8 @@ class UtentiAziendaApiTest extends TestIntegrazioneBase {
         }
 
         @Override
-        public UtenteTenant createUser(UUID tenantId, String slug, NuovoUtenteTenant u, String temporaryPassword) {
-            requireAssignable(slug, u.roles());
-            UtenteTenant created = add(tenantId, u.username(), u.roles());
+        public UtenteTenant createUser(UUID tenantId, NuovoUtenteTenant u, String temporaryPassword) {
+            UtenteTenant created = add(tenantId, u.username(), List.of());
             if (temporaryPassword != null) {
                 passwords.put(created.id(), temporaryPassword);
             }
@@ -437,26 +430,23 @@ class UtentiAziendaApiTest extends TestIntegrazioneBase {
         }
 
         @Override
-        public UtenteTenant updateUser(UUID tenantId, String slug, String userId, Boolean enabled, List<String> newRoles) {
+        public UtenteTenant updateUser(UUID tenantId, String userId, Boolean enabled) {
             List<UtenteTenant> list = users.getOrDefault(tenantId, List.of());
             UtenteTenant u = list.stream().filter(x -> x.id().equals(userId)).findFirst()
                     .orElseThrow(() -> new AmministrazioneIdentitaException(Kind.NOT_FOUND, "Utente non trovato"));
-            if (newRoles != null) {
-                requireAssignable(slug, newRoles);
-            }
             boolean nowEnabled = enabled == null ? u.enabled() : enabled;
             if (enabled != null && !enabled && u.enabled()) {
                 sessionsClosedFor.add(userId);
             }
             UtenteTenant updated = new UtenteTenant(u.id(), u.username(), u.email(), u.firstName(), u.lastName(),
-                    nowEnabled, newRoles == null ? u.roles() : newRoles, u.createdAt());
+                    nowEnabled, u.roles(), u.createdAt());
             list.set(list.indexOf(u), updated);
             return updated;
         }
 
         @Override
         public void inviaInvito(UUID tenantId, String userId) {
-            updateUser(tenantId, "ignorata", userId, null, null);
+            updateUser(tenantId, userId, null);
             if (mailDown) {
                 throw new AmministrazioneIdentitaException(Kind.UNAVAILABLE, "Invito non inviato");
             }
@@ -468,34 +458,9 @@ class UtentiAziendaApiTest extends TestIntegrazioneBase {
         }
 
         @Override
-        public void eliminaAzienda(UUID tenantId, String slug) {
+        public void eliminaAzienda(UUID tenantId) {
         }
 
-        @Override
-        public List<RuoloAziendale> listRoles(String slug) {
-            return roles.entrySet().stream().filter(e -> AmministrazioneIdentita.isRuoloDi(slug, e.getKey()))
-                    .map(e -> new RuoloAziendale(e.getKey(), e.getValue().stream().sorted().toList()))
-                    .sorted(Comparator.comparing(RuoloAziendale::name)).toList();
-        }
-
-        @Override
-        public RuoloAziendale saveRole(String slug, String name, Set<String> permissions) {
-            throw new UnsupportedOperationException();
-        }
-
-        @Override
-        public boolean deleteRole(String slug, String name) {
-            throw new UnsupportedOperationException();
-        }
-
-        private void requireAssignable(String slug, List<String> wanted) {
-            for (String role : wanted) {
-                if (Ruolo.fromCode(role).isEmpty()
-                        && (!AmministrazioneIdentita.isRuoloDi(slug, role) || !roles.containsKey(role))) {
-                    throw new AmministrazioneIdentitaException(Kind.INVALID, "Ruolo non valido");
-                }
-            }
-        }
     }
 
     @TestConfiguration

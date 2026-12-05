@@ -4,12 +4,12 @@ Decisioni e motivazioni: [ADR 0003](../../docs/decisioni/0003-identita-keycloak.
 
 | File | Uso |
 |------|-----|
-| `realm/civil-beefy-realm.json` | Configurazione di prodotto del realm `civil-beefy`: ruoli, client `civil-beefy-web`, mapper dei claim, policy password, lingua. Uguale per ogni installazione. |
+| `realm/civil-beefy-realm.json` | Configurazione di prodotto del realm `civil-beefy`: client `civil-beefy-web`, mapper dei claim, policy password, lingua. Uguale per ogni installazione. |
 | `themes/civil-beefy/login` | Tema della pagina di login: logo, colori e font dell'applicazione (eredita da `keycloak.v2`). |
 | `dev/civil-beefy-users-0.json` | **Solo sviluppo**: utenti demo del tenant demo. Non caricarlo mai in un'installazione reale. |
 | `realm/piattaforma-realm.json` | Realm degli **amministratori della piattaforma** (console `/console`): ruolo `platform-admin`, client `civil-beefy-console`, password ≥ 14 caratteri e **OTP obbligatoria** (flusso `browser-otp-obbligatoria`). Nessun utente: il primo si crea a mano ([docs/console-piattaforma.md](../../docs/console-piattaforma.md)). |
 | `dev/piattaforma-users-0.json` | **Solo sviluppo**: `admin.piattaforma` / `piattaforma-demo-2026`. |
-| `setup/keycloak-setup.sh` | Allineamento idempotente delle installazioni esistenti (servizio compose `keycloak-setup`, anche in locale): client di servizio della console, ruoli-permesso, client dei ruoli personalizzati e relativi permessi amministrativi fini, policy delle passkey nel realm `civil-beefy`. |
+| `setup/keycloak-setup.sh` | Allineamento idempotente delle installazioni esistenti (servizio compose `keycloak-setup`, anche in locale): client di servizio della console, policy delle passkey nel realm `civil-beefy`. |
 
 ## Avvio in sviluppo
 
@@ -33,11 +33,13 @@ podman run -d --name civil-beefy-keycloak -p 8180:8080 -e KC_BOOTSTRAP_ADMIN_USE
 
 Password per tutti: `demo-password`.
 
-| Utente | Ruolo | Cosa può fare |
+| Utente | Ruolo (nel database del tenant demo) | Cosa può fare |
 |--------|-------|---------------|
-| `admin.demo` | admin | tutto |
-| `operatore.demo` | operator | consultare e modificare i dati, usare l'assistente |
-| `lettore.demo` | viewer | consultare i dati |
+| `admin.demo` | `admin` | tutto |
+| `operatore.demo` | `operaio` | lavora in cantiere |
+| `lettore.demo` | `responsabile` | consulta la direzione, modifica coordinamento e cantiere |
+
+I ruoli non stanno in Keycloak: gli utenti demo hanno id fissi e li assegna `PopolatoreTenantDemo`.
 
 ## Passkey facoltativa (ADR 0026)
 
@@ -67,7 +69,7 @@ password resta). Passi: aprire l'app, profilo → «Aggiungi una passkey», regi
 ## Contratto con l'applicazione
 
 L'API accetta un token solo se: firma valida, `iss` = issuer configurato (`JWT_ISSUER_URI`),
-`aud` contiene `civil-beefy-api`, claim `tenant_id` con un UUID. I ruoli arrivano nel claim `roles`.
+`aud` contiene `civil-beefy-api`, claim `tenant_id` con un UUID. Il token porta solo l'identità: ruoli e permessi si leggono dal database (ADR 0035).
 
 Client del realm:
 
@@ -81,7 +83,6 @@ Entrambi sono pubblici con PKCE e hanno gli stessi mapper:
 | Mapper | Claim |
 |-------------------------------------|-------|
 | `tenant_id` (attributo utente) | `tenant_id` |
-| `roles` (ruoli di realm) | `roles` |
 | `audience civil-beefy-api` | `aud` |
 
 L'attributo `tenant_id` è dichiarato nello *user profile* del realm, visibile e modificabile
@@ -91,20 +92,15 @@ L'attributo `tenant_id` è dichiarato nello *user profile* del realm, visibile e
 
 `civil-beefy-platform-admin` (realm `civil-beefy`) è l'unico modo in cui l'API tocca le API
 amministrative di Keycloak (ADR 0010): client confidenziale, solo *service account*, ruoli
-`view-users`, `query-users`, `manage-users`, `query-clients` di `realm-management` (niente *full scope*), scope
+`view-users`, `query-users`, `manage-users` di `realm-management` (niente *full scope*), scope
 `kc-admin-api` (obbligatorio da Keycloak 26.8.2 per le Admin REST API). Il segreto è
-`${PLATFORM_KEYCLOAK_CLIENT_SECRET}` dal `.env`. Non può leggere o modificare altri client, i ruoli del realm o altri realm.
+`${PLATFORM_KEYCLOAK_CLIENT_SECRET}` dal `.env`. Non può leggere o modificare altri client o altri realm.
 
-### Ruoli personalizzati
+### Ruoli
 
-Le aziende possono avere ruoli propri (ADR 0025): ruoli compositi del client `civil-beefy-ruoli`
-(senza login), nome `<sigla>.<nome>`, composti dei ruoli-permesso del realm (uno per `Permesso`, stesso
-codice). Il service account li gestisce grazie ai **permessi amministrativi fini (v2)**, abilitati sul
-realm (`adminPermissionsEnabled`): permesso `sa-ruoli-client` (`manage`, `view` solo sul client
-`civil-beefy-ruoli`) e `sa-ruoli-composizione` (`map-role`, `map-role-composite` sui ruoli, per comporre e
-assegnare). Non ha `manage-realm`. Li crea `setup/keycloak-setup.sh`; a mano, in *Clients →
-admin-permissions → Authorization*, con la policy utente `sa-console` che indica il service account.
-Se aggiungi un `Permesso` all'enum, aggiungi anche il ruolo nel realm (`RealmPermessiTest` lo verifica).
+Keycloak non ha ruoli applicativi (ADR 0035, voce 2.10): niente ruoli di realm, compositi né client `civil-beefy-ruoli`.
+Le installazioni create prima della 2.10 conservano quelli vecchi, ormai inutilizzati: si possono eliminare dalla
+console (realm `civil-beefy`: *Realm roles* `admin`, `operator`, `viewer` e i ruoli-permesso, client `civil-beefy-ruoli`).
 
 ## Operazioni comuni
 
@@ -116,10 +112,8 @@ operazioni degli amministratori (*Admin events*). Nelle installazioni create pri
 impostazione vanno attivati da *Realm settings → Events* (il realm si importa solo al primo avvio).
 
 - **Nuovo utente**: Console → realm `civil-beefy` → Users → Add user; poi nella scheda
-  *Attributes* impostare `tenant_id`, in *Role mapping* assegnare `admin`, `operator` o `viewer`,
-  in *Credentials* una password temporanea.
-- **Nuovo ruolo applicativo**: aggiungerlo nel realm **e** in `Ruolo` (backend), con i permessi;
-  aggiornare anche `ROLE_LABELS` nel frontend e questo documento.
+  *Attributes* impostare `tenant_id`, in *Credentials* una password temporanea. I ruoli si assegnano
+  dall'applicazione (pagina Utenti o console di piattaforma), non da Keycloak.
 - **Modifiche al realm**: si fanno nel file JSON (configurazione come codice) e si verificano
   ricreando il container. Le modifiche fatte da console vanno riportate nel file.
 

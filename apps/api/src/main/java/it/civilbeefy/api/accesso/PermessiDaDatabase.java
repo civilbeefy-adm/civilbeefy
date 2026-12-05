@@ -9,7 +9,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
 
 /**
- * Lettura dei permessi di un token con la sorgente {@code db} (ADR 0035, voce 2.9): il claim dei ruoli non
+ * Lettura dei permessi di un token (ADR 0035): il claim dei ruoli non
  * conta, vale solo ciò che il database assegna a {@code (azienda, sub)}. Senza azienda valida o senza
  * {@code sub} l'utente non ha nulla. Se la lettura fallisce lancia {@link PermessiNonDisponibiliException}
  * (fail-closed: nessun valore scaduto, la cache di {@link PermessiEffettiviService} non conserva gli errori).

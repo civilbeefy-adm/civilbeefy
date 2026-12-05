@@ -12,8 +12,8 @@ Come si amministra un'installazione di Civil Beefy: aziende clienti (tenant), li
 ```
 Keycloak (realm "civil-beefy")                 Database (PostgreSQL)
   utente ──── attributo tenant_id ─────────▶  tenants (azienda)  ──▶ licenses (piano, funzioni)
-        └──── ruoli: admin / operator / viewer              └──▶ dati dell'azienda (notifiche, allegati…)
-               (+ ruoli di sito, se un verticale ne aggiunge)
+        (nessun ruolo: solo identità)                       └──▶ dati dell'azienda (notifiche, allegati…)
+                                                           ruoli e permessi (tenant_roles, user_roles)
 ```
 
 - **Una sola installazione** serve più aziende: ogni utente appartiene a un'azienda tramite
@@ -42,9 +42,8 @@ assegna da solo). A mano, nella console di Keycloak:
    se l'indirizzo è sicuro. **Create**.
 2. Scheda **Attributes**: `tenant_id` = l'id dell'azienda (vedi «Aziende» sotto). **Save**.
    Senza `tenant_id` l'utente entra ma non vede dati.
-3. Scheda **Role mapping → Assign role → Filter by realm roles**: scegli un ruolo d'account tra `admin`,
-   `operator`, `viewer` (ruoli d'azienda) (ruoli d'azienda); gli eventuali ruoli di sito di un verticale
-   si assegnano allo stesso modo: al più **uno per gruppo**, quindi un ruolo d'account e, se serve, un ruolo di sito insieme. **Assign**.
+3. **Nessun ruolo in Keycloak**: i ruoli si assegnano dalla pagina Utenti dell'azienda o dalla console di
+   piattaforma (stanno nel database). Senza ruoli l'utente entra ma non ha permessi.
 4. Scheda **Credentials → Set password**: password provvisoria con **Temporary** attivo: al primo
    accesso l'utente la cambia.
    In alternativa, con l'SMTP configurato in *Realm settings → Email*: scheda **Details → Credential
@@ -57,7 +56,7 @@ assegna da solo). A mano, nella console di Keycloak:
 | Password dimenticata | l'utente usa «Password dimenticata?» nella pagina di accesso (serve l'SMTP), oppure *Credentials → Reset password* |
 | Utente bloccato dopo troppi tentativi | *Users →* utente *→* interruttore **Enabled** / messaggio «temporarily locked» → sblocca |
 | Sospendere un utente (es. uscito dall'azienda) | *Details →* **Enabled** spento: non può più accedere, i dati restano |
-| Cambiare ruoli | *Role mapping*: togli il vecchio (*Unassign*), assegna il nuovo (un ruolo d'account e uno di sito al massimo). Vale dal prossimo accesso. Dalla console di piattaforma: selettore multiplo «Ruoli» dell'utente, con la stessa regola |
+| Cambiare ruoli | Non da Keycloak: pagina Utenti dell'azienda (selettore multiplo «Ruoli») o scheda Utenti della console di piattaforma. Vale entro 60 secondi |
 | Chi ha fatto accesso e quando | *Events → User events* (conservati 90 giorni) |
 | Disconnettere un utente subito | *Users →* utente *→ Sessions → Sign out* |
 | Autenticazione a due fattori | *Details → Required user actions → Configure OTP* (app come Google Authenticator) |
@@ -75,9 +74,7 @@ dalla pagina **Utenti** dell'app, senza passare dalla console di piattaforma:
   errore e l'utente va invitato dalla console con una password provvisoria.
 - **Cambia ruoli**: selettore multiplo, salvato nel database (`user_roles`) con le regole dei ruoli dell'azienda
   (sotto): nessuna escalation, l'ultimo titolare del ruolo di sistema resta. I permessi si applicano dal prossimo
-  accesso o rinnovo della sessione; **finché la sorgente è `ibrido` il token porta solo i ruoli base**: al provider va
-  un solo ruolo base (il più alto tra `admin`, `operator`, `viewer` che l'utente ha; senza nessuno dei tre `viewer`), gli
-  altri ruoli contano nel database e diventano effettivi con la voce 2.9.
+  accesso o rinnovo della sessione (la cache dei permessi si espelle subito: la revoca vale entro 60 secondi).
 - **Disattiva / riattiva**: l'utente non può più accedere e le sue sessioni si chiudono subito; i dati
   restano. Ripetere l'operazione non ha effetti. Un amministratore non può disattivarsi né togliersi il
   ruolo, e l'azienda deve avere sempre almeno un amministratore attivo.
@@ -93,14 +90,8 @@ ruoli (selettore **Ruoli** dell'utente: un ruolo base più, a piacere, quelli pe
 
 - Il nome è di 2-40 caratteri tra minuscole, cifre e trattini. **Dalla voce 2.6 i ruoli personalizzati e le loro
   assegnazioni stanno nel database** (`tenant_roles`, `user_roles`), non più nei ruoli compositi di Keycloak: la
-  console scrive solo lì (origine `platform_admin` nel registro dei ruoli). I ruoli base (`admin`, `operator`,
-  `viewer`) restano sul provider; l'elenco utenti mostra quelli personalizzati dal database.
-- **Finché la sorgente dei permessi è `ibrido`** il token concede ancora ciò che i compositi di Keycloak gli
-  hanno già dato: togliere un ruolo o restringerne i permessi dalla console vale subito per il database ma **non
-  revoca** ciò che il token porta fino al suo rinnovo e fino al passaggio a `db` (voce 2.9). Per bloccare subito
-  una persona, *disattivala* (chiude le sessioni). Ogni differenza compare nella metrica
-  `civilbeefy.permessi.differenze` ed è attesa; prima di passare a `db` si rilancia il backfill e si riporta a zero.
-- **Passaggio a `db`** (voce 2.9): è un interruttore di produzione (`SORGENTE_PERMESSI=db`, vedi `docs/deploy-cloud.md`). Con `db` valgono solo ruoli e assegnazioni del database: un utente senza assegnazioni non ha permessi, anche se il suo token porta ruoli; il rimedio è assegnargli un ruolo dalla pagina Utenti o dalla console. Revocare un ruolo vale entro 60 secondi (cache), senza attendere il rinnovo del token.
+  console scrive solo lì (origine `platform_admin` nel registro dei ruoli). I tutti i ruoli (di sistema, standard e personalizzati) stanno nel database; Keycloak non ha ruoli.
+- **I permessi vengono solo dal database**: un utente senza assegnazioni non ha permessi, anche se il suo token porta ruoli (il claim `roles` non conta); il rimedio è assegnargli un ruolo dalla pagina Utenti o dalla console. Revocare un ruolo vale entro 60 secondi (cache), senza attendere il rinnovo del token.
 - Un ruolo creato dalla console esiste solo nel database e compare nel selettore della pagina Utenti dell'azienda
   (dalla voce 2.7 `/api/users` legge e scrive sul database).
 - Un ruolo ancora assegnato non si cancella (errore 409): toglilo prima dagli utenti.
@@ -121,10 +112,9 @@ sistema e i modelli standard sotto. I ruoli dell'azienda sono **otto, più l'Amm
 - **Proprietà, Manager, Responsabile, Amministrativo, Capocantiere, Caposquadra, Operaio, Subappaltatore / Cottimista**:
   modelli standard, personalizzabili dall'azienda (restano «standard», non si eliminano).
 
-Operatore (`operator`) e Consultazione (`viewer`) **non sono più ruoli dell'azienda**: restano solo come ruoli base
-tecnici del provider di identità, finché i permessi possono arrivare dal token e per il backfill (fino alla voce 2.10).
-La pagina «Permessi per ruolo» e il selettore dei ruoli nella pagina Utenti li nascondono, a meno che qualche utente li
-abbia ancora (per poterlo riassegnare).
+I vecchi ruoli base Operatore (`operator`) e Consultazione (`viewer`) **non esistono più**: non si creano per le nuove
+aziende. Se in un'azienda esistente qualche utente li ha ancora, restano visibili (per riassegnarli) finché hanno
+utenti, poi la pagina «Permessi per ruolo» e il selettore dei ruoli li nascondono.
 
 ### Permessi per voce di menu: «vede» e «consultazione / modifica»
 
@@ -157,7 +147,6 @@ squadra»), **Cantiere** (cantieri e scheda, ore attrezzature, gasolio, rapporti
 | Caposquadra (`caposquadra`, v2) | Lavoro e Squadra in Modifica, Cantiere in Consultazione |
 | Operaio (`operaio`, v2) | Lavoro in Modifica, Cantiere in Consultazione |
 | Subappaltatore / Cottimista (`subappaltatore`, v2) | nessuno, finché non si decide cosa può fare |
-| Operatore (`operator`, v2), Consultazione (`viewer`, v1): base tecnici, nascosti | come i ruoli base (sotto) |
 
 ## Ruoli e assegnazioni dell'azienda (voce 2.5)
 
@@ -184,8 +173,7 @@ ruolo di sistema (409), controllato nella stessa transazione con un blocco di ri
 attivo** nel provider: se l'ultimo titolare viene disattivato, il rimedio è la console (voce 2.6). Ogni scrittura va in
 `audit_ruoli` con origine `tenant_admin` (fissa) e `sub` di chi agisce, e le assegnazioni anche in `audit_utenti`;
 nessun nome, email o password. La cache dei permessi si espelle dopo il commit. Finché l'azienda (o la console, voce 2.6) non ha scritto
-con queste API il backfill dal provider riallinea normalmente; **dopo la prima scrittura** il database prevale e il
-backfill aggiunge solo i ruoli nuovi (non ricrea i ruoli eliminati né rimette le assegnazioni tolte). Le aziende che
+con queste API. Le aziende che
 hanno già il Manager v1 con `roles:manage` lo perdono con il riconciliatore dei modelli (voce 2.8), se non
 personalizzato.
 
@@ -198,33 +186,23 @@ e non è più personalizzato; vale la regola «nessuna escalation») oppure **Ig
 la differenza non viene riproposta fino alla versione successiva). Un permesso nuovo del catalogo non entra mai da solo in
 un ruolo; uno tolto dal catalogo si cancella dai ruoli. I ruoli standard non si eliminano.
 
-## Ruoli
+## Ruolo di sistema e permessi
 
 | Ruolo | Etichetta nell'app | Permessi |
 |-------|--------------------|----------|
-| `admin` | Amministratore | tutto: comunicazioni ai dipendenti, assistente, gestione utenti, allegati e tutte le voci di menu. È il primo utente fornito all'azienda |
-| `operator` | Operatore | usare l'assistente, consultare e modificare gli allegati, voci di menu di chi lavora in cantiere (modifica) e di consultazione del cantiere (vedere) |
-| `viewer` | Consultazione | consultare gli allegati |
+| `admin` | Amministratore | tutto il catalogo: comunicazioni ai dipendenti, assistente, gestione utenti, allegati e tutte le voci di menu. È il primo utente fornito all'azienda |
 
-Sono i **ruoli base tecnici** del provider di identità (non i ruoli dell'azienda, vedi sopra): con le sorgenti `claim`
-e `ibrido` i permessi delle voci di menu per questi ruoli vengono da `Ruolo.vociDiMenu()`.
+Gli altri ruoli sono i modelli standard e i ruoli personalizzati (sopra). I permessi di ogni ruolo stanno nel database
+(`tenant_roles`, `tenant_role_permissions`); i modelli standard nel codice (`ModelliRuolo`). Keycloak non assegna
+ruoli: il significato lo decide l'applicazione (così il provider di identità resta sostituibile). Ogni entità di
+dominio che introduce un endpoint nuovo dichiara il `Permesso` nel catalogo (`ContributoCatalogo`) e lo aggiunge ai modelli giusti.
 
-I permessi esatti di ogni ruolo sono in `Ruolo` (backend, `apps/api/.../accesso/Ruolo.java`): Keycloak
-assegna solo il ruolo, il significato lo decide l'applicazione (così il provider di identità resta
-sostituibile). Ogni entità di dominio che introduce un endpoint nuovo aggiunge i `Permesso` giusti ai ruoli giusti.
+### Aggiungere un nuovo ruolo standard
 
-### Aggiungere un nuovo ruolo
-
-È una **modifica al software**, non solo a Keycloak, perché il backend deve sapere cosa permette:
-
-1. `infra/keycloak/realm/civil-beefy-realm.json`: aggiungi il ruolo in `roles.realm`.
-2. `apps/api/.../accesso/Ruolo.java`: nuovo valore con i suoi permessi (`Permesso`).
-3. `apps/web/src/app/core/profilo/profilo.service.ts`: etichetta in `ROLE_LABELS`.
-4. Documentazione: questa tabella e `infra/keycloak/README.md`.
-5. Nelle installazioni già avviate il realm non si reimporta: crea il ruolo anche dalla console
-   (*Realm roles → Create role*, stesso nome).
-
-Lo stesso vale per un nuovo **permesso** su un ruolo esistente (solo passi 2–4).
+Un ruolo che deve esistere in ogni azienda è un **modello**: si aggiunge in `ModelliRuolo` (backend, con una `versione`)
+e il riconciliatore lo propaga (voce 2.8). Un ruolo solo per un'azienda si crea dalla pagina dei ruoli o dalla console,
+senza toccare il codice né Keycloak. Un nuovo **permesso** si dichiara con un `ContributoCatalogo` del modulo e si
+aggiunge ai modelli che lo devono avere.
 
 ## Aziende (tenant)
 

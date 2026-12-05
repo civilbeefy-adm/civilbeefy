@@ -17,7 +17,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * Con la sorgente {@code db} (ADR 0035, voce 2.9) un'azienda senza alcun titolare del ruolo di sistema non ha
+ * Un'azienda senza alcun titolare del ruolo di sistema non ha
  * nessuno che possa gestire ruoli e utenti. All'avvio le conta e le segnala (solo conteggio e id, mai nomi) e
  * pubblica il gauge {@code civilbeefy.permessi.aziende_senza_titolare}. Non blocca mai l'avvio: il rimedio è
  * l'assegnazione dalla console di piattaforma. Con le altre sorgenti non fa nulla.
@@ -28,23 +28,18 @@ class ControlloTitolariAvvio {
     private static final Logger log = LoggerFactory.getLogger(ControlloTitolariAvvio.class);
 
     private final JdbcTemplate jdbc;
-    private final SicurezzaProperties sicurezza;
     private final AtomicInteger senzaTitolare = new AtomicInteger();
 
-    ControlloTitolariAvvio(JdbcTemplate jdbc, SicurezzaProperties sicurezza, MeterRegistry metriche) {
+    ControlloTitolariAvvio(JdbcTemplate jdbc, MeterRegistry metriche) {
         this.jdbc = jdbc;
-        this.sicurezza = sicurezza;
         Gauge.builder("civilbeefy.permessi.aziende_senza_titolare", senzaTitolare, AtomicInteger::get)
-                .description("Aziende senza titolari del ruolo di sistema (sorgente db, calcolato all'avvio)")
+                .description("Aziende senza titolari del ruolo di sistema (calcolato all'avvio)")
                 .register(metriche);
     }
 
     /** A avvio completato, dopo i runner che predispongono i ruoli (non c'è un ordine tra i runner). */
     @EventListener(ApplicationReadyEvent.class)
     void controlla() {
-        if (sicurezza.sorgentePermessi() != SorgentePermessi.DB) {
-            return;
-        }
         try {
             List<UUID> aziende = ContestoWorker.callAs("platform-admin",
                     () -> jdbc.queryForList("SELECT id FROM tenants", UUID.class));
@@ -61,8 +56,8 @@ class ControlloTitolariAvvio {
             }
             senzaTitolare.set(senza.size());
             if (!senza.isEmpty()) {
-                log.warn("Sorgente permessi db: {} aziende senza titolare del ruolo di sistema (id: {}). "
-                        + "Eseguire il backfill o assegnare il ruolo dalla console.", senza.size(), senza);
+                log.warn("{} aziende senza titolare del ruolo di sistema (id: {}). Assegnare il ruolo dalla console.",
+                        senza.size(), senza);
             }
         } catch (RuntimeException e) {
             // Controllo informativo: non deve mai impedire l'avvio.

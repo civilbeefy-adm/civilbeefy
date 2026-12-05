@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Rubrica locale degli utenti del tenant, aggiornata dai claim del token a ogni accesso
- * (GET /api/me); {@code ruoli} sono quelli della sorgente dei permessi in uso. Serve a risolvere i destinatari per ruolo e per azienda senza usare
+ * (GET /api/me); {@code ruoli} sono quelli dell'utente nel database. Serve a risolvere i destinatari per ruolo e per azienda senza usare
  * le API specifiche del provider di identità.
  */
 @Service

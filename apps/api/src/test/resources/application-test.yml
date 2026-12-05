@@ -16,9 +16,6 @@ spring:
           issuer-uri: http://localhost:0/test-issuer
 
 civil-beefy:
-  security:
-    # Il backfill automatico dei ruoli si prova nel suo test, non a ogni avvio del contesto.
-    backfill-ruoli-avvio: false
   demo:
     enabled: false
   platform:

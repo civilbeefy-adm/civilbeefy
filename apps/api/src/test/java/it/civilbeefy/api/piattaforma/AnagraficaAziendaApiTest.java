@@ -57,7 +57,6 @@ class AnagraficaAziendaApiTest extends TestIntegrazioneBase {
     @BeforeEach
     void setUp() {
         identity.users.clear();
-        identity.roles.clear();
         identity.failCreate = false;
         org.mockito.Mockito.when(archivioContratti.configurato()).thenReturn(true);
     }

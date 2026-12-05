@@ -140,14 +140,14 @@ link configurabili con `LEGAL_PRIVACY_URL` e `LEGAL_TERMS_URL` nel `.env`).
 
 1. Apri `https://<dominio>/sso/admin` ed entra con `KEYCLOAK_ADMIN` / `KEYCLOAK_ADMIN_PASSWORD` del `.env`.
 2. **Amministratore definitivo**: nel realm *master* → *Users → Add user* (il tuo nome), password,
-   *Role mapping → admin*. L'utente `admin` del `.env` **resta**: lo usa `keycloak-setup`, che crea anche i ruoli-permesso e il client dei ruoli personalizzati (ADR 0025; nessuna variabile nuova: legge il realm montato in `/realm`).
+   *Role mapping → admin*. L'utente `admin` del `.env` **resta**: lo usa `keycloak-setup`, che allinea il client di servizio e la configurazione di Keycloak (nessuna variabile nuova: legge il realm montato in `/realm`).
    Poi crea il tuo amministratore della piattaforma e usa la console:
    [console-piattaforma.md](console-piattaforma.md).
 3. Passa al realm **civil-beefy** → *Users → Add user* per ogni persona:
    - username, email, nome e cognome;
    - **Attributes**: `tenant_id` = `00000000-0000-7000-8000-00000000de00` (l'azienda demo, attiva con
      `DEMO_ENABLED=true`);
-   - **Role mapping**: `admin`, `operator` oppure `viewer`;
+   - nessun ruolo in Keycloak: i ruoli si assegnano poi dall'app o dalla console (database);
    - **Credentials**: password con *Temporary* attivo (al primo accesso la cambiano).
 4. Facoltativo: *Realm settings → Email* con l'SMTP (vedi sotto), per il «Password dimenticata?».
 
@@ -193,25 +193,13 @@ Per ripartire da zero, con database vuoto e **nessun utente** in Keycloak:
   invece di restare in un riavvio continuo. (Finché non c'è il rilascio blu/verde, voce 3.2, durante
   l'aggiornamento resta una breve interruzione.)
 
-### Sorgente dei permessi (`SORGENTE_PERMESSI`)
+### Permessi degli utenti
 
-Da dove l'API legge i permessi degli utenti (ADR 0035): `claim` (solo dal token, come prima), `ibrido` (**predefinito**:
-il token concede e il database è solo confrontato) o `db` (solo il database; il claim `roles` non concede più nulla).
-Si cambia nel `.env` della macchina e si riavvia l'API; non serve una nuova release e si torna indietro allo stesso modo.
-
-Sequenza per passare a `db`:
-
-1. **Release → Deploy** della versione che contiene la sorgente `db` (resta `ibrido`).
-2. **Backfill** dei ruoli: lo fa l'API da sola a ogni avvio, per tutte le aziende (riga `roles.backfill` in `platform_audit`,
-   attore «Avvio automatico»). Dalla console resta possibile un'anteprima o un'applicazione per una sola azienda.
-   Si disattiva con `civil-beefy.security.backfill-ruoli-avvio=false`.
-3. Verifica: la metrica `civilbeefy.permessi.differenze` (lati `solo_token` e `solo_database`) deve essere a zero.
-4. Nel `.env`: `SORGENTE_PERMESSI=db`, poi riavvia l'API (`docker compose up -d api`).
-5. Controlla il log di avvio: nessun WARN «aziende senza titolare del ruolo di sistema» (gauge
-   `civilbeefy.permessi.aziende_senza_titolare` a zero); se compare, assegna il ruolo dalla console. Ogni lettura
-   fallita conta in `civilbeefy.permessi.letture_fallite` e l'utente non ottiene permessi (mai quelli di una cache scaduta).
-
-Ritorno indietro: `SORGENTE_PERMESSI=ibrido` (o `claim`) e riavvio.
+I permessi vengono solo dal database (ADR 0035): Keycloak gestisce l'identità, non i ruoli. Non c'è una variabile da
+impostare (`SORGENTE_PERMESSI` non esiste più: se è ancora nel `.env`, si può togliere). Un utente senza ruoli nel
+database non ha permessi. Al log di avvio, nessun WARN «aziende senza titolare del ruolo di sistema» (gauge
+`civilbeefy.permessi.aziende_senza_titolare` a zero); se compare, assegna il ruolo dalla console. Ogni lettura fallita
+conta in `civilbeefy.permessi.letture_fallite` e l'utente non ottiene permessi (mai quelli di una cache scaduta).
 
 ## 9. Email delle notifiche (facoltativo)
 

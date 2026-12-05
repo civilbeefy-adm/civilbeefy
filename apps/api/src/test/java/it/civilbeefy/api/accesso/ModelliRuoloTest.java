@@ -28,21 +28,11 @@ class ModelliRuoloTest {
 
     @Test
     void iRuoliDellAziendaSonoQuelliConcordati() {
-        Set<String> visibili = ModelliRuolo.STANDARD.stream().map(ModelloRuolo::codice)
-                .filter(c -> !ModelliRuolo.BASE_TECNICI.contains(c)).collect(Collectors.toSet());
+        Set<String> visibili = ModelliRuolo.STANDARD.stream().map(ModelloRuolo::codice).collect(Collectors.toSet());
         assertThat(visibili).containsExactlyInAnyOrder("proprieta", "manager", "responsabile", "amministrativo",
                 "capocantiere", "caposquadra", "operaio", "subappaltatore");
         assertThat(ModelliRuolo.trova("subappaltatore").orElseThrow().etichetta())
                 .isEqualTo("Subappaltatore / Cottimista");
-    }
-
-    @Test
-    void operatorEViewerSonoRuoliBaseTecniciConGliStessiPermessiDeiRuoliBase() {
-        assertThat(ModelliRuolo.BASE_TECNICI).containsExactlyInAnyOrder("operator", "viewer");
-        Set<String> operatore = codici(Ruolo.OPERATOR);
-        operatore.addAll(Ruolo.OPERATOR.vociDiMenu());
-        assertThat(permessi("operator")).isEqualTo(operatore);
-        assertThat(permessi("viewer")).isEqualTo(codici(Ruolo.VIEWER));
     }
 
     @Test
@@ -76,10 +66,6 @@ class ModelliRuoloTest {
     void laProprietaHaTutteLeVociInModificaMaNonGestisceIRuoli() {
         assertThat(permessi("proprieta")).containsAll(VociMenu.tutti()).contains("users:manage")
                 .doesNotContain("roles:manage");
-    }
-
-    private static Set<String> codici(Ruolo ruolo) {
-        return ruolo.permissions().stream().map(Permesso::code).collect(Collectors.toCollection(java.util.HashSet::new));
     }
 
     private static Set<String> permessi(String codice) {

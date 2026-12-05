@@ -115,12 +115,13 @@ public class GestioneRuoliService {
     // ---------------------------------------------------------------- letture
 
     /**
-     * Ruoli dell'azienda per la pagina dei ruoli e per l'assegnazione agli utenti. I ruoli base tecnici
-     * ({@link ModelliRuolo#BASE_TECNICI}) si vedono solo se hanno ancora utenti, per poterli riassegnare.
+     * Ruoli dell'azienda per la pagina dei ruoli e per l'assegnazione agli utenti. I ruoli standard il cui modello
+     * non esiste più nel codice (es. gli ex ruoli base {@code operator} e {@code viewer}) si vedono solo se hanno
+     * ancora utenti, per poterli riassegnare.
      */
     public List<RuoloDto> elenca() {
         return elencaDi(ContestoTenant.require()).stream()
-                .filter(r -> !(ModelliRuolo.BASE_TECNICI.contains(r.code()) && "standard".equals(r.kind())
+                .filter(r -> !("standard".equals(r.kind()) && ModelliRuolo.trova(r.templateCode()).isEmpty()
                         && r.userCount() == 0))
                 .toList();
     }
@@ -517,9 +518,9 @@ public class GestioneRuoliService {
             return assegnazioniDi(ctx.tenantId());
         }
 
-        /** Ruoli personalizzati dell'utente (codici brevi), per mostrarli accanto ai ruoli base. */
-        public Map<String, List<String>> personalizzatiPerUtente() {
-            return tx.execute(status -> personalizzatiDi(ctx.tenantId()));
+        /** Codici dei ruoli di ogni utente (di sistema, standard e personalizzati), dal database. */
+        public Map<String, List<String>> ruoliPerUtente() {
+            return tx.execute(status -> ruoliPerUtenteDi(ctx.tenantId()));
         }
 
         /**
@@ -582,26 +583,20 @@ public class GestioneRuoliService {
         }
 
         /**
-         * Sostituisce i ruoli personalizzati dell'utente con {@code codici} (tutti esistenti nell'azienda), in una
-         * sola transazione. Gli altri ruoli (base, standard, di sistema) non si toccano. L'utente deve esistere:
-         * lo verifica il chiamante, che ha già letto l'utente dal provider.
+         * Sostituisce TUTTI i ruoli dell'utente con {@code codici} (di sistema, standard o personalizzati, tutti
+         * esistenti nell'azienda), in una sola transazione con il blocco dell'azienda; l'ultimo titolare del ruolo
+         * di sistema non lo perde. L'utente deve esistere: lo verifica il chiamante.
          */
-        public void impostaPersonalizzati(String utente, Set<String> codici) {
+        public void impostaRuoli(String utente, Set<String> codici) {
             validaUtente(utente);
             boolean[] cambiato = {false};
             tx.executeWithoutResult(status -> {
                 bloccaAzienda(ctx.tenantId());
-                Map<String, RuoloDb> ruoliAzienda = new HashMap<>();
-                ruoli(ctx.tenantId()).forEach(r -> ruoliAzienda.put(r.codice(), r));
-                List<String> mancanti = codici.stream()
-                        .filter(c -> ruoliAzienda.get(c) == null || !"custom".equals(ruoliAzienda.get(c).tipo()))
-                        .sorted().toList();
-                if (!mancanti.isEmpty()) {
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                            "Ruoli personalizzati inesistenti: " + String.join(", ", mancanti));
+                Map<String, RuoloDb> azienda = ruoliPerCodice(ctx.tenantId());
+                for (String codice : codici) {
+                    ruoloOppure400(azienda, codice);
                 }
-                Set<String> attuali = new TreeSet<>(personalizzatiDi(ctx.tenantId())
-                        .getOrDefault(utente, List.of()));
+                Set<String> attuali = new TreeSet<>(ruoliPerUtenteDi(ctx.tenantId()).getOrDefault(utente, List.of()));
                 for (String c : new TreeSet<>(codici)) {
                     if (!attuali.contains(c)) {
                         cambiato[0] |= assegnaInTx(ctx, c, utente, Map.of());
@@ -902,18 +897,5 @@ public class GestioneRuoliService {
         } catch (JsonProcessingException e) {
             throw new IllegalStateException(e);
         }
-    }
-
-    /** Ruoli personalizzati assegnati a ogni utente (codici brevi), dal database. */
-    private Map<String, List<String>> personalizzatiDi(UUID tenantId) {
-        Map<String, List<String>> perUtente = new HashMap<>();
-        jdbc.query("""
-                SELECT ur.user_id, r.code FROM user_roles ur
-                JOIN tenant_roles r ON r.tenant_id = ur.tenant_id AND r.id = ur.role_id
-                WHERE ur.tenant_id = ? AND r.kind = 'custom' ORDER BY r.code
-                """, rs -> {
-            perUtente.computeIfAbsent(rs.getString("user_id"), k -> new ArrayList<>()).add(rs.getString("code"));
-        }, tenantId);
-        return perUtente;
     }
 }

@@ -1,12 +1,10 @@
 package it.civilbeefy.api.configurazione;
 
-import it.civilbeefy.api.accesso.ConfrontoPermessi;
 import it.civilbeefy.api.accesso.PermessiDaDatabase;
 import it.civilbeefy.api.accesso.PermessiNonDisponibiliFilter;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.beans.factory.ObjectProvider;
 import it.civilbeefy.api.accesso.RuoloAutoritaConverter;
-import it.civilbeefy.api.accesso.SicurezzaProperties;
 import it.civilbeefy.api.osservabilita.ContestoLogRichiestaFilter;
 import it.civilbeefy.api.tenant.AccessoTenantService;
 import it.civilbeefy.api.tenant.TenantFilter;
@@ -33,7 +31,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
  *
  * <ul>
  *   <li>issuer e audience del token sono validati (spring.security.oauth2.resourceserver.jwt.*);</li>
- *   <li>i ruoli del claim {@code roles} diventano autorità e permessi ({@link RuoloAutoritaConverter});</li>
+ *   <li>i permessi dell'utente, letti dal database, diventano autorità ({@link RuoloAutoritaConverter});</li>
  *   <li>il tenant viene estratto dal token da {@link TenantFilter}, subito dopo l'autenticazione;</li>
  *   <li>subito dopo, {@link ContestoLogRichiestaFilter} mette tenant e id di richiesta in MDC
  *       per i log strutturati (ADR 0022);</li>
@@ -49,11 +47,9 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 public class SicurezzaConfig {
 
     @Bean
-    RuoloAutoritaConverter roleAuthoritiesConverter(SicurezzaProperties properties,
-            ObjectProvider<ConfrontoPermessi> confronto, ObjectProvider<PermessiDaDatabase> database) {
-        // Assenti nei test «a fetta» solo web, che non hanno il database: confronto e lettura allora non ci sono.
-        return new RuoloAutoritaConverter(properties.rolesClaim(), confronto.getIfAvailable(),
-                properties.sorgentePermessi(), database.getIfAvailable());
+    RuoloAutoritaConverter roleAuthoritiesConverter(ObjectProvider<PermessiDaDatabase> database) {
+        // Assente nei test «a fetta» solo web, che non hanno il database: allora nessun permesso.
+        return new RuoloAutoritaConverter(database.getIfAvailable());
     }
 
     @Bean
