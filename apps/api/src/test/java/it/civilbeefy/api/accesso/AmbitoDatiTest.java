@@ -49,7 +49,7 @@ class AmbitoDatiTest extends TestIntegrazioneBase {
 
     @Test
     void ruoliConAmbitoTuttiVedonoTutto() {
-        assegna("u-tutti", "operator");
+        assegna("u-tutti", "proprieta");
         assegna("u-sistema", "admin");
         assertThat(ambiti.risorseVisibili(tenant, "u-tutti", "cantiere")).isInstanceOf(AmbitoRisorse.Tutte.class);
         assertThat(ambiti.risorseVisibili(tenant, "u-sistema", "cantiere")).isInstanceOf(AmbitoRisorse.Tutte.class);
@@ -69,7 +69,7 @@ class AmbitoDatiTest extends TestIntegrazioneBase {
         ContestoTenant.runAs(tenant, () -> jdbc.update(
                 "UPDATE tenant_roles SET data_scope = 'assigned' WHERE tenant_id = ? AND code = 'operaio'", tenant));
         assegna("u-misto", "operaio");
-        assegna("u-misto", "operator");
+        assegna("u-misto", "proprieta");
         assertThat(ambiti.risorseVisibili(tenant, "u-misto", "cantiere")).isInstanceOf(AmbitoRisorse.Tutte.class);
     }
 

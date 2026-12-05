@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import it.civilbeefy.api.accesso.Ruolo;
 import it.civilbeefy.api.accesso.UtenteRegistrato;
 import it.civilbeefy.api.notifiche.NotificaDtos.Counts;
 import it.civilbeefy.api.notifiche.NotificaDtos.NotificaUtente;
@@ -130,7 +129,10 @@ public class NotificaService {
                 }
             }
             case Pubblico.ROLE -> {
-                if (Ruolo.fromCode(n.audience().value()).isEmpty()) {
+                Integer ruolo = jdbc.queryForObject(
+                        "SELECT count(*) FROM tenant_roles WHERE tenant_id = ? AND code = ?", Integer.class,
+                        ContestoTenant.require(), n.audience().value());
+                if (ruolo == null || ruolo == 0) {
                     throw new DestinatarioSconosciutoException("Ruolo sconosciuto: " + n.audience().value());
                 }
             }

@@ -31,7 +31,7 @@ class ProfiloControllerTest extends TestIntegrazioneBase {
     LicenzaRepository licenses;
 
     @Test
-    void returnsProfileTenantRolesAndPermissions() throws Exception {
+    void returnsProfileAndTenantWithoutRolesNorPermissionsForAUserWithoutRolesInTheDatabase() throws Exception {
         UUID tenant = DatiDiTest.createTenant(tx, tenants, licenses, "base", Set.of(), 0);
 
         mvc.perform(get("/api/me").with(JwtDiTest.user(tenant, "viewer", "offline_access")))
@@ -40,11 +40,9 @@ class ProfiloControllerTest extends TestIntegrazioneBase {
                 .andExpect(jsonPath("$.name").value("Mario Rossi"))
                 .andExpect(jsonPath("$.tenant.id").value(tenant.toString()))
                 .andExpect(jsonPath("$.tenant.kind").value("customer"))
-                .andExpect(jsonPath("$.roles.length()").value(1))
-                .andExpect(jsonPath("$.roles[0]").value("viewer"))
-                .andExpect(jsonPath("$.permissions[0]").value("attachments:read"))
-                .andExpect(jsonPath("$.permissions").value(org.hamcrest.Matchers.containsInAnyOrder("attachments:read")))
-                .andExpect(jsonPath("$.permissions.length()").value(1));
+                // Ruoli e permessi vengono solo dal database (PermessiDaDatabaseApiTest): il claim non conta.
+                .andExpect(jsonPath("$.roles.length()").value(0))
+                .andExpect(jsonPath("$.permissions.length()").value(0));
     }
 
     @Test

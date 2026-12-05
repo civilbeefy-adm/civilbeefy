@@ -73,7 +73,6 @@ class ContrattiApiTest extends TestIntegrazioneBase {
     @BeforeEach
     void setUp() {
         identity.users.clear();
-        identity.roles.clear();
         reset(archivio);
         when(archivio.configurato()).thenReturn(true);
         when(archivio.urlCaricamento(anyString(), anyLong(), anyString())).thenReturn(

@@ -361,43 +361,6 @@ class GestioneRuoliApiTest extends TestIntegrazioneBase {
         }
     }
 
-    // ------------------------------------------------------------ backfill
-
-    @Test
-    void ilBackfillNonAnnullaLeModificheFatteDallAzienda() {
-        var primoProvider = List.of(new RuoloDaProvider("posa", Set.of("cantieri-elenco:view", "maestranze-ore:view")));
-        var primeAssegnazioni = List.of(new AssegnazioneDaProvider("u9", Set.of("operaio"), Set.of("posa")));
-        // Prima di ogni scrittura dell'azienda il backfill allinea normalmente.
-        var primo = ContestoWorkerHelper.allinea(provisioning, acme, primoProvider, primeAssegnazioni);
-        assertThat(primo.limitatoAiNuovi()).isFalse();
-        assertThat(primo.ruoliNuovi()).isEqualTo(1);
-        assertThat(primo.assegnazioniNuove()).isEqualTo(2);
-
-        // L'azienda restringe «posa», toglie le assegnazioni di u9 ed elimina «posa».
-        var ada = new GestioneRuoliService.Attore("ada", List.of());
-        ContestoTenant.runAs(acme, () -> {
-            gestione.modifica("posa", new GestioneRuoliDtos.RuoloInput("Posa", Set.of("cantieri-elenco:view"), null, null), ada);
-            gestione.togli("operaio", "u9", ada);
-            gestione.togli("posa", "u9", ada);
-            gestione.elimina("posa", ada);
-        });
-
-        var nuovoProvider = List.of(new RuoloDaProvider("posa", Set.of("cantieri-elenco:view", "maestranze-ore:view")),
-                new RuoloDaProvider("nuovo", Set.of("cantieri-elenco:view")));
-        var nuoveAssegnazioni = List.of(new AssegnazioneDaProvider("u9", Set.of("operaio"), Set.of("posa")),
-                new AssegnazioneDaProvider("u10", Set.of(), Set.of("nuovo")));
-        var secondo = ContestoWorkerHelper.allinea(provisioning, acme, nuovoProvider, nuoveAssegnazioni);
-        assertThat(secondo.limitatoAiNuovi()).isTrue();
-        // Solo il ruolo davvero nuovo e la sua assegnazione; «posa» eliminata non torna, «operaio» non si rimette a u9.
-        assertThat(secondo.ruoliNuovi()).isEqualTo(1);
-        assertThat(secondo.ruoliAggiornati()).isZero();
-        assertThat(secondo.assegnazioniNuove()).isEqualTo(1);
-        assertThat(secondo.conflitti()).anyMatch(c -> c.startsWith("posa:"));
-        assertThat(conta(acme, "tenant_roles WHERE code = 'posa'")).isZero();
-        assertThat(conta(acme, "user_roles WHERE user_id = 'u9'")).isZero();
-        assertThat(conta(acme, "user_roles WHERE user_id = 'u10'")).isEqualTo(1);
-    }
-
     /** Utenti dell'identità finta: esistono tutti tranne «fantasma». */
     @TestConfiguration
     static class UtentiFintiConfig {

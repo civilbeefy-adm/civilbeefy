@@ -44,7 +44,6 @@ class DashboardApiTest extends TestIntegrazioneBase {
     @org.junit.jupiter.api.BeforeEach
     void setUp() {
         identity.users.clear();
-        identity.roles.clear();
         identity.failCreate = false;
         org.mockito.Mockito.when(archivioContratti.configurato()).thenReturn(true);
     }

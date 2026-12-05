@@ -4,7 +4,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import it.civilbeefy.api.accesso.SicurezzaProperties;
 import it.civilbeefy.api.configurazione.CorsProperties;
 import it.civilbeefy.api.configurazione.SicurezzaConfig;
 import it.civilbeefy.api.tenant.AccessoTenantService;
@@ -20,7 +19,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(SaluteController.class)
 @Import(SicurezzaConfig.class)
-@EnableConfigurationProperties({TenantProperties.class, SicurezzaProperties.class, CorsProperties.class})
+@EnableConfigurationProperties({TenantProperties.class, CorsProperties.class})
 class SaluteControllerTest {
 
     @Autowired

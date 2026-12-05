@@ -8,7 +8,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.time.Instant;
 import java.util.Optional;
 
-import it.civilbeefy.api.accesso.SicurezzaProperties;
 import it.civilbeefy.api.configurazione.CorsProperties;
 import it.civilbeefy.api.configurazione.SicurezzaConfig;
 import it.civilbeefy.api.tenant.AccessoTenantService;
@@ -25,7 +24,7 @@ import org.springframework.test.web.servlet.MockMvc;
 /** Il download dell'APK è pubblico (senza token), ma solo per un manifest valido. */
 @WebMvcTest(RilascioController.class)
 @Import(SicurezzaConfig.class)
-@EnableConfigurationProperties({TenantProperties.class, SicurezzaProperties.class, CorsProperties.class})
+@EnableConfigurationProperties({TenantProperties.class, CorsProperties.class})
 class RilascioControllerTest {
 
     private static final Instant DATA = Instant.parse("2026-11-30T10:00:00Z");

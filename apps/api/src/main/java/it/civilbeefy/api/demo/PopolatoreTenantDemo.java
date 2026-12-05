@@ -71,6 +71,7 @@ public class PopolatoreTenantDemo implements ApplicationRunner {
             tenants.save(new Tenant(DEMO_TENANT_ID, "Azienda Demo", "demo", TipoTenant.DEMO));
             insertSampleData();
             ruoli.assicuraRuoli(DEMO_TENANT_ID);
+            assegnaRuoliDemo();
             log.info("Tenant demo creato");
         }));
     }
@@ -89,8 +90,25 @@ public class PopolatoreTenantDemo implements ApplicationRunner {
             licenses.flush();
             insertSampleData();
             ruoli.assicuraRuoli(DEMO_TENANT_ID);
+            assegnaRuoliDemo();
             log.info("Tenant demo ripristinato");
         }));
+    }
+
+    /**
+     * Ruoli degli utenti demo del realm di sviluppo (infra/keycloak/dev, id fissi): il provider non ha ruoli, i
+     * permessi vengono dal database (ADR 0035).
+     */
+    private void assegnaRuoliDemo() {
+        jdbc.update("DELETE FROM user_roles WHERE tenant_id = ?", DEMO_TENANT_ID);
+        for (String[] assegnazione : new String[][] {
+                {"00000000-0000-7000-8000-00000000de01", "admin"},
+                {"00000000-0000-7000-8000-00000000de02", "operaio"},
+                {"00000000-0000-7000-8000-00000000de03", "responsabile"}}) {
+            jdbc.update("INSERT INTO user_roles (tenant_id, user_id, role_id) "
+                    + "SELECT tenant_id, ?, id FROM tenant_roles WHERE tenant_id = ? AND code = ?",
+                    assegnazione[0], DEMO_TENANT_ID, assegnazione[1]);
+        }
     }
 
     private void insertSampleData() {

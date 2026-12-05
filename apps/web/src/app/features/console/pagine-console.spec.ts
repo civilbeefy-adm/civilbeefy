@@ -64,20 +64,6 @@ const api = {
       permessiRimossi: 0,
       errore: null,
     }),
-  backfillRuoli: (_id: string, apply: boolean) =>
-    Promise.resolve({
-      tenantId: 't1',
-      applicato: apply,
-      ruoliNuovi: 1,
-      ruoliAggiornati: 0,
-      ruoliInvariati: 0,
-      assegnazioniNuove: 2,
-      assegnazioniInvariate: 0,
-      assegnazioniSoloDatabase: 0,
-      conflitti: ['manager: il codice è già di un ruolo standard'],
-      permessiSconosciuti: [],
-      ruoliMancanti: [],
-    }),
   audit: () => Promise.resolve([]),
   contracts: () => Promise.resolve([]),
 };
@@ -104,29 +90,6 @@ describe('Pagine della console', () => {
     expect(el.querySelector('.meta')?.textContent).toContain('P.IVA 12345678903');
     const labels = [...el.querySelectorAll('[role="tab"]')].map((t) => t.textContent?.trim());
     expect(labels).toEqual(['Azienda', 'Anagrafica', 'Contratti', 'Utenti (0)', 'Ruoli', 'Registro']);
-  });
-
-  it("l'anteprima del backfill dei ruoli mostra il rapporto senza applicare", async () => {
-    const fixture = TestBed.createComponent(DettaglioTenantPage);
-    fixture.componentRef.setInput('id', 't1');
-    await fixture.whenStable();
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
-    const el = fixture.nativeElement as HTMLElement;
-    // Le schede non attive non sono nel DOM: si apre quella dei ruoli.
-    const scheda = [...el.querySelectorAll('[role="tab"]')].find((t) => t.textContent?.trim() === 'Ruoli');
-    (scheda as HTMLElement).click();
-    await fixture.whenStable();
-    fixture.detectChanges();
-    expect(el.querySelector('[data-testid="backfill-report"]')).toBeNull();
-    (el.querySelector('[data-testid="backfill-preview"]') as HTMLButtonElement).click();
-    await fixture.whenStable();
-    fixture.detectChanges();
-    const rapporto = el.querySelector('[data-testid="backfill-report"]')?.textContent ?? '';
-    expect(rapporto).toContain('Anteprima (nessuna scrittura)');
-    expect(rapporto).toContain('Ruoli nuovi: 1');
-    expect(rapporto).toContain('manager');
   });
 
   it("l'anteprima della riconciliazione dei modelli mostra il rapporto di soli codici", async () => {

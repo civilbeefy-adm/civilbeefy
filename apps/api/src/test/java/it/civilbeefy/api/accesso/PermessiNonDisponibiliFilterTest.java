@@ -53,7 +53,7 @@ class PermessiNonDisponibiliFilterTest {
         var lettore = org.mockito.Mockito.mock(PermessiDaDatabase.class);
         org.mockito.Mockito.when(lettore.leggi(org.mockito.ArgumentMatchers.any()))
                 .thenThrow(new PermessiNonDisponibiliException(new IllegalStateException("giù")));
-        var converter = new RuoloAutoritaConverter("roles", null, SorgentePermessi.DB, lettore);
+        var converter = new RuoloAutoritaConverter(lettore);
         var jwt = org.springframework.security.oauth2.jwt.Jwt.withTokenValue("t").header("alg", "none")
                 .subject("u").build();
 

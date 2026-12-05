@@ -559,3 +559,30 @@ Decisioni prese implementando `GestioneRuoliController` / `GestioneRuoliService`
 - **Versioni dei modelli**: Manager v3; Responsabile, Amministrativo, Capocantiere, Caposquadra, Operaio, Subappaltatore e
   Operatore v2; Proprietà v1. I ruoli non personalizzati si aggiornano da soli all'avvio; quelli personalizzati mostrano la differenza.
 
+## Esito della voce 2.10 (pulizia di Keycloak)
+
+La sorgente dei permessi in produzione era già `db` e il backfill automatico (PR #57) aveva già allineato le aziende.
+Con la 2.10 si toglie tutto ciò che serviva alla transizione:
+
+- **Keycloak**: realm senza ruoli di realm (`admin`, `operator`, `viewer`, ruoli-permesso), senza client
+  `civil-beefy-ruoli`, senza il mapper `roles` e senza `adminPermissionsEnabled`; `keycloak-setup.sh` non crea più
+  ruoli-permesso, client dei ruoli né permessi v2 e il service account non ha più `query-clients`. Gli utenti demo di
+  sviluppo hanno id fissi e i ruoli li assegna `PopolatoreTenantDemo`. Nelle installazioni esistenti i vecchi ruoli
+  restano, inutilizzati, e si possono eliminare a mano (vedi `infra/keycloak/README.md`).
+- **`identita/`**: `AmministrazioneIdentita` gestisce solo utenti, password, invito e attivazione
+  (`createUser(tenantId, utente, password)`, `updateUser(tenantId, id, enabled)`, `eliminaAzienda(tenantId)`).
+  `UtenteTenant.roles` resta nel JSON dell'API ma lo riempie il chiamante dal database.
+- **`accesso/`**: restano solo i permessi dal database. Tolti `SorgentePermessi` (`claim` e `ibrido`, la variabile
+  `SORGENTE_PERMESSI`), `ConfrontoPermessi` e le sue metriche `civilbeefy.permessi.differenze`, l'enum `Ruolo`
+  (`Ruolo.vociDiMenu()`, `ROLE_*`), `BASE_TECNICI` e i modelli `operator` e `viewer`, `SicurezzaProperties`. Le autorità
+  sono i soli permessi letti da `PermessiDaDatabase`: un utente senza ruoli nel database non ha permessi. I ruoli
+  standard senza più modello e senza utenti (`operator`, `viewer` delle aziende esistenti) restano nel database ma sono
+  nascosti dall'elenco; nessuna migrazione.
+- **`piattaforma/`**: tolti `BackfillRuoliService`, `BackfillRuoliAvvio`, `RuoliBackfillController`, il pulsante
+  nella console e `RuoliAziendaService.allinea`. La console scrive tutti i ruoli di un utente nel database
+  (`Piattaforma.impostaRuoli`); i ruoli personalizzati hanno ancora il nome `<sigla>.<nome>` nell'API della console; il
+  catalogo dei ruoli della console è il ruolo di sistema più i modelli standard. Regola «un ruolo d'account per utente»
+  tolta: un utente può avere più ruoli, come già nell'API dell'azienda.
+- **Notifiche**: un destinatario «per ruolo» è un ruolo qualunque dell'azienda nel database.
+- Ritorno indietro: non c'è più un interruttore; si torna alla versione precedente (che legge ancora il database).
+

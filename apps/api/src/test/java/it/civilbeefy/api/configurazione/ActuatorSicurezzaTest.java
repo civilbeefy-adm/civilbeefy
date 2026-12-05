@@ -3,7 +3,6 @@ package it.civilbeefy.api.configurazione;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import it.civilbeefy.api.accesso.SicurezzaProperties;
 import it.civilbeefy.api.salute.SaluteController;
 import it.civilbeefy.api.tenant.AccessoTenantService;
 import it.civilbeefy.api.tenant.TenantProperties;
@@ -23,7 +22,7 @@ import org.springframework.test.web.servlet.MockMvc;
  */
 @WebMvcTest(SaluteController.class)
 @Import(SicurezzaConfig.class)
-@EnableConfigurationProperties({TenantProperties.class, SicurezzaProperties.class, CorsProperties.class})
+@EnableConfigurationProperties({TenantProperties.class, CorsProperties.class})
 class ActuatorSicurezzaTest {
 
     @Autowired
