@@ -39,7 +39,7 @@ import { NotificheService } from '../../core/notifiche/notifiche.service';
               }
             </a>
           } @empty {
-            <div class="empty muted">Nessuna notifica.</div>
+            <div class="empty muted">Nessuna notifica. Gli avvisi dell'azienda compariranno qui.</div>
           }
         </mat-nav-list>
       </mat-card>

@@ -134,7 +134,7 @@ import { RiepilogoComunicazione, ComunicazioniService, TipoPubblico, UtenteRubri
                 (keydown.enter)="open(row)"
               ></tr>
               <tr class="mat-row" *matNoDataRow>
-                <td class="mat-cell empty" [attr.colspan]="columns.length">Nessuna comunicazione inviata.</td>
+                <td class="mat-cell empty" [attr.colspan]="columns.length">Nessuna comunicazione inviata. Quelle che invii compariranno qui, con lo stato di presa visione.</td>
               </tr>
             </table>
             @if (hasEmptyAudience()) {

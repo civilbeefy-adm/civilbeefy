@@ -25,6 +25,7 @@ import { ProfiloService } from '../../core/profilo/profilo.service';
             Hai {{ notifications.counts().toAcknowledge }} comunicazion{{ notifications.counts().toAcknowledge === 1 ? 'e' : 'i' }}
             da confermare
           </span>
+          <span class="azione">Conferma ora<mat-icon aria-hidden="true">chevron_right</mat-icon></span>
         </a>
       }
 
@@ -73,11 +74,15 @@ import { ProfiloService } from '../../core/profilo/profilo.service';
     </div>
   `,
   styles: `
-    h1 {
-      font: var(--mat-sys-headline-medium);
-    }
     .banner {
       text-decoration: none;
+    }
+    .azione {
+      display: flex;
+      align-items: center;
+      margin-left: auto;
+      font: var(--mat-sys-label-large);
+      white-space: nowrap;
     }
     .sezione {
       font: var(--mat-sys-title-small);
