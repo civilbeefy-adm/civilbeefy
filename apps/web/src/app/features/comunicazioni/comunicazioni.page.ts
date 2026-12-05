@@ -31,7 +31,7 @@ import { RiepilogoComunicazione, ComunicazioniService, TipoPubblico, UtenteRubri
   template: `
     <div class="page">
       <div class="page-header">
-        <h1>Comunicazioni ai dipendenti</h1>
+        <h1>Comunicazioni</h1>
       </div>
       <div class="grid-2">
         <mat-card appearance="outlined">
