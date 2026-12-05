@@ -11,10 +11,10 @@ import { ProfiloService } from '../../core/profilo/profilo.service';
   imports: [RouterLink, MatIconModule],
   template: `
     <div class="page">
-      <div class="page-header">
+      <div class="page-header hero">
         <div>
           <h1>{{ greeting() }}{{ firstName() ? ', ' + firstName() : '' }}</h1>
-          <span class="subtitle">{{ profile.me()?.tenant?.name ?? '' }}</span>
+          <span class="subtitle">{{ profile.me()?.tenant?.name ?? '' }} · {{ oggi }}</span>
         </div>
       </div>
 
@@ -33,7 +33,7 @@ import { ProfiloService } from '../../core/profilo/profilo.service';
         <h2 id="accessi-titolo" class="sezione">Accessi rapidi</h2>
         <nav class="accessi" aria-labelledby="accessi-titolo">
           <a routerLink="/notifiche" class="accesso">
-            <span class="icona" aria-hidden="true"><mat-icon>notifications</mat-icon></span>
+            <span class="icona esagono" aria-hidden="true"><mat-icon>notifications</mat-icon></span>
             <span class="testo">
               <span class="titolo">Notifiche</span>
               <span class="descrizione">
@@ -51,7 +51,7 @@ import { ProfiloService } from '../../core/profilo/profilo.service';
           </a>
           @if (can('notifications:send')) {
             <a routerLink="/comunicazioni" class="accesso">
-              <span class="icona" aria-hidden="true"><mat-icon>campaign</mat-icon></span>
+              <span class="icona esagono" aria-hidden="true"><mat-icon>campaign</mat-icon></span>
               <span class="testo">
                 <span class="titolo">Comunicazioni</span>
                 <span class="descrizione">Avvisi ai dipendenti e presa visione</span>
@@ -61,7 +61,7 @@ import { ProfiloService } from '../../core/profilo/profilo.service';
           }
           @if (can('assistant:use') && entitlements.features().has('aiAssistant')) {
             <a routerLink="/assistente" class="accesso">
-              <span class="icona" aria-hidden="true"><mat-icon>smart_toy</mat-icon></span>
+              <span class="icona esagono" aria-hidden="true"><mat-icon>smart_toy</mat-icon></span>
               <span class="testo">
                 <span class="titolo">Assistente</span>
                 <span class="descrizione">Chiedi aiuto all'assistente</span>
@@ -74,6 +74,17 @@ import { ProfiloService } from '../../core/profilo/profilo.service';
     </div>
   `,
   styles: `
+    /* Fascia di benvenuto: carta millimetrata da disegno tecnico, nei colori del tema. */
+    .hero {
+      padding: 28px 24px;
+      border: 1px solid var(--mat-sys-outline-variant);
+      border-radius: var(--mat-sys-corner-large);
+      background-color: var(--mat-sys-surface-container-lowest);
+      background-image:
+        linear-gradient(color-mix(in srgb, var(--mat-sys-primary) 9%, transparent) 1px, transparent 1px),
+        linear-gradient(90deg, color-mix(in srgb, var(--mat-sys-primary) 9%, transparent) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
     .banner {
       text-decoration: none;
     }
@@ -123,9 +134,8 @@ import { ProfiloService } from '../../core/profilo/profilo.service';
       display: grid;
       place-items: center;
       flex: none;
-      width: 40px;
-      height: 40px;
-      border-radius: var(--mat-sys-corner-small);
+      width: 44px;
+      height: 44px;
       background: var(--mat-sys-primary-container);
       color: var(--mat-sys-on-primary-container);
     }
@@ -163,6 +173,7 @@ export class HomeComponent {
   readonly notifications = inject(NotificheService);
   readonly entitlements = inject(AbilitazioniService);
 
+  readonly oggi = new Date().toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
   readonly firstName = computed(() => (this.profile.me()?.name ?? '').split(' ')[0]);
   readonly greeting = computed(() => {
     const hour = new Date().getHours();
