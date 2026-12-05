@@ -34,12 +34,12 @@ import { Referente, ReferenteInput } from './console-api.service';
         </div>
         <mat-form-field>
           <mat-label>Email</mat-label>
-          <input matInput type="email" name="email" [(ngModel)]="email" required maxlength="255" />
+          <input matInput autocomplete="off" spellcheck="false" type="email" name="email" [(ngModel)]="email" required maxlength="255" />
         </mat-form-field>
         <div class="row">
           <mat-form-field>
             <mat-label>Telefono</mat-label>
-            <input matInput name="phone" [(ngModel)]="phone" maxlength="40" />
+            <input matInput type="tel" autocomplete="off" name="phone" [(ngModel)]="phone" maxlength="40" />
           </mat-form-field>
           <mat-form-field>
             <mat-label>Ruolo in azienda</mat-label>

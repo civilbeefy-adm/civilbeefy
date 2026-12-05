@@ -82,6 +82,7 @@ import { ContrattoDialog, VersioniContrattoDialog } from './contratti-dialogs';
                 <button
                   mat-icon-button
                   matTooltip="Scarica l'ultima versione"
+                  aria-label="Scarica l'ultima versione"
                   [disabled]="busy() || !c.currentFile"
                   (click)="download(c, c.currentFile)"
                   data-testid="download"
@@ -91,6 +92,7 @@ import { ContrattoDialog, VersioniContrattoDialog } from './contratti-dialogs';
                 <button
                   mat-icon-button
                   [matTooltip]="c.currentFile ? 'Nuova versione del file' : 'Carica il file'"
+                  [attr.aria-label]="c.currentFile ? 'Nuova versione del file' : 'Carica il file'"
                   [disabled]="busy()"
                   (click)="picker.click()"
                   data-testid="upload"
@@ -101,6 +103,7 @@ import { ContrattoDialog, VersioniContrattoDialog } from './contratti-dialogs';
                 <button
                   mat-icon-button
                   matTooltip="Storico delle versioni"
+                  aria-label="Storico delle versioni"
                   [disabled]="busy() || !c.currentFile"
                   (click)="history(c)"
                   data-testid="history"
@@ -110,6 +113,7 @@ import { ContrattoDialog, VersioniContrattoDialog } from './contratti-dialogs';
                 <button
                   mat-icon-button
                   matTooltip="Modifica i dati"
+                  aria-label="Modifica i dati"
                   [disabled]="busy()"
                   (click)="edit(c)"
                   data-testid="edit"

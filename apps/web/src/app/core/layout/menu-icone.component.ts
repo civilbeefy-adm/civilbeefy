@@ -146,9 +146,7 @@ import { contieneRotta, righeGruppo } from './menu.filter';
     }
     .titolo {
       padding: 14px 12px 4px;
-      font: var(--mat-sys-label-medium);
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
+      font: var(--mat-sys-title-small);
       color: var(--mat-sys-on-surface-variant);
     }
     .voce {

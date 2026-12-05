@@ -62,6 +62,7 @@ type VarianteMenu = 'fisarmonica' | 'barra' | 'icone';
     SelettoreTemaComponent,
   ],
   template: `
+    <a class="skip-link" href="#contenuto" (click)="vaiAlContenuto($event)">Vai al contenuto</a>
     <mat-toolbar class="topbar">
       @if (handset()) {
         <button mat-icon-button (click)="sidenav()?.toggle()" aria-label="Menu"><mat-icon>menu</mat-icon></button>
@@ -172,7 +173,9 @@ type VarianteMenu = 'fisarmonica' | 'barra' | 'icone';
         </mat-sidenav>
       }
       <mat-sidenav-content>
-        <router-outlet />
+        <main id="contenuto" tabindex="-1">
+          <router-outlet />
+        </main>
       </mat-sidenav-content>
     </mat-sidenav-container>
   `,
@@ -214,6 +217,9 @@ type VarianteMenu = 'fisarmonica' | 'barra' | 'icone';
     }
     .spacer {
       flex: 1;
+    }
+    main:focus {
+      outline: none;
     }
     .tenant {
       font: var(--mat-sys-label-large);
@@ -294,6 +300,12 @@ export class ShellComponent {
   );
 
   readonly sidenav = viewChild<MatSidenav>('drawer');
+
+  /** Link «Vai al contenuto»: sposta il focus sul contenuto senza cambiare l'URL (l'app usa le rotte). */
+  vaiAlContenuto(event: Event): void {
+    event.preventDefault();
+    document.getElementById('contenuto')?.focus();
+  }
   readonly variante = signal<VarianteMenu>('fisarmonica');
   /** Variante A ridotta alla barra di icone (solo in memoria, nulla nel browser). */
   readonly compatto = signal(false);
