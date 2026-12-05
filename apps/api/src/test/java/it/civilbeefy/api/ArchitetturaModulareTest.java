@@ -14,7 +14,7 @@ import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.sli
  *
  * <p>Le dipendenze vanno solo dall'alto verso il basso:
  * <pre>
- *   orchestrazione   sincronizzazione, piattaforma, utenti, demo, dashboard, registroerrori, errori, configurazione, salute
+ *   orchestrazione   sincronizzazione, piattaforma, utenti, demo, dashboard, preferenzedashboard, registroerrori, errori, configurazione, salute
  *        ↓
  *   dominio          (vuoto nella base: i moduli di un verticale si aggiungono qui sotto,
  *                    nel layer DOMINIO)
@@ -51,7 +51,8 @@ class ArchitetturaModulareTest {
                     "it.civilbeefy.api.sincronizzazione..", "it.civilbeefy.api.piattaforma..",
                     "it.civilbeefy.api.demo..", "it.civilbeefy.api.errori..",
                     "it.civilbeefy.api.configurazione..", "it.civilbeefy.api.salute..", "it.civilbeefy.api.utenti..",
-                    "it.civilbeefy.api.dashboard..", "it.civilbeefy.api.registroerrori..")
+                    "it.civilbeefy.api.dashboard..", "it.civilbeefy.api.registroerrori..",
+                    "it.civilbeefy.api.preferenzedashboard..")
             // Nessun modulo di dominio nella base: ogni nuovo modulo (es. "ordini") si aggiunge alla lista.
             // Il layer è opzionale, così il test regge anche finché è vuoto.
             .optionalLayer(DOMINIO).definedBy("it.civilbeefy.api.dominio_segnaposto..")

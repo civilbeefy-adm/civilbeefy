@@ -10,6 +10,8 @@ import it.civilbeefy.api.licenze.LicenzaNonValidaException;
 import it.civilbeefy.api.notifiche.DestinatarioSconosciutoException;
 import it.civilbeefy.api.notifiche.NotificaNonTrovataException;
 import it.civilbeefy.api.piattaforma.PiattaformaException;
+import it.civilbeefy.api.preferenzedashboard.PreferenzeNonTrovateException;
+import it.civilbeefy.api.preferenzedashboard.PreferenzeNonValideException;
 import it.civilbeefy.api.identita.AmministrazioneIdentitaException;
 import it.civilbeefy.api.sincronizzazione.CursoreNonValidoException;
 import it.civilbeefy.api.tenant.TenantMancanteException;
@@ -130,5 +132,15 @@ public class GestoreErroriApi {
     @ExceptionHandler(AllegatoNonValidoException.class)
     ProblemDetail invalidAttachment(AllegatoNonValidoException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
+    }
+
+    @ExceptionHandler(PreferenzeNonValideException.class)
+    ProblemDetail invalidDashboardPreferences(PreferenzeNonValideException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
+    }
+
+    @ExceptionHandler(PreferenzeNonTrovateException.class)
+    ProblemDetail dashboardPreferencesNotFound(PreferenzeNonTrovateException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
     }
 }
