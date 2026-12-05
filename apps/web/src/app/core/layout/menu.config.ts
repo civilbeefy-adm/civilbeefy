@@ -36,15 +36,7 @@ const voce = (etichetta: string, rotta: string, chiave: string): VoceMenu => ({
 });
 
 export const MENU: VoceMenu[] = [
-  {
-    etichetta: 'Home',
-    icona: 'home',
-    figli: [
-      { etichetta: 'Operativa di oggi', rotta: '/', permesso: 'home-oggi:view' },
-      voce('Numeri', '/home/numeri', 'home-numeri'),
-      voce('Costi operativi', '/home/costi', 'home-costi'),
-    ],
-  },
+  { etichetta: 'Dashboard', icona: 'dashboard', rotta: '/', permesso: 'home-oggi:view' },
   {
     etichetta: 'Cantieri',
     icona: 'construction',

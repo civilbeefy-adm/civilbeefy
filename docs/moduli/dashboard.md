@@ -1,6 +1,6 @@
 # Modulo Dashboard
 
-> Stato: bozza (in attesa di conferma). Voce **1.8** di [roadmap.md](../roadmap.md).
+> Stato: confermato; passo **1.8a** implementato ([ADR 0040](../decisioni/0040-dashboard-a-blocchi-per-permessi.md)). Voce **1.8** di [roadmap.md](../roadmap.md).
 > Da non confondere con [Dashboard clienti](dashboard-clienti.md), che è della console di piattaforma.
 
 **Scopo.** La pagina che si vede all'accesso: mostra a ciascun utente, in base ai suoi permessi, ciò che gli serve

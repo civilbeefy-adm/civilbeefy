@@ -80,7 +80,7 @@ Monolite modulare: un pacchetto per modulo, in italiano, con dipendenze solo ver
 | `core/sincronizzazione`                | outbox: `enqueue`, `flush` (invio al server), `pullChanges` (ricezione, con cursore in `syncState`) |
 | `core/notifiche`       | notifiche dell'utente, campanella con contatore |
 | `db/`                      | `DbLocale` (Dexie): `outbox`, `syncState`, `meta`, `notifications`, `attachments`, `pendingUploads`, `fileCache`; le tabelle delle entità di dominio si aggiungono con una nuova `version()` |
-| `features/`                | `autenticazione` (accesso), `server` (app desktop), `desktop` (download), `home`, `profilo`, `utenti`, `notifiche`, `comunicazioni`, `allegati`, `assistente`, `console` (piattaforma), `privacy`; una cartella per ogni pagina di dominio |
+| `features/`                | `autenticazione` (accesso), `server` (app desktop), `desktop` (download), `dashboard` (pagina iniziale a blocchi per permessi, ADR 0040), `profilo`, `utenti`, `notifiche`, `comunicazioni`, `allegati`, `assistente`, `console` (piattaforma), `privacy`; una cartella per ogni pagina di dominio |
 | `shared/`                  | utilità (UUID v7) |
 
 ## Prerequisiti

@@ -9,7 +9,7 @@ import { LogoutService } from '../autenticazione/logout.service';
 import { ProfiloService } from '../profilo/profilo.service';
 import { VoceMenu } from './menu.config';
 import { contieneRotta, vociNavigabili } from './menu.filter';
-import { PaletteComandiDialog } from './palette-comandi.dialog';
+import { apriRicercaMenu } from './palette-comandi.dialog';
 
 /**
  * Variante D: barra laterale chiara e sobria, con ricerca rapida (Ctrl+K), gruppi a fisarmonica con
@@ -71,6 +71,9 @@ import { PaletteComandiDialog } from './palette-comandi.dialog';
             [routerLinkActiveOptions]="{ exact: !v.prefisso }"
             (click)="scelta.emit()"
           >
+            @if (v.icona) {
+              <span class="riquadro" aria-hidden="true"><mat-icon>{{ v.icona }}</mat-icon></span>
+            }
             <span class="testo">{{ v.etichetta }}</span>
             @if (v.rotta === '/notifiche' && badgeNotifiche() > 0) {
               <span class="conteggio">{{ badgeNotifiche() }}</span>
@@ -352,15 +355,6 @@ export class MenuComandiComponent {
   }
 
   protected cerca(): void {
-    if (this.dialog.openDialogs.length > 0) {
-      return;
-    }
-    this.dialog.open(PaletteComandiDialog, {
-      data: vociNavigabili(this.voci()),
-      width: '560px',
-      maxWidth: '92vw',
-      position: { top: '12vh' },
-      autoFocus: 'first-tabbable',
-    });
+    apriRicercaMenu(this.dialog, vociNavigabili(this.voci()));
   }
 }
