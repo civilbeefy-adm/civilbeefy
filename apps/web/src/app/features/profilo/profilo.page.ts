@@ -51,10 +51,10 @@ import { PERMISSION_LABELS, ProfiloService, ROLE_LABELS } from '../../core/profi
                 <button mat-button (click)="changeServer()">Cambia server</button>
               }
               <a mat-button [href]="auth.accountUrl()" target="_blank" rel="noopener">Account e password</a>
-              <a mat-button data-testid="add-passkey" [href]="auth.passkeyUrl()" target="_blank" rel="noopener">
+              <a mat-flat-button data-testid="add-passkey" [href]="auth.passkeyUrl()" target="_blank" rel="noopener">
                 Aggiungi una passkey
               </a>
-              <button mat-flat-button (click)="logout.logout()">Esci</button>
+              <button mat-button (click)="logout.logout()">Esci</button>
             </mat-card-actions>
           </mat-card>
 
@@ -86,6 +86,14 @@ import { PERMISSION_LABELS, ProfiloService, ROLE_LABELS } from '../../core/profi
     </div>
   `,
   styles: `
+    /* Le azioni vanno a capo come blocchi interi, mai con il testo del pulsante spezzato. */
+    mat-card-actions {
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    mat-card-actions .mat-mdc-button-base {
+      white-space: nowrap;
+    }
     h3 {
       font: var(--mat-sys-title-small);
       margin: 24px 0 0;

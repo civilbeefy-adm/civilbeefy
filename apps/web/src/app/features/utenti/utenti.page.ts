@@ -251,7 +251,7 @@ export class RuoliUtenteDialog {
           <tr mat-row *matRowDef="let row; columns: columns"></tr>
         </table>
         @if (!loading() && users().length === 0) {
-          <div class="empty">Nessun utente.</div>
+          <div class="empty">Nessun utente. Usa «Invita utente» per aggiungere il primo.</div>
         }
       </mat-card>
     </div>
