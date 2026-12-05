@@ -3,7 +3,7 @@
 // - Palette di prodotto generata dal colore del marchio (src/styles/_theme-colors.scss,
 //   rigenerabile con: npx ng generate @angular/material:theme-color --primary-color=#0B5C8E --tertiary-color=#F2B300
 //   --directory=src/styles/ --is-scss --force).
-// - Font (Inter) e icone (Material Symbols) sono inclusi nell'app, non scaricati da Google:
+// - Font (Inter per il testo, Archivo per i titoli) e icone (Material Symbols) sono inclusi nell'app, non scaricati da Google:
 //   funzionano offline e non trasmettono a terzi gli indirizzi IP degli utenti.
 // - Un cliente può cambiare il colore principale a runtime da config.json (BrandingService),
 //   che sovrascrive le variabili --mat-sys-primary*.
@@ -32,7 +32,8 @@ html {
       ),
       typography: (
         plain-family: ('Inter Variable', 'Segoe UI', Roboto, sans-serif),
-        brand-family: ('Inter Variable', 'Segoe UI', Roboto, sans-serif),
+        // Titoli: Archivo (OFL), con asse di larghezza per un tratto più compatto, da cartello di cantiere.
+        brand-family: ('Archivo Variable', 'Inter Variable', 'Segoe UI', Roboto, sans-serif),
       ),
       density: 0,
     )
@@ -100,6 +101,11 @@ h3 {
   text-wrap: balance;
 }
 
+// Esagono del marchio: contenitore delle icone di accesso (stesso disegno del logo).
+.esagono {
+  clip-path: polygon(50% 0%, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%);
+}
+
 // Selezione del testo nei colori del tema, non quelli predefiniti del browser.
 ::selection {
   background: var(--mat-sys-primary-container);
@@ -151,6 +157,10 @@ table.mat-mdc-table {
 
   h1 {
     font: var(--mat-sys-headline-medium);
+    // Archivo più stretto e pieno: `font-stretch` e `font-weight` vanno dopo `font`, che li azzera.
+    font-stretch: 88%;
+    font-weight: 650;
+    letter-spacing: -0.01em;
     margin: 0;
   }
 

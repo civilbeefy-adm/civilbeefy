@@ -74,7 +74,7 @@ Civil Beefy usa **solo cookie tecnici**: secondo le Linee guida del Garante (pro
 | `civil-beefy.serverUrl`, `civil-beefy.config` | localStorage | app desktop | server dell'azienda e sua configurazione | fino a «Cambia server» |
 
 Nessun cookie di profilazione, nessuno strumento di statistica, nessun contenuto di terze parti:
-font (Inter) e icone (Material Symbols) sono inclusi nell'app. Eccezione possibile: un **logo del
+font (Inter e Archivo) e icone (Material Symbols) sono inclusi nell'app. Eccezione possibile: un **logo del
 cliente su un altro dominio** (`BRAND_LOGO_URL`) fa arrivare a quel dominio l'IP di chi apre l'app:
 meglio ospitarlo sullo stesso sito.
 
