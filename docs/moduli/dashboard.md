@@ -24,7 +24,7 @@ può essere personalizzata. Sostituisce la voce «Home» del menu e la pagina in
 Registro dei blocchi (in codice, non in database): `id`, titolo, permesso richiesto, funzionalità di piano
 (opzionale), dimensione predefinita, componente, stato (`attivo` | `segnaposto` con il modulo atteso).
 
-Tabella `dashboard_preferences` (solo dal passo 1.8b, migrazione V9; UUID v7 dal client, `add_sync_columns`,
+Tabella `dashboard_preferences` (passo 1.8b, migrazione V9, già presente nel backend; UUID v7 dal client, `add_sync_columns`,
 RLS per tenant, indice parziale `WHERE deleted_at IS NULL`):
 - `id`, `tenant_id`, `user_id` (`sub` del JWT), `layout` JSONB: versione e, per ogni blocco, `id`, `visibile`,
   `ordine`, `dimensione`; unicità parziale `(tenant_id, user_id)`.
@@ -65,7 +65,7 @@ preset modificabili dall'amministratore azienda.
 ## Passi (una PR ciascuno)
 - **1.8a** Struttura: voce «Dashboard» al posto di «Home», registro dei blocchi per permesso, blocchi con dati veri
   e segnaposto, indicatori animati e semaforo (componenti pronti, in stato segnaposto), barra di ricerca.
-- **1.8b** Personalizzazione sul server (V9, RLS, offline, test di isolamento tra tenant e `DELETE` ripetuto).
+- **1.8b** Personalizzazione sul server (V9, RLS, offline, test di isolamento tra tenant e `DELETE` ripetuto). **Backend fatto** (pacchetto `preferenzedashboard/`, `GET /api/dashboard/preferences`, `PUT`/`DELETE …/{id}`; `204` se non ci sono preferenze; id di un altro utente → `404` al `PUT`); **resta il frontend** (Dexie, outbox, modalità «Personalizza»).
 - **1.8c** Barra «Chiedi» con l'assistente (🔐).
 - **1.8d…** Un blocco vero per ogni modulo di dominio, nella PR del modulo.
 

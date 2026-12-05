@@ -159,7 +159,7 @@ Dettagli: [ADR 0004](decisioni/0004-app-desktop.md) e `apps/desktop/README.md`.
   servizio, un pacchetto per modulo, nomi in italiano. Le dipendenze vanno solo verso il basso e senza cicli:
 
   ```
-  orchestrazione   sincronizzazione · piattaforma · utenti · demo · errori · configurazione · salute
+  orchestrazione   sincronizzazione · piattaforma · utenti · demo · preferenzedashboard · errori · configurazione · salute
         ↓
   dominio          (vuoto nella base: i moduli di un verticale)
         ↓
@@ -297,6 +297,7 @@ amministratore ── realm "piattaforma" (password + OTP) ──▶ /console �
 
 - Token accettati solo dal realm `piattaforma` con ruolo `platform-admin`; i token delle aziende sono rifiutati.
 - I dati di dominio delle aziende restano invisibili alla console; ogni modifica va in `platform_audit`.
+- Preferenze della Dashboard (voce 1.8b, `preferenzedashboard/`, livello orchestrazione; il pacchetto `dashboard/` è quello della console): tabella `dashboard_preferences` (V9, RLS per tenant, `add_sync_columns`, unicità parziale `(tenant_id, user_id) WHERE deleted_at IS NULL`). `GET /api/dashboard/preferences` (le proprie; `204` se mancano), `PUT /{id}` upsert idempotente, `DELETE /{id}` cancellazione logica idempotente (`204`). Nessun permesso: `isAuthenticated()` e filtro per `sub`; l'id di un altro utente dà `404` al `PUT` e `204` al `DELETE`, senza rivelare nulla. Un secondo dispositivo con un altro id sostituisce la disposizione (vince l'ultima scrittura). Il `layout` (`versione`, `blocchi[]` con `id`, `visibile`, `ordine`, `dimensione`) è validato in `ValidatoreLayout` (campi ammessi, max 100 blocchi, 20 KB); errore → `400`. Non è nel feed `GET /api/sync/changes` (che è per tenant e mostrerebbe i dati degli altri utenti): il client le legge con la `GET` propria.
 - Errori dell'API ([ADR 0034](decisioni/0034-errori-console-piattaforma.md)): `RegistroErroriAppender` (Logback) raccoglie `WARN`/`ERROR` in una coda limitata, `ScrittoreErrori` li scrive in `platform_errors` con il worker `error-log` e li cancella dopo 30 giorni; la console li legge con `platform-admin` (`registroerrori/`, solo lettura). Le eccezioni non gestite le registra `ContestoLogRichiestaFilter` con `request_id` e `tenant_id` ancora nel contesto.
 - Ruoli personalizzati per azienda (ADR 0025, superata dall'ADR 0035): stanno nel database; Keycloak non ha ruoli né il client `civil-beefy-ruoli`. L'adattatore `identita` gestisce solo gli utenti.
 - Gestione utenti da parte dell'azienda (ADR 0027): `/api/users/**` con `users:manage`, azienda sempre dal token; inviti con il link di Keycloak (`execute-actions-email`, SMTP del realm configurato da `keycloak-setup`), disattivazione che chiude le sessioni, registro `audit_utenti`.

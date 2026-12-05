@@ -59,6 +59,7 @@ Monolite modulare: un pacchetto per modulo, in italiano, con dipendenze solo ver
 | `piattaforma/` | console di piattaforma (`/api/platform/**`, [ADR 0010](docs/decisioni/0010-console-piattaforma.md)): aziende, licenze, utenti, anagrafica e referenti, archiviazione ed eliminazione definitiva ([ADR 0031](docs/decisioni/0031-eliminazione-definitiva-azienda.md)), orchestrazione dei contratti |
 | `contratti/` | contratti delle aziende (solo console): metadati e archivio S3 dedicato con URL firmati ([ADR 0032](docs/decisioni/0032-contratti-bucket-amministrazione.md)) |
 | `economia/` | condizioni economiche, scadenze e incassi delle aziende (solo console, [ADR 0033](docs/decisioni/0033-storico-economico-senza-chiavi-esterne.md)): storico immutabile, stato calcolato, riepilogo per la dashboard |
+| `preferenzedashboard/` | preferenze della Dashboard per utente (voce 1.8b): `GET /api/dashboard/preferences`, `PUT`/`DELETE …/{id}`; tabella `dashboard_preferences` con RLS, layout JSON validato (max 20 KB), solo il proprio dato |
 | `registroerrori/` | errori dell'API nella console, solo lettura ([ADR 0034](docs/decisioni/0034-errori-console-piattaforma.md)); la raccolta sta in `osservabilita/` |
 | `utenti/` | gestione degli utenti da parte dell'azienda (`/api/users/**`, permesso `users:manage`, [ADR 0027](docs/decisioni/0027-gestione-utenti-da-parte-dell-azienda.md)) |
 | `identita/` | isola l'unico accesso specifico a Keycloak (utenti e ruoli delle aziende); usato da `piattaforma/` e `utenti/` |
