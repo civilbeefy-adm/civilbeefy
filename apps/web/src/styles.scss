@@ -349,6 +349,14 @@ table.mat-mdc-table {
     --mat-dialog-container-min-width: 0;
   }
 
+  // Bersagli per le dita: almeno 44px (la densità da scrivania resta su PC).
+  html {
+    --mat-button-filled-container-height: 44px;
+    --mat-button-outlined-container-height: 44px;
+    --mat-button-text-container-height: 44px;
+    --mat-icon-button-state-layer-size: 44px;
+  }
+
   .mat-mdc-dialog-container .mdc-dialog__surface {
     max-width: 100%;
   }
