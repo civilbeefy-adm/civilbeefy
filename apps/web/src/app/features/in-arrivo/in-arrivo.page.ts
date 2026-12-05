@@ -1,33 +1,52 @@
 import { Component, inject } from '@angular/core';
-import { MatCardModule } from '@angular/material/card';
+import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 
-/** Segnaposto per le voci di menu i cui moduli non esistono ancora. */
+/** Segnaposto per le voci di menu i cui moduli non esistono ancora (si arriva solo da un indirizzo diretto). */
 @Component({
   selector: 'app-in-arrivo',
-  imports: [MatCardModule, MatIconModule],
+  imports: [MatButtonModule, MatIconModule, RouterLink],
   template: `
     <div class="page">
       <div class="page-header">
         <h1>{{ titolo }}</h1>
       </div>
-      <mat-card>
-        <mat-card-content class="contenuto" data-testid="in-arrivo">
-          <mat-icon aria-hidden="true">schedule</mat-icon>
-          <span>In arrivo</span>
-        </mat-card-content>
-      </mat-card>
+      <section class="contenuto" data-testid="in-arrivo">
+        <span class="icona" aria-hidden="true"><mat-icon>construction</mat-icon></span>
+        <h2>Questa sezione non è ancora disponibile</h2>
+        <p>Stiamo lavorando a «{{ titolo }}». Quando sarà pronta comparirà nel menu, senza bisogno di fare nulla.</p>
+        <a mat-flat-button routerLink="/">Torna alla home</a>
+      </section>
     </div>
   `,
   styles: `
     .contenuto {
       display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 24px 16px;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 8px;
+      max-width: 520px;
+      padding: 24px 0;
+    }
+    .icona {
+      display: grid;
+      place-items: center;
+      width: 48px;
+      height: 48px;
+      margin-bottom: 8px;
+      border-radius: var(--mat-sys-corner-medium);
+      background: var(--mat-sys-primary-container);
+      color: var(--mat-sys-on-primary-container);
+    }
+    h2 {
+      margin: 0;
+      font: var(--mat-sys-title-large);
+    }
+    p {
+      margin: 0 0 16px;
       color: var(--mat-sys-on-surface-variant);
-      font: var(--mat-sys-title-medium);
+      font: var(--mat-sys-body-large);
     }
   `,
 })

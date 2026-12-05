@@ -4,11 +4,13 @@ import { VoceMenu } from './menu.config';
 export interface Visibilita {
   permessi: ReadonlySet<string>;
   funzionalita: ReadonlySet<string>;
+  /** Nasconde le voci di moduli non ancora esistenti (restano raggiungibili dalla rotta). */
+  nascondiSegnaposto?: boolean;
 }
 
 /**
  * Tiene le voci consentite. Il permesso o la funzionalità di un gruppo valgono anche per i figli;
- * un gruppo rimasto senza figli visibili sparisce.
+ * un gruppo rimasto senza figli visibili sparisce. Con `nascondiSegnaposto` le voci «In arrivo» non compaiono.
  */
 export function filtraMenu(voci: readonly VoceMenu[], vis: Visibilita): VoceMenu[] {
   const risultato: VoceMenu[] = [];
@@ -17,7 +19,9 @@ export function filtraMenu(voci: readonly VoceMenu[], vis: Visibilita): VoceMenu
       continue;
     }
     if (!v.figli) {
-      risultato.push(v);
+      if (!(vis.nascondiSegnaposto && v.segnaposto)) {
+        risultato.push(v);
+      }
       continue;
     }
     const figli = filtraMenu(v.figli, vis);
