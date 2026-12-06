@@ -54,7 +54,10 @@ class CantiereControllerTest extends TestIntegrazioneBase {
             ContestoTenant.runAs(t, () -> ruoli.assicuraRuoli(t));
             assegna(t, "u-admin", "admin");
         }
-        assegna(tenantA, "u-manager", "manager");
+        // I modelli standard hanno ambito «tutti»: per provare l'ambito «assegnati» lo si imposta sul ruolo.
+        ContestoTenant.runAs(tenantA, () -> jdbc.update(
+                "UPDATE tenant_roles SET data_scope = 'assigned' WHERE tenant_id = ? AND code = 'capocantiere'", tenantA));
+        assegna(tenantA, "u-manager", "capocantiere");
     }
 
     private void assegna(UUID tenant, String utente, String codice) {
@@ -131,7 +134,7 @@ class CantiereControllerTest extends TestIntegrazioneBase {
         UUID altro = UUID.randomUUID();
         salva(tenantA, mio, corpo("C-01", "u-manager"));
         salva(tenantA, altro, corpo("C-02", "u-altro"));
-        JwtRequestPostProcessor manager = JwtDiTest.person(tenantA, "u-manager", "M", "m@example.com", "manager");
+        JwtRequestPostProcessor manager = JwtDiTest.person(tenantA, "u-manager", "M", "m@example.com", "cantieri-elenco:view");
 
         mvc.perform(get("/api/sites").with(manager))
                 .andExpect(status().isOk())
