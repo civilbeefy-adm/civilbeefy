@@ -238,6 +238,20 @@ Facoltativo, indipendente da `EMAIL_ENABLED`: `HEALTH_ALERT_EMAIL=<tua email>` a
 salute dell'app cambia stato ([ADR 0022](decisioni/0022-osservabilita.md)). Riusa lo stesso server
 SMTP e lo stesso `MAIL_FROM`; vuota, l'avviso resta solo nei log.
 
+## 9b. Assistente AI (facoltativo, Google Gemini)
+
+Di default l'assistente risponde 503. Per attivarlo con Gemini ([ADR 0038](decisioni/0038-provider-ia-gemini.md))
+servono una chiave da Google AI Studio e, nel `.env` della macchina:
+
+```
+AI_PROVIDER=gemini
+AI_API_KEY=<chiave Gemini>
+AI_MODEL=gemini-2.5-flash
+```
+
+poi `docker compose up -d` nella cartella `/opt/civilbeefy`. Con dati reali di aziende e dipendenti non
+usare il piano gratuito: serve un progetto con fatturazione attiva e il contratto di elaborazione dati verificato.
+
 ## 10. Allegati (archivio S3)
 
 Gli allegati (ADR 0016) stanno in un archivio compatibile S3, non nel database: serve un bucket e
