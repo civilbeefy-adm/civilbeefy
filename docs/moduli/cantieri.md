@@ -1,0 +1,45 @@
+# Modulo Cantieri e nomine
+
+> Stato: bozza (derivata dal prototipo «Cantieri e nomine»). Voce **1.9** di [roadmap.md](../roadmap.md).
+
+**Scopo.** Il direttore e i capocantiere vedono l'elenco dei cantieri con un semaforo costi/tempi, aprono la scheda
+di un cantiere e tengono aggiornati dati, nomine (RUP, direttore lavori, CSE…) e contatti esterni.
+
+## Entità e campi
+Tabella `sites` (RLS, colonne di sincronizzazione, codice unico tra i cantieri attivi): `code`, `name`, `client`,
+`cig`, `cup`, `address`, `amount` (importo contrattuale), `bid_cost` (costo di gara), `delivery_date`, `end_date`,
+`status` (`running`/`suspended`/`closed`), `progress` (0–100), `manager_id` (claim `sub` del responsabile),
+`costs_manual`, `invoiced_manual`, `collected_manual` (importi inseriti a mano), `thresholds` (JSONB: soglie del
+semaforo), `appointments` (JSONB: incarico → nome), `contacts` (JSONB: elenco di ruolo, nome, azienda, telefono, email).
+
+**Semaforo** (calcolato nel client, `features/cantieri/semaforo.ts`): *costi* = scostamento dei costi sostenuti
+rispetto alla quota del costo di gara pari all'avanzamento (attenzione oltre +5%, critico oltre +10%); *tempi* =
+giorni oltre la fine prevista di un cantiere non concluso (attenzione oltre 7, critico oltre 15). Il complessivo è il
+peggiore dei due; un cantiere chiuso resta «Chiuso». Le soglie si cambiano per cantiere in `thresholds`.
+
+## Ruoli e permessi
+Nessun permesso nuovo: le voci di menu `cantieri-elenco`, `cantieri-dati`, `cantieri-nomine`, `cantieri-contatti`
+esistono già (`VociMenu`). `…:view` consulta, `…:edit` modifica la sezione; creare e cancellare un cantiere richiede
+`cantieri-elenco:edit`. L'**ambito dei dati** (`AmbitoCantieri`): i ruoli con ambito «tutti» vedono tutti i cantieri,
+quelli con ambito «assegnati» solo i cantieri di cui sono `manager_id`.
+
+## Schermate
+- **Elenco** (`/cantieri`): ricerca, filtro per stato, semaforo, ordine dai più critici.
+- **Scheda** (`/cantieri/:id`): tre schede, *Dati e semaforo*, *Nomine*, *Contatti esterni*, ciascuna visibile e
+  modificabile secondo il suo permesso. Il semaforo si ricalcola mentre si modificano i dati.
+
+## Offline
+Tabella Dexie `sites` (cancellata all'uscita). L'elenco si legge dal server e, senza rete, dalla copia locale; le
+scritture passano dalla outbox (`PUT`/`DELETE /api/sites/{id}`), idempotenti. L'ultima scrittura vince.
+
+## Fuori scope (per ora)
+Pull incrementale da `GET /api/sync/changes` (una modifica fatta da un altro utente si vede al prossimo caricamento
+dell'elenco), allegati dei cantieri, Gantt/WBS, costi calcolati da altri moduli (oggi sono inseriti a mano), blocco
+«semaforo cantieri» della Dashboard, scelta del responsabile da elenco utenti (oggi è l'identificativo).
+
+## Note e dipendenze
+Prima applicazione dell'ambito dei dati (voce 2.9). 🔐 introduce una tabella con RLS.
+
+## Fatto quando
+Migrazione V10 con RLS, backend con test (isolamento, ambito, sezioni, `DELETE` ripetuto), frontend con Dexie,
+test del semaforo, documentazione.

@@ -60,6 +60,7 @@ Monolite modulare: un pacchetto per modulo, in italiano, con dipendenze solo ver
 | `contratti/` | contratti delle aziende (solo console): metadati e archivio S3 dedicato con URL firmati ([ADR 0032](docs/decisioni/0032-contratti-bucket-amministrazione.md)) |
 | `economia/` | condizioni economiche, scadenze e incassi delle aziende (solo console, [ADR 0033](docs/decisioni/0033-storico-economico-senza-chiavi-esterne.md)): storico immutabile, stato calcolato, riepilogo per la dashboard |
 | `preferenzedashboard/` | preferenze della Dashboard per utente (voce 1.8b): `GET /api/dashboard/preferences`, `PUT`/`DELETE …/{id}`; tabella `dashboard_preferences` con RLS, layout JSON validato (max 20 KB), solo il proprio dato |
+| `cantieri/` | cantieri e nomine (voce 1.9): `GET /api/sites`, `PUT`/`DELETE …/{id}`; tabella `sites` con RLS, permessi per sezione `cantieri-*`, ambito «assegnati» per responsabile (`AmbitoCantieri`) |
 | `registroerrori/` | errori dell'API nella console, solo lettura ([ADR 0034](docs/decisioni/0034-errori-console-piattaforma.md)); la raccolta sta in `osservabilita/` |
 | `utenti/` | gestione degli utenti da parte dell'azienda (`/api/users/**`, permesso `users:manage`, [ADR 0027](docs/decisioni/0027-gestione-utenti-da-parte-dell-azienda.md)) |
 | `identita/` | isola l'unico accesso specifico a Keycloak (utenti e ruoli delle aziende); usato da `piattaforma/` e `utenti/` |
@@ -80,7 +81,7 @@ Monolite modulare: un pacchetto per modulo, in italiano, con dipendenze solo ver
 | `core/sincronizzazione`                | outbox: `enqueue`, `flush` (invio al server), `pullChanges` (ricezione, con cursore in `syncState`) |
 | `core/notifiche`       | notifiche dell'utente, campanella con contatore |
 | `db/`                      | `DbLocale` (Dexie): `outbox`, `syncState`, `meta`, `notifications`, `attachments`, `pendingUploads`, `fileCache`; le tabelle delle entità di dominio si aggiungono con una nuova `version()` |
-| `features/`                | `autenticazione` (accesso), `server` (app desktop), `desktop` (download), `dashboard` (pagina iniziale a blocchi per permessi, ADR 0040), `profilo`, `utenti`, `notifiche`, `comunicazioni`, `allegati`, `assistente`, `console` (piattaforma), `privacy`; una cartella per ogni pagina di dominio |
+| `features/`                | `autenticazione` (accesso), `server` (app desktop), `desktop` (download), `cantieri` (elenco e scheda), `dashboard` (pagina iniziale a blocchi per permessi, ADR 0040), `profilo`, `utenti`, `notifiche`, `comunicazioni`, `allegati`, `assistente`, `console` (piattaforma), `privacy`; una cartella per ogni pagina di dominio |
 | `shared/`                  | utilità (UUID v7) |
 
 ## Prerequisiti

@@ -40,6 +40,9 @@ Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md), con un file
   tipizzato dei blocchi (`features/dashboard/blocchi.registro.ts`) in cui ogni blocco dichiara permesso, funzionalità
   di piano, dimensione e componente; la pagina mostra solo quelli consentiti. I blocchi dei moduli non ancora
   esistenti sono segnaposto in una sezione a parte. Un modulo nuovo aggiunge il proprio blocco qui, senza toccare la pagina.
+- **Cantieri** (voce 1.9, [modulo](moduli/cantieri.md)): `features/cantieri/` (elenco, scheda a tre sezioni, semaforo calcolato nel
+  client da `semaforo.ts`), tabella Dexie `sites`, scritture dalla outbox verso `PUT /api/sites/{id}`; nel backend il pacchetto
+  `cantieri/` pubblica `AmbitoCantieri` (ruoli «assegnati» vedono solo i cantieri di cui sono responsabili).
 - **Menu di navigazione**: un'unica definizione tipizzata (`core/layout/menu.config.ts`: voce, icona,
   rotta, permesso, funzionalità di piano, figli) da cui `filtraMenu` ricava le voci consentite (i gruppi
   rimasti vuoti spariscono) e `rotteSegnaposto` le rotte «In arrivo» dei moduli non ancora esistenti, con

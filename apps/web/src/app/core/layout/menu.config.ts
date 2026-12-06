@@ -41,15 +41,7 @@ export const MENU: VoceMenu[] = [
     etichetta: 'Cantieri',
     icona: 'construction',
     figli: [
-      voce('Elenco cantieri', '/cantieri', 'cantieri-elenco'),
-      {
-        etichetta: 'Scheda cantiere',
-        figli: [
-          voce('Dati e semaforo', '/cantieri/scheda/dati', 'cantieri-dati'),
-          voce('Nomine', '/cantieri/scheda/nomine', 'cantieri-nomine'),
-          voce('Contatti esterni', '/cantieri/scheda/contatti', 'cantieri-contatti'),
-        ],
-      },
+      { etichetta: 'Elenco cantieri', rotta: '/cantieri', permesso: 'cantieri-elenco:view', prefisso: true },
     ],
   },
   {

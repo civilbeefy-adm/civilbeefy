@@ -108,6 +108,7 @@ export class DbLocale extends Dexie {
   attachments!: Table<AllegatoLocale, string>;
   pendingUploads!: Table<CaricamentoInAttesa, string>;
   fileCache!: Table<FileInCache, string>;
+  sites!: Table<CantiereLocale, string>;
 
   // Nota: in Dexie si dichiarano solo chiave primaria e indici; i campi non indicizzati
   // (es. OutboxEntry.lastError) si aggiungono senza nuova versione.
@@ -124,7 +125,20 @@ export class DbLocale extends Dexie {
       pendingUploads: 'id, [entityType+entityId], createdAt',
       fileCache: 'id, lastAccess',
     });
+    // Cantieri (voce 1.9): copia locale per l'elenco offline; le scritture passano dalla outbox.
+    this.version(2).stores({
+      sites: 'id, tenantId, code',
+    });
   }
+}
+
+/** Cantiere nella copia locale: stessi campi di `GET /api/sites` (vedi `features/cantieri/cantieri.service.ts`). */
+export interface CantiereLocale {
+  id: string;
+  tenantId?: string;
+  code: string;
+  name: string;
+  [campo: string]: unknown;
 }
 
 /** Istanza condivisa del database locale, sostituibile nei test. */

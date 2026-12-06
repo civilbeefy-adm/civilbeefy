@@ -47,6 +47,17 @@ export const routes: Routes = [
         loadComponent: () => import('./features/profilo/profilo.page').then((m) => m.ProfiloPage),
       },
       {
+        path: 'cantieri',
+        canActivate: [permissionGuard('cantieri-elenco:view')],
+        loadComponent: () => import('./features/cantieri/cantieri.page').then((m) => m.CantieriPage),
+      },
+      {
+        path: 'cantieri/:id',
+        canActivate: [permissionGuard('cantieri-elenco:view')],
+        loadComponent: () =>
+          import('./features/cantieri/cantiere-scheda.page').then((m) => m.CantiereSchedaPage),
+      },
+      {
         path: 'utenti',
         canActivate: [permissionGuard('users:manage')],
         loadComponent: () => import('./features/utenti/utenti.page').then((m) => m.UtentiPage),
