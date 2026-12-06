@@ -61,8 +61,10 @@ class CatalogoPermessiTest {
     void everyAuthorityCheckedByAnEndpointIsInTheCatalog() throws Exception {
         Set<String> usati = codiciUsatiDagliEndpoint();
 
+        // Le voci di menu sono permessi del catalogo di produzione: un modulo ne usa il codice nei suoi endpoint.
+        CatalogoPermessi completo = new CatalogoPermessi(List.of(new PermessiNucleo(), new PermessiMenu()));
         assertThat(usati).isNotEmpty();
-        assertThat(usati).allSatisfy(codice -> assertThat(catalogo.contiene(codice))
+        assertThat(usati).allSatisfy(codice -> assertThat(completo.contiene(codice))
                 .as("il permesso %s è usato da un endpoint ma manca dal catalogo", codice).isTrue());
     }
 

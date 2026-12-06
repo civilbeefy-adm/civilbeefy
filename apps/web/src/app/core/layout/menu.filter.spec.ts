@@ -108,14 +108,10 @@ describe('filtraMenu', () => {
     expect(nomi(filtraMenu(MENU, vis(tutti, ['aiAssistant'])))).toEqual(nomi(MENU));
   });
 
-  it('mantiene il sottogruppo «Scheda cantiere» con le sue tre voci', () => {
+  it('il gruppo Cantieri ha la sola voce «Elenco cantieri»: la scheda si apre da lì', () => {
     const cantieri = filtraMenu(MENU, vis(CANTIERE)).find((v) => v.etichetta === 'Cantieri')!;
     expect(righeGruppo(cantieri).map((r) => (r.tipo === 'titolo' ? r.etichetta : r.voce.etichetta))).toEqual([
       'Elenco cantieri',
-      'Scheda cantiere',
-      'Dati e semaforo',
-      'Nomine',
-      'Contatti esterni',
     ]);
   });
 });
@@ -138,7 +134,7 @@ describe('rotte segnaposto', () => {
     expect(percorsi).toContain('contabilita/costi');
     expect(percorsi).not.toContain('utenti');
     expect(rotte.find((r) => r.path === 'contabilita/costi')?.canActivate).toHaveLength(1);
-    expect(rotte.find((r) => r.path === 'cantieri')?.canActivate).toHaveLength(1);
+    expect(percorsi).not.toContain('cantieri');
   });
 });
 

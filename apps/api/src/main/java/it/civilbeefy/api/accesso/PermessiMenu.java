@@ -6,7 +6,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Permessi delle voci di menu (vedere e modificare, due per voce): il contributo del catalogo costruito da
- * {@link VociMenu}. Nessun endpoint li controlla finché il modulo della voce non esiste: decidono cosa mostra il menu.
+ * {@link VociMenu}. Decidono cosa mostra il menu; quando il modulo della voce esiste (es. i cantieri) lo stesso codice
+ * è anche controllato dai suoi endpoint con {@code hasAuthority}, senza dichiararlo una seconda volta.
  */
 @Component
 class PermessiMenu implements ContributoCatalogo {
