@@ -2,11 +2,11 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTabsModule } from '@angular/material/tabs';
@@ -14,6 +14,7 @@ import { ProfiloService } from '../../core/profilo/profilo.service';
 import { CampoDataComponent } from '../../shared/campo-data.component';
 import { openConfirm } from '../../shared/dialogo-conferma';
 import { euro } from '../../shared/euro';
+import { dataLeggibile, testoScostamento, testoTempi } from './cantieri.format';
 import {
   Cantiere,
   CantieriService,
@@ -26,17 +27,22 @@ import {
 import { SemaforoBadge } from './semaforo-badge.component';
 import { SOGLIE, calcolaSemaforo } from './semaforo';
 
-/** Scheda di un cantiere: dati e semaforo, nomine, contatti esterni. Ogni sezione ha il suo permesso. */
+/** Percentuale di `valore` su `massimo`, tra 0 e 100. */
+function quota(valore: number, massimo: number): number {
+  return massimo > 0 ? Math.max(0, Math.min(100, (valore / massimo) * 100)) : 0;
+}
+
+/** Scheda di un cantiere: andamento in evidenza, poi dati, nomine e contatti. Ogni sezione ha il suo permesso. */
 @Component({
   selector: 'app-cantiere-scheda',
   imports: [
     FormsModule,
     RouterLink,
     MatButtonModule,
-    MatCardModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    MatProgressBarModule,
     MatSelectModule,
     MatTabsModule,
     CampoDataComponent,
@@ -44,134 +50,207 @@ import { SOGLIE, calcolaSemaforo } from './semaforo';
   ],
   template: `
     <div class="page">
-      <a mat-button routerLink="/cantieri" class="indietro"><mat-icon>arrow_back</mat-icon>Cantieri</a>
+      <nav class="briciole" aria-label="Percorso">
+        <a routerLink="/cantieri">Cantieri</a>
+        <mat-icon aria-hidden="true">chevron_right</mat-icon>
+        <span aria-current="page">Scheda cantiere</span>
+      </nav>
+
       @if (cantiere(); as c) {
-        <div class="page-header">
-          <h1>{{ c.code }} · {{ c.name }}</h1>
-          <app-semaforo-badge [livello]="esito()?.complessivo ?? 'ok'" />
-          <span class="spacer"></span>
-          @if (puoCancellare()) {
-            <button mat-button (click)="elimina()" data-testid="delete-site">
-              <mat-icon>delete</mat-icon>Elimina
-            </button>
-          }
-        </div>
+        <header class="testata">
+          <div class="titoli">
+            <h1>{{ dati.name || 'Cantiere senza nome' }}</h1>
+            <p class="meta">
+              <span class="codice">{{ dati.code }}</span>
+              @if (dati.client) {<span>{{ dati.client }}</span>}
+              @if (dati.address) {<span class="indirizzo"><mat-icon aria-hidden="true">place</mat-icon>{{ dati.address }}</span>}
+            </p>
+          </div>
+          <div class="stato-testata">
+            <span class="chip-stato">{{ etichettaStato(dati.status) }}</span>
+            <app-semaforo-badge [livello]="esito()?.complessivo ?? 'ok'" />
+            @if (puoCancellare()) {
+              <button mat-icon-button aria-label="Elimina cantiere" (click)="elimina()" data-testid="delete-site">
+                <mat-icon>delete</mat-icon>
+              </button>
+            }
+          </div>
+        </header>
+
+        <section class="andamento" aria-label="Andamento del cantiere">
+          <div class="blocco">
+            <h2>Avanzamento e tempi</h2>
+            <p class="valore num">{{ dati.progress || 0 }}<small>%</small></p>
+            <mat-progress-bar mode="determinate" [value]="dati.progress || 0" aria-label="Avanzamento lavori" />
+            <p class="dettaglio">
+              {{ date().consegna }} <mat-icon aria-hidden="true">arrow_right_alt</mat-icon> {{ date().fine }}
+            </p>
+            <app-semaforo-badge [livello]="esito()?.tempi ?? 'ok'" [etichetta]="tempi()" />
+          </div>
+          <div class="blocco">
+            <h2>Costi</h2>
+            <p class="valore num">{{ euro(num(dati.costsManual)) }}</p>
+            <div class="barre">
+              <div class="barra">
+                <span>Sostenuti</span>
+                <mat-progress-bar mode="determinate" [value]="quota(num(dati.costsManual), massimoCosti())" aria-label="Costi sostenuti" />
+              </div>
+              <div class="barra">
+                <span>Attesi all'avanzamento</span>
+                <mat-progress-bar class="riferimento" mode="determinate" [value]="quota(costiAttesi(), massimoCosti())" aria-label="Costi attesi" />
+              </div>
+            </div>
+            <p class="dettaglio num">Attesi {{ euro(costiAttesi()) }}</p>
+            <app-semaforo-badge [livello]="esito()?.costi ?? 'ok'" [etichetta]="costi()" />
+          </div>
+          <div class="blocco">
+            <h2>Fatturazione</h2>
+            <p class="valore num">{{ euro(num(dati.invoicedManual)) }}</p>
+            <div class="barre">
+              <div class="barra">
+                <span>Fatturato</span>
+                <mat-progress-bar mode="determinate" [value]="quota(num(dati.invoicedManual), num(dati.amount))" aria-label="Fatturato" />
+              </div>
+              <div class="barra">
+                <span>Incassato</span>
+                <mat-progress-bar class="riferimento" mode="determinate" [value]="quota(num(dati.collectedManual), num(dati.amount))" aria-label="Incassato" />
+              </div>
+            </div>
+            <p class="dettaglio num">Incassato {{ euro(num(dati.collectedManual)) }} su {{ euro(num(dati.amount)) }}</p>
+          </div>
+        </section>
 
         <mat-tab-group animationDuration="0ms" [(selectedIndex)]="scheda">
           @if (vede('cantieri-dati')) {
             <mat-tab label="Dati e semaforo">
-              <div class="tab">
-                <section class="semaforo" aria-label="Semaforo">
-                  <mat-card appearance="outlined">
-                    <mat-card-header><mat-card-title>Costi</mat-card-title></mat-card-header>
-                    <mat-card-content>
-                      <app-semaforo-badge [livello]="esito()?.costi ?? 'ok'" [etichetta]="testoCosti()" />
-                      <p class="muted">Costi inseriti a mano rispetto alla quota di costo di gara corrispondente all'avanzamento.</p>
-                    </mat-card-content>
-                  </mat-card>
-                  <mat-card appearance="outlined">
-                    <mat-card-header><mat-card-title>Tempi</mat-card-title></mat-card-header>
-                    <mat-card-content>
-                      <app-semaforo-badge [livello]="esito()?.tempi ?? 'ok'" [etichetta]="testoTempi()" />
-                      <p class="muted">Giorni oltre la fine prevista, finché il cantiere non è concluso.</p>
-                    </mat-card-content>
-                  </mat-card>
-                </section>
+              <form class="form" #f="ngForm" (ngSubmit)="salvaDati()">
+                <fieldset [disabled]="!puoModificare('cantieri-dati')">
+                  <legend>Anagrafica</legend>
+                  <div class="griglia">
+                    <mat-form-field class="s3"><mat-label>Codice</mat-label>
+                      <input matInput name="code" [(ngModel)]="dati.code" required maxlength="40" /></mat-form-field>
+                    <mat-form-field class="s9"><mat-label>Nome</mat-label>
+                      <input matInput name="name" [(ngModel)]="dati.name" required maxlength="200" /></mat-form-field>
+                    <mat-form-field class="s6"><mat-label>Committente</mat-label>
+                      <input matInput name="client" [(ngModel)]="dati.client" maxlength="200" /></mat-form-field>
+                    <mat-form-field class="s3"><mat-label>CIG</mat-label>
+                      <input matInput name="cig" [(ngModel)]="dati.cig" maxlength="20" /></mat-form-field>
+                    <mat-form-field class="s3"><mat-label>CUP</mat-label>
+                      <input matInput name="cup" [(ngModel)]="dati.cup" maxlength="20" /></mat-form-field>
+                    <mat-form-field class="s12"><mat-label>Indirizzo</mat-label>
+                      <input matInput name="address" [(ngModel)]="dati.address" maxlength="300" /></mat-form-field>
+                  </div>
+                </fieldset>
 
-                <form class="griglia" #f="ngForm" (ngSubmit)="salvaDati()">
-                  <mat-form-field><mat-label>Codice</mat-label>
-                    <input matInput name="code" [(ngModel)]="dati.code" required maxlength="40" [readonly]="!puoModificare('cantieri-dati')" /></mat-form-field>
-                  <mat-form-field class="largo"><mat-label>Nome</mat-label>
-                    <input matInput name="name" [(ngModel)]="dati.name" required maxlength="200" [readonly]="!puoModificare('cantieri-dati')" /></mat-form-field>
-                  <mat-form-field class="largo"><mat-label>Committente</mat-label>
-                    <input matInput name="client" [(ngModel)]="dati.client" maxlength="200" [readonly]="!puoModificare('cantieri-dati')" /></mat-form-field>
-                  <mat-form-field><mat-label>CIG</mat-label>
-                    <input matInput name="cig" [(ngModel)]="dati.cig" maxlength="20" [readonly]="!puoModificare('cantieri-dati')" /></mat-form-field>
-                  <mat-form-field><mat-label>CUP</mat-label>
-                    <input matInput name="cup" [(ngModel)]="dati.cup" maxlength="20" [readonly]="!puoModificare('cantieri-dati')" /></mat-form-field>
-                  <mat-form-field class="largo"><mat-label>Indirizzo</mat-label>
-                    <input matInput name="address" [(ngModel)]="dati.address" maxlength="300" [readonly]="!puoModificare('cantieri-dati')" /></mat-form-field>
-                  <mat-form-field><mat-label>Importo contrattuale (€)</mat-label>
-                    <input matInput type="number" min="0" name="amount" [(ngModel)]="dati.amount" required [readonly]="!puoModificare('cantieri-dati')" /></mat-form-field>
-                  <mat-form-field><mat-label>Costo di gara (€)</mat-label>
-                    <input matInput type="number" min="0" name="bidCost" [(ngModel)]="dati.bidCost" required [readonly]="!puoModificare('cantieri-dati')" /></mat-form-field>
-                  <app-campo-data etichetta="Consegna lavori" [(valore)]="consegna" />
-                  <app-campo-data etichetta="Fine prevista" [(valore)]="fine" />
-                  <mat-form-field><mat-label>Stato</mat-label>
-                    <mat-select name="status" [(ngModel)]="dati.status" [disabled]="!puoModificare('cantieri-dati')">
-                      @for (s of stati; track s.chiave) { <mat-option [value]="s.chiave">{{ s.etichetta }}</mat-option> }
-                    </mat-select></mat-form-field>
-                  <mat-form-field><mat-label>Avanzamento (%)</mat-label>
-                    <input matInput type="number" min="0" max="100" name="progress" [(ngModel)]="dati.progress" required [readonly]="!puoModificare('cantieri-dati')" /></mat-form-field>
-                  <mat-form-field><mat-label>Costi sostenuti (€)</mat-label>
-                    <input matInput type="number" min="0" name="costsManual" [(ngModel)]="dati.costsManual" required [readonly]="!puoModificare('cantieri-dati')" /></mat-form-field>
-                  <mat-form-field><mat-label>Fatturato (€)</mat-label>
-                    <input matInput type="number" min="0" name="invoicedManual" [(ngModel)]="dati.invoicedManual" required [readonly]="!puoModificare('cantieri-dati')" /></mat-form-field>
-                  <mat-form-field><mat-label>Incassato (€)</mat-label>
-                    <input matInput type="number" min="0" name="collectedManual" [(ngModel)]="dati.collectedManual" required [readonly]="!puoModificare('cantieri-dati')" /></mat-form-field>
-                  <mat-form-field class="largo"><mat-label>Responsabile (identificativo utente)</mat-label>
-                    <input matInput name="managerId" [(ngModel)]="dati.managerId" maxlength="100" [readonly]="!puoModificare('cantieri-dati')" />
-                    <mat-hint>I ruoli con ambito «assegnati» vedono solo i cantieri di cui sono responsabili.</mat-hint></mat-form-field>
+                <fieldset [disabled]="!puoModificare('cantieri-dati')">
+                  <legend>Contratto e importi</legend>
+                  <div class="griglia">
+                    <mat-form-field class="s4"><mat-label>Importo contrattuale</mat-label>
+                      <input matInput type="number" min="0" name="amount" [(ngModel)]="dati.amount" required /><span matTextSuffix>€</span></mat-form-field>
+                    <mat-form-field class="s4"><mat-label>Costo di gara</mat-label>
+                      <input matInput type="number" min="0" name="bidCost" [(ngModel)]="dati.bidCost" required /><span matTextSuffix>€</span></mat-form-field>
+                    <mat-form-field class="s4"><mat-label>Costi sostenuti</mat-label>
+                      <input matInput type="number" min="0" name="costsManual" [(ngModel)]="dati.costsManual" required /><span matTextSuffix>€</span></mat-form-field>
+                    <mat-form-field class="s4"><mat-label>Fatturato</mat-label>
+                      <input matInput type="number" min="0" name="invoicedManual" [(ngModel)]="dati.invoicedManual" required /><span matTextSuffix>€</span></mat-form-field>
+                    <mat-form-field class="s4"><mat-label>Incassato</mat-label>
+                      <input matInput type="number" min="0" name="collectedManual" [(ngModel)]="dati.collectedManual" required /><span matTextSuffix>€</span></mat-form-field>
+                  </div>
+                </fieldset>
 
-                  <fieldset class="soglie">
-                    <legend>Soglie del semaforo</legend>
+                <fieldset [disabled]="!puoModificare('cantieri-dati')">
+                  <legend>Tempi e stato</legend>
+                  <div class="griglia">
+                    <app-campo-data class="s3" etichetta="Consegna lavori" [(valore)]="consegna" />
+                    <app-campo-data class="s3" etichetta="Fine prevista" [(valore)]="fine" />
+                    <mat-form-field class="s3"><mat-label>Stato</mat-label>
+                      <mat-select name="status" [(ngModel)]="dati.status">
+                        @for (s of stati; track s.chiave) { <mat-option [value]="s.chiave">{{ s.etichetta }}</mat-option> }
+                      </mat-select></mat-form-field>
+                    <mat-form-field class="s3"><mat-label>Avanzamento</mat-label>
+                      <input matInput type="number" min="0" max="100" name="progress" [(ngModel)]="dati.progress" required /><span matTextSuffix>%</span></mat-form-field>
+                    <mat-form-field class="s6"><mat-label>Responsabile (identificativo utente)</mat-label>
+                      <input matInput name="managerId" [(ngModel)]="dati.managerId" maxlength="100" />
+                      <mat-hint>I ruoli con ambito «assegnati» vedono solo i cantieri di cui sono responsabili.</mat-hint></mat-form-field>
+                  </div>
+                </fieldset>
+
+                <fieldset [disabled]="!puoModificare('cantieri-dati')">
+                  <legend>Soglie del semaforo</legend>
+                  <p class="aiuto">Oltre queste soglie il semaforo passa ad «Attenzione» e poi a «Critico».</p>
+                  <div class="griglia">
                     @for (s of campiSoglia; track s.chiave) {
-                      <mat-form-field subscriptSizing="dynamic"><mat-label>{{ s.etichetta }}</mat-label>
+                      <mat-form-field class="s3"><mat-label>{{ s.etichetta }}</mat-label>
                         <input matInput type="number" min="0" [name]="s.chiave" [ngModel]="soglia(s.chiave)"
-                          (ngModelChange)="impostaSoglia(s.chiave, $event)" [readonly]="!puoModificare('cantieri-dati')" /></mat-form-field>
+                          (ngModelChange)="impostaSoglia(s.chiave, $event)" /><span matTextSuffix>{{ s.unita }}</span></mat-form-field>
                     }
-                  </fieldset>
+                  </div>
+                </fieldset>
 
-                  <p class="muted largo">Importo {{ euro(dati.amount || 0) }} · fatturato {{ euro(dati.invoicedManual || 0) }} · incassato {{ euro(dati.collectedManual || 0) }}</p>
-                  @if (puoModificare('cantieri-dati')) {
-                    <div class="azioni largo">
-                      <button mat-flat-button type="submit" [disabled]="f.invalid" data-testid="save-dati">Salva dati</button>
-                    </div>
-                  }
-                </form>
-              </div>
+                @if (puoModificare('cantieri-dati')) {
+                  <div class="azioni">
+                    @if (datiSporchi()) {<span class="non-salvato"><mat-icon aria-hidden="true">edit</mat-icon>Modifiche non salvate</span>}
+                    <button mat-flat-button type="submit" [disabled]="f.invalid || !datiSporchi()" data-testid="save-dati">Salva dati</button>
+                  </div>
+                }
+              </form>
             </mat-tab>
           }
           @if (vede('cantieri-nomine')) {
             <mat-tab label="Nomine">
-              <div class="tab">
-                <form class="griglia" (ngSubmit)="salvaNomine()">
-                  @for (n of nomine; track n.chiave) {
-                    <mat-form-field class="largo"><mat-label>{{ n.etichetta }}</mat-label>
-                      <input matInput [name]="n.chiave" [(ngModel)]="appuntamenti[n.chiave]" maxlength="200"
-                        [readonly]="!puoModificare('cantieri-nomine')" /></mat-form-field>
-                  }
-                  @if (puoModificare('cantieri-nomine')) {
-                    <div class="azioni largo"><button mat-flat-button type="submit" data-testid="save-nomine">Salva nomine</button></div>
-                  }
-                </form>
-              </div>
+              <form class="form" (ngSubmit)="salvaNomine()">
+                <fieldset [disabled]="!puoModificare('cantieri-nomine')">
+                  <legend>Incarichi di cantiere</legend>
+                  <p class="aiuto">Chi ricopre ogni ruolo previsto dal cantiere. Lascia vuoto un incarico non ancora assegnato.</p>
+                  <div class="griglia">
+                    @for (n of nomine; track n.chiave) {
+                      <mat-form-field class="s6"><mat-label>{{ n.etichetta }}</mat-label>
+                        <mat-icon matPrefix aria-hidden="true">badge</mat-icon>
+                        <input matInput [name]="n.chiave" [(ngModel)]="appuntamenti[n.chiave]" maxlength="200" placeholder="Non nominato" /></mat-form-field>
+                    }
+                  </div>
+                </fieldset>
+                @if (puoModificare('cantieri-nomine')) {
+                  <div class="azioni">
+                    @if (nomineSporche()) {<span class="non-salvato"><mat-icon aria-hidden="true">edit</mat-icon>Modifiche non salvate</span>}
+                    <button mat-flat-button type="submit" [disabled]="!nomineSporche()" data-testid="save-nomine">Salva nomine</button>
+                  </div>
+                }
+              </form>
             </mat-tab>
           }
           @if (vede('cantieri-contatti')) {
             <mat-tab label="Contatti esterni">
-              <div class="tab">
-                @for (k of contatti(); track $index) {
-                  <div class="contatto">
-                    <mat-form-field subscriptSizing="dynamic"><mat-label>Ruolo</mat-label>
-                      <input matInput [name]="'r' + $index" [(ngModel)]="k.role" maxlength="100" [readonly]="!puoModificare('cantieri-contatti')" /></mat-form-field>
-                    <mat-form-field subscriptSizing="dynamic"><mat-label>Nome</mat-label>
-                      <input matInput [name]="'n' + $index" [(ngModel)]="k.name" maxlength="200" [readonly]="!puoModificare('cantieri-contatti')" /></mat-form-field>
-                    <mat-form-field subscriptSizing="dynamic"><mat-label>Telefono</mat-label>
-                      <input matInput type="tel" [name]="'t' + $index" [(ngModel)]="k.phone" maxlength="50" [readonly]="!puoModificare('cantieri-contatti')" /></mat-form-field>
-                    <mat-form-field subscriptSizing="dynamic"><mat-label>Email</mat-label>
-                      <input matInput type="email" [name]="'e' + $index" [(ngModel)]="k.email" maxlength="200" [readonly]="!puoModificare('cantieri-contatti')" /></mat-form-field>
-                    @if (puoModificare('cantieri-contatti')) {
-                      <button mat-icon-button type="button" aria-label="Rimuovi contatto" (click)="rimuoviContatto($index)"><mat-icon>close</mat-icon></button>
-                    }
-                  </div>
-                } @empty {
-                  <p class="muted">Nessun contatto esterno.</p>
-                }
+              <div class="form">
+                <fieldset [disabled]="!puoModificare('cantieri-contatti')">
+                  <legend>Referenti esterni</legend>
+                  @for (k of contatti(); track $index) {
+                    <div class="contatto">
+                      <mat-form-field subscriptSizing="dynamic"><mat-label>Ruolo</mat-label>
+                        <input matInput [name]="'r' + $index" [(ngModel)]="k.role" maxlength="100" /></mat-form-field>
+                      <mat-form-field subscriptSizing="dynamic"><mat-label>Nome</mat-label>
+                        <input matInput [name]="'n' + $index" [(ngModel)]="k.name" maxlength="200" /></mat-form-field>
+                      <mat-form-field subscriptSizing="dynamic"><mat-label>Telefono</mat-label>
+                        <input matInput type="tel" [name]="'t' + $index" [(ngModel)]="k.phone" maxlength="50" /></mat-form-field>
+                      <mat-form-field subscriptSizing="dynamic"><mat-label>Email</mat-label>
+                        <input matInput type="email" [name]="'e' + $index" [(ngModel)]="k.email" maxlength="200" /></mat-form-field>
+                      @if (puoModificare('cantieri-contatti')) {
+                        <button mat-icon-button type="button" aria-label="Rimuovi contatto" (click)="rimuoviContatto($index)"><mat-icon>close</mat-icon></button>
+                      }
+                    </div>
+                  } @empty {
+                    <div class="vuoto">
+                      <mat-icon aria-hidden="true">contacts</mat-icon>
+                      <p>Nessun contatto esterno: direttore lavori, committente, coordinatore sicurezza.</p>
+                    </div>
+                  }
+                </fieldset>
                 @if (puoModificare('cantieri-contatti')) {
                   <div class="azioni">
                     <button mat-button type="button" (click)="aggiungiContatto()"><mat-icon>add</mat-icon>Aggiungi contatto</button>
-                    <button mat-flat-button type="button" (click)="salvaContatti()" data-testid="save-contatti">Salva contatti</button>
+                    <span class="spacer"></span>
+                    @if (contattiSporchi()) {<span class="non-salvato"><mat-icon aria-hidden="true">edit</mat-icon>Modifiche non salvate</span>}
+                    <button mat-flat-button type="button" (click)="salvaContatti()" [disabled]="!contattiSporchi()" data-testid="save-contatti">Salva contatti</button>
                   </div>
                 }
               </div>
@@ -179,67 +258,285 @@ import { SOGLIE, calcolaSemaforo } from './semaforo';
           }
         </mat-tab-group>
       } @else if (!caricamento()) {
-        <p class="muted">Cantiere non trovato o non visibile.</p>
+        <section class="vuoto pagina">
+          <mat-icon aria-hidden="true">search_off</mat-icon>
+          <h2>Cantiere non trovato</h2>
+          <p>Non esiste oppure non è assegnato a te.</p>
+          <a mat-flat-button routerLink="/cantieri">Torna all'elenco</a>
+        </section>
       }
     </div>
   `,
   styles: `
-    .indietro {
-      margin-left: -12px;
+    .briciole {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      margin-bottom: 8px;
+      font: var(--mat-sys-label-large);
+      color: var(--mat-sys-on-surface-variant);
     }
-    .tab {
-      padding: 20px 0;
+    .briciole mat-icon {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
     }
-    .semaforo {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-      gap: 12px;
+    .briciole a {
+      color: inherit;
+    }
+    .testata {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px 24px;
       margin-bottom: 20px;
+    }
+    .titoli {
+      min-width: 0;
+      flex: 1 1 360px;
+    }
+    h1 {
+      margin: 0 0 4px;
+      text-wrap: balance;
+    }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 16px;
+      margin: 0;
+      color: var(--mat-sys-on-surface-variant);
+    }
+    .codice {
+      font-variant-numeric: tabular-nums;
+      font-weight: 500;
+    }
+    .indirizzo {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+    .indirizzo mat-icon {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+    }
+    .stato-testata {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .chip-stato {
+      padding: 2px 10px;
+      border-radius: var(--mat-sys-corner-full);
+      border: 1px solid var(--mat-sys-outline-variant);
+      font: var(--mat-sys-label-medium);
+      color: var(--mat-sys-on-surface-variant);
+    }
+
+    .andamento {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      margin-bottom: 8px;
+      border: 1px solid var(--mat-sys-outline-variant);
+      border-radius: var(--mat-sys-corner-large);
+      background: var(--mat-sys-surface);
+    }
+    .blocco {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 20px 24px;
+      align-items: flex-start;
+    }
+    .blocco + .blocco {
+      border-left: 1px solid var(--mat-sys-outline-variant);
+    }
+    .blocco h2 {
+      margin: 0;
+      font: var(--mat-sys-label-large);
+      color: var(--mat-sys-on-surface-variant);
+    }
+    .valore {
+      margin: 0;
+      font: var(--mat-sys-headline-small);
+    }
+    .valore small {
+      font: var(--mat-sys-title-medium);
+      margin-left: 2px;
+      color: var(--mat-sys-on-surface-variant);
+    }
+    .blocco > mat-progress-bar,
+    .barre,
+    .barra mat-progress-bar {
+      width: 100%;
+    }
+    mat-progress-bar {
+      border-radius: var(--mat-sys-corner-full);
+    }
+    .riferimento {
+      --mat-progress-bar-active-indicator-color: var(--mat-sys-outline);
+      --mdc-linear-progress-active-indicator-color: var(--mat-sys-outline);
+    }
+    .barre {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .barra {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font: var(--mat-sys-label-small);
+      color: var(--mat-sys-on-surface-variant);
+    }
+    .dettaglio {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin: 0;
+      font: var(--mat-sys-body-small);
+      color: var(--mat-sys-on-surface-variant);
+    }
+    .dettaglio mat-icon {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+    }
+    .num {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .form {
+      max-width: 960px;
+      padding: 24px 0 8px;
+    }
+    fieldset {
+      min-width: 0;
+      margin: 0 0 28px;
+      padding: 0;
+      border: 0;
+    }
+    legend {
+      padding: 0;
+      margin-bottom: 4px;
+      font: var(--mat-sys-title-medium);
+    }
+    .aiuto {
+      margin: 0 0 12px;
+      font: var(--mat-sys-body-medium);
+      color: var(--mat-sys-on-surface-variant);
     }
     .griglia {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-      gap: 4px 16px;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 0 16px;
+      margin-top: 12px;
     }
-    .largo {
-      grid-column: span 2;
+    .griglia > * {
+      grid-column: span 12;
     }
-    .soglie {
-      grid-column: 1 / -1;
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 12px;
-      border: 1px solid var(--mat-sys-outline-variant);
-      border-radius: var(--mat-sys-corner-medium);
-      padding: 12px 16px 16px;
-      margin: 8px 0;
+    .griglia > .s3 {
+      grid-column: span 3;
     }
-    .soglie legend {
-      font: var(--mat-sys-label-large);
-      padding: 0 6px;
+    .griglia > .s4 {
+      grid-column: span 4;
+    }
+    .griglia > .s6 {
+      grid-column: span 6;
+    }
+    .griglia > .s9 {
+      grid-column: span 9;
+    }
+    app-campo-data {
+      display: block;
     }
     .azioni {
+      position: sticky;
+      bottom: 0;
       display: flex;
-      gap: 8px;
-      justify-content: flex-end;
-      grid-column: 1 / -1;
-    }
-    .contatto {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
       align-items: center;
-      margin-bottom: 12px;
+      justify-content: flex-end;
+      gap: 12px;
+      padding: 12px 0;
+      background: linear-gradient(to top, var(--mat-sys-background) 70%, transparent);
     }
-    .contatto mat-form-field {
-      flex: 1 1 180px;
-    }
-    .muted {
+    .non-salvato {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font: var(--mat-sys-label-large);
       color: var(--mat-sys-on-surface-variant);
     }
-    @media (max-width: 600px) {
-      .largo {
-        grid-column: 1 / -1;
+    .non-salvato mat-icon {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+    }
+    .contatto {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--mat-sys-outline-variant);
+    }
+    .vuoto {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 32px 16px;
+      text-align: center;
+      border: 1px dashed var(--mat-sys-outline-variant);
+      border-radius: var(--mat-sys-corner-large);
+      color: var(--mat-sys-on-surface-variant);
+    }
+    .vuoto mat-icon {
+      font-size: 36px;
+      width: 36px;
+      height: 36px;
+      color: var(--mat-sys-primary);
+    }
+    .vuoto h2 {
+      margin: 0;
+      font: var(--mat-sys-title-medium);
+      color: var(--mat-sys-on-surface);
+    }
+    .vuoto p {
+      margin: 0 0 8px;
+      max-width: 44ch;
+    }
+    .vuoto.pagina {
+      padding: 64px 24px;
+    }
+
+    @media (max-width: 900px) {
+      .andamento {
+        grid-template-columns: 1fr;
+      }
+      .blocco + .blocco {
+        border-left: 0;
+        border-top: 1px solid var(--mat-sys-outline-variant);
+      }
+      .griglia > .s3,
+      .griglia > .s4 {
+        grid-column: span 6;
+      }
+      .griglia > .s9 {
+        grid-column: span 12;
+      }
+      .contatto {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+      }
+    }
+    @media (max-width: 560px) {
+      .griglia > * {
+        grid-column: span 12 !important;
+      }
+      .contatto {
+        grid-template-columns: 1fr;
       }
     }
   `,
@@ -253,16 +550,17 @@ export class CantiereSchedaPage implements OnInit {
   private readonly snack = inject(MatSnackBar);
 
   readonly euro = euro;
+  readonly quota = quota;
   readonly nomine = NOMINE;
   readonly stati = (Object.keys(ETICHETTE_STATO) as StatoCantiere[]).map((chiave) => ({
     chiave,
     etichetta: ETICHETTE_STATO[chiave],
   }));
   readonly campiSoglia = [
-    { chiave: 'costiAttenzione', etichetta: 'Costi: attenzione oltre (%)' },
-    { chiave: 'costiCritico', etichetta: 'Costi: critico oltre (%)' },
-    { chiave: 'ritardoAttenzione', etichetta: 'Ritardo: attenzione oltre (giorni)' },
-    { chiave: 'ritardoCritico', etichetta: 'Ritardo: critico oltre (giorni)' },
+    { chiave: 'costiAttenzione', etichetta: 'Costi: attenzione oltre', unita: '%' },
+    { chiave: 'costiCritico', etichetta: 'Costi: critico oltre', unita: '%' },
+    { chiave: 'ritardoAttenzione', etichetta: 'Ritardo: attenzione oltre', unita: 'giorni' },
+    { chiave: 'ritardoCritico', etichetta: 'Ritardo: critico oltre', unita: 'giorni' },
   ] as const;
 
   readonly cantiere = signal<Cantiere | null>(null);
@@ -271,8 +569,10 @@ export class CantiereSchedaPage implements OnInit {
   scheda = 0;
   dati = {} as DatiCantiere;
   appuntamenti: Record<string, string> = {};
+  private fotoDati = '';
+  private fotoNomine = '';
+  private fotoContatti = '';
 
-  /** Il semaforo si ricalcola sui dati nel modulo, non solo su quelli salvati. */
   esito() {
     return this.cantiere() ? calcolaSemaforo(this.dati) : null;
   }
@@ -311,6 +611,42 @@ export class CantiereSchedaPage implements OnInit {
     return this.profile.hasPermission('cantieri-elenco:edit');
   }
 
+  etichettaStato(s: StatoCantiere): string {
+    return ETICHETTE_STATO[s] ?? s;
+  }
+
+  num(v: unknown): number {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  /** Costi che, in proporzione all'avanzamento, ci si aspetta di aver sostenuto. */
+  costiAttesi(): number {
+    return (this.num(this.dati.bidCost) * this.num(this.dati.progress)) / 100;
+  }
+
+  massimoCosti(): number {
+    return Math.max(this.num(this.dati.costsManual), this.costiAttesi());
+  }
+
+  date(): { consegna: string; fine: string } {
+    return {
+      consegna: dataLeggibile(this.dati.deliveryDate) ?? 'Consegna non indicata',
+      fine: dataLeggibile(this.dati.endDate) ?? 'Fine non indicata',
+    };
+  }
+
+  tempi(): string {
+    const e = this.esito();
+    return e ? testoTempi(this.dati.status, this.dati.endDate, e) : '';
+  }
+
+  costi(): string {
+    const e = this.esito();
+    const s = e ? testoScostamento(e) : null;
+    return s ? `Costi ${s} sul previsto` : 'Costi non ancora valutabili';
+  }
+
   soglia(chiave: keyof typeof SOGLIE): number {
     const v = Number(this.dati.thresholds?.[chiave]);
     return this.dati.thresholds?.[chiave] === undefined || !Number.isFinite(v) ? SOGLIE[chiave] : v;
@@ -320,14 +656,16 @@ export class CantiereSchedaPage implements OnInit {
     this.dati.thresholds = { ...this.dati.thresholds, [chiave]: valore };
   }
 
-  testoCosti(): string {
-    const s = this.esito()?.scostamentoCosti;
-    return s === null || s === undefined ? 'Senza avanzamento' : `Costi ${s > 0 ? '+' : ''}${s.toFixed(1).replace('.', ',')}%`;
+  datiSporchi(): boolean {
+    return JSON.stringify(this.dati) !== this.fotoDati;
   }
 
-  testoTempi(): string {
-    const g = this.esito()?.giorniRitardo ?? 0;
-    return g === 0 ? 'Nessun ritardo' : `Ritardo di ${g} ${g === 1 ? 'giorno' : 'giorni'}`;
+  nomineSporche(): boolean {
+    return JSON.stringify(this.appuntamenti) !== this.fotoNomine;
+  }
+
+  contattiSporchi(): boolean {
+    return JSON.stringify(this.contatti()) !== this.fotoContatti;
   }
 
   aggiungiContatto(): void {
@@ -344,6 +682,8 @@ export class CantiereSchedaPage implements OnInit {
     const dati = { ...this.dati, amount: Number(this.dati.amount), bidCost: Number(this.dati.bidCost) } as DatiCantiere;
     await this.service.saveDati(c, dati);
     this.cantiere.set({ ...c, ...dati });
+    this.dati = { ...dati };
+    this.fotoDati = JSON.stringify(this.dati);
     this.snack.open('Dati salvati', 'Chiudi', { duration: 3000 });
   }
 
@@ -353,6 +693,8 @@ export class CantiereSchedaPage implements OnInit {
     const pulite = Object.fromEntries(Object.entries(this.appuntamenti).filter(([, v]) => v?.trim()));
     await this.service.saveNomine(c, pulite);
     this.cantiere.set({ ...c, appointments: pulite });
+    this.appuntamenti = { ...pulite };
+    this.fotoNomine = JSON.stringify(this.appuntamenti);
     this.snack.open('Nomine salvate', 'Chiudi', { duration: 3000 });
   }
 
@@ -363,6 +705,7 @@ export class CantiereSchedaPage implements OnInit {
     await this.service.saveContatti(c, pulite);
     this.cantiere.set({ ...c, contacts: pulite });
     this.contatti.set(pulite);
+    this.fotoContatti = JSON.stringify(pulite);
     this.snack.open('Contatti salvati', 'Chiudi', { duration: 3000 });
   }
 
@@ -386,6 +729,8 @@ export class CantiereSchedaPage implements OnInit {
     this.dati = { ...dati, thresholds: { ...c.thresholds } };
     this.appuntamenti = { ...appointments };
     this.contatti.set(contacts.map((k) => ({ ...k })));
+    this.fotoDati = JSON.stringify(this.dati);
+    this.fotoNomine = JSON.stringify(this.appuntamenti);
+    this.fotoContatti = JSON.stringify(this.contatti());
   }
-
 }
