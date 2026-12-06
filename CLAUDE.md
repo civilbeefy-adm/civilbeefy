@@ -160,6 +160,15 @@ cd apps/web && npm run build -- --configuration production
 - Notifiche: il codice di dominio le crea solo con `NotificaService.send(...)` (mai insert diretti); i destinatari si risolvono dalla rubrica `app_users`. La presa visione è distinta dalla lettura e si registra con l'ora del server.
 - Processi di sistema che lavorano per tutti i tenant: mai disattivare la RLS. Si usa `ContestoWorker` (app.worker) con una policy dedicata solo sulla tabella tecnica che serve, documentata in un ADR.
 - Interfaccia: solo componenti Angular Material. Colori, forme e tipografia solo dalle variabili di sistema (`var(--mat-sys-…)`), mai colori fissi. L'accento giallo (`--mat-sys-tertiary`, con testo `--mat-sys-on-tertiary`) si usa solo come riempimento, mai come colore del testo: il marchio del cliente (`branding` in config.json) deve applicarsi ovunque. Font e icone restano inclusi nell'app (niente Google Fonts o CDN esterni).
+- **Frontend: usa sempre le skill di progetto** (`.claude/skills`). Ogni pagina, componente o restyling del frontend
+  parte da `impeccable` e `frontend-design` (direzione visiva, gerarchia, tipografia, spazi, stati vuoti e di
+  caricamento, micro-interazioni), con `ui-ux-pro-max` per pattern, accessibilità e interazione; a lavoro finito
+  `web-design-guidelines` ne verifica la conformità. L'obiettivo è un'app **professionale, moderna e accattivante**:
+  mai il layout minimo «tabella + form». Si invocano **prima** di scrivere il codice e si controlla il risultato con
+  l'app in esecuzione (screenshot su PC e telefono, tema chiaro e scuro) prima di chiudere la PR. Le skill lavorano
+  dentro i vincoli di questo file: solo Angular Material e variabili `--mat-sys-*` (niente colori fissi né librerie
+  UI nuove), font e icone inclusi, marchio del cliente applicato ovunque, stati sempre con testo oltre al colore.
+  Una PR che tocca il frontend dichiara nella descrizione quali skill ha usato.
 - Ogni nuova libreria UI o di componenti va verificata sulla licenza prima di adottarla: il prodotto viene rivenduto (es. PrimeNG è commerciale oltre certe soglie, vedi ADR 0006).
 - Gli ID delle entità sono UUID generati dal client (preferibilmente v7).
 - Le scritture offline passano dalla tabella outbox. Non chiamare direttamente le API di scrittura dai componenti. Eccezione: la console di piattaforma, solo online (`ConsoleApiService`).
