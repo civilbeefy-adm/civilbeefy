@@ -17,7 +17,7 @@
           <mat-label>Messaggio</mat-label>
           <input matInput name="draft" [(ngModel)]="draft" />
         </mat-form-field>
-        <button mat-flat-button type="submit" [disabled]="!draft.trim()"><mat-icon>send</mat-icon>Invia</button>
+        <button mat-flat-button type="submit" [disabled]="!draft.trim() || inviando()"><mat-icon>send</mat-icon>Invia</button>
       </form>
     </mat-card-actions>
   </mat-card>
