@@ -98,10 +98,12 @@ civil-beefy:
       base-url: ${PLATFORM_KEYCLOAK_URL:}
       client-secret: ${PLATFORM_KEYCLOAK_CLIENT_SECRET:}
   ai:
-    # Provider AI: "none" usa NoopAiProvider (risponde 503).
+    # Provider AI: "none" risponde 503; "gemini" usa Google Gemini (ADR 0038).
     provider: ${AI_PROVIDER:none}
     # La chiave arriva solo da variabile d'ambiente; mai nel codice o nel repository.
     api-key: ${AI_API_KEY:}
+    # Modello del provider scelto (solo con AI_PROVIDER=gemini).
+    model: ${AI_MODEL:gemini-2.5-flash}
   attachments:
     # Allegati (ADR 0016): archivio compatibile S3, mai byte attraverso l'API — solo URL firmati.
     # Nessun default in produzione: S3_BUCKET, S3_ACCESS_KEY e S3_SECRET_KEY sono obbligatori.

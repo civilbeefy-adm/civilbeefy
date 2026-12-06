@@ -200,6 +200,7 @@ services:
       APP_PUBLIC_URL: ${CIVIL_BEEFY_WEB_URL:-http://localhost:4200}
       AI_PROVIDER: ${AI_PROVIDER:-none}
       AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-gemini-2.5-flash}
       # Allegati (ADR 0016): lo stesso bucket/credenziali del container MinIO qui sopra.
       S3_ENDPOINT: ${S3_ENDPOINT:-http://minio:9000}
       S3_BUCKET: ${S3_BUCKET:-civil-beefy-dev}

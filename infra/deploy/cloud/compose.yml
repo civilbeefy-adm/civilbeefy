@@ -206,6 +206,7 @@ services:
       LICENSE_PUBLIC_KEY: ${LICENSE_PUBLIC_KEY:-}
       AI_PROVIDER: ${AI_PROVIDER:-none}
       AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-gemini-2.5-flash}
       # Console di piattaforma (ADR 0010): token del realm degli amministratori e gestione utenti.
       PLATFORM_JWT_ISSUER_URI: https://${APP_DOMAIN}/sso/realms/piattaforma
       PLATFORM_JWK_SET_URI: http://keycloak:8080/sso/realms/piattaforma/protocol/openid-connect/certs
