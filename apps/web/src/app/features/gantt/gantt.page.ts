@@ -11,6 +11,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import {
   GanttBarClickEvent,
   GanttDragEvent,
+  GanttConfigService,
   GanttItem,
   GanttViewType,
   NgxGanttModule,
@@ -41,7 +42,8 @@ const VISTE: readonly { valore: GanttViewType; etichetta: string }[] = [
     MatSelectModule,
     NgxGanttModule,
   ],
-  providers: GANTT_ITALIANO,
+  // GanttConfigService legge lingua e opzioni alla creazione: va istanziato qui, dopo i provider italiani.
+  providers: [...GANTT_ITALIANO, GanttConfigService],
   template: `
     <div class="page">
       <div class="page-header">

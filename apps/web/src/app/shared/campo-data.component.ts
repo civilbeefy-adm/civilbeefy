@@ -33,10 +33,13 @@ export function dataInIso(d: Date | null | undefined): string {
         matInput
         [matDatepicker]="picker"
         [ngModel]="data()"
+        [ngModelOptions]="{ standalone: true }"
+        [disabled]="disabilitato()"
+        [required]="obbligatorio()"
         (ngModelChange)="valore.set(dataInIso($event))"
         [attr.data-testid]="testid()"
       />
-      <mat-datepicker-toggle matIconSuffix [for]="picker" />
+      <mat-datepicker-toggle matIconSuffix [for]="picker" [disabled]="disabilitato()" />
       <mat-datepicker #picker />
     </mat-form-field>
   `,
@@ -44,6 +47,8 @@ export function dataInIso(d: Date | null | undefined): string {
 export class CampoDataComponent {
   readonly etichetta = input.required<string>();
   readonly testid = input<string | null>(null);
+  readonly disabilitato = input(false);
+  readonly obbligatorio = input(false);
   readonly valore = model<string>('');
   protected readonly data = computed(() => isoInData(this.valore()));
   protected readonly dataInIso = dataInIso;

@@ -24,6 +24,6 @@ const configurazione: GanttGlobalConfig = {
 
 /** Provider della pagina Gantt: lingua e settimana che inizia di lunedì. */
 export const GANTT_ITALIANO: Provider[] = [
-  { provide: GANTT_I18N_LOCALE_TOKEN, useValue: [itIt], multi: true },
+  { provide: GANTT_I18N_LOCALE_TOKEN, useValue: itIt, multi: true },
   { provide: GANTT_GLOBAL_CONFIG, useValue: configurazione },
 ];
