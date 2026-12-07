@@ -1,6 +1,6 @@
 # Modulo Gantt (cronoprogramma del cantiere)
 
-> Stato: bozza. Voci **1.10** (base) e **1.10b** (struttura) di [roadmap.md](../roadmap.md); 1.10c e 1.10d sono in coda.
+> Stato: bozza. Voci **1.10** (base), **1.10b** (struttura), **1.10c** (pianificazione) e **1.10d** (controllo) di [roadmap.md](../roadmap.md).
 
 **Scopo.** Chi pianifica un cantiere (direzione, ufficio tecnico, capocantiere) vede il diagramma di Gantt delle sue
 attività e le aggiunge, modifica, sposta ed elimina, anche offline.
@@ -16,6 +16,11 @@ toglie con una migrazione successiva, quando nessuna versione dell'API la legge.
 Tabella `site_calendars` (V13, RLS, sincronizzazione): una riga per cantiere con `id = site_id`, `work_days` (giorni ISO
 1–7, default lun–ven), `national_holidays` (festivi nazionali italiani) e `closures` (JSONB: `{from, to, label}`, ferie o
 maltempo, estremi inclusi). `GET`/`PUT /api/site-calendars/{siteId}`: se non esiste si restituisce il predefinito.
+
+Tabella `site_baselines` (V14, RLS, sincronizzazione): fotografie del piano di un cantiere (voce 1.10d). `name` e `tasks`
+(JSONB: `{id, name, startDate, endDate}` per attività, senza chiavi esterne: l'attività può sparire dopo). Fino a 20
+baseline per cantiere e 2000 attività ciascuna. `GET /api/site-baselines?siteId=`, `PUT`/`DELETE …/{id}` (idempotenti)
+con i permessi `gantt-confronto:view` / `:edit`; stesso ambito dei cantieri delle attività.
 
 Regole del server (`PianoAttivita`, `422` se violate):
 - **Gerarchia**: il padre è un'attività dello stesso cantiere, non una milestone, non sé stessa né una discendente; al
@@ -54,12 +59,21 @@ configurazione di `gantt.locale.ts`.
 - **Ordine delle righe**: si trascina una riga della tabella prima, dopo o dentro un'altra (cambia anche il padre);
   non è ammesso dentro una milestone, a sé stessa, ai propri discendenti o oltre i 5 livelli.
 
+**Controllo (1.10d)**, rotte `/gantt/confronto` e `/gantt/wbs` sulla stessa pagina (`GanttPage`, modo dalla rotta):
+- **Confronto** (permesso `gantt-confronto`): «Salva baseline» fotografa le date attuali con un nome; la baseline scelta
+  (di default l'ultima) compare come barra grigia sotto ogni attività e nella colonna «Scost. fine» (giorni di
+  calendario, in ritardo / in anticipo / in linea / nuova), con un riepilogo che conta anche le attività rimosse.
+- **WBS** (permesso `gantt-wbs`): elenco ad albero con codice gerarchico (1, 1.1, 1.2…), date, giorni lavorativi,
+  avanzamento e responsabile; un clic apre l'attività.
+- **Esporta**: immagine PNG, PDF (una pagina con l'immagine, generato nel browser senza librerie) e stampa (in un
+  iframe, così il menu dell'app non finisce sul foglio); la WBS si stampa come tabella. Nulla passa dal server.
+
 ## Offline
-Tabella Dexie `site_tasks` (cancellata all'uscita). Letture dal server o dalla copia locale; scritture dalla outbox
+Tabelle Dexie `site_tasks`, `site_calendars` e `site_baselines` (cancellate all'uscita). Letture dal server o dalla copia locale; scritture dalla outbox
 (`PUT`/`DELETE /api/site-tasks/{id}`), idempotenti. L'ultima scrittura vince.
 
 ## Fuori scope (per ora)
-Voci `gantt-confronto` (baseline) e `gantt-wbs` (restano «In arrivo», 1.10d), stampa ed esportazione (1.10d),
+Confronto tra più baseline insieme, esportazione a più pagine (il PDF è una pagina sola, proporzionata al diagramma),
 pull incrementale da `sync/changes`, collegamento con costi e rapportini. Il ricalcolo gira nel client (non nel server):
 due utenti offline possono produrre date incoerenti con i collegamenti, che il pulsante «Ricalcola» riallinea.
 
@@ -67,5 +81,5 @@ due utenti offline possono produrre date incoerenti con i collegamenti, che il p
 Dipende da Cantieri (1.9). Nessun dato riservato oltre a quelli del cantiere.
 
 ## Fatto quando
-Migrazioni V11, V12 e V13 con RLS, backend con test (isolamento, ambito, permessi, dipendenze, `DELETE` ripetuto), frontend con
+Migrazioni V11–V14 con RLS, backend con test (isolamento, ambito, permessi, dipendenze, `DELETE` ripetuto), frontend con
 Dexie, documentazione.

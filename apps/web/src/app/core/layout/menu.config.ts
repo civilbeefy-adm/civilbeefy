@@ -119,8 +119,8 @@ export const MENU: VoceMenu[] = [
     icona: 'timeline',
     figli: [
       { etichetta: 'Gantt', rotta: '/gantt', permesso: 'gantt-diagramma:view' },
-      voce('Confronto', '/gantt/confronto', 'gantt-confronto'),
-      voce('WBS', '/gantt/wbs', 'gantt-wbs'),
+      { etichetta: 'Confronto', rotta: '/gantt/confronto', permesso: 'gantt-confronto:view' },
+      { etichetta: 'WBS', rotta: '/gantt/wbs', permesso: 'gantt-wbs:view' },
     ],
   },
   {

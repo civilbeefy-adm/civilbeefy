@@ -7,8 +7,10 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatTableModule } from '@angular/material/table';
 import {
   GanttBarClickEvent,
   GanttConfigService,
@@ -17,6 +19,7 @@ import {
   GanttLineClickEvent,
   GanttLinkDragEvent,
   GanttLinkType,
+  GanttPrintService,
   GanttTableDragDroppedEvent,
   GanttViewType,
   NgxGanttComponent,
@@ -25,11 +28,15 @@ import {
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { openConfirm } from '../../shared/dialogo-conferma';
 import { Cantiere, CantieriService } from '../cantieri/cantieri.service';
+import { BaselineNomeDialog } from './baseline-nome.dialog';
+import { BaselineService } from './baseline.service';
 import { CalendarioDialog } from './calendario.dialog';
 import { AttivitaDialog, DatiDialogoAttivita, EsitoDialogoAttivita } from './attivita.dialog';
 import { durataGiorni, giornoInSecondi, secondiInGiorno } from './gantt.date';
 import { GANTT_ITALIANO } from './gantt.locale';
 import { CALENDARIO_PREDEFINITO, Calendario } from './gantt.calendario';
+import { Baseline, confrontaConBaseline, etichettaScostamento, fotografia, pdfDaJpeg, righeWbs, rimosseDallaBaseline } from './gantt.controllo';
+import { htmlImmagine, htmlWbs, nomeFile, scarica, stampaHtml } from './gantt.esporta';
 import { conGruppiCalcolati, chiudeUnCiclo, eRaggruppamento, spostaRiga } from './gantt.piano';
 import { percorsoCritico, ricalcolaSuccessive } from './gantt.pianificazione';
 import { Attivita, Collegamento, DatiAttivita, GanttService, TipoCollegamento, ordineAttivita } from './gantt.service';
@@ -64,20 +71,22 @@ const TIPO_DA_LIBRERIA = new Map<GanttLinkType, TipoCollegamento>([
     MatFormFieldModule,
     MatIconModule,
     MatSelectModule,
+    MatMenuModule,
     MatSlideToggleModule,
+    MatTableModule,
     NgxGanttModule,
   ],
   // GanttConfigService legge lingua e opzioni alla creazione: va istanziato qui, dopo i provider italiani.
-  providers: [...GANTT_ITALIANO, GanttConfigService],
+  providers: [...GANTT_ITALIANO, GanttConfigService, GanttPrintService],
   template: `
     <div class="page">
       <div class="page-header">
-        <h1>Gantt</h1>
+        <h1>{{ titolo() }}</h1>
         @if (cantiere(); as c) {
           <span class="subtitle">{{ attivita().length }} attività · {{ c.code }}</span>
         }
         <span class="spacer"></span>
-        @if (puoModificare() && cantiere()) {
+        @if (puoModificare() && cantiere() && modo !== 'confronto') {
           <button mat-flat-button (click)="nuova()" data-testid="new-task">
             <mat-icon>add</mat-icon>Nuova attività
           </button>
@@ -94,25 +103,77 @@ const TIPO_DA_LIBRERIA = new Map<GanttLinkType, TipoCollegamento>([
               }
             </mat-select>
           </mat-form-field>
+          @if (modo !== 'wbs') {
           <mat-button-toggle-group aria-label="Scala del tempo" hideSingleSelectionIndicator [value]="vista()" (change)="vista.set($event.value)">
             @for (v of viste; track v.valore) {
               <mat-button-toggle [value]="v.valore">{{ v.etichetta }}</mat-button-toggle>
             }
           </mat-button-toggle-group>
-          <button mat-button (click)="gantt()?.scrollToToday()" data-testid="gantt-today"><mat-icon>today</mat-icon>Oggi</button>
-          <button mat-button (click)="apriCalendario()" data-testid="gantt-calendar"><mat-icon>event_available</mat-icon>Calendario</button>
-          <mat-slide-toggle [checked]="criticoAttivo()" (change)="criticoAttivo.set($event.checked)" data-testid="gantt-critical">Percorso critico</mat-slide-toggle>
-          @if (puoModificare()) {
+          }
+          @if (modo !== 'wbs') {
+            <button mat-button (click)="gantt()?.scrollToToday()" data-testid="gantt-today"><mat-icon>today</mat-icon>Oggi</button>
+          }
+          @if (attivita().length > 0) {
+            <button mat-button [matMenuTriggerFor]="esportazione" data-testid="gantt-export" [disabled]="inEsportazione()"><mat-icon>ios_share</mat-icon>Esporta</button>
+            <mat-menu #esportazione="matMenu">
+              @if (modo !== 'wbs') {
+                <button mat-menu-item (click)="esporta('png')"><mat-icon>image</mat-icon>Immagine (PNG)</button>
+                <button mat-menu-item (click)="esporta('pdf')"><mat-icon>picture_as_pdf</mat-icon>PDF</button>
+              }
+              <button mat-menu-item (click)="esporta('stampa')"><mat-icon>print</mat-icon>Stampa</button>
+            </mat-menu>
+          }
+          @if (modo !== 'wbs') {
+            <button mat-button (click)="apriCalendario()" data-testid="gantt-calendar"><mat-icon>event_available</mat-icon>Calendario</button>
+          }
+          @if (modo === 'gantt') {
+            <mat-slide-toggle [checked]="criticoAttivo()" (change)="criticoAttivo.set($event.checked)" data-testid="gantt-critical">Percorso critico</mat-slide-toggle>
+          }
+          @if (modo === 'gantt' && puoModificare()) {
             <button mat-button (click)="ricalcola()" data-testid="gantt-recalc" title="Sposta le attività che iniziano prima di quanto consentano le precedenti"><mat-icon>auto_fix_high</mat-icon>Ricalcola</button>
             <mat-slide-toggle [checked]="autoRicalcolo()" (change)="autoRicalcolo.set($event.checked)">Ricalcolo automatico</mat-slide-toggle>
           }
-          @if (haGruppi()) {
+          @if (haGruppi() && modo !== 'wbs') {
             <span class="azioni">
               <button mat-button (click)="gantt()?.expandAll()"><mat-icon>unfold_more</mat-icon>Espandi tutto</button>
               <button mat-button (click)="gantt()?.collapseAll()"><mat-icon>unfold_less</mat-icon>Comprimi tutto</button>
             </span>
           }
         </div>
+      }
+
+      @if (modo === 'confronto' && cantieri().length > 0) {
+        <div class="barra" data-testid="gantt-compare-bar">
+          <mat-form-field subscriptSizing="dynamic" class="scelta-baseline">
+            <mat-label>Baseline</mat-label>
+            <mat-select [ngModel]="baselineId()" (ngModelChange)="baselineId.set($event)" data-testid="gantt-baseline">
+              @for (b of baselines(); track b.id) {
+                <mat-option [value]="b.id">{{ b.name }} · {{ dataIso(b.createdAt) }}</mat-option>
+              } @empty {
+                <mat-option disabled>Nessuna baseline salvata</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          @if (puoModificareBaseline()) {
+            <button mat-flat-button (click)="salvaBaseline()" [disabled]="attivita().length === 0" data-testid="baseline-new"><mat-icon>bookmark_add</mat-icon>Salva baseline</button>
+            @if (baselineScelta()) {
+              <button mat-button (click)="eliminaBaseline()"><mat-icon>delete</mat-icon>Elimina baseline</button>
+            }
+          }
+          @if (riepilogo(); as r) {
+            <span class="riepilogo" role="status">
+              {{ r.ritardo }} in ritardo · {{ r.anticipo }} in anticipo · {{ r.linea }} in linea
+              @if (r.nuove) { · {{ r.nuove }} {{ r.nuove === 1 ? 'nuova' : 'nuove' }} }
+              @if (r.rimosse) { · {{ r.rimosse }} {{ r.rimosse === 1 ? 'rimossa' : 'rimosse' }} }
+            </span>
+          }
+        </div>
+        @if (!baselineScelta() && !caricamento()) {
+          <p class="suggerimento">
+            Salva una baseline per fotografare il piano com'è adesso: da quel momento il Gantt mostra, sotto ogni barra, le date
+            della fotografia e quanto ci si è spostati.
+          </p>
+        }
       }
 
       @if (caricamento()) {
@@ -134,6 +195,46 @@ const TIPO_DA_LIBRERIA = new Map<GanttLinkType, TipoCollegamento>([
             <p>Le attività del cronoprogramma compariranno qui.</p>
           }
         </section>
+      } @else if (modo === 'wbs') {
+        <div class="tabella-wbs" data-testid="wbs">
+          <table mat-table [dataSource]="righe()" aria-label="Struttura di scomposizione del lavoro">
+            <ng-container matColumnDef="codice">
+              <th mat-header-cell *matHeaderCellDef>WBS</th>
+              <td mat-cell *matCellDef="let r" class="codice">{{ r.codice }}</td>
+            </ng-container>
+            <ng-container matColumnDef="nome">
+              <th mat-header-cell *matHeaderCellDef>Attività</th>
+              <td mat-cell *matCellDef="let r">
+                <span class="nome" [class.gruppo]="r.eGruppo" [style.padding-left.px]="r.livello * 20">
+                  @if (r.attivita.milestone) { <mat-icon aria-hidden="true">flag</mat-icon> }
+                  {{ r.attivita.name }}
+                </span>
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="inizio">
+              <th mat-header-cell *matHeaderCellDef>Inizio</th>
+              <td mat-cell *matCellDef="let r">{{ data(r.attivita.startDate) }}</td>
+            </ng-container>
+            <ng-container matColumnDef="fine">
+              <th mat-header-cell *matHeaderCellDef>Fine</th>
+              <td mat-cell *matCellDef="let r">{{ data(r.attivita.endDate) }}</td>
+            </ng-container>
+            <ng-container matColumnDef="giorni">
+              <th mat-header-cell *matHeaderCellDef class="num">Giorni lav.</th>
+              <td mat-cell *matCellDef="let r" class="num">{{ r.attivita.milestone ? '—' : r.giorniLavorativi }}</td>
+            </ng-container>
+            <ng-container matColumnDef="avanzamento">
+              <th mat-header-cell *matHeaderCellDef class="num">Avanz.</th>
+              <td mat-cell *matCellDef="let r" class="num">{{ r.attivita.milestone ? '—' : r.attivita.progress + '%' }}</td>
+            </ng-container>
+            <ng-container matColumnDef="responsabile">
+              <th mat-header-cell *matHeaderCellDef>Responsabile</th>
+              <td mat-cell *matCellDef="let r">{{ r.attivita.assignee ?? '' }}</td>
+            </ng-container>
+            <tr mat-header-row *matHeaderRowDef="colonneWbs"></tr>
+            <tr mat-row *matRowDef="let r; columns: colonneWbs" (click)="aprila(r.attivita)" class="riga-wbs"></tr>
+          </table>
+        </div>
       } @else {
         <div class="diagramma" data-testid="gantt">
           <ngx-gantt
@@ -142,6 +243,7 @@ const TIPO_DA_LIBRERIA = new Map<GanttLinkType, TipoCollegamento>([
             [viewType]="vista()"
             [draggable]="puoModificare()"
             [linkable]="puoModificare()"
+            [baselineItems]="baselineItems()"
             [showTodayLine]="true"
             [showToolbar]="false"
             [linkOptions]="{ showArrow: true, dependencyTypes: tuttiITipi }"
@@ -171,7 +273,16 @@ const TIPO_DA_LIBRERIA = new Map<GanttLinkType, TipoCollegamento>([
               <ngx-gantt-column name="%" width="84px">
                 <ng-template #cell let-item="item">{{ item.origin.attivita.milestone ? '—' : item.origin.attivita.progress + '%' }}</ng-template>
               </ngx-gantt-column>
-              @if (puoModificare()) {
+              @if (modo === 'confronto' && baselineScelta()) {
+                <ngx-gantt-column name="Scost. fine" width="120px">
+                  <ng-template #cell let-item="item">
+                    @if (scostamenti().get(item.origin.attivita.id); as sc) {
+                      <span class="scostamento" [class]="sc.stato">{{ sc.stato === 'nuova' ? 'nuova' : etichetta(sc.fine) }}</span>
+                    }
+                  </ng-template>
+                </ngx-gantt-column>
+              }
+              @if (puoModificare() && modo !== 'confronto') {
                 <ngx-gantt-column name="" width="68px">
                   <ng-template #cell let-item="item">
                     @if (!item.origin.attivita.milestone) {
@@ -262,6 +373,30 @@ const TIPO_DA_LIBRERIA = new Map<GanttLinkType, TipoCollegamento>([
       font-size: 20px;
       line-height: 20px;
     }
+    .scelta-baseline { flex: 1 1 260px; max-width: 360px; }
+    .riepilogo, .suggerimento { color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-medium); }
+    .suggerimento { margin: 0 0 16px; max-width: 640px; }
+    .scostamento {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: var(--mat-sys-corner-small);
+      font: var(--mat-sys-label-medium);
+      background: var(--mat-sys-surface-container-high);
+      color: var(--mat-sys-on-surface-variant);
+    }
+    .scostamento.in-ritardo { background: var(--mat-sys-error-container); color: var(--mat-sys-on-error-container); }
+    .scostamento.in-anticipo { background: var(--mat-sys-tertiary-container); color: var(--mat-sys-on-tertiary-container); }
+    .tabella-wbs {
+      overflow: auto;
+      border: 1px solid var(--mat-sys-outline-variant);
+      border-radius: var(--mat-sys-corner-large);
+      background: var(--mat-sys-surface);
+    }
+    .tabella-wbs table { width: 100%; background: transparent; }
+    .codice { font-variant-numeric: tabular-nums; color: var(--mat-sys-on-surface-variant); width: 72px; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .riga-wbs { cursor: pointer; }
+    .riga-wbs:hover { background: var(--mat-sys-surface-container-low); }
     .scheletro {
       height: 320px;
       border-radius: var(--mat-sys-corner-large);
@@ -292,6 +427,8 @@ const TIPO_DA_LIBRERIA = new Map<GanttLinkType, TipoCollegamento>([
 })
 export class GanttPage implements OnInit {
   private readonly service = inject(GanttService);
+  private readonly baselineService = inject(BaselineService);
+  private readonly stampa = inject(GanttPrintService);
   private readonly cantieriService = inject(CantieriService);
   private readonly profile = inject(ProfiloService);
   private readonly dialog = inject(MatDialog);
@@ -309,12 +446,46 @@ export class GanttPage implements OnInit {
   protected readonly attivita = signal<Attivita[]>([]);
   protected readonly calendario = signal<Calendario & { version: number }>({ ...CALENDARIO_PREDEFINITO, version: 0 });
   protected readonly criticoAttivo = signal(false);
+  /** Vista della pagina: Gantt, confronto con la baseline (voce «Confronto») o WBS (voce «WBS»); la sceglie la rotta. */
+  protected readonly modo: 'gantt' | 'confronto' | 'wbs' = this.route.snapshot.data['modo'] ?? 'gantt';
+  protected readonly colonneWbs = ['codice', 'nome', 'inizio', 'fine', 'giorni', 'avanzamento', 'responsabile'];
+  protected readonly baselines = signal<Baseline[]>([]);
+  protected readonly baselineId = signal<string | null>(null);
+  protected readonly inEsportazione = signal(false);
   protected readonly autoRicalcolo = signal(false);
   /** Raggruppamenti chiusi dall'utente (tutti aperti all'inizio). */
   private readonly chiusi = new Set<string>();
 
   protected readonly cantiere = computed(() => this.cantieri().find((c) => c.id === this.cantiereId()) ?? null);
   protected readonly puoModificare = computed(() => this.profile.hasPermission('gantt-diagramma:edit'));
+  protected readonly puoModificareBaseline = computed(() => this.profile.hasPermission('gantt-confronto:edit'));
+  protected readonly titolo = () => ({ gantt: 'Gantt', confronto: 'Confronto con la baseline', wbs: 'WBS' })[this.modo];
+  protected readonly baselineScelta = computed(() => this.baselines().find((b) => b.id === this.baselineId()) ?? null);
+  /** Baseline da disegnare sotto le barre (solo nel confronto). */
+  protected readonly baselineItems = computed(() => {
+    const b = this.modo === 'confronto' ? this.baselineScelta() : null;
+    return b ? b.tasks.map((r) => ({ id: r.id, start: giornoInSecondi(r.startDate), end: giornoInSecondi(r.endDate) })) : [];
+  });
+  protected readonly scostamenti = computed(() => {
+    const b = this.baselineScelta();
+    return b ? confrontaConBaseline(this.attivita(), b) : new Map();
+  });
+  protected readonly riepilogo = computed(() => {
+    const b = this.baselineScelta();
+    if (!b) {
+      return null;
+    }
+    const stati = [...this.scostamenti().values()].map((x) => x.stato);
+    const conta = (stato: string) => stati.filter((x) => x === stato).length;
+    return {
+      ritardo: conta('in-ritardo'),
+      anticipo: conta('in-anticipo'),
+      linea: conta('in-linea'),
+      nuove: conta('nuova'),
+      rimosse: rimosseDallaBaseline(this.attivita(), b).length,
+    };
+  });
+  protected readonly righe = computed(() => righeWbs(this.attivita(), this.calendario()));
   protected readonly haGruppi = computed(() => this.attivita().some((a) => a.parentId));
   /** Attività con le date dei raggruppamenti calcolate dai figli, come le calcola il server. */
   private readonly calcolate = computed(() => conGruppiCalcolati(this.attivita()));
@@ -383,8 +554,15 @@ export class GanttPage implements OnInit {
     this.cantiereId.set(id);
     this.chiusi.clear();
     void this.router.navigate([], { queryParams: { cantiere: id }, replaceUrl: true });
-    const [lista, calendario] = await Promise.all([this.service.load(id), this.service.loadCalendario(id)]);
+    const [lista, calendario, baselines] = await Promise.all([
+      this.service.load(id),
+      this.service.loadCalendario(id),
+      this.modo === 'confronto' ? this.baselineService.load(id) : Promise.resolve([] as Baseline[]),
+    ]);
     this.calendario.set(calendario);
+    this.baselines.set(baselines);
+    // Si apre sull'ultima baseline salvata: è il confronto che serve più spesso.
+    this.baselineId.set(baselines.length ? baselines[baselines.length - 1].id : null);
     // Una precedente cancellata altrove non compare più: la si toglie, così il salvataggio non la rimanda al server.
     const presenti = new Set(lista.map((a) => a.id));
     this.attivita.set(
@@ -394,6 +572,90 @@ export class GanttPage implements OnInit {
         links: (a.links ?? []).filter((l) => presenti.has(l.id)),
       })),
     );
+  }
+
+  protected dataIso(iso: string): string {
+    return this.data(iso.slice(0, 10));
+  }
+
+  protected etichetta = etichettaScostamento;
+
+  protected aprila(a: Attivita): void {
+    void this.modifica({ attivita: a, inizio: a.startDate, fine: a.endDate });
+  }
+
+  protected async salvaBaseline(): Promise<void> {
+    const id = this.cantiereId();
+    if (!id || this.attivita().length === 0) {
+      return;
+    }
+    const oggi = secondiInGiorno(Date.now() / 1000).split('-').reverse().join('/');
+    const nome = await new Promise<string | undefined>((risolvi) =>
+      this.dialog
+        .open<BaselineNomeDialog, unknown, string>(BaselineNomeDialog, {
+          data: { attivita: this.attivita().length, proposta: `Baseline del ${oggi}` },
+          width: '460px',
+          maxWidth: '96vw',
+        })
+        .afterClosed()
+        .subscribe(risolvi),
+    );
+    if (!nome) {
+      return;
+    }
+    const creata = await this.baselineService.create(id, nome, fotografia(this.attivita()));
+    this.baselines.update((l) => [...l, creata]);
+    this.baselineId.set(creata.id);
+    this.snack.open('Baseline salvata', undefined, { duration: 3000 });
+  }
+
+  protected async eliminaBaseline(): Promise<void> {
+    const b = this.baselineScelta();
+    if (!b) {
+      return;
+    }
+    const ok = await openConfirm(this.dialog, {
+      title: 'Eliminare la baseline?',
+      message: `«${b.name}» sparirà: le attività restano come sono.`,
+      confirm: 'Elimina',
+    });
+    if (!ok) {
+      return;
+    }
+    await this.baselineService.remove(b);
+    const resto = this.baselines().filter((x) => x.id !== b.id);
+    this.baselines.set(resto);
+    this.baselineId.set(resto.length ? resto[resto.length - 1].id : null);
+    this.snack.open('Baseline eliminata', undefined, { duration: 3000 });
+  }
+
+  /** Esporta il Gantt come immagine o PDF (catturato dalla pagina, nessun invio al server) o lo stampa. */
+  protected async esporta(formato: 'png' | 'pdf' | 'stampa'): Promise<void> {
+    const c = this.cantiere();
+    const titolo = `${this.titolo()}${c ? ` · ${c.code} ${c.name}` : ''}`;
+    const nome = nomeFile(this.titolo(), c?.code ?? '');
+    if (this.modo === 'wbs') {
+      stampaHtml(htmlWbs(titolo, this.righe()));
+      return;
+    }
+    this.inEsportazione.set(true);
+    try {
+      this.gantt()?.expandAll();
+      const canvas = await this.stampa.html2canvas();
+      if (formato === 'png') {
+        canvas.toBlob((b) => b && scarica(`${nome}.png`, b), 'image/png');
+      } else if (formato === 'pdf') {
+        const jpeg = canvas.toDataURL('image/jpeg', 0.92).split(',')[1];
+        const byte = Uint8Array.from(atob(jpeg), (ch) => ch.charCodeAt(0));
+        scarica(`${nome}.pdf`, new Blob([pdfDaJpeg(byte, canvas.width, canvas.height) as BlobPart], { type: 'application/pdf' }));
+      } else {
+        stampaHtml(htmlImmagine(titolo, canvas.toDataURL('image/png')));
+      }
+    } catch {
+      this.snack.open("Non sono riuscito a preparare l'esportazione", undefined, { duration: 4000 });
+    } finally {
+      this.inEsportazione.set(false);
+    }
   }
 
   protected data(giorno: string): string {
