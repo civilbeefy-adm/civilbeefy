@@ -1,17 +1,28 @@
 # Modulo Gantt (cronoprogramma del cantiere)
 
-> Stato: bozza. Voce **1.10** di [roadmap.md](../roadmap.md).
+> Stato: bozza. Voci **1.10** (base) e **1.10b** (struttura) di [roadmap.md](../roadmap.md); 1.10c e 1.10d sono in coda.
 
 **Scopo.** Chi pianifica un cantiere (direzione, ufficio tecnico, capocantiere) vede il diagramma di Gantt delle sue
 attività e le aggiunge, modifica, sposta ed elimina, anche offline.
 
 ## Entità e campi
 Tabella `site_tasks` (RLS, colonne di sincronizzazione), una riga per attività di un cantiere (`sites`):
-`site_id`, `name`, `start_date`, `end_date` (inclusa, mai prima dell'inizio), `progress` (0–100), `depends_on`
-(JSONB: id delle attività precedenti, vincolo fine-inizio), `notes`. Il cantiere di un'attività non cambia.
+`site_id`, `parent_id` (raggruppamento che la contiene), `name`, `start_date`, `end_date` (inclusa, mai prima
+dell'inizio), `progress` (0–100), `milestone`, `color` (`primary`/`secondary`/`tertiary`/`error`, ruoli del tema),
+`assignee` (responsabile, testo libero), `links` (JSONB: precedenti `{id, type FS|SS|FF|SF, lag}`), `notes`. Il cantiere
+di un'attività non cambia. La colonna `depends_on` della base (1.10) non è più usata (V12 ne copia i dati in `links`) e si
+toglie con una migrazione successiva, quando nessuna versione dell'API la legge.
 
-Regole del server: le precedenti devono essere attività non cancellate dello stesso cantiere; non si dipende da sé
-stessi né si chiude un ciclo diretto (A dipende da B e B da A): `422`.
+Regole del server (`PianoAttivita`, `422` se violate):
+- **Gerarchia**: il padre è un'attività dello stesso cantiere, non una milestone, non sé stessa né una discendente; al
+  massimo 5 livelli. Un'attività con figli è un **raggruppamento**: date (primo inizio, ultima fine) e avanzamento (media
+  pesata sui giorni) si calcolano dai figli, a ogni modifica, anche per tutti gli antenati; le date inviate per un
+  raggruppamento sono ignorate. Non può essere una milestone.
+- **Milestone**: un solo giorno (`400` altrimenti), non contiene attività.
+- **Collegamenti**: le precedenti sono attività dello stesso cantiere, mai sé stessa, senza ripetizioni e senza cicli,
+  neanche passando da più attività. Un id sconosciuto (cancellato altrove) si ignora.
+- **Cancellazione**: eliminando un raggruppamento si eliminano le sue sottoattività; eliminando un'attività si tolgono i
+  collegamenti che la citavano.
 
 ## Ruoli e permessi
 Nessun permesso nuovo: le voci `gantt-diagramma:view` (consulta) e `gantt-diagramma:edit` (crea, modifica, elimina)
@@ -19,23 +30,28 @@ esistono già in `VociMenu`. Le attività seguono l'**ambito dei cantieri** (`Am
 «assegnati» vede e modifica solo il Gantt di quelli; un cantiere fuori ambito risponde `404`.
 
 ## Schermate
-`/gantt?cantiere=<id>`: scelta del cantiere, scala del tempo (settimane, mesi, trimestri), diagramma con tabella
-(attività, durata, avanzamento) e frecce delle dipendenze. Una barra si trascina per spostarla e si ridimensiona per
-cambiare inizio o fine; un clic apre il dialogo (nome, date, avanzamento, «inizia dopo», note, elimina con conferma).
-Libreria: `@worktile/gantt` (MIT), tema mappato sulle variabili `--mat-sys-*`.
+`/gantt?cantiere=<id>`: scelta del cantiere, scala del tempo (settimane, mesi, trimestri), «Oggi», «Espandi/Comprimi tutto»,
+linea di oggi, tabella (attività, inizio, fine, avanzamento, «+» per aggiungere una sottoattività) e diagramma con le
+frecce dei collegamenti. Una barra si trascina per spostarla e si ridimensiona per cambiare inizio o fine (i
+raggruppamenti no: si muovono con i figli); un **collegamento** si crea trascinando da una barra a un'altra (tipo dal
+punto di partenza e di arrivo) e si rimuove cliccando la freccia; un clic su una barra apre il dialogo (nome,
+milestone, date con selettore Material, avanzamento, «dentro a», responsabile, colore, collegamenti con tipo e
+ritardo, note, elimina con conferma). Libreria: `@worktile/gantt` (MIT), lingua e tema (`--mat-sys-*`) dalla
+configurazione di `gantt.locale.ts`.
 
 ## Offline
 Tabella Dexie `site_tasks` (cancellata all'uscita). Letture dal server o dalla copia locale; scritture dalla outbox
 (`PUT`/`DELETE /api/site-tasks/{id}`), idempotenti. L'ultima scrittura vince.
 
 ## Fuori scope (per ora)
-Confronto con la baseline e WBS (voci `gantt-confronto`, `gantt-wbs`, restano «In arrivo»), gruppi e sottoattività,
-creazione delle dipendenze trascinando le barre, calendario lavorativo (festivi, weekend), percorso critico, stampa,
-pull incrementale da `sync/changes`, collegamento con costi e rapportini.
+Voci `gantt-confronto` (baseline) e `gantt-wbs` (restano «In arrivo», 1.10d), calendario lavorativo, percorso critico,
+ricalcolo automatico delle successive e ordinamento delle righe trascinando (1.10c), stampa ed esportazione (1.10d),
+pull incrementale da `sync/changes`, collegamento con costi e rapportini. Il ritardo dei collegamenti si salva ma il
+diagramma non lo applica ancora alle date (arriva con il ricalcolo, 1.10c).
 
 ## Note e dipendenze
 Dipende da Cantieri (1.9). Nessun dato riservato oltre a quelli del cantiere.
 
 ## Fatto quando
-Migrazione V11 con RLS, backend con test (isolamento, ambito, permessi, dipendenze, `DELETE` ripetuto), frontend con
+Migrazioni V11 e V12 con RLS, backend con test (isolamento, ambito, permessi, dipendenze, `DELETE` ripetuto), frontend con
 Dexie, documentazione.

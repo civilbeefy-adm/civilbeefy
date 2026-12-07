@@ -26,6 +26,15 @@ export function dataInIso(d: Date | null | undefined): string {
   selector: 'app-campo-data',
   imports: [FormsModule, MatDatepickerModule, MatFormFieldModule, MatInputModule],
   providers: [provideNativeDateAdapter()],
+  styles: `
+    :host {
+      display: block;
+      min-width: 0;
+    }
+    mat-form-field {
+      width: 100%;
+    }
+  `,
   template: `
     <mat-form-field>
       <mat-label>{{ etichetta() }}</mat-label>

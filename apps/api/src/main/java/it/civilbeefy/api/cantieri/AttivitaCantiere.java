@@ -39,9 +39,19 @@ public class AttivitaCantiere {
     @Column(nullable = false)
     private int progress;
 
+    @Column(name = "parent_id")
+    private UUID parentId;
+
+    @Column(nullable = false)
+    private boolean milestone;
+
+    private String color;
+
+    private String assignee;
+
     @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "depends_on", nullable = false, columnDefinition = "jsonb")
-    private List<UUID> dependsOn = List.of();
+    @Column(nullable = false, columnDefinition = "jsonb")
+    private List<Collegamento> links = List.of();
 
     private String notes;
 
@@ -82,11 +92,40 @@ public class AttivitaCantiere {
         this.startDate = i.startDate();
         this.endDate = i.endDate();
         this.progress = i.progress();
-        this.dependsOn = i.dependsOn() == null ? List.of() : List.copyOf(i.dependsOn());
+        this.parentId = i.parentId();
+        this.milestone = i.milestone();
+        this.color = i.color();
+        this.assignee = i.assignee() == null || i.assignee().isBlank() ? null : i.assignee().strip();
+        this.links = i.links() == null ? List.of() : List.copyOf(i.links());
         this.notes = i.notes();
         this.deletedAt = null;
         this.updatedBy = utente;
         this.updatedAt = at;
+    }
+
+    /** Date e avanzamento di un raggruppamento: derivati dalle attività figlie, mai scelti dall'utente. */
+    public boolean impostaDerivati(LocalDate inizio, LocalDate fine, int avanzamento, String utente, Instant at) {
+        if (inizio.equals(startDate) && fine.equals(endDate) && avanzamento == progress) {
+            return false;
+        }
+        this.startDate = inizio;
+        this.endDate = fine;
+        this.progress = avanzamento;
+        this.updatedBy = utente;
+        this.updatedAt = at;
+        return true;
+    }
+
+    /** Toglie i collegamenti verso attività cancellate. */
+    public boolean rimuoviCollegamenti(java.util.Set<UUID> cancellate, String utente, Instant at) {
+        List<Collegamento> restanti = links.stream().filter(l -> !cancellate.contains(l.id())).toList();
+        if (restanti.size() == links.size()) {
+            return false;
+        }
+        this.links = restanti;
+        this.updatedBy = utente;
+        this.updatedAt = at;
+        return true;
     }
 
     /** Cancellazione logica, idempotente. */
@@ -109,7 +148,11 @@ public class AttivitaCantiere {
     public LocalDate getStartDate() { return startDate; }
     public LocalDate getEndDate() { return endDate; }
     public int getProgress() { return progress; }
-    public List<UUID> getDependsOn() { return dependsOn; }
+    public UUID getParentId() { return parentId; }
+    public boolean isMilestone() { return milestone; }
+    public String getColor() { return color; }
+    public String getAssignee() { return assignee; }
+    public List<Collegamento> getLinks() { return links; }
     public String getNotes() { return notes; }
     public long getVersion() { return version; }
 }

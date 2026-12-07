@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -10,10 +10,14 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import {
   GanttBarClickEvent,
-  GanttDragEvent,
   GanttConfigService,
+  GanttDragEvent,
   GanttItem,
+  GanttLineClickEvent,
+  GanttLinkDragEvent,
+  GanttLinkType,
   GanttViewType,
+  NgxGanttComponent,
   NgxGanttModule,
 } from '@worktile/gantt';
 import { ProfiloService } from '../../core/profilo/profilo.service';
@@ -22,7 +26,8 @@ import { Cantiere, CantieriService } from '../cantieri/cantieri.service';
 import { AttivitaDialog, DatiDialogoAttivita, EsitoDialogoAttivita } from './attivita.dialog';
 import { durataGiorni, giornoInSecondi, secondiInGiorno } from './gantt.date';
 import { GANTT_ITALIANO } from './gantt.locale';
-import { Attivita, DatiAttivita, GanttService } from './gantt.service';
+import { conGruppiCalcolati, chiudeUnCiclo, eRaggruppamento } from './gantt.piano';
+import { Attivita, Collegamento, DatiAttivita, GanttService, TipoCollegamento } from './gantt.service';
 
 const VISTE: readonly { valore: GanttViewType; etichetta: string }[] = [
   { valore: GanttViewType.week, etichetta: 'Settimane' },
@@ -30,7 +35,21 @@ const VISTE: readonly { valore: GanttViewType; etichetta: string }[] = [
   { valore: GanttViewType.quarter, etichetta: 'Trimestri' },
 ];
 
-/** Cronoprogramma di un cantiere: diagramma di Gantt con aggiunta, modifica ed eliminazione delle attività (voce 1.10). */
+const TIPO_LIBRERIA: Record<TipoCollegamento, GanttLinkType> = {
+  FS: GanttLinkType.fs,
+  SS: GanttLinkType.ss,
+  FF: GanttLinkType.ff,
+  SF: GanttLinkType.sf,
+};
+
+const TIPO_DA_LIBRERIA = new Map<GanttLinkType, TipoCollegamento>([
+  [GanttLinkType.fs, 'FS'],
+  [GanttLinkType.ss, 'SS'],
+  [GanttLinkType.ff, 'FF'],
+  [GanttLinkType.sf, 'SF'],
+]);
+
+/** Cronoprogramma di un cantiere: Gantt con gerarchia, milestone, collegamenti tipizzati e modifica diretta (voce 1.10b). */
 @Component({
   selector: 'app-gantt',
   imports: [
@@ -74,6 +93,13 @@ const VISTE: readonly { valore: GanttViewType; etichetta: string }[] = [
               <mat-button-toggle [value]="v.valore">{{ v.etichetta }}</mat-button-toggle>
             }
           </mat-button-toggle-group>
+          <button mat-button (click)="gantt()?.scrollToToday()" data-testid="gantt-today"><mat-icon>today</mat-icon>Oggi</button>
+          @if (haGruppi()) {
+            <span class="azioni">
+              <button mat-button (click)="gantt()?.expandAll()"><mat-icon>unfold_more</mat-icon>Espandi tutto</button>
+              <button mat-button (click)="gantt()?.collapseAll()"><mat-icon>unfold_less</mat-icon>Comprimi tutto</button>
+            </span>
+          }
         </div>
       }
 
@@ -99,31 +125,63 @@ const VISTE: readonly { valore: GanttViewType; etichetta: string }[] = [
       } @else {
         <div class="diagramma" data-testid="gantt">
           <ngx-gantt
+            #gantt
             [items]="elementi()"
             [viewType]="vista()"
             [draggable]="puoModificare()"
+            [linkable]="puoModificare()"
+            [showTodayLine]="true"
             [showToolbar]="false"
-            [linkOptions]="{ showArrow: true }"
+            [linkOptions]="{ showArrow: true, dependencyTypes: tuttiITipi }"
             (dragEnded)="spostata($event)"
             (barClick)="apri($event)"
+            (linkDragEnded)="collegata($event)"
+            (lineClick)="collegamentoCliccato($event)"
+            (expandChange)="espansione()"
           >
             <ngx-gantt-table>
-              <ngx-gantt-column name="Attività" width="260px">
-                <ng-template #cell let-item="item">{{ item.title }}</ng-template>
+              <ngx-gantt-column name="Attività" width="250px">
+                <ng-template #cell let-item="item">
+                  <span class="nome" [class.gruppo]="item.origin.isGruppo">
+                    @if (item.origin.attivita.milestone) {
+                      <mat-icon aria-hidden="true">flag</mat-icon>
+                    }
+                    {{ item.title }}
+                  </span>
+                </ng-template>
               </ngx-gantt-column>
-              <ngx-gantt-column name="Durata" width="90px">
-                <ng-template #cell let-item="item">{{ durata(item.origin) }}</ng-template>
+              <ngx-gantt-column name="Inizio" width="104px">
+                <ng-template #cell let-item="item">{{ data(item.origin.attivita.startDate) }}</ng-template>
               </ngx-gantt-column>
-              <ngx-gantt-column name="Avanz." width="80px">
-                <ng-template #cell let-item="item">{{ item.origin.progress }}%</ng-template>
+              <ngx-gantt-column name="Fine" width="104px">
+                <ng-template #cell let-item="item">{{ data(item.origin.attivita.endDate) }}</ng-template>
               </ngx-gantt-column>
+              <ngx-gantt-column name="%" width="84px">
+                <ng-template #cell let-item="item">{{ item.origin.attivita.milestone ? '—' : item.origin.attivita.progress + '%' }}</ng-template>
+              </ngx-gantt-column>
+              @if (puoModificare()) {
+                <ngx-gantt-column name="" width="68px">
+                  <ng-template #cell let-item="item">
+                    @if (!item.origin.attivita.milestone) {
+                      <button mat-icon-button class="aggiungi" type="button" aria-label="Aggiungi sottoattività" title="Aggiungi sottoattività" (click)="nuova(item.origin.attivita.id)">
+                        <mat-icon>add</mat-icon>
+                      </button>
+                    }
+                  </ng-template>
+                </ngx-gantt-column>
+              }
             </ngx-gantt-table>
+            <ng-template #bar let-item="item">
+              @if (item.origin.attivita.milestone) {
+                <span class="rombo" [style.--rombo]="coloreCss(item.origin.attivita)" [attr.aria-label]="'Milestone ' + item.title"></span>
+              }
+            </ng-template>
           </ngx-gantt>
         </div>
       }
     </div>
   `,
-  styles: `
+    styles: `
     .barra {
       display: flex;
       flex-wrap: wrap;
@@ -142,21 +200,55 @@ const VISTE: readonly { valore: GanttViewType; etichetta: string }[] = [
       border-radius: var(--mat-sys-corner-large);
       overflow: hidden;
       background: var(--mat-sys-surface);
-      /* Il tema della libreria segue le variabili di sistema: tema chiaro/scuro e marchio del cliente. */
-      --gantt-color-primary: var(--mat-sys-primary);
-      --gantt-color-danger: var(--mat-sys-error);
-      --gantt-color-highlight: var(--mat-sys-tertiary);
-      --gantt-color-background: var(--mat-sys-surface);
-      --gantt-color-text-main: var(--mat-sys-on-surface);
-      --gantt-color-text-muted: var(--mat-sys-on-surface-variant);
-      --gantt-color-text-light: var(--mat-sys-outline);
-      --gantt-color-text-inverse: var(--mat-sys-on-primary);
-      --gantt-color-gray-100: var(--mat-sys-surface-container-lowest);
-      --gantt-color-gray-200: var(--mat-sys-surface-container-low);
-      --gantt-color-gray-300: var(--mat-sys-surface-container);
-      --gantt-color-gray-400: var(--mat-sys-outline-variant);
-      --gantt-color-gray-500: var(--mat-sys-outline-variant);
-      --gantt-color-gray-600: var(--mat-sys-outline);
+    }
+    .azioni {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-left: auto;
+    }
+    .rombo {
+      display: block;
+      width: 16px;
+      height: 16px;
+      margin: 3px 0 0 -8px;
+      transform: rotate(45deg);
+      border-radius: 2px;
+      background: var(--rombo, var(--mat-sys-primary));
+    }
+    .nome {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .nome.gruppo {
+      font-weight: 600;
+    }
+    .nome mat-icon {
+      flex: none;
+      width: 18px;
+      height: 18px;
+      font-size: 18px;
+      color: var(--mat-sys-on-surface-variant);
+    }
+    .aggiungi {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      line-height: 1;
+      vertical-align: middle;
+      --mat-icon-button-state-layer-size: 32px;
+      --mat-icon-button-icon-size: 20px;
+    }
+    .aggiungi mat-icon {
+      width: 20px;
+      height: 20px;
+      font-size: 20px;
+      line-height: 20px;
     }
     .scheletro {
       height: 320px;
@@ -195,37 +287,69 @@ export class GanttPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
+  protected readonly gantt = viewChild<NgxGanttComponent>('gantt');
   protected readonly viste = VISTE;
+  protected readonly tuttiITipi = [GanttLinkType.fs, GanttLinkType.ss, GanttLinkType.ff, GanttLinkType.sf];
   protected readonly vista = signal<GanttViewType>(GanttViewType.month);
   protected readonly caricamento = signal(true);
   protected readonly cantieri = signal<Cantiere[]>([]);
   protected readonly cantiereId = signal<string | null>(null);
   protected readonly attivita = signal<Attivita[]>([]);
+  /** Raggruppamenti chiusi dall'utente (tutti aperti all'inizio). */
+  private readonly chiusi = new Set<string>();
 
   protected readonly cantiere = computed(() => this.cantieri().find((c) => c.id === this.cantiereId()) ?? null);
   protected readonly puoModificare = computed(() => this.profile.hasPermission('gantt-diagramma:edit'));
+  protected readonly haGruppi = computed(() => this.attivita().some((a) => a.parentId));
+  /** Attività con le date dei raggruppamenti calcolate dai figli, come le calcola il server. */
+  private readonly calcolate = computed(() => conGruppiCalcolati(this.attivita()));
 
-  /** Elementi del diagramma: le dipendenze dell'API (precedenti) diventano collegamenti dalla precedente alla successiva. */
+  /** Elementi del diagramma: albero dei raggruppamenti; i collegamenti vanno dalla precedente alla successiva. */
   protected readonly elementi = computed<GanttItem[]>(() => {
-    const lista = this.attivita();
-    const successive = new Map<string, string[]>();
+    const lista = this.calcolate();
+    const successive = new Map<string, { type: GanttLinkType; link: string }[]>();
     for (const a of lista) {
-      for (const p of a.dependsOn) {
-        successive.set(p, [...(successive.get(p) ?? []), a.id]);
+      for (const l of a.links) {
+        successive.set(l.id, [...(successive.get(l.id) ?? []), { type: TIPO_LIBRERIA[l.type], link: a.id }]);
       }
     }
-    return lista.map((a) => ({
-      id: a.id,
-      title: a.name,
-      start: giornoInSecondi(a.startDate),
-      end: giornoInSecondi(a.endDate),
-      progress: a.progress / 100,
-      links: successive.get(a.id) ?? [],
-      draggable: this.puoModificare(),
-      linkable: false,
-      origin: a,
-    }));
+    const crea = (a: Attivita): GanttItem => {
+      const figli = lista.filter((f) => f.parentId === a.id);
+      const isGruppo = figli.length > 0;
+      const colore = this.coloreCss(a);
+      return {
+        id: a.id,
+        title: a.name,
+        start: giornoInSecondi(a.startDate),
+        end: giornoInSecondi(a.endDate),
+        progress: a.milestone ? 0 : a.progress / 100,
+        links: successive.get(a.id) ?? [],
+        color: a.milestone ? 'transparent' : colore,
+        barStyle: isGruppo ? { height: '10px', marginTop: '6px', opacity: '0.85' } : undefined,
+        // Un raggruppamento si sposta spostando i suoi figli.
+        draggable: this.puoModificare() && !isGruppo,
+        itemDraggable: this.puoModificare() && !isGruppo,
+        linkable: this.puoModificare(),
+        expandable: isGruppo,
+        expanded: !this.chiusi.has(a.id),
+        children: figli.map(crea),
+        origin: { attivita: a, isGruppo },
+      };
+    };
+    return lista.filter((a) => !a.parentId || !lista.some((p) => p.id === a.parentId)).map(crea);
   });
+
+  constructor() {
+    // Il diagramma si apre sulla prima attività (non su un tratto vuoto del calendario) e ci torna cambiando scala.
+    effect(() => {
+      const g = this.gantt();
+      this.vista();
+      const prima = untracked(() => this.calcolate().map((a) => a.startDate).sort()[0]);
+      if (g && prima) {
+        setTimeout(() => g.scrollToDate(giornoInSecondi(prima) * 1000));
+      }
+    });
+  }
 
   async ngOnInit(): Promise<void> {
     const cantieri = await this.cantieriService.load();
@@ -240,59 +364,145 @@ export class GanttPage implements OnInit {
 
   protected async scegli(id: string): Promise<void> {
     this.cantiereId.set(id);
+    this.chiusi.clear();
     void this.router.navigate([], { queryParams: { cantiere: id }, replaceUrl: true });
     const lista = await this.service.load(id);
     // Una precedente cancellata altrove non compare più: la si toglie, così il salvataggio non la rimanda al server.
     const presenti = new Set(lista.map((a) => a.id));
-    this.attivita.set(lista.map((a) => ({ ...a, dependsOn: a.dependsOn.filter((d) => presenti.has(d)) })));
+    this.attivita.set(
+      lista.map((a) => ({
+        ...a,
+        parentId: a.parentId && presenti.has(a.parentId) ? a.parentId : null,
+        links: (a.links ?? []).filter((l) => presenti.has(l.id)),
+      })),
+    );
+  }
+
+  protected data(giorno: string): string {
+    const [a, m, g] = giorno.split('-');
+    return `${g}/${m}/${a.slice(2)}`;
   }
 
   protected durata(a: Attivita): string {
+    if (a.milestone) {
+      return '—';
+    }
     const g = durataGiorni(a.startDate, a.endDate);
     return g === 1 ? '1 giorno' : `${g} giorni`;
   }
 
-  protected async nuova(): Promise<void> {
+  /** Colore della barra dal tema (mai valori fissi); i raggruppamenti sono più scuri. */
+  protected coloreCss(a: Attivita): string {
+    return `var(--mat-sys-${a.color ?? (this.attivita().some((f) => f.parentId === a.id) ? 'on-surface-variant' : 'primary')})`;
+  }
+
+  /** Ricorda quali raggruppamenti l'utente ha chiuso, così un aggiornamento dei dati non li riapre. */
+  protected espansione(): void {
+    const g = this.gantt();
+    if (!g) {
+      return;
+    }
+    this.chiusi.clear();
+    const visita = (items: { id: string; expanded: boolean; children?: unknown[] }[]) => {
+      for (const i of items) {
+        if (i.children?.length && !i.expanded) {
+          this.chiusi.add(i.id);
+        }
+        visita((i.children ?? []) as typeof items);
+      }
+    };
+    visita(g.items as unknown as Parameters<typeof visita>[0]);
+  }
+
+  protected async nuova(parentId: string | null = null): Promise<void> {
     const oggi = secondiInGiorno(Date.now() / 1000);
-    const ultima = this.attivita().at(-1);
-    const inizio = ultima && ultima.endDate >= oggi ? ultima.endDate : oggi;
-    await this.modifica({ attivita: undefined, inizio, fine: inizio });
+    const padre = parentId ? this.attivita().find((a) => a.id === parentId) : undefined;
+    const inizio = padre && padre.startDate > oggi ? padre.startDate : oggi;
+    await this.modifica({ attivita: undefined, inizio, fine: inizio, parentId });
   }
 
   protected apri(evento: GanttBarClickEvent): void {
-    const a = (evento.item as unknown as GanttItem).origin as Attivita | undefined;
+    const a = ((evento.item as unknown as GanttItem).origin as { attivita?: Attivita } | undefined)?.attivita;
     if (a) {
-      void this.modifica({ attivita: a, inizio: a.startDate, fine: a.endDate });
+      void this.modifica({ attivita: this.attivita().find((x) => x.id === a.id) ?? a, inizio: a.startDate, fine: a.endDate });
     }
   }
 
   /** Trascinamento o ridimensionamento della barra: salva le nuove date. */
   protected async spostata(evento: GanttDragEvent): Promise<void> {
     const item = evento.item as unknown as GanttItem;
-    const a = item.origin as Attivita | undefined;
-    if (!a || !this.puoModificare() || item.start == null || item.end == null) {
+    const a = (item.origin as { attivita?: Attivita } | undefined)?.attivita;
+    if (!a || !this.puoModificare() || item.start == null || item.end == null || eRaggruppamento(this.attivita(), a.id)) {
       return;
     }
+    const originale = this.attivita().find((x) => x.id === a.id) ?? a;
     const startDate = secondiInGiorno(Number(item.start));
-    const endDate = secondiInGiorno(Number(item.end));
-    if (startDate === a.startDate && endDate === a.endDate) {
+    const endDate = originale.milestone ? startDate : secondiInGiorno(Number(item.end));
+    if (startDate === originale.startDate && endDate === originale.endDate) {
       return;
     }
-    await this.registra(a, { name: a.name, startDate, endDate, progress: a.progress, dependsOn: a.dependsOn, notes: a.notes });
+    await this.registra(originale, { ...this.dati(originale), startDate, endDate });
   }
 
-  private async modifica(base: { attivita?: Attivita; inizio: string; fine: string }): Promise<void> {
+  /** Collegamento creato trascinando da una barra a un'altra: la sorgente diventa precedente della destinazione. */
+  protected async collegata(evento: GanttLinkDragEvent): Promise<void> {
+    if (!this.puoModificare() || !evento.target || !evento.type) {
+      return;
+    }
+    const sorgente = evento.source.id;
+    const destinazione = this.attivita().find((a) => a.id === evento.target!.id);
+    if (!destinazione || sorgente === destinazione.id) {
+      return;
+    }
+    if (destinazione.links.some((l) => l.id === sorgente)) {
+      this.snack.open('Le due attività sono già collegate', undefined, { duration: 4000 });
+      return;
+    }
+    const nuovo: Collegamento = { id: sorgente, type: TIPO_DA_LIBRERIA.get(evento.type) ?? 'FS', lag: 0 };
+    if (chiudeUnCiclo(this.attivita(), destinazione.id, [...destinazione.links, nuovo])) {
+      this.snack.open('Il collegamento creerebbe un giro chiuso tra le attività', undefined, { duration: 5000 });
+      return;
+    }
+    await this.registra(destinazione, { ...this.dati(destinazione), links: [...destinazione.links, nuovo] }, 'Collegamento creato');
+  }
+
+  /** Clic su una freccia: rimozione del collegamento, con conferma. */
+  protected async collegamentoCliccato(evento: GanttLineClickEvent): Promise<void> {
+    if (!this.puoModificare()) {
+      return;
+    }
+    const destinazione = this.attivita().find((a) => a.id === evento.target.id);
+    const collegamento = destinazione?.links.find((l) => l.id === evento.source.id);
+    if (!destinazione || !collegamento) {
+      return;
+    }
+    const conferma = await openConfirm(this.dialog, {
+      title: 'Rimuovere il collegamento?',
+      message: `«${destinazione.name}» non dipenderà più da «${evento.source.title}».`,
+      confirm: 'Rimuovi',
+    });
+    if (conferma) {
+      await this.registra(
+        destinazione,
+        { ...this.dati(destinazione), links: destinazione.links.filter((l) => l.id !== evento.source.id) },
+        'Collegamento rimosso',
+      );
+    }
+  }
+
+  private dati(a: Attivita): DatiAttivita {
+    const { id: _id, siteId: _siteId, version: _version, ...dati } = a;
+    return dati;
+  }
+
+  private async modifica(base: { attivita?: Attivita; inizio: string; fine: string; parentId?: string | null }): Promise<void> {
     const id = this.cantiereId();
     if (!id) {
       return;
     }
-    const dati: DatiDialogoAttivita = {
-      ...base,
-      altre: this.attivita().filter((x) => x.id !== base.attivita?.id),
-      puoModificare: this.puoModificare(),
-    };
+    const dati: DatiDialogoAttivita = { ...base, tutte: this.calcolate(), puoModificare: this.puoModificare() };
     const esito: EsitoDialogoAttivita | undefined = await new Promise((risolvi) =>
-      this.dialog.open(AttivitaDialog, { data: dati }).afterClosed().subscribe(risolvi),
+      this.dialog.open(AttivitaDialog, { data: dati, width: '680px', maxWidth: '96vw', maxHeight: '92vh' }).afterClosed().subscribe(risolvi),
     );
     if (!esito) {
       return;
@@ -308,25 +518,44 @@ export class GanttPage implements OnInit {
     }
   }
 
-  private async registra(a: Attivita, dati: DatiAttivita): Promise<void> {
+  private async registra(a: Attivita, dati: DatiAttivita, messaggio = 'Attività salvata'): Promise<void> {
     await this.service.save(a, dati);
     this.attivita.update((l) => this.ordina(l.map((x) => (x.id === a.id ? { ...x, ...dati } : x))));
-    this.snack.open('Attività salvata', undefined, { duration: 3000 });
+    this.snack.open(messaggio, undefined, { duration: 3000 });
   }
 
   private async elimina(a: Attivita): Promise<void> {
+    const sotto = this.attivita().filter((x) => x.parentId === a.id).length;
     const conferma = await openConfirm(this.dialog, {
-      title: 'Eliminare l\'attività?',
-      message: `«${a.name}» sparirà dal Gantt. Le attività che dipendono da lei restano al loro posto.`,
+      title: "Eliminare l'attività?",
+      message: sotto
+        ? `«${a.name}» e le sue ${sotto} sottoattività sparirebbero dal Gantt.`
+        : `«${a.name}» sparirà dal Gantt. I collegamenti che la citavano vengono tolti.`,
       confirm: 'Elimina',
     });
     if (!conferma) {
       return;
     }
     await this.service.remove(a);
-    // Le attività che la citavano come precedente la perdono dall'elenco, come farebbe il server alla prossima lettura.
+    // Come farebbe il server: spariscono anche i discendenti e i collegamenti che citavano le attività eliminate.
+    const via = new Set<string>([a.id]);
+    let cresciuto = true;
+    while (cresciuto) {
+      cresciuto = false;
+      for (const x of this.attivita()) {
+        if (x.parentId && via.has(x.parentId) && !via.has(x.id)) {
+          via.add(x.id);
+          cresciuto = true;
+        }
+      }
+    }
+    for (const id of via) {
+      if (id !== a.id) {
+        await this.service.remove(this.attivita().find((x) => x.id === id)!);
+      }
+    }
     this.attivita.update((l) =>
-      l.filter((x) => x.id !== a.id).map((x) => ({ ...x, dependsOn: x.dependsOn.filter((d) => d !== a.id) })),
+      l.filter((x) => !via.has(x.id)).map((x) => ({ ...x, links: x.links.filter((c) => !via.has(c.id)) })),
     );
     this.snack.open('Attività eliminata', undefined, { duration: 3000 });
   }
