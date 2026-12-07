@@ -18,11 +18,14 @@ import org.springframework.web.server.ResponseStatusException;
 public class AttivitaCantiereService {
 
     private final AttivitaCantiereRepository repository;
+    private final CantiereRepository cantieri;
     private final AmbitiDati ambiti;
     private final Clock clock;
 
-    public AttivitaCantiereService(AttivitaCantiereRepository repository, AmbitiDati ambiti, Clock clock) {
+    public AttivitaCantiereService(AttivitaCantiereRepository repository, CantiereRepository cantieri,
+                                   AmbitiDati ambiti, Clock clock) {
         this.repository = repository;
+        this.cantieri = cantieri;
         this.ambiti = ambiti;
         this.clock = clock;
     }
@@ -63,7 +66,10 @@ public class AttivitaCantiereService {
     }
 
     private void verificaAmbito(UUID tenantId, UUID siteId, String utente) {
-        if (!ambiti.risorseVisibili(tenantId, utente, AmbitoCantieri.TIPO).consente(siteId)) {
+        // L'ambito «tutti» non verifica l'esistenza: il cantiere deve essere dell'azienda e non cancellato. Senza questo
+        // controllo la chiave esterna (che non passa dalla RLS) accetterebbe il cantiere di un'altra azienda.
+        boolean esiste = cantieri.findByIdAndTenantId(siteId, tenantId).filter(c -> !c.isDeleted()).isPresent();
+        if (!esiste || !ambiti.risorseVisibili(tenantId, utente, AmbitoCantieri.TIPO).consente(siteId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Cantiere non trovato");
         }
     }
