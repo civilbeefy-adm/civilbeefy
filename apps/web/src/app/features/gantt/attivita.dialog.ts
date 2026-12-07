@@ -6,6 +6,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { CampoDataComponent } from '../../shared/campo-data.component';
 import { Attivita, DatiAttivita } from './gantt.service';
 
 export interface DatiDialogoAttivita {
@@ -25,7 +26,7 @@ export type EsitoDialogoAttivita = DatiAttivita | 'elimina';
 /** Creazione, modifica ed eliminazione di un'attività del Gantt. */
 @Component({
   selector: 'app-attivita-dialog',
-  imports: [FormsModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatIconModule, MatInputModule, MatSelectModule],
+  imports: [CampoDataComponent, FormsModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatIconModule, MatInputModule, MatSelectModule],
   template: `
     <h2 mat-dialog-title>{{ data.attivita ? 'Attività' : 'Nuova attività' }}</h2>
     <mat-dialog-content>
@@ -35,18 +36,12 @@ export type EsitoDialogoAttivita = DatiAttivita | 'elimina';
           <input matInput name="name" required maxlength="200" [(ngModel)]="nome" [readonly]="!data.puoModificare" data-testid="task-name" />
         </mat-form-field>
         <div class="coppia">
-          <mat-form-field>
-            <mat-label>Inizio</mat-label>
-            <input matInput type="date" name="start" required [(ngModel)]="inizio" [readonly]="!data.puoModificare" />
-          </mat-form-field>
-          <mat-form-field>
-            <mat-label>Fine</mat-label>
-            <input matInput type="date" name="end" required [min]="inizio" [(ngModel)]="fine" [readonly]="!data.puoModificare" />
-            @if (periodoNonValido()) {
-              <mat-error>La fine non può precedere l'inizio</mat-error>
-            }
-          </mat-form-field>
+          <app-campo-data etichetta="Inizio" [(valore)]="inizio" [disabilitato]="!data.puoModificare" [obbligatorio]="true" testid="task-start" />
+          <app-campo-data etichetta="Fine" [(valore)]="fine" [disabilitato]="!data.puoModificare" [obbligatorio]="true" testid="task-end" />
         </div>
+        @if (periodoNonValido()) {
+          <p class="errore" role="alert">La fine non può precedere l'inizio</p>
+        }
         <mat-form-field>
           <mat-label>Avanzamento (%)</mat-label>
           <input matInput type="number" name="progress" min="0" max="100" step="5" [(ngModel)]="avanzamento" [readonly]="!data.puoModificare" />
@@ -90,6 +85,11 @@ export type EsitoDialogoAttivita = DatiAttivita | 'elimina';
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 12px;
+    }
+    .errore {
+      margin: 0 0 8px;
+      color: var(--mat-sys-error);
+      font: var(--mat-sys-body-small);
     }
     .spacer {
       flex: 1;

@@ -169,6 +169,7 @@ cd apps/web && npm run build -- --configuration production
   dentro i vincoli di questo file: solo Angular Material e variabili `--mat-sys-*` (niente colori fissi né librerie
   UI nuove), font e icone inclusi, marchio del cliente applicato ovunque, stati sempre con testo oltre al colore.
   Una PR che tocca il frontend dichiara nella descrizione quali skill ha usato.
+- Date: ogni campo data usa il selettore di Angular Material (`app-campo-data`, `shared/campo-data.component.ts`), mai `<input type="date">` nativo. Le librerie esterne (es. il Gantt) si configurano in italiano.
 - Ogni nuova libreria UI o di componenti va verificata sulla licenza prima di adottarla: il prodotto viene rivenduto (es. PrimeNG è commerciale oltre certe soglie, vedi ADR 0006).
 - Gli ID delle entità sono UUID generati dal client (preferibilmente v7).
 - Le scritture offline passano dalla tabella outbox. Non chiamare direttamente le API di scrittura dai componenti. Eccezione: la console di piattaforma, solo online (`ConsoleApiService`).
