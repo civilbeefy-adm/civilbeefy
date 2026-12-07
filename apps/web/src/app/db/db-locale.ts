@@ -106,6 +106,7 @@ export class DbLocale extends Dexie {
   syncState!: Table<StatoSincronizzazione, string>;
   meta!: Table<MetaLocale, string>;
   site_tasks!: Table<AttivitaLocale, string>;
+  site_calendars!: Table<CalendarioLocale, string>;
   attachments!: Table<AllegatoLocale, string>;
   pendingUploads!: Table<CaricamentoInAttesa, string>;
   fileCache!: Table<FileInCache, string>;
@@ -134,6 +135,10 @@ export class DbLocale extends Dexie {
     this.version(3).stores({
       site_tasks: 'id, tenantId, siteId',
     });
+    // Calendario lavorativo del cantiere (voce 1.10c): una riga per cantiere, con id uguale a quello del cantiere.
+    this.version(4).stores({
+      site_calendars: 'id, tenantId, siteId',
+    });
   }
 }
 
@@ -148,6 +153,14 @@ export interface CantiereLocale {
 
 /** Attività del Gantt nella copia locale: stessi campi di `GET /api/site-tasks` (vedi `features/gantt/gantt.service.ts`). */
 export interface AttivitaLocale {
+  id: string;
+  tenantId?: string;
+  siteId: string;
+  [campo: string]: unknown;
+}
+
+/** Calendario lavorativo nella copia locale: stessi campi di `GET /api/site-calendars/{siteId}`. */
+export interface CalendarioLocale {
   id: string;
   tenantId?: string;
   siteId: string;

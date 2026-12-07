@@ -24,7 +24,7 @@ class PianoAttivitaTest {
                                      boolean milestone, List<Collegamento> links) {
         var a = new AttivitaCantiere(id, TENANT, SITO, "u", Instant.EPOCH);
         a.aggiorna(new AttivitaCantiereDto.Input(SITO, padre, "A", LocalDate.parse(inizio), LocalDate.parse(fine),
-                avanzamento, milestone, null, null, links, null), "u", Instant.EPOCH);
+                avanzamento, milestone, 0, null, null, links, null), "u", Instant.EPOCH);
         return a;
     }
 

@@ -1,4 +1,4 @@
-import { Attivita, Collegamento } from './gantt.service';
+import { Attivita, Collegamento, ordineAttivita } from './gantt.service';
 import { durataGiorni } from './gantt.date';
 
 /** Livelli massimi di sottoattività sotto una radice (come nel backend, `PianoAttivita`). */
@@ -98,4 +98,52 @@ export function chiudeUnCiclo(lista: readonly Attivita[], id: string, nuove: rea
 /** Attività con figli: un raggruppamento. */
 export function eRaggruppamento(lista: readonly Attivita[], id: string): boolean {
   return lista.some((a) => a.parentId === id);
+}
+
+/** Nuova posizione di un'attività dopo il riordino delle righe. */
+export interface Riordino {
+  id: string;
+  parentId: string | null;
+  sortOrder: number;
+}
+
+export type PosizioneRiga = 'before' | 'inside' | 'after';
+
+/**
+ * Riordino per trascinamento di una riga della tabella: `before`/`after` la mette accanto alla destinazione (stesso
+ * padre), `inside` la mette in fondo ai figli della destinazione. Restituisce solo le attività che cambiano, con
+ * l'ordine rinumerato a passi di 10 tra le sorelle; `null` se lo spostamento non è ammesso (dentro a una milestone,
+ * a sé stessa o ai propri discendenti, oltre la profondità massima).
+ */
+export function spostaRiga(
+  lista: readonly Attivita[],
+  sorgenteId: string,
+  destinazioneId: string,
+  posizione: PosizioneRiga,
+): Riordino[] | null {
+  const sorgente = lista.find((a) => a.id === sorgenteId);
+  const destinazione = lista.find((a) => a.id === destinazioneId);
+  if (!sorgente || !destinazione || sorgenteId === destinazioneId) {
+    return null;
+  }
+  const nuovoPadre = posizione === 'inside' ? destinazione.id : destinazione.parentId;
+  if (nuovoPadre && !padriPossibili(lista, sorgenteId).some((p) => p.id === nuovoPadre)) {
+    return null;
+  }
+  const sorelle = lista.filter((a) => a.parentId === nuovoPadre && a.id !== sorgenteId).sort(ordineAttivita);
+  let posto = sorelle.length;
+  if (posizione !== 'inside') {
+    const i = sorelle.findIndex((a) => a.id === destinazioneId);
+    posto = posizione === 'before' ? i : i + 1;
+  }
+  sorelle.splice(posto, 0, sorgente);
+  const cambi: Riordino[] = [];
+  sorelle.forEach((a, i) => {
+    const sortOrder = (i + 1) * 10;
+    const parentId = a.id === sorgenteId ? nuovoPadre : a.parentId;
+    if (a.sortOrder !== sortOrder || a.parentId !== parentId) {
+      cambi.push({ id: a.id, parentId, sortOrder });
+    }
+  });
+  return cambi;
 }

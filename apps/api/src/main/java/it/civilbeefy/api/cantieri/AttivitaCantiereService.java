@@ -38,7 +38,7 @@ public class AttivitaCantiereService {
     public List<AttivitaCantiereDto> list(UUID siteId, String utente) {
         UUID tenantId = ContestoTenant.require();
         verificaAmbito(tenantId, siteId, utente);
-        return repository.findByTenantIdAndSiteIdAndDeletedAtIsNullOrderByStartDateAscNameAsc(tenantId, siteId)
+        return repository.findByTenantIdAndSiteIdAndDeletedAtIsNullOrderBySortOrderAscStartDateAscNameAsc(tenantId, siteId)
                 .stream().map(AttivitaCantiereDto::from).toList();
     }
 
@@ -131,7 +131,7 @@ public class AttivitaCantiereService {
 
     private Map<UUID, AttivitaCantiere> delCantiere(UUID tenantId, UUID siteId) {
         Map<UUID, AttivitaCantiere> m = new LinkedHashMap<>();
-        for (AttivitaCantiere x : repository.findByTenantIdAndSiteIdAndDeletedAtIsNullOrderByStartDateAscNameAsc(
+        for (AttivitaCantiere x : repository.findByTenantIdAndSiteIdAndDeletedAtIsNullOrderBySortOrderAscStartDateAscNameAsc(
                 tenantId, siteId)) {
             m.put(x.getId(), x);
         }

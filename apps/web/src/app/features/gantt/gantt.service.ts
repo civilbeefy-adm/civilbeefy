@@ -6,6 +6,7 @@ import { ProfiloService } from '../../core/profilo/profilo.service';
 import { SincronizzazioneService } from '../../core/sincronizzazione/sincronizzazione.service';
 import { LOCAL_DB } from '../../db/db-locale';
 import { uuidv7 } from '../../shared/uuid';
+import { CALENDARIO_PREDEFINITO, Calendario } from './gantt.calendario';
 
 /** Tipo di collegamento con la precedente: fine-inizio, inizio-inizio, fine-fine, inizio-fine. */
 export type TipoCollegamento = 'FS' | 'SS' | 'FF' | 'SF';
@@ -31,12 +32,19 @@ export interface Attivita {
   endDate: string;
   progress: number;
   milestone: boolean;
+  /** Posizione tra le attività sorelle (a parità vale la data di inizio). */
+  sortOrder: number;
   color: ColoreAttivita | null;
   assignee: string | null;
   /** Precedenti da cui dipende. */
   links: Collegamento[];
   notes: string | null;
   version: number;
+}
+
+/** Ordine delle attività sorelle: ordine manuale, poi inizio, poi nome (come il server). */
+export function ordineAttivita(a: Attivita, b: Attivita): number {
+  return (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.startDate.localeCompare(b.startDate) || a.name.localeCompare(b.name);
 }
 
 /** Campi modificabili di un'attività (il cantiere si fissa alla creazione). */
@@ -50,6 +58,7 @@ export type DatiAttivita = Omit<Attivita, 'id' | 'siteId' | 'version'>;
 export class GanttService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = `${inject(API_URL)}/site-tasks`;
+  private readonly calendariUrl = `${inject(API_URL)}/site-calendars`;
   private readonly db = inject(LOCAL_DB);
   private readonly sync = inject(SincronizzazioneService);
   private readonly profile = inject(ProfiloService);
@@ -96,8 +105,33 @@ export class GanttService {
     void this.sync.flush();
   }
 
+  /** Calendario lavorativo del cantiere: dal server, altrimenti dalla copia locale, altrimenti quello predefinito. */
+  async loadCalendario(siteId: string): Promise<Calendario & { version: number }> {
+    try {
+      const remoto = await firstValueFrom(
+        this.http.get<Calendario & { version: number }>(`${this.calendariUrl}/${siteId}`),
+      );
+      if (!(await this.sync.pendingByEntity('site-calendars')).has(siteId)) {
+        const tenantId = (await this.profile.load())?.tenant?.id ?? '';
+        await this.db.site_calendars.put({ ...remoto, id: siteId, siteId, tenantId });
+      }
+    } catch {
+      // Offline: si usa la copia locale.
+    }
+    const locale = (await this.db.site_calendars.get(siteId)) as unknown as (Calendario & { version: number }) | undefined;
+    return locale
+      ? { workDays: locale.workDays, nationalHolidays: locale.nationalHolidays, closures: locale.closures, version: locale.version ?? 0 }
+      : { ...CALENDARIO_PREDEFINITO, version: 0 };
+  }
+
+  async saveCalendario(siteId: string, calendario: Calendario, versione: number): Promise<void> {
+    await this.db.site_calendars.put({ id: siteId, siteId, ...calendario, version: versione });
+    await this.sync.enqueue('site-calendars', 'update', { id: siteId, ...calendario }, { baseVersion: versione });
+    void this.sync.flush();
+  }
+
   private async fromLocal(siteId: string): Promise<Attivita[]> {
     const righe = (await this.db.site_tasks.where('siteId').equals(siteId).toArray()) as unknown as Attivita[];
-    return righe.sort((a, b) => a.startDate.localeCompare(b.startDate) || a.name.localeCompare(b.name));
+    return righe.sort(ordineAttivita);
   }
 }

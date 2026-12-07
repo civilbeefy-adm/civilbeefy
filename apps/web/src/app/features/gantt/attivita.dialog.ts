@@ -314,7 +314,9 @@ export class AttivitaDialog {
       return;
     }
     const progress = Math.min(100, Math.max(0, Math.round(Number(this.avanzamento) || 0)));
+    const ultimo = Math.max(0, ...this.data.tutte.map((a) => a.sortOrder ?? 0));
     this.ref.close({
+      sortOrder: this.data.attivita ? this.data.attivita.sortOrder : ultimo + 10,
       parentId: this.padre,
       name: this.nome.trim(),
       startDate: this.inizio,

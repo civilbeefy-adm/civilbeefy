@@ -45,6 +45,9 @@ public class AttivitaCantiere {
     @Column(nullable = false)
     private boolean milestone;
 
+    @Column(name = "sort_order", nullable = false)
+    private int sortOrder;
+
     private String color;
 
     private String assignee;
@@ -94,6 +97,7 @@ public class AttivitaCantiere {
         this.progress = i.progress();
         this.parentId = i.parentId();
         this.milestone = i.milestone();
+        this.sortOrder = i.sortOrder();
         this.color = i.color();
         this.assignee = i.assignee() == null || i.assignee().isBlank() ? null : i.assignee().strip();
         this.links = i.links() == null ? List.of() : List.copyOf(i.links());
@@ -150,6 +154,7 @@ public class AttivitaCantiere {
     public int getProgress() { return progress; }
     public UUID getParentId() { return parentId; }
     public boolean isMilestone() { return milestone; }
+    public int getSortOrder() { return sortOrder; }
     public String getColor() { return color; }
     public String getAssignee() { return assignee; }
     public List<Collegamento> getLinks() { return links; }
