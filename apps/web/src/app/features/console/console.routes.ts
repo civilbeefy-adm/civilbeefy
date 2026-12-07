@@ -45,6 +45,10 @@ function rottaConsole(path: string, base: string, cornice: Type<unknown>): Route
         loadComponent: () => import('./dashboard.page').then((m) => m.DashboardPage),
       },
       { path: 'costi', loadComponent: () => import('./costi.page').then((m) => m.CostiPage) },
+      {
+        path: 'preventivo',
+        loadComponent: () => import('./preventivo-costi.page').then((m) => m.PreventivoCostiPage),
+      },
       { path: 'errori', loadComponent: () => import('./errori.page').then((m) => m.ErroriPage) },
       {
         path: 'errori/:fingerprint',

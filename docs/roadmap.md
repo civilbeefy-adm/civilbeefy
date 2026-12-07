@@ -57,6 +57,7 @@ le funzionalità si definiscono qui, una alla volta. Per ognuna si scrive prima 
 | 1.10b | Gantt, struttura: sottoattività e raggruppamenti (WBS) con date e avanzamento calcolati dai figli, milestone, collegamenti trascinando tra le barre con i quattro tipi (FS, SS, FF, SF) e il ritardo, linea di oggi, colore e responsabile | V12 | ✅ |
 | 1.10c | Gantt, pianificazione: calendario lavorativo (weekend, festivi, ferie), percorso critico, ricalcolo delle successive, ordinamento delle righe trascinando | V13 | ✅ |
 | 1.10d | Gantt, controllo: baseline e confronto con il reale (voce «Confronto»), WBS come vista (voce «WBS»), esportazione PDF/immagine e stampa | V14 | ✅ |
+| 1.11 | [Preventivo costi](moduli/preventivo-costi.md) (console: costi di esercizio previsti, confronto tra server con Docker e Kubernetes e tra database in Docker e gestito; menu «Utenti» subito dopo la Dashboard) | — | ✅ |
 
 ## Fase 2 — Ruoli e permessi configurabili per azienda
 
