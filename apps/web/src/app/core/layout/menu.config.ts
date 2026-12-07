@@ -38,18 +38,18 @@ const voce = (etichetta: string, rotta: string, chiave: string): VoceMenu => ({
 export const MENU: VoceMenu[] = [
   { etichetta: 'Dashboard', icona: 'dashboard', rotta: '/', permesso: 'home-oggi:view' },
   {
-    etichetta: 'Cantieri',
-    icona: 'construction',
-    figli: [
-      { etichetta: 'Elenco cantieri', rotta: '/cantieri', permesso: 'cantieri-elenco:view', prefisso: true },
-    ],
-  },
-  {
     etichetta: 'Utenti',
     icona: 'manage_accounts',
     figli: [
       { etichetta: 'Utenti', rotta: '/utenti', permesso: 'users:manage' },
       { etichetta: 'Permessi per ruolo', rotta: '/utenti/permessi', permesso: RUOLI },
+    ],
+  },
+  {
+    etichetta: 'Cantieri',
+    icona: 'construction',
+    figli: [
+      { etichetta: 'Elenco cantieri', rotta: '/cantieri', permesso: 'cantieri-elenco:view', prefisso: true },
     ],
   },
   {
