@@ -38,7 +38,7 @@ public class AttivitaCantiereService {
     public List<AttivitaCantiereDto> list(UUID siteId, String utente) {
         UUID tenantId = ContestoTenant.require();
         verificaAmbito(tenantId, siteId, utente);
-        return repository.findByTenantIdAndSiteIdAndDeletedAtIsNullOrderByStartDateAscNameAsc(tenantId, siteId)
+        return repository.findByTenantIdAndSiteIdAndDeletedAtIsNullOrderBySortOrderAscStartDateAscNameAsc(tenantId, siteId)
                 .stream().map(AttivitaCantiereDto::from).toList();
     }
 
@@ -60,6 +60,7 @@ public class AttivitaCantiereService {
         }
         PianoAttivita.verificaPadre(tutte, id, input.parentId());
         PianoAttivita.verificaCollegamenti(tutte, id, input.links());
+        verificaPrecedentiDelCantiere(tutte, tenantId, input.siteId(), input.links());
         boolean haFigli = tutte.values().stream().anyMatch(x -> id.equals(x.getParentId()));
         if (haFigli && input.milestone()) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
@@ -74,6 +75,25 @@ public class AttivitaCantiereService {
         ricalcolaAntenati(a, tutte, utente, at);
         repository.flush();
         return AttivitaCantiereDto.from(a);
+    }
+
+    /**
+     * Una precedente di un altro cantiere si rifiuta; una cancellata altrove (non più presente) si ignora, così il
+     * reinvio dalla outbox non resta bloccato.
+     */
+    private void verificaPrecedentiDelCantiere(Map<UUID, AttivitaCantiere> tutte, UUID tenantId, UUID siteId,
+            java.util.List<Collegamento> links) {
+        if (links == null) {
+            return;
+        }
+        for (Collegamento c : links) {
+            if (!tutte.containsKey(c.id())
+                    && repository.findByIdAndTenantId(c.id(), tenantId)
+                            .filter(x -> !x.isDeleted() && !x.getSiteId().equals(siteId)).isPresent()) {
+                throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                        "La precedente appartiene a un altro cantiere");
+            }
+        }
     }
 
     /**
@@ -111,7 +131,7 @@ public class AttivitaCantiereService {
 
     private Map<UUID, AttivitaCantiere> delCantiere(UUID tenantId, UUID siteId) {
         Map<UUID, AttivitaCantiere> m = new LinkedHashMap<>();
-        for (AttivitaCantiere x : repository.findByTenantIdAndSiteIdAndDeletedAtIsNullOrderByStartDateAscNameAsc(
+        for (AttivitaCantiere x : repository.findByTenantIdAndSiteIdAndDeletedAtIsNullOrderBySortOrderAscStartDateAscNameAsc(
                 tenantId, siteId)) {
             m.put(x.getId(), x);
         }

@@ -239,4 +239,30 @@ class AttivitaCantiereControllerTest extends TestIntegrazioneBase {
                 .content(figlia(cantiere, m, "Dentro", "2026-05-01", "2026-05-01", 0)))
                 .andExpect(status().isUnprocessableEntity());
     }
+
+    @Test
+    void manualOrderBeatsStartDateAmongSiblings() throws Exception {
+        UUID primo = UUID.randomUUID();
+        UUID secondo = UUID.randomUUID();
+        salva(tenantA, primo, attivita(cantiere, "Scavi", "2026-01-10", "2026-02-10", ""));
+        mvc.perform(put("/api/site-tasks/" + secondo).with(admin(tenantA)).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"siteId":"%s","name":"Rilievi","startDate":"2026-03-01","endDate":"2026-03-05","progress":0,
+                         "sortOrder":0,"links":[]}
+                        """.formatted(cantiere))).andExpect(status().isOk());
+        // A parità di ordine vale l'inizio; con un ordine più alto «Scavi» scende dopo «Rilievi».
+        mvc.perform(put("/api/site-tasks/" + primo).with(admin(tenantA)).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"siteId":"%s","name":"Scavi","startDate":"2026-01-10","endDate":"2026-02-10","progress":0,
+                         "sortOrder":20,"links":[]}
+                        """.formatted(cantiere))).andExpect(status().isOk());
+        mvc.perform(get("/api/site-tasks").param("siteId", cantiere.toString()).with(admin(tenantA)))
+                .andExpect(jsonPath("$[0].name").value("Rilievi"))
+                .andExpect(jsonPath("$[1].sortOrder").value(20));
+        mvc.perform(put("/api/site-tasks/" + primo).with(admin(tenantA)).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"siteId":"%s","name":"Scavi","startDate":"2026-01-10","endDate":"2026-02-10","progress":0,
+                         "sortOrder":-1,"links":[]}
+                        """.formatted(cantiere))).andExpect(status().isBadRequest());
+    }
 }

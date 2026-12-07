@@ -12,5 +12,5 @@ public interface AttivitaCantiereRepository extends JpaRepository<AttivitaCantie
     /** Anche se cancellata. */
     Optional<AttivitaCantiere> findByIdAndTenantId(UUID id, UUID tenantId);
 
-    List<AttivitaCantiere> findByTenantIdAndSiteIdAndDeletedAtIsNullOrderByStartDateAscNameAsc(UUID tenantId, UUID siteId);
+    List<AttivitaCantiere> findByTenantIdAndSiteIdAndDeletedAtIsNullOrderBySortOrderAscStartDateAscNameAsc(UUID tenantId, UUID siteId);
 }

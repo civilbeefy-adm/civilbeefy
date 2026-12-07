@@ -9,9 +9,13 @@ attività e le aggiunge, modifica, sposta ed elimina, anche offline.
 Tabella `site_tasks` (RLS, colonne di sincronizzazione), una riga per attività di un cantiere (`sites`):
 `site_id`, `parent_id` (raggruppamento che la contiene), `name`, `start_date`, `end_date` (inclusa, mai prima
 dell'inizio), `progress` (0–100), `milestone`, `color` (`primary`/`secondary`/`tertiary`/`error`, ruoli del tema),
-`assignee` (responsabile, testo libero), `links` (JSONB: precedenti `{id, type FS|SS|FF|SF, lag}`), `notes`. Il cantiere
+`assignee` (responsabile, testo libero), `sort_order` (posizione tra le sorelle, 0–1.000.000, poi data d'inizio e nome), `links` (JSONB: precedenti `{id, type FS|SS|FF|SF, lag}`), `notes`. Il cantiere
 di un'attività non cambia. La colonna `depends_on` della base (1.10) non è più usata (V12 ne copia i dati in `links`) e si
 toglie con una migrazione successiva, quando nessuna versione dell'API la legge.
+
+Tabella `site_calendars` (V13, RLS, sincronizzazione): una riga per cantiere con `id = site_id`, `work_days` (giorni ISO
+1–7, default lun–ven), `national_holidays` (festivi nazionali italiani) e `closures` (JSONB: `{from, to, label}`, ferie o
+maltempo, estremi inclusi). `GET`/`PUT /api/site-calendars/{siteId}`: se non esiste si restituisce il predefinito.
 
 Regole del server (`PianoAttivita`, `422` se violate):
 - **Gerarchia**: il padre è un'attività dello stesso cantiere, non una milestone, non sé stessa né una discendente; al
@@ -20,7 +24,8 @@ Regole del server (`PianoAttivita`, `422` se violate):
   raggruppamento sono ignorate. Non può essere una milestone.
 - **Milestone**: un solo giorno (`400` altrimenti), non contiene attività.
 - **Collegamenti**: le precedenti sono attività dello stesso cantiere, mai sé stessa, senza ripetizioni e senza cicli,
-  neanche passando da più attività. Un id sconosciuto (cancellato altrove) si ignora.
+  neanche passando da più attività. Una precedente di un altro cantiere è rifiutata (`422`); un id sconosciuto (cancellato
+  altrove) si ignora.
 - **Cancellazione**: eliminando un raggruppamento si eliminano le sue sottoattività; eliminando un'attività si tolgono i
   collegamenti che la citavano.
 
@@ -39,19 +44,28 @@ milestone, date con selettore Material, avanzamento, «dentro a», responsabile,
 ritardo, note, elimina con conferma). Libreria: `@worktile/gantt` (MIT), lingua e tema (`--mat-sys-*`) dalla
 configurazione di `gantt.locale.ts`.
 
+**Pianificazione (1.10c)**, tutta lato client (`gantt.calendario.ts`, `gantt.pianificazione.ts`, funzioni pure con test):
+- **Calendario** (pulsante «Calendario»): giorni lavorativi, festivi nazionali (Pasqua e Lunedì dell'Angelo calcolati) e
+  chiusure. Il ritardo dei collegamenti e la durata si contano in **giorni lavorativi**.
+- **Ricalcolo** («Ricalcola» o «Ricalcolo automatico» dopo ogni modifica): una successiva che inizia prima di quanto
+  consentano le precedenti (tipo e ritardo) viene spostata al primo giorno lavorativo utile, mantenendo la durata
+  lavorativa. Le attività non si anticipano mai e i raggruppamenti seguono i figli.
+- **Percorso critico** (interruttore): barre senza margine rispetto alla fine del progetto, in colore `error`.
+- **Ordine delle righe**: si trascina una riga della tabella prima, dopo o dentro un'altra (cambia anche il padre);
+  non è ammesso dentro una milestone, a sé stessa, ai propri discendenti o oltre i 5 livelli.
+
 ## Offline
 Tabella Dexie `site_tasks` (cancellata all'uscita). Letture dal server o dalla copia locale; scritture dalla outbox
 (`PUT`/`DELETE /api/site-tasks/{id}`), idempotenti. L'ultima scrittura vince.
 
 ## Fuori scope (per ora)
-Voci `gantt-confronto` (baseline) e `gantt-wbs` (restano «In arrivo», 1.10d), calendario lavorativo, percorso critico,
-ricalcolo automatico delle successive e ordinamento delle righe trascinando (1.10c), stampa ed esportazione (1.10d),
-pull incrementale da `sync/changes`, collegamento con costi e rapportini. Il ritardo dei collegamenti si salva ma il
-diagramma non lo applica ancora alle date (arriva con il ricalcolo, 1.10c).
+Voci `gantt-confronto` (baseline) e `gantt-wbs` (restano «In arrivo», 1.10d), stampa ed esportazione (1.10d),
+pull incrementale da `sync/changes`, collegamento con costi e rapportini. Il ricalcolo gira nel client (non nel server):
+due utenti offline possono produrre date incoerenti con i collegamenti, che il pulsante «Ricalcola» riallinea.
 
 ## Note e dipendenze
 Dipende da Cantieri (1.9). Nessun dato riservato oltre a quelli del cantiere.
 
 ## Fatto quando
-Migrazioni V11 e V12 con RLS, backend con test (isolamento, ambito, permessi, dipendenze, `DELETE` ripetuto), frontend con
+Migrazioni V11, V12 e V13 con RLS, backend con test (isolamento, ambito, permessi, dipendenze, `DELETE` ripetuto), frontend con
 Dexie, documentazione.

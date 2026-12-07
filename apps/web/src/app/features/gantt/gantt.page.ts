@@ -7,6 +7,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import {
   GanttBarClickEvent,
@@ -16,6 +17,7 @@ import {
   GanttLineClickEvent,
   GanttLinkDragEvent,
   GanttLinkType,
+  GanttTableDragDroppedEvent,
   GanttViewType,
   NgxGanttComponent,
   NgxGanttModule,
@@ -23,11 +25,14 @@ import {
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { openConfirm } from '../../shared/dialogo-conferma';
 import { Cantiere, CantieriService } from '../cantieri/cantieri.service';
+import { CalendarioDialog } from './calendario.dialog';
 import { AttivitaDialog, DatiDialogoAttivita, EsitoDialogoAttivita } from './attivita.dialog';
 import { durataGiorni, giornoInSecondi, secondiInGiorno } from './gantt.date';
 import { GANTT_ITALIANO } from './gantt.locale';
-import { conGruppiCalcolati, chiudeUnCiclo, eRaggruppamento } from './gantt.piano';
-import { Attivita, Collegamento, DatiAttivita, GanttService, TipoCollegamento } from './gantt.service';
+import { CALENDARIO_PREDEFINITO, Calendario } from './gantt.calendario';
+import { conGruppiCalcolati, chiudeUnCiclo, eRaggruppamento, spostaRiga } from './gantt.piano';
+import { percorsoCritico, ricalcolaSuccessive } from './gantt.pianificazione';
+import { Attivita, Collegamento, DatiAttivita, GanttService, TipoCollegamento, ordineAttivita } from './gantt.service';
 
 const VISTE: readonly { valore: GanttViewType; etichetta: string }[] = [
   { valore: GanttViewType.week, etichetta: 'Settimane' },
@@ -59,6 +64,7 @@ const TIPO_DA_LIBRERIA = new Map<GanttLinkType, TipoCollegamento>([
     MatFormFieldModule,
     MatIconModule,
     MatSelectModule,
+    MatSlideToggleModule,
     NgxGanttModule,
   ],
   // GanttConfigService legge lingua e opzioni alla creazione: va istanziato qui, dopo i provider italiani.
@@ -94,6 +100,12 @@ const TIPO_DA_LIBRERIA = new Map<GanttLinkType, TipoCollegamento>([
             }
           </mat-button-toggle-group>
           <button mat-button (click)="gantt()?.scrollToToday()" data-testid="gantt-today"><mat-icon>today</mat-icon>Oggi</button>
+          <button mat-button (click)="apriCalendario()" data-testid="gantt-calendar"><mat-icon>event_available</mat-icon>Calendario</button>
+          <mat-slide-toggle [checked]="criticoAttivo()" (change)="criticoAttivo.set($event.checked)" data-testid="gantt-critical">Percorso critico</mat-slide-toggle>
+          @if (puoModificare()) {
+            <button mat-button (click)="ricalcola()" data-testid="gantt-recalc" title="Sposta le attività che iniziano prima di quanto consentano le precedenti"><mat-icon>auto_fix_high</mat-icon>Ricalcola</button>
+            <mat-slide-toggle [checked]="autoRicalcolo()" (change)="autoRicalcolo.set($event.checked)">Ricalcolo automatico</mat-slide-toggle>
+          }
           @if (haGruppi()) {
             <span class="azioni">
               <button mat-button (click)="gantt()?.expandAll()"><mat-icon>unfold_more</mat-icon>Espandi tutto</button>
@@ -139,7 +151,7 @@ const TIPO_DA_LIBRERIA = new Map<GanttLinkType, TipoCollegamento>([
             (lineClick)="collegamentoCliccato($event)"
             (expandChange)="espansione()"
           >
-            <ngx-gantt-table>
+            <ngx-gantt-table [draggable]="puoModificare()" (dragDropped)="riordinata($event)">
               <ngx-gantt-column name="Attività" width="250px">
                 <ng-template #cell let-item="item">
                   <span class="nome" [class.gruppo]="item.origin.isGruppo">
@@ -295,6 +307,9 @@ export class GanttPage implements OnInit {
   protected readonly cantieri = signal<Cantiere[]>([]);
   protected readonly cantiereId = signal<string | null>(null);
   protected readonly attivita = signal<Attivita[]>([]);
+  protected readonly calendario = signal<Calendario & { version: number }>({ ...CALENDARIO_PREDEFINITO, version: 0 });
+  protected readonly criticoAttivo = signal(false);
+  protected readonly autoRicalcolo = signal(false);
   /** Raggruppamenti chiusi dall'utente (tutti aperti all'inizio). */
   private readonly chiusi = new Set<string>();
 
@@ -303,6 +318,8 @@ export class GanttPage implements OnInit {
   protected readonly haGruppi = computed(() => this.attivita().some((a) => a.parentId));
   /** Attività con le date dei raggruppamenti calcolate dai figli, come le calcola il server. */
   private readonly calcolate = computed(() => conGruppiCalcolati(this.attivita()));
+  /** Attività sul percorso critico (vuoto se l'evidenza è spenta). */
+  private readonly critiche = computed(() => (this.criticoAttivo() ? percorsoCritico(this.attivita(), this.calendario()) : new Set<string>()));
 
   /** Elementi del diagramma: albero dei raggruppamenti; i collegamenti vanno dalla precedente alla successiva. */
   protected readonly elementi = computed<GanttItem[]>(() => {
@@ -366,7 +383,8 @@ export class GanttPage implements OnInit {
     this.cantiereId.set(id);
     this.chiusi.clear();
     void this.router.navigate([], { queryParams: { cantiere: id }, replaceUrl: true });
-    const lista = await this.service.load(id);
+    const [lista, calendario] = await Promise.all([this.service.load(id), this.service.loadCalendario(id)]);
+    this.calendario.set(calendario);
     // Una precedente cancellata altrove non compare più: la si toglie, così il salvataggio non la rimanda al server.
     const presenti = new Set(lista.map((a) => a.id));
     this.attivita.set(
@@ -393,6 +411,9 @@ export class GanttPage implements OnInit {
 
   /** Colore della barra dal tema (mai valori fissi); i raggruppamenti sono più scuri. */
   protected coloreCss(a: Attivita): string {
+    if (this.critiche().has(a.id)) {
+      return 'var(--mat-sys-error)';
+    }
     return `var(--mat-sys-${a.color ?? (this.attivita().some((f) => f.parentId === a.id) ? 'on-surface-variant' : 'primary')})`;
   }
 
@@ -521,7 +542,76 @@ export class GanttPage implements OnInit {
   private async registra(a: Attivita, dati: DatiAttivita, messaggio = 'Attività salvata'): Promise<void> {
     await this.service.save(a, dati);
     this.attivita.update((l) => this.ordina(l.map((x) => (x.id === a.id ? { ...x, ...dati } : x))));
-    this.snack.open(messaggio, undefined, { duration: 3000 });
+    const spostate = this.autoRicalcolo() ? await this.applicaRicalcolo() : 0;
+    this.snack.open(spostate ? `${messaggio} · ${spostate} successive spostate` : messaggio, undefined, { duration: 3000 });
+  }
+
+  /** Sposta le successive che iniziano troppo presto rispetto alle precedenti e salva ogni modifica; restituisce quante. */
+  private async applicaRicalcolo(): Promise<number> {
+    const cambi = ricalcolaSuccessive(this.attivita(), this.calendario());
+    for (const c of cambi) {
+      const a = this.attivita().find((x) => x.id === c.id)!;
+      await this.service.save(a, { ...this.dati(a), startDate: c.startDate, endDate: c.endDate });
+    }
+    if (cambi.length) {
+      const per = new Map(cambi.map((c) => [c.id, c]));
+      this.attivita.update((l) => this.ordina(l.map((x) => (per.has(x.id) ? { ...x, startDate: per.get(x.id)!.startDate, endDate: per.get(x.id)!.endDate } : x))));
+    }
+    return cambi.length;
+  }
+
+  protected async ricalcola(): Promise<void> {
+    const n = await this.applicaRicalcolo();
+    this.snack.open(n ? `${n} attività spostate secondo i collegamenti` : 'Le attività rispettano già i collegamenti', undefined, { duration: 3000 });
+  }
+
+  protected async apriCalendario(): Promise<void> {
+    const id = this.cantiereId();
+    if (!id) {
+      return;
+    }
+    const esito = await new Promise<Calendario | undefined>((risolvi) =>
+      this.dialog
+        .open<CalendarioDialog, unknown, Calendario>(CalendarioDialog, {
+          data: { calendario: this.calendario(), puoModificare: this.puoModificare() },
+          width: '560px',
+          maxWidth: '96vw',
+          maxHeight: '92vh',
+        })
+        .afterClosed()
+        .subscribe(risolvi),
+    );
+    if (!esito) {
+      return;
+    }
+    const versione = this.calendario().version;
+    await this.service.saveCalendario(id, esito, versione);
+    this.calendario.set({ ...esito, version: versione });
+    this.snack.open('Calendario salvato', undefined, { duration: 3000 });
+  }
+
+  /** Riordino per trascinamento delle righe della tabella: salva le attività che cambiano posizione o padre. */
+  protected async riordinata(evento: GanttTableDragDroppedEvent): Promise<void> {
+    if (!this.puoModificare()) {
+      return;
+    }
+    const origine = (i: unknown) => ((i as GanttItem).origin as { attivita?: Attivita } | undefined)?.attivita?.id;
+    const sorgente = origine(evento.source);
+    const destinazione = origine(evento.target);
+    if (!sorgente || !destinazione) {
+      return;
+    }
+    const cambi = spostaRiga(this.attivita(), sorgente, destinazione, evento.dropPosition);
+    if (cambi === null) {
+      this.snack.open('Spostamento non consentito: controlla milestone, profondità e collegamenti', undefined, { duration: 4000 });
+      return;
+    }
+    for (const c of cambi) {
+      const a = this.attivita().find((x) => x.id === c.id)!;
+      await this.service.save(a, { ...this.dati(a), parentId: c.parentId, sortOrder: c.sortOrder });
+    }
+    const per = new Map(cambi.map((c) => [c.id, c]));
+    this.attivita.update((l) => this.ordina(l.map((x) => (per.has(x.id) ? { ...x, parentId: per.get(x.id)!.parentId, sortOrder: per.get(x.id)!.sortOrder } : x))));
   }
 
   private async elimina(a: Attivita): Promise<void> {
@@ -561,6 +651,6 @@ export class GanttPage implements OnInit {
   }
 
   private ordina(l: Attivita[]): Attivita[] {
-    return [...l].sort((x, y) => x.startDate.localeCompare(y.startDate) || x.name.localeCompare(y.name));
+    return [...l].sort(ordineAttivita);
   }
 }
