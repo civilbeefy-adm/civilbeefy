@@ -3,6 +3,7 @@ package it.civilbeefy.api.cantieri;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -18,6 +19,7 @@ public record ChiusuraCantiere(
         @NotNull @Pattern(regexp = "\\d{4}-\\d{2}-\\d{2}") String to,
         @NotBlank @Size(max = 100) String label) {
 
+    @JsonIgnore
     @AssertTrue(message = "Le date della chiusura non sono valide o la fine precede l'inizio")
     public boolean isPeriodoValido() {
         if (from == null || to == null) {

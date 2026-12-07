@@ -111,7 +111,13 @@ class CalendarioCantiereControllerTest extends TestIntegrazioneBase {
     @Test
     void viewersReadButCannotWrite() throws Exception {
         JwtRequestPostProcessor lettore = JwtDiTest.person(tenantA, "u-lettore", "L", "l@example.com", "gantt-diagramma:view");
-        mvc.perform(get("/api/site-calendars/" + cantiere).with(lettore)).andExpect(status().isOk());
+        // Chi ha solo il permesso di consultazione vede i cantieri a lui assegnati.
+        UUID assegnato = UUID.randomUUID();
+        mvc.perform(put("/api/sites/" + assegnato).with(admin(tenantA)).contentType(MediaType.APPLICATION_JSON).content("""
+                {"dati":{"code":"C-77","name":"Ponte","amount":1,"bidCost":1,"status":"running","progress":0,
+                 "managerId":"u-lettore","costsManual":0,"invoicedManual":0,"collectedManual":0,"thresholds":{}}}
+                """)).andExpect(status().isOk());
+        mvc.perform(get("/api/site-calendars/" + assegnato).with(lettore)).andExpect(status().isOk());
         mvc.perform(put("/api/site-calendars/" + cantiere).with(lettore)
                 .contentType(MediaType.APPLICATION_JSON).content(CALENDARIO)).andExpect(status().isForbidden());
     }
