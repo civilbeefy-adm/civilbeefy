@@ -1,0 +1,84 @@
+import { HttpClient } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { API_URL } from '../../core/api/api-url';
+import { ProfiloService } from '../../core/profilo/profilo.service';
+import { SincronizzazioneService } from '../../core/sincronizzazione/sincronizzazione.service';
+import { LOCAL_DB } from '../../db/db-locale';
+import { uuidv7 } from '../../shared/uuid';
+
+/** Attività del cronoprogramma come la restituisce `GET /api/site-tasks`. Le date sono `AAAA-MM-GG`. */
+export interface Attivita {
+  id: string;
+  siteId: string;
+  name: string;
+  startDate: string;
+  endDate: string;
+  progress: number;
+  dependsOn: string[];
+  notes: string | null;
+  version: number;
+}
+
+/** Campi modificabili di un'attività (il cantiere si fissa alla creazione). */
+export type DatiAttivita = Omit<Attivita, 'id' | 'siteId' | 'version'>;
+
+/**
+ * Attività del Gantt (voce 1.10). Le letture vengono dal server e, offline, dalla copia locale; le scritture
+ * passano solo da `SincronizzazioneService.enqueue()` (la outbox invia `PUT /api/site-tasks/{id}`).
+ */
+@Injectable({ providedIn: 'root' })
+export class GanttService {
+  private readonly http = inject(HttpClient);
+  private readonly apiUrl = `${inject(API_URL)}/site-tasks`;
+  private readonly db = inject(LOCAL_DB);
+  private readonly sync = inject(SincronizzazioneService);
+  private readonly profile = inject(ProfiloService);
+
+  /** Attività di un cantiere per data di inizio. Dal server se raggiungibile, altrimenti dalla copia locale. */
+  async load(siteId: string): Promise<Attivita[]> {
+    const pending = await this.sync.pendingByEntity('site-tasks');
+    let remote: Attivita[];
+    try {
+      remote = await firstValueFrom(this.http.get<Attivita[]>(this.apiUrl, { params: { siteId } }));
+    } catch {
+      return this.fromLocal(siteId);
+    }
+    const tenantId = (await this.profile.load())?.tenant?.id ?? '';
+    // Un record con una modifica ancora in coda resta com'è in locale: non lo si sovrascrive né lo si ripristina.
+    const toPut = remote.filter((a) => !pending.has(a.id)).map((a) => ({ ...a, tenantId }));
+    await this.db.transaction('rw', this.db.site_tasks, async () => {
+      const keep = new Set([...pending.keys(), ...toPut.map((a) => a.id)]);
+      const locali = await this.db.site_tasks.where('siteId').equals(siteId).primaryKeys();
+      await this.db.site_tasks.bulkDelete(locali.filter((k) => !keep.has(k)));
+      await this.db.site_tasks.bulkPut(toPut);
+    });
+    return this.fromLocal(siteId);
+  }
+
+  /** Crea un'attività: id UUID v7 dal client, scrittura in outbox. */
+  async create(siteId: string, dati: DatiAttivita): Promise<Attivita> {
+    const attivita: Attivita = { ...dati, id: uuidv7(), siteId, version: 0 };
+    await this.db.site_tasks.put({ ...attivita });
+    await this.sync.enqueue('site-tasks', 'create', { id: attivita.id, siteId, ...dati });
+    void this.sync.flush();
+    return attivita;
+  }
+
+  async save(a: Attivita, dati: DatiAttivita): Promise<void> {
+    await this.db.site_tasks.update(a.id, { ...dati });
+    await this.sync.enqueue('site-tasks', 'update', { id: a.id, siteId: a.siteId, ...dati }, { baseVersion: a.version });
+    void this.sync.flush();
+  }
+
+  async remove(a: Attivita): Promise<void> {
+    await this.db.site_tasks.delete(a.id);
+    await this.sync.enqueue('site-tasks', 'delete', { id: a.id });
+    void this.sync.flush();
+  }
+
+  private async fromLocal(siteId: string): Promise<Attivita[]> {
+    const righe = (await this.db.site_tasks.where('siteId').equals(siteId).toArray()) as unknown as Attivita[];
+    return righe.sort((a, b) => a.startDate.localeCompare(b.startDate) || a.name.localeCompare(b.name));
+  }
+}
