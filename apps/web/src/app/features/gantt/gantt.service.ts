@@ -7,15 +7,34 @@ import { SincronizzazioneService } from '../../core/sincronizzazione/sincronizza
 import { LOCAL_DB } from '../../db/db-locale';
 import { uuidv7 } from '../../shared/uuid';
 
+/** Tipo di collegamento con la precedente: fine-inizio, inizio-inizio, fine-fine, inizio-fine. */
+export type TipoCollegamento = 'FS' | 'SS' | 'FF' | 'SF';
+
+/** Collegamento di un'attività alla sua precedente, con ritardo in giorni (negativo = anticipo). */
+export interface Collegamento {
+  id: string;
+  type: TipoCollegamento;
+  lag: number;
+}
+
+/** Colori ammessi per una barra: nomi dei ruoli del tema, mai valori fissi. */
+export type ColoreAttivita = 'primary' | 'secondary' | 'tertiary' | 'error';
+
 /** Attività del cronoprogramma come la restituisce `GET /api/site-tasks`. Le date sono `AAAA-MM-GG`. */
 export interface Attivita {
   id: string;
   siteId: string;
+  /** Raggruppamento che la contiene; nei gruppi date e avanzamento sono calcolati dai figli. */
+  parentId: string | null;
   name: string;
   startDate: string;
   endDate: string;
   progress: number;
-  dependsOn: string[];
+  milestone: boolean;
+  color: ColoreAttivita | null;
+  assignee: string | null;
+  /** Precedenti da cui dipende. */
+  links: Collegamento[];
   notes: string | null;
   version: number;
 }

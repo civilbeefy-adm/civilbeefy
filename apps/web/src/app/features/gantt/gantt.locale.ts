@@ -17,9 +17,35 @@ const itIt = {
   },
 };
 
+/**
+ * Tema della libreria sulle variabili di sistema: tema chiaro e scuro e marchio del cliente si applicano da soli.
+ * La libreria scrive questi valori come proprietà CSS sul proprio elemento, quindi non bastano variabili ereditate.
+ */
+const tema = {
+  primary: 'var(--mat-sys-primary)',
+  danger: 'var(--mat-sys-error)',
+  highlight: 'var(--mat-sys-tertiary)',
+  background: 'var(--mat-sys-surface)',
+  text: {
+    main: 'var(--mat-sys-on-surface)',
+    muted: 'var(--mat-sys-on-surface-variant)',
+    light: 'var(--mat-sys-outline)',
+    inverse: 'var(--mat-sys-on-primary)',
+  },
+  gray: {
+    100: 'var(--mat-sys-surface-container-lowest)',
+    200: 'var(--mat-sys-surface-container-low)',
+    300: 'var(--mat-sys-surface-container)',
+    400: 'var(--mat-sys-outline-variant)',
+    500: 'var(--mat-sys-outline-variant)',
+    600: 'var(--mat-sys-outline)',
+  },
+};
+
 const configurazione: GanttGlobalConfig = {
   locale: 'it-it',
   dateOptions: { weekStartsOn: 1 },
+  styleOptions: { defaultTheme: 'default', themes: { default: tema } },
 };
 
 /** Provider della pagina Gantt: lingua e settimana che inizia di lunedì. */
