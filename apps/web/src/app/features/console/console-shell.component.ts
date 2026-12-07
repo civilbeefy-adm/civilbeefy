@@ -38,6 +38,9 @@ import { ConsoleAuthService } from './console-auth.service';
       <a mat-button routerLink="/console/costi" data-testid="nav-costi"
         ><mat-icon>payments</mat-icon>Costi</a
       >
+      <a mat-button routerLink="/console/preventivo" data-testid="nav-preventivo"
+        ><mat-icon>request_quote</mat-icon>Preventivo</a
+      >
       <a mat-button routerLink="/console/errori" data-testid="nav-errori"
         ><mat-icon>bug_report</mat-icon>Errori</a
       >
