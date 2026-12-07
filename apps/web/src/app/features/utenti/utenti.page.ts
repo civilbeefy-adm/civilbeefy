@@ -76,8 +76,8 @@ export class SelettoreRuoli {
         </mat-form-field>
         <mat-form-field>
           <mat-label>Nome utente</mat-label>
-          <input matInput name="username" [(ngModel)]="user.username" required pattern="[a-zA-Z0-9._@-]{3,60}" />
-          <mat-hint>Es. mario.rossi: senza spazi</mat-hint>
+          <input matInput name="username" [value]="username" readonly required data-testid="invite-username" />
+          <mat-hint>Generato da nome e cognome (nome.cognome)</mat-hint>
         </mat-form-field>
         <app-selettore-ruoli [roles]="data.roles" [(value)]="roles" />
         @if (error()) {
@@ -120,16 +120,29 @@ export class InvitaUtenteDialog {
   readonly data = inject<{ roles: RuoloDisponibile[] }>(MAT_DIALOG_DATA);
   private readonly service = inject(UtentiService);
   private readonly ref = inject(MatDialogRef<InvitaUtenteDialog, EsitoInvito>);
-  readonly user = { username: '', email: '', firstName: '', lastName: '' };
+  readonly user = { email: '', firstName: '', lastName: '' };
   readonly roles = signal<string[]>(this.data.roles.some((r) => r.code === 'operator') ? ['operator'] : []);
   readonly saving = signal(false);
   readonly error = signal<string | null>(null);
+
+  /** Nome utente automatico `nome.cognome`: minuscolo, senza accenti, spazi e simboli. */
+  get username(): string {
+    const pulisci = (t: string) =>
+      t
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '');
+    const nome = pulisci(this.user.firstName);
+    const cognome = pulisci(this.user.lastName);
+    return nome && cognome ? `${nome}.${cognome}` : '';
+  }
 
   async save(): Promise<void> {
     this.saving.set(true);
     this.error.set(null);
     try {
-      this.ref.close(await this.service.invite({ ...this.user, roles: this.roles() }));
+      this.ref.close(await this.service.invite({ ...this.user, username: this.username, roles: this.roles() }));
     } catch (e) {
       this.error.set((e as Error).message);
       this.saving.set(false);
