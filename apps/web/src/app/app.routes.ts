@@ -97,6 +97,18 @@ export const routes: Routes = [
         canActivate: [permissionGuard('gantt-diagramma:view')],
         loadComponent: () => import('./features/gantt/gantt.page').then((m) => m.GanttPage),
       },
+      {
+        path: 'gantt/confronto',
+        canActivate: [permissionGuard('gantt-confronto:view')],
+        data: { modo: 'confronto' },
+        loadComponent: () => import('./features/gantt/gantt.page').then((m) => m.GanttPage),
+      },
+      {
+        path: 'gantt/wbs',
+        canActivate: [permissionGuard('gantt-wbs:view')],
+        data: { modo: 'wbs' },
+        loadComponent: () => import('./features/gantt/gantt.page').then((m) => m.GanttPage),
+      },
       // Voci di menu senza modulo (pagina «In arrivo»), generate da core/layout/menu.config.ts.
       ...rotteSegnaposto(),
     ],
