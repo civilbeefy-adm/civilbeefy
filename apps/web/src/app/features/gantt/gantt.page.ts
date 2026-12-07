@@ -253,7 +253,7 @@ const TIPO_DA_LIBRERIA = new Map<GanttLinkType, TipoCollegamento>([
             (lineClick)="collegamentoCliccato($event)"
             (expandChange)="espansione()"
           >
-            <ngx-gantt-table [draggable]="puoModificare()" (dragDropped)="riordinata($event)">
+            <ngx-gantt-table [draggable]="puoModificare()" (dragDropped)="riordinata($event)" (itemClick)="rigaCliccata($event)">
               <ngx-gantt-column name="Attività" width="250px">
                 <ng-template #cell let-item="item">
                   <span class="nome" [class.gruppo]="item.origin.isGruppo">
@@ -282,14 +282,19 @@ const TIPO_DA_LIBRERIA = new Map<GanttLinkType, TipoCollegamento>([
                   </ng-template>
                 </ngx-gantt-column>
               }
-              @if (puoModificare() && modo !== 'confronto') {
-                <ngx-gantt-column name="" width="68px">
+              @if (modo !== 'confronto') {
+                <ngx-gantt-column name="" [width]="puoModificare() ? '104px' : '68px'">
                   <ng-template #cell let-item="item">
-                    @if (!item.origin.attivita.milestone) {
-                      <button mat-icon-button class="aggiungi" type="button" aria-label="Aggiungi sottoattività" title="Aggiungi sottoattività" (click)="nuova(item.origin.attivita.id)">
-                        <mat-icon>add</mat-icon>
+                    <span class="azioni-riga">
+                      <button mat-icon-button class="aggiungi" type="button" [attr.aria-label]="(puoModificare() ? 'Modifica ' : 'Apri ') + item.title" [title]="puoModificare() ? 'Modifica o elimina' : 'Dettagli'" (click)="aprila(item.origin.attivita); $event.stopPropagation()" data-testid="task-edit">
+                        <mat-icon>{{ puoModificare() ? 'edit' : 'visibility' }}</mat-icon>
                       </button>
-                    }
+                      @if (puoModificare() && !item.origin.attivita.milestone) {
+                        <button mat-icon-button class="aggiungi" type="button" aria-label="Aggiungi sottoattività" title="Aggiungi sottoattività" (click)="nuova(item.origin.attivita.id); $event.stopPropagation()">
+                          <mat-icon>add</mat-icon>
+                        </button>
+                      }
+                    </span>
                   </ng-template>
                 </ngx-gantt-column>
               }
@@ -367,6 +372,7 @@ const TIPO_DA_LIBRERIA = new Map<GanttLinkType, TipoCollegamento>([
       --mat-icon-button-state-layer-size: 32px;
       --mat-icon-button-icon-size: 20px;
     }
+    .azioni-riga { display: inline-flex; align-items: center; }
     .aggiungi mat-icon {
       width: 20px;
       height: 20px;
@@ -534,7 +540,10 @@ export class GanttPage implements OnInit {
       this.vista();
       const prima = untracked(() => this.calcolate().map((a) => a.startDate).sort()[0]);
       if (g && prima) {
-        setTimeout(() => g.scrollToDate(giornoInSecondi(prima) * 1000));
+        // Due tentativi: al primo il diagramma può non aver ancora misurato la propria larghezza.
+        const vai = () => g.scrollToDate(giornoInSecondi(prima) * 1000);
+        setTimeout(vai);
+        setTimeout(vai, 400);
       }
     });
   }
@@ -702,6 +711,14 @@ export class GanttPage implements OnInit {
     const padre = parentId ? this.attivita().find((a) => a.id === parentId) : undefined;
     const inizio = padre && padre.startDate > oggi ? padre.startDate : oggi;
     await this.modifica({ attivita: undefined, inizio, fine: inizio, parentId });
+  }
+
+  /** Clic su una riga della tabella: apre l'attività (modifica, date, note, collegamenti, eliminazione). */
+  protected rigaCliccata(evento: { current?: GanttItem }): void {
+    const a = (evento.current?.origin as { attivita?: Attivita } | undefined)?.attivita;
+    if (a) {
+      this.aprila(this.attivita().find((x) => x.id === a.id) ?? a);
+    }
   }
 
   protected apri(evento: GanttBarClickEvent): void {
