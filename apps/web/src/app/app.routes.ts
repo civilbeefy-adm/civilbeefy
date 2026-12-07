@@ -92,6 +92,11 @@ export const routes: Routes = [
         canActivate: [permissionGuard('assistant:use'), featureGuard('aiAssistant')],
         loadComponent: () => import('./features/assistente/assistente.component').then((m) => m.AssistenteComponent),
       },
+      {
+        path: 'gantt',
+        canActivate: [permissionGuard('gantt-diagramma:view')],
+        loadComponent: () => import('./features/gantt/gantt.page').then((m) => m.GanttPage),
+      },
       // Voci di menu senza modulo (pagina «In arrivo»), generate da core/layout/menu.config.ts.
       ...rotteSegnaposto(),
     ],

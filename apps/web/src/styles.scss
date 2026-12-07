@@ -9,6 +9,7 @@
 //   che sovrascrive le variabili --mat-sys-primary*.
 // - Nei componenti usare solo le variabili di sistema (var(--mat-sys-…)), mai colori fissi.
 @use '@angular/material' as mat;
+@use '@worktile/gantt/styles/index.scss';
 @use './styles/theme-colors' as brand;
 
 // Colore principale del marchio. La palette in _theme-colors.scss è generata da questo valore;

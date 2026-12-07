@@ -43,6 +43,9 @@ Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md), con un file
 - **Cantieri** (voce 1.9, [modulo](moduli/cantieri.md)): `features/cantieri/` (elenco, scheda a tre sezioni, semaforo calcolato nel
   client da `semaforo.ts`), tabella Dexie `sites`, scritture dalla outbox verso `PUT /api/sites/{id}`; nel backend il pacchetto
   `cantieri/` pubblica `AmbitoCantieri` (ruoli «assegnati» vedono solo i cantieri di cui sono responsabili).
+- **Gantt** (voce 1.10, [modulo](moduli/gantt.md)): `features/gantt/` con `@worktile/gantt` (MIT, tema sulle variabili `--mat-sys-*`),
+  tabella Dexie `site_tasks`, scritture dalla outbox verso `PUT /api/site-tasks/{id}`; nel backend `AttivitaCantiere*` nel pacchetto
+  `cantieri/`, con le attività filtrate dall'ambito dei cantieri.
 - **Menu di navigazione**: un'unica definizione tipizzata (`core/layout/menu.config.ts`: voce, icona,
   rotta, permesso, funzionalità di piano, figli) da cui `filtraMenu` ricava le voci consentite (i gruppi
   rimasti vuoti spariscono) e `rotteSegnaposto` le rotte «In arrivo» dei moduli non ancora esistenti, con
