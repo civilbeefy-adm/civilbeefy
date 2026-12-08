@@ -61,7 +61,7 @@ export const MENU: VoceMenu[] = [
       voce('La mia squadra', '/maestranze/squadra', 'maestranze-squadra'),
       voce('Personale della ditta', '/maestranze/personale', 'maestranze-personale'),
       voce('Subappalto e cottimo', '/maestranze/subappalto', 'maestranze-subappalto'),
-      voce('Elenco personale', '/maestranze/elenco', 'maestranze-elenco'),
+      { etichetta: 'Elenco personale', rotta: '/maestranze/elenco', permesso: 'maestranze-elenco:view' },
       voce('Richieste', '/maestranze/richieste', 'maestranze-richieste'),
     ],
   },

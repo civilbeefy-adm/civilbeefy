@@ -109,6 +109,11 @@ export const routes: Routes = [
         data: { modo: 'wbs' },
         loadComponent: () => import('./features/gantt/gantt.page').then((m) => m.GanttPage),
       },
+      {
+        path: 'maestranze/elenco',
+        canActivate: [permissionGuard('maestranze-elenco:view')],
+        loadComponent: () => import('./features/maestranze/personale.page').then((m) => m.PersonalePage),
+      },
       // Voci di menu senza modulo (pagina «In arrivo»), generate da core/layout/menu.config.ts.
       ...rotteSegnaposto(),
     ],

@@ -1,0 +1,389 @@
+import { Component, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { euro } from '../../shared/euro';
+import {
+  DatiPersona,
+  ETICHETTE_TIPO,
+  Persona,
+  TipoPersona,
+  datiDi,
+  nomeCompleto,
+} from './personale.service';
+
+export interface Opzione {
+  id: string;
+  etichetta: string;
+}
+
+export interface DatiDialogoPersona {
+  /** Assente per una persona nuova. */
+  persona?: Persona;
+  cantieri: Opzione[];
+  capisquadra: Opzione[];
+  puoModificare: boolean;
+}
+
+export type EsitoDialogoPersona = { azione: 'salva'; dati: DatiPersona } | { azione: 'elimina' };
+
+const VUOTA: DatiPersona = {
+  kind: 'company',
+  firstName: '',
+  lastName: '',
+  qualification: null,
+  companyName: null,
+  hourlyCost: 0,
+  phone: null,
+  email: null,
+  active: true,
+  siteId: null,
+  teamLeader: false,
+  teamLeaderId: null,
+  userId: null,
+  notes: null,
+};
+
+/** Scheda di una persona: si apre in sola lettura, «Modifica» la rende modificabile (voce 1.12a). */
+@Component({
+  selector: 'app-persona-dialog',
+  imports: [
+    FormsModule,
+    MatButtonModule,
+    MatButtonToggleModule,
+    MatCheckboxModule,
+    MatDialogModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatInputModule,
+    MatSelectModule,
+    MatSlideToggleModule,
+  ],
+  template: `
+    <h2 mat-dialog-title>{{ titolo() }}</h2>
+    <mat-dialog-content>
+      @if (!modifica()) {
+        <dl class="lettura">
+          <dt>Tipo</dt>
+          <dd>
+            {{ tipi[d.kind] }}
+            @if (d.companyName) {
+              · {{ d.companyName }}
+            }
+          </dd>
+          <dt>Qualifica</dt>
+          <dd>{{ d.qualification || '—' }}</dd>
+          <dt>Costo orario</dt>
+          <dd class="num">{{ euro(d.hourlyCost) }}</dd>
+          <dt>Cantiere</dt>
+          <dd>
+            {{ etichetta(data.cantieri, d.siteId) || (d.active ? 'Disponibile' : 'Non attivo') }}
+          </dd>
+          <dt>Squadra</dt>
+          <dd>
+            @if (d.teamLeader) {
+              È caposquadra
+            } @else {
+              {{ etichetta(data.capisquadra, d.teamLeaderId) || '—' }}
+            }
+          </dd>
+          <dt>Telefono</dt>
+          <dd>
+            @if (d.phone) {
+              <a [href]="'tel:' + d.phone">{{ d.phone }}</a>
+            } @else {
+              —
+            }
+          </dd>
+          <dt>Email</dt>
+          <dd>
+            @if (d.email) {
+              <a [href]="'mailto:' + d.email">{{ d.email }}</a>
+            } @else {
+              —
+            }
+          </dd>
+          @if (d.notes) {
+            <dt>Note</dt>
+            <dd class="note">{{ d.notes }}</dd>
+          }
+        </dl>
+      } @else {
+        <form class="modulo" (ngSubmit)="salva()" id="modulo-persona">
+          <mat-button-toggle-group
+            class="tipo"
+            name="kind"
+            aria-label="Tipo di rapporto"
+            hideSingleSelectionIndicator
+            [(ngModel)]="d.kind"
+          >
+            @for (t of chiaviTipo; track t) {
+              <mat-button-toggle [value]="t">{{ tipi[t] }}</mat-button-toggle>
+            }
+          </mat-button-toggle-group>
+          <div class="due">
+            <mat-form-field>
+              <mat-label>Nome</mat-label>
+              <input
+                matInput
+                name="firstName"
+                [(ngModel)]="d.firstName"
+                required
+                maxlength="100"
+                data-testid="worker-first-name"
+              />
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Cognome</mat-label>
+              <input
+                matInput
+                name="lastName"
+                [(ngModel)]="d.lastName"
+                required
+                maxlength="100"
+                data-testid="worker-last-name"
+              />
+            </mat-form-field>
+          </div>
+          @if (d.kind !== 'company') {
+            <mat-form-field>
+              <mat-label>Ditta</mat-label>
+              <input
+                matInput
+                name="companyName"
+                [(ngModel)]="d.companyName"
+                required
+                maxlength="200"
+              />
+              <mat-hint>La ditta del subappaltatore o del cottimista</mat-hint>
+            </mat-form-field>
+          }
+          <div class="due">
+            <mat-form-field>
+              <mat-label>Qualifica</mat-label>
+              <input
+                matInput
+                name="qualification"
+                [(ngModel)]="d.qualification"
+                maxlength="100"
+                placeholder="Es. carpentiere, 3° livello"
+              />
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Costo orario</mat-label>
+              <input
+                matInput
+                type="number"
+                name="hourlyCost"
+                [(ngModel)]="d.hourlyCost"
+                min="0"
+                max="9999.99"
+                step="0.01"
+                required
+              />
+              <span matTextSuffix>€/h</span>
+            </mat-form-field>
+          </div>
+          <div class="due">
+            <mat-form-field>
+              <mat-label>Telefono</mat-label>
+              <input matInput type="tel" name="phone" [(ngModel)]="d.phone" maxlength="40" />
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Email</mat-label>
+              <input
+                matInput
+                type="email"
+                name="email"
+                [(ngModel)]="d.email"
+                maxlength="200"
+                email
+              />
+            </mat-form-field>
+          </div>
+          <mat-slide-toggle name="active" [(ngModel)]="d.active"
+            >Attiva (lavora ancora con noi)</mat-slide-toggle
+          >
+          <mat-form-field>
+            <mat-label>Cantiere su cui è impegnata</mat-label>
+            <mat-select name="siteId" [(ngModel)]="d.siteId" [disabled]="!d.active">
+              <mat-option [value]="null">Nessuno (disponibile)</mat-option>
+              @for (c of data.cantieri; track c.id) {
+                <mat-option [value]="c.id">{{ c.etichetta }}</mat-option>
+              }
+            </mat-select>
+            <mat-hint>Una persona sta su un solo cantiere alla volta</mat-hint>
+          </mat-form-field>
+          <mat-checkbox name="teamLeader" [(ngModel)]="d.teamLeader">È caposquadra</mat-checkbox>
+          @if (!d.teamLeader) {
+            <mat-form-field>
+              <mat-label>Il suo caposquadra</mat-label>
+              <mat-select name="teamLeaderId" [(ngModel)]="d.teamLeaderId">
+                <mat-option [value]="null">Nessuno</mat-option>
+                @for (c of capisquadra(); track c.id) {
+                  <mat-option [value]="c.id">{{ c.etichetta }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          }
+          <mat-form-field>
+            <mat-label>Note</mat-label>
+            <textarea
+              matInput
+              name="notes"
+              [(ngModel)]="d.notes"
+              maxlength="2000"
+              rows="2"
+            ></textarea>
+          </mat-form-field>
+        </form>
+      }
+    </mat-dialog-content>
+    <mat-dialog-actions>
+      @if (modifica()) {
+        @if (data.persona) {
+          <button mat-button class="elimina" (click)="elimina()">
+            <mat-icon>delete</mat-icon>Elimina
+          </button>
+        }
+        <span class="spacer"></span>
+        <button mat-button mat-dialog-close>Annulla</button>
+        <button
+          mat-flat-button
+          type="submit"
+          form="modulo-persona"
+          [disabled]="!valido()"
+          data-testid="worker-save"
+        >
+          Salva
+        </button>
+      } @else {
+        <span class="spacer"></span>
+        <button mat-button mat-dialog-close>Chiudi</button>
+        @if (data.puoModificare) {
+          <button mat-flat-button (click)="modifica.set(true)" data-testid="worker-edit">
+            <mat-icon>edit</mat-icon>Modifica
+          </button>
+        }
+      }
+    </mat-dialog-actions>
+  `,
+  styles: `
+    .lettura {
+      display: grid;
+      grid-template-columns: max-content 1fr;
+      gap: 10px 24px;
+      margin: 0;
+    }
+    .lettura dt {
+      font: var(--mat-sys-label-large);
+      color: var(--mat-sys-on-surface-variant);
+    }
+    .lettura dd {
+      margin: 0;
+      font: var(--mat-sys-body-large);
+    }
+    .note {
+      white-space: pre-line;
+    }
+    .num {
+      font-variant-numeric: tabular-nums;
+    }
+    .modulo {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding-top: 4px;
+    }
+    .tipo {
+      width: fit-content;
+      margin-bottom: 16px;
+    }
+    .due {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    mat-slide-toggle,
+    mat-checkbox {
+      margin: 4px 0 16px;
+    }
+    .spacer {
+      flex: 1;
+    }
+    .elimina {
+      color: var(--mat-sys-error);
+    }
+    @media (max-width: 600px) {
+      .due {
+        grid-template-columns: 1fr;
+        gap: 0;
+      }
+    }
+  `,
+})
+export class PersonaDialog {
+  protected readonly data = inject<DatiDialogoPersona>(MAT_DIALOG_DATA);
+  private readonly ref = inject<MatDialogRef<PersonaDialog, EsitoDialogoPersona>>(MatDialogRef);
+
+  protected readonly euro = euro;
+  protected readonly tipi = ETICHETTE_TIPO;
+  protected readonly chiaviTipo = Object.keys(ETICHETTE_TIPO) as TipoPersona[];
+  protected readonly d: DatiPersona = this.data.persona ? datiDi(this.data.persona) : { ...VUOTA };
+  protected readonly modifica = signal(!this.data.persona);
+
+  protected titolo(): string {
+    if (!this.data.persona) {
+      return 'Aggiungi persona';
+    }
+    return nomeCompleto(this.data.persona);
+  }
+
+  /** I capisquadra tra cui scegliere, senza la persona stessa. */
+  protected capisquadra(): Opzione[] {
+    return this.data.capisquadra.filter((c) => c.id !== this.data.persona?.id);
+  }
+
+  protected etichetta(opzioni: Opzione[], id: string | null): string {
+    return opzioni.find((o) => o.id === id)?.etichetta ?? '';
+  }
+
+  protected valido(): boolean {
+    const d = this.d;
+    return (
+      !!d.firstName.trim() &&
+      !!d.lastName.trim() &&
+      d.hourlyCost !== null &&
+      d.hourlyCost >= 0 &&
+      (d.kind === 'company' || !!d.companyName?.trim())
+    );
+  }
+
+  protected salva(): void {
+    if (!this.valido()) {
+      return;
+    }
+    const d = this.d;
+    this.ref.close({
+      azione: 'salva',
+      dati: {
+        ...d,
+        companyName: d.kind === 'company' ? null : d.companyName,
+        siteId: d.active ? d.siteId : null,
+        teamLeaderId: d.teamLeader ? null : d.teamLeaderId,
+        hourlyCost: Number(d.hourlyCost),
+      },
+    });
+  }
+
+  protected elimina(): void {
+    this.ref.close({ azione: 'elimina' });
+  }
+}
