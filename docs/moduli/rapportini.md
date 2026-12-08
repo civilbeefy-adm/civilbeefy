@@ -1,6 +1,7 @@
 # Modulo Rapportini
 
-> Stato: **bozza** da confermare con Alex e Jorge (scritta da Alex con Claude). Voce **1.13** di [roadmap.md](../roadmap.md),
+> Stato: **confermato da Alex** l'8/12/2026 (tutte le proposte delle domande aperte), da rivedere con Jorge.
+> 1.13a fatta (ADR 0043). Voce **1.13** di [roadmap.md](../roadmap.md),
 > divisa in tre parti: **1.13a** rapportino del giorno e archivio (minimo per le prove di fine dicembre 2026),
 > **1.13b** messaggi vocali e smistamento con IA, **1.13c** lista da fare. Fonte: Beta di Alex (modulo `rap`) e il suo
 > documento di specifica (`Jorge.md`, §5.6, §7 riga 2, §15.2 righe 4, 9, 27, 28, Appendice A «Rapportini»). È la
@@ -26,12 +27,12 @@ Tabella `daily_reports` (**V17**, un rapportino per **cantiere e giorno**; RLS, 
 Tabella `daily_report_works` (**V17**, lavorazioni; RLS, sincronizzazione): una riga per **gruppo** del rapportino,
 `report_id`, `group_kind` (`team` squadra della ditta, `company` ditta in subappalto o cottimo, `person` persona
 singola della ditta senza squadra), `group_key` (id del caposquadra, nome della ditta o id della persona),
-`description` (testo delle lavorazioni), `position` (ordine). Una riga per gruppo, non un unico testo: due persone che
+`description` (testo delle lavorazioni). Una riga per gruppo, non un unico testo: due persone che
 scrivono su gruppi diversi non si sovrascrivono.
 
 **Presenti** (non si salvano finché il rapportino è aperto: si calcolano da `work_hours` del cantiere e del giorno):
 - persone della ditta raggruppate **per squadra**, con la dicitura della Beta «Squadra Rossi (Bianchi, Verdi)»;
-  chi non ha caposquadra va in «Altri della ditta»;
+  chi della ditta non ha caposquadra ha una scheda sua;
 - subappalto e cottimo raggruppati **per ditta** (`workers.company_name`);
 - per ognuno: ore effettive (quelle del capocantiere se ci sono, altrimenti dell'operaio) e cassa integrazione.
   **Nessun costo** nel rapportino.
@@ -41,17 +42,23 @@ scrivono su gruppi diversi non si sovrascrivono.
 ## Ruoli e permessi
 Nessun permesso nuovo: le voci di menu esistono già in `VociMenu` (`rapportini-giorno`, `rapportini-archivio`,
 `rapportini-lista` per la 1.13c).
-- `GET /api/daily-reports/{siteId}/{date}` (rapportino del giorno con i presenti calcolati) e
+- `GET /api/daily-reports/day?siteId=&date=` (rapportino del giorno con i presenti calcolati) e
   `GET /api/daily-reports?siteId=&from=&to=` (archivio) con `rapportini-giorno:view` o `rapportini-archivio:view`.
-- `PUT /api/daily-reports/{id}` e `PUT /api/daily-reports/{id}/works/{workId}` con `rapportini-giorno:edit`, upsert
-  idempotente; `DELETE …/works/{workId}` (togli questa ditta) → `204`, ripetibile.
-- `POST /api/daily-reports/{id}/close` e `…/reopen` con `rapportini-giorno:edit`: chiude (salva lo snapshot) e
-  riapre. Un rapportino chiuso non si modifica: risponde 409 finché non si riapre.
+- `PUT /api/daily-reports/{id}` (meteo, note e `status`: `closed` chiude e salva lo snapshot, `open` riapre) e
+  `PUT /api/daily-report-works/{id}` con `rapportini-giorno:edit`, upsert idempotenti dalla outbox (che sa fare solo
+  `PUT` e `DELETE`); `DELETE /api/daily-report-works/{id}` (togli questa ditta) → `204`, ripetibile. Un rapportino
+  chiuso non si modifica: risponde 409 finché non si riapre.
 - Ambito come per i cantieri: il capocantiere e il responsabile solo sui cantieri assegnati, Manager e Proprietà su
   tutti (`AmbitiDati`).
 - Chi ce l'ha oggi nei modelli di ruolo: **Capocantiere, Responsabile, Manager, Proprietà** in modifica.
   L'**Amministrativo** non vede il modulo (come nella Beta). **Operaio e Caposquadra** oggi lo avrebbero in
-  consultazione (la voce è nell'area «Cantiere»): vedi domanda 1.
+  consultazione (la voce era nell'area «Cantiere»): con la domanda 1 la voce passa all'area «Coordinamento» e i
+  modelli «operaio» e «caposquadra» salgono alla versione 4.
+
+Le pagine scelgono il cantiere da `GET /api/sites`, quindi chi ha i rapportini deve avere anche
+`cantieri-elenco:view` (i modelli standard lo danno a tutti i ruoli che vedono i rapportini; un ruolo personalizzato
+senza di esso vede la pagina vuota). Le modifiche a meteo e note partono dalla versione nota al server (`If-Match`):
+su una copia vecchia diventano un conflitto da risolvere, non una sovrascrittura.
 
 ## Schermate
 - **Rapportino del giorno** (`/rapportini/giorno`, prima per il telefono del capocantiere, poi PC):

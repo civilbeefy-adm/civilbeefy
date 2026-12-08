@@ -102,9 +102,17 @@ export const MENU: VoceMenu[] = [
     etichetta: 'Rapportini',
     icona: 'assignment',
     figli: [
-      voce('Rapportino del giorno', '/rapportini/giorno', 'rapportini-giorno'),
+      {
+        etichetta: 'Rapportino del giorno',
+        rotta: '/rapportini/giorno',
+        permesso: 'rapportini-giorno:view',
+      },
       voce('Lista da fare', '/rapportini/lista', 'rapportini-lista'),
-      voce('Archivio rapportini', '/rapportini/archivio', 'rapportini-archivio'),
+      {
+        etichetta: 'Archivio rapportini',
+        rotta: '/rapportini/archivio',
+        permesso: 'rapportini-archivio:view',
+      },
     ],
   },
   {

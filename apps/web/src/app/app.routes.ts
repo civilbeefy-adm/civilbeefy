@@ -149,6 +149,22 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/maestranze/ore-cantiere.page').then((m) => m.OreCantierePage),
       },
+      {
+        path: 'rapportini/giorno',
+        canActivate: [permissionGuard('rapportini-giorno:view')],
+        loadComponent: () =>
+          import('./features/rapportini/rapportino-giorno.page').then(
+            (m) => m.RapportinoGiornoPage,
+          ),
+      },
+      {
+        path: 'rapportini/archivio',
+        canActivate: [permissionGuard('rapportini-archivio:view')],
+        loadComponent: () =>
+          import('./features/rapportini/archivio-rapportini.page').then(
+            (m) => m.ArchivioRapportiniPage,
+          ),
+      },
       // Voci di menu senza modulo (pagina «In arrivo»), generate da core/layout/menu.config.ts.
       ...rotteSegnaposto(),
     ],
