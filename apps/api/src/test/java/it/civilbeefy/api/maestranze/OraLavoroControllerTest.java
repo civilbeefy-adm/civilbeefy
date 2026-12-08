@@ -1,0 +1,273 @@
+package it.civilbeefy.api.maestranze;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.Set;
+import java.util.UUID;
+
+import it.civilbeefy.api.DatiDiTest;
+import it.civilbeefy.api.JwtDiTest;
+import it.civilbeefy.api.TestIntegrazioneBase;
+import it.civilbeefy.api.accesso.RuoliAziendaService;
+import it.civilbeefy.api.licenze.LicenzaRepository;
+import it.civilbeefy.api.tenant.ContestoTenant;
+import it.civilbeefy.api.tenant.TenantRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * Ore del giorno (voci 1.12b-d): chi scrive cosa, conferma e giallo, squadra, cassa integrazione, isolamento tra
+ * aziende, idempotenza e controllo di riga delle foto.
+ */
+@AutoConfigureMockMvc
+class OraLavoroControllerTest extends TestIntegrazioneBase {
+
+    @Autowired
+    MockMvc mvc;
+    @Autowired
+    TransactionTemplate tx;
+    @Autowired
+    TenantRepository tenants;
+    @Autowired
+    LicenzaRepository licenses;
+    @Autowired
+    RuoliAziendaService ruoli;
+    @Autowired
+    JdbcTemplate jdbc;
+
+    UUID tenantA;
+    UUID tenantB;
+    UUID sito;
+    UUID altroSito;
+    UUID capo;
+    UUID mario;
+    UUID luca;
+    UUID subappalto;
+    final String oggi = LocalDate.now(ZoneId.of("Europe/Rome")).minusDays(1).toString();
+
+    @BeforeEach
+    void setUp() throws Exception {
+        tenantA = DatiDiTest.createTenant(tx, tenants, licenses, "base", Set.of(), 0);
+        tenantB = DatiDiTest.createTenant(tx, tenants, licenses, "base", Set.of(), 0);
+        for (UUID t : new UUID[] { tenantA, tenantB }) {
+            ContestoTenant.runAs(t, () -> ruoli.assicuraRuoli(t));
+            for (String utente : new String[] { "u-admin", "u-cc", "u-cc-ditta" }) {
+                ContestoTenant.runAs(t, () -> jdbc.update(
+                        "INSERT INTO user_roles (tenant_id, user_id, role_id) "
+                                + "SELECT tenant_id, ?, id FROM tenant_roles WHERE tenant_id = ? AND code = 'admin'",
+                        utente, t));
+            }
+        }
+        sito = cantiere(tenantA);
+        altroSito = cantiere(tenantA);
+        capo = persona(tenantA, "Verdi", "company", ",\"teamLeader\":true,\"userId\":\"u-capo\",\"siteId\":\"" + sito + "\"");
+        mario = persona(tenantA, "Rossi", "company",
+                ",\"userId\":\"u-mario\",\"siteId\":\"" + sito + "\",\"teamLeaderId\":\"" + capo + "\"");
+        luca = persona(tenantA, "Bianchi", "company", ",\"userId\":\"u-luca\",\"siteId\":\"" + sito + "\"");
+        subappalto = persona(tenantA, "Neri", "subcontract", ",\"companyName\":\"Edil Sud\",\"siteId\":\"" + sito + "\"");
+    }
+
+    private JwtRequestPostProcessor admin(UUID tenant) {
+        return JwtDiTest.person(tenant, "u-admin", "Admin", "a@example.com", "admin");
+    }
+
+    private JwtRequestPostProcessor operaio(String sub) {
+        return JwtDiTest.person(tenantA, sub, "Operaio", "o@example.com", "maestranze-ore:view", "maestranze-ore:edit");
+    }
+
+    private JwtRequestPostProcessor caposquadra() {
+        return JwtDiTest.person(tenantA, "u-capo", "Capo", "c@example.com", "maestranze-ore:view",
+                "maestranze-ore:edit", "maestranze-squadra:view", "maestranze-squadra:edit");
+    }
+
+    /** Capocantiere con ditta e subappalto (ambito «tutti» dal ruolo nel database). */
+    private JwtRequestPostProcessor capocantiere(UUID tenant) {
+        return JwtDiTest.person(tenant, "u-cc", "Capocantiere", "cc@example.com", "maestranze-personale:view",
+                "maestranze-personale:edit", "maestranze-subappalto:view", "maestranze-subappalto:edit",
+                "attachments:read", "attachments:write");
+    }
+
+    private UUID cantiere(UUID tenant) throws Exception {
+        UUID id = UUID.randomUUID();
+        mvc.perform(put("/api/sites/" + id).with(admin(tenant)).contentType(MediaType.APPLICATION_JSON).content("""
+                {"dati":{"code":"C-%s","name":"Ponte","amount":0,"bidCost":0,"status":"running","progress":0,
+                 "costsManual":0,"invoicedManual":0,"collectedManual":0,"thresholds":{}}}
+                """.formatted(id.toString().substring(0, 8)))).andExpect(status().isOk());
+        return id;
+    }
+
+    private UUID persona(UUID tenant, String cognome, String tipo, String extra) throws Exception {
+        UUID id = UUID.randomUUID();
+        mvc.perform(put("/api/workers/" + id).with(admin(tenant)).contentType(MediaType.APPLICATION_JSON).content("""
+                {"kind":"%s","firstName":"Mario","lastName":"%s","hourlyCost":25,"active":true%s}
+                """.formatted(tipo, cognome, extra))).andExpect(status().isOk());
+        return id;
+    }
+
+    private ResultActions ore(JwtRequestPostProcessor chi, UUID id, String corpo) throws Exception {
+        return mvc.perform(put("/api/work-hours/" + id).with(chi).contentType(MediaType.APPLICATION_JSON).content(corpo));
+    }
+
+    private String operaioScrive(UUID persona, UUID cantiere, String oreLavoro, boolean invia) {
+        return """
+                {"role":"worker","workerId":"%s","siteId":"%s","workDate":"%s","workerHours":%s,
+                 "workerActivity":"Casseri pilastri","send":%s}
+                """.formatted(persona, cantiere, oggi, oreLavoro, invia);
+    }
+
+    private String capocantiereScrive(UUID persona, String oreLavoro, String cig, boolean conferma) {
+        return """
+                {"role":"manager","workerId":"%s","siteId":"%s","workDate":"%s","managerHours":%s,"cigHours":%s,
+                 "confirmed":%s}
+                """.formatted(persona, sito, oggi, oreLavoro, cig, conferma);
+    }
+
+    @Test
+    void workerEntersManagerCorrectsAndConfirmsThenWorkerCannotChange() throws Exception {
+        UUID id = UUID.randomUUID();
+        ore(operaio("u-mario"), id, operaioScrive(mario, sito, "8", true))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.workerSentAt").exists())
+                .andExpect(jsonPath("$.effectiveHours").value(8));
+        ore(operaio("u-mario"), id, operaioScrive(mario, sito, "8", true)).andExpect(status().isOk());
+
+        ore(capocantiere(tenantA), id, capocantiereScrive(mario, "7.5", "0", true))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.workerHours").value(8))
+                .andExpect(jsonPath("$.effectiveHours").value(7.5))
+                .andExpect(jsonPath("$.differs").value(true))
+                .andExpect(jsonPath("$.confirmedBy").value("u-cc"));
+
+        ore(operaio("u-mario"), id, operaioScrive(mario, sito, "9", true)).andExpect(status().isConflict());
+        mvc.perform(get("/api/work-hours/mine").param("from", oggi).with(operaio("u-mario")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.me.lastName").value("Rossi"))
+                .andExpect(jsonPath("$.me.hourlyCost").doesNotExist())
+                .andExpect(jsonPath("$.rows.length()").value(1))
+                .andExpect(jsonPath("$.rows[0].managerHours").value(7.5))
+                .andExpect(jsonPath("$.sites[0].name").value("Ponte"));
+    }
+
+    @Test
+    void aWorkerWritesOnlyHisOwnHoursOnHisSite() throws Exception {
+        ore(operaio("u-mario"), UUID.randomUUID(), operaioScrive(luca, sito, "8", false)).andExpect(status().isForbidden());
+        ore(operaio("u-mario"), UUID.randomUUID(), operaioScrive(mario, altroSito, "8", false))
+                .andExpect(status().isUnprocessableEntity());
+        ore(operaio("u-mario"), UUID.randomUUID(), """
+                {"role":"worker","workerId":"%s","siteId":"%s","workDate":"%s","workerHours":8}
+                """.formatted(mario, sito, LocalDate.now().plusDays(3))).andExpect(status().isUnprocessableEntity());
+        ore(operaio("u-mario"), UUID.randomUUID(), capocantiereScrive(mario, "8", "0", true))
+                .andExpect(status().isForbidden());
+        ore(operaio("u-mario"), UUID.randomUUID(), operaioScrive(mario, sito, "25", false))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void teamLeaderWritesForHisTeamOnly() throws Exception {
+        ore(caposquadra(), UUID.randomUUID(), operaioScrive(mario, sito, "8", true)).andExpect(status().isOk());
+        ore(caposquadra(), UUID.randomUUID(), operaioScrive(capo, sito, "8", true)).andExpect(status().isOk());
+        ore(caposquadra(), UUID.randomUUID(), operaioScrive(luca, sito, "8", true)).andExpect(status().isForbidden());
+
+        mvc.perform(get("/api/work-hours/team").param("from", oggi).with(caposquadra()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.me.lastName").value("Verdi"))
+                .andExpect(jsonPath("$.people.length()").value(2))
+                .andExpect(jsonPath("$.rows.length()").value(2));
+    }
+
+    @Test
+    void sameWorkerSiteAndDayIsOneRowEvenWithTwoIds() throws Exception {
+        UUID primo = UUID.randomUUID();
+        ore(operaio("u-mario"), primo, operaioScrive(mario, sito, "8", true)).andExpect(status().isOk());
+        ore(capocantiere(tenantA), UUID.randomUUID(), capocantiereScrive(mario, "6", "2", false))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(primo.toString()))
+                .andExpect(jsonPath("$.cigHours").value(2))
+                .andExpect(jsonPath("$.workerHours").value(8));
+    }
+
+    @Test
+    void siteTableShowsOnlyTheKindsTheManagerCanSee() throws Exception {
+        ore(capocantiere(tenantA), UUID.randomUUID(), capocantiereScrive(subappalto, "8", "0", false)).andExpect(status().isOk());
+        ore(capocantiere(tenantA), UUID.randomUUID(), capocantiereScrive(luca, "8", "0", false)).andExpect(status().isOk());
+
+        mvc.perform(get("/api/work-hours").param("siteId", sito.toString()).param("from", oggi).with(capocantiere(tenantA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rows.length()").value(2))
+                .andExpect(jsonPath("$.people.length()").value(4));
+
+        JwtRequestPostProcessor soloDitta = JwtDiTest.person(tenantA, "u-cc-ditta", "CC", "d@example.com",
+                "maestranze-personale:view", "maestranze-personale:edit");
+        mvc.perform(get("/api/work-hours").param("siteId", sito.toString()).param("from", oggi).with(soloDitta))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rows.length()").value(1))
+                .andExpect(jsonPath("$.people.length()").value(3));
+        ore(soloDitta, UUID.randomUUID(), capocantiereScrive(subappalto, "4", "0", false)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void aTenantDoesNotSeeTheHoursOfAnother() throws Exception {
+        UUID id = UUID.randomUUID();
+        ore(capocantiere(tenantA), id, capocantiereScrive(luca, "8", "0", false)).andExpect(status().isOk());
+
+        mvc.perform(get("/api/work-hours").param("siteId", sito.toString()).with(capocantiere(tenantB)))
+                .andExpect(status().isNotFound());
+        ore(capocantiere(tenantB), id, capocantiereScrive(luca, "8", "0", false))
+                .andExpect(status().isUnprocessableEntity());
+        mvc.perform(delete("/api/work-hours/" + id).with(capocantiere(tenantB))).andExpect(status().isNoContent());
+        mvc.perform(get("/api/work-hours").param("siteId", sito.toString()).param("from", oggi).with(capocantiere(tenantA)))
+                .andExpect(jsonPath("$.rows.length()").value(1));
+    }
+
+    @Test
+    void deleteIsLogicalRepeatableAndOnlyForTheManager() throws Exception {
+        UUID id = UUID.randomUUID();
+        ore(operaio("u-mario"), id, operaioScrive(mario, sito, "8", true)).andExpect(status().isOk());
+        mvc.perform(delete("/api/work-hours/" + id).with(operaio("u-mario"))).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/work-hours/" + id).with(capocantiere(tenantA))).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/work-hours/" + id).with(capocantiere(tenantA))).andExpect(status().isNoContent());
+        mvc.perform(get("/api/work-hours/mine").param("from", oggi).with(operaio("u-mario")))
+                .andExpect(jsonPath("$.rows.length()").value(0));
+    }
+
+    @Test
+    void userWithoutWorkerSeesNoHours() throws Exception {
+        mvc.perform(get("/api/work-hours/mine").with(operaio("u-sconosciuto")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.me").doesNotExist())
+                .andExpect(jsonPath("$.rows.length()").value(0));
+        mvc.perform(get("/api/work-hours/mine").param("from", "2026-01-01").param("to", "2026-12-31")
+                .with(operaio("u-mario"))).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void activityPhotosFollowTheRowRules() throws Exception {
+        UUID riga = UUID.randomUUID();
+        ore(operaio("u-mario"), riga, operaioScrive(mario, sito, "8", true)).andExpect(status().isOk());
+        JwtRequestPostProcessor marioFoto = JwtDiTest.person(tenantA, "u-mario", "Mario", "m@example.com",
+                "maestranze-ore:view", "maestranze-ore:edit", "attachments:read", "attachments:write");
+        JwtRequestPostProcessor lucaFoto = JwtDiTest.person(tenantA, "u-luca", "Luca", "l@example.com",
+                "maestranze-ore:view", "maestranze-ore:edit", "attachments:read", "attachments:write");
+
+        for (JwtRequestPostProcessor chi : new JwtRequestPostProcessor[] { marioFoto, capocantiere(tenantA) }) {
+            mvc.perform(get("/api/attachments").param("entityType", "work_hours").param("entityId", riga.toString())
+                    .with(chi)).andExpect(status().isOk());
+        }
+        mvc.perform(get("/api/attachments").param("entityType", "work_hours").param("entityId", riga.toString())
+                .with(lucaFoto)).andExpect(status().isForbidden());
+    }
+}

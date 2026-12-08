@@ -113,6 +113,8 @@ export class DbLocale extends Dexie {
   fileCache!: Table<FileInCache, string>;
   sites!: Table<CantiereLocale, string>;
   workers!: Table<PersonaLocale, string>;
+  work_hours!: Table<OraLocale, string>;
+  work_hours_views!: Table<VistaOreLocale, string>;
 
   // Nota: in Dexie si dichiarano solo chiave primaria e indici; i campi non indicizzati
   // (es. OutboxEntry.lastError) si aggiungono senza nuova versione.
@@ -148,6 +150,12 @@ export class DbLocale extends Dexie {
     // Elenco personale (voce 1.12a): persone della ditta, dei subappaltatori e a cottimo.
     this.version(6).stores({
       workers: 'id, tenantId, siteId',
+    });
+    // Ore del giorno (voci 1.12b-d): righe per persona, cantiere e giorno, più l'ultima risposta di ogni pagina
+    // (persone e cantieri, senza costi) per aprirla anche senza rete.
+    this.version(7).stores({
+      work_hours: 'id, tenantId, siteId, workerId, workDate',
+      work_hours_views: 'key',
     });
   }
 }
@@ -186,6 +194,22 @@ export interface CalendarioLocale {
 }
 
 /** Persona dell'elenco nella copia locale: stessi campi di `GET /api/workers` (vedi `features/maestranze/personale.service.ts`). */
+/** Riga di ore nella copia locale: stessi campi di `GET /api/work-hours` (vedi `features/maestranze/ore.service.ts`). */
+export interface OraLocale {
+  id: string;
+  tenantId?: string;
+  workerId: string;
+  siteId: string;
+  workDate: string;
+  [campo: string]: unknown;
+}
+
+/** Ultima risposta di una pagina delle ore (`mine`, `team`, `site:<id>`): persone e cantieri. */
+export interface VistaOreLocale {
+  key: string;
+  [campo: string]: unknown;
+}
+
 export interface PersonaLocale {
   id: string;
   tenantId?: string;

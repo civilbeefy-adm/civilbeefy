@@ -1,6 +1,8 @@
 package it.civilbeefy.api.accesso;
 
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -12,7 +14,37 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class PermessiEntitaDominio {
 
-    public record PermessiEntita(Permesso read, Permesso write) {
+    /**
+     * Permessi di un'entità: basta uno dei codici di {@code read} (o di {@code write}); {@code record} è il
+     * controllo di riga facoltativo del modulo (es. le ore: l'operaio vede solo le sue), consultato dopo i permessi.
+     */
+    public record PermessiEntita(Set<String> read, Set<String> write, ControlloRecord record) {
+
+        public PermessiEntita {
+            read = Set.copyOf(read);
+            write = Set.copyOf(write);
+            record = record == null ? ControlloRecord.TUTTI : record;
+        }
+
+        public PermessiEntita(Permesso read, Permesso write) {
+            this(Set.of(read.code()), Set.of(write.code()), ControlloRecord.TUTTI);
+        }
+
+        /** Vero se l'utente ha uno dei permessi richiesti e il controllo di riga lo consente. */
+        public boolean consente(UUID entityId, String utente, Set<String> autorita, boolean scrittura) {
+            Set<String> richiesti = scrittura ? write : read;
+            return richiesti.stream().anyMatch(autorita::contains)
+                    && record.consente(entityId, utente, autorita, scrittura);
+        }
+    }
+
+    /** Controllo di riga registrato dal modulo di dominio (le dipendenze vanno verso il basso: lo chiama accesso). */
+    @FunctionalInterface
+    public interface ControlloRecord {
+
+        ControlloRecord TUTTI = (entityId, utente, autorita, scrittura) -> true;
+
+        boolean consente(UUID entityId, String utente, Set<String> autorita, boolean scrittura);
     }
 
     /**

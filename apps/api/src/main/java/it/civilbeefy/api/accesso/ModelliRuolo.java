@@ -29,16 +29,21 @@ public final class ModelliRuolo {
             // Versione 3: le voci di menu sostituiscono i permessi site:* e management:view (modifica dove prima
             // c'era la voce). Versione 2: tolto roles:manage (era una bozza); un'azienda può concederlo al Manager
             // personalizzando il ruolo.
-            new ModelloRuolo("manager", 3, "Manager", VociMenu.modifica(Area.DIREZIONE, Area.COORDINAMENTO, Area.CANTIERE),
-                    "all"),
-            modello("responsabile", "Responsabile", unisci(VociMenu.consultazione(Area.DIREZIONE),
-                    VociMenu.modifica(Area.COORDINAMENTO, Area.CANTIERE))),
+            // Versione 4 (manager) e 3 (ruoli di cantiere): foto e allegati (attachments:read/write), per le foto
+            // delle attività sulle ore (voce 1.12d). Versione 3 del manager: le voci di menu sostituiscono i permessi
+            // site:* e management:view (modifica dove prima c'era la voce). Versione 2: tolto roles:manage (era una
+            // bozza); un'azienda può concederlo al Manager personalizzando il ruolo.
+            new ModelloRuolo("manager", 4, "Manager", conAllegati(VociMenu.modifica(Area.DIREZIONE, Area.COORDINAMENTO,
+                    Area.CANTIERE)), "all"),
+            new ModelloRuolo("responsabile", 3, "Responsabile", conAllegati(unisci(VociMenu.consultazione(Area.DIREZIONE),
+                    VociMenu.modifica(Area.COORDINAMENTO, Area.CANTIERE))), "all"),
             modello("amministrativo", "Amministrativo", VociMenu.modifica(Area.DIREZIONE)),
-            modello("capocantiere", "Capocantiere", unisci(VociMenu.modifica(Area.COORDINAMENTO, Area.CANTIERE),
-                    Set.of(Permesso.USERS_MANAGE.code()))),
-            modello("caposquadra", "Caposquadra", unisci(VociMenu.modifica(Area.LAVORO, Area.SQUADRA),
-                    VociMenu.consultazione(Area.CANTIERE))),
-            modello("operaio", "Operaio", unisci(VociMenu.modifica(Area.LAVORO), VociMenu.consultazione(Area.CANTIERE))),
+            new ModelloRuolo("capocantiere", 3, "Capocantiere", conAllegati(unisci(
+                    VociMenu.modifica(Area.COORDINAMENTO, Area.CANTIERE), Set.of(Permesso.USERS_MANAGE.code()))), "all"),
+            new ModelloRuolo("caposquadra", 3, "Caposquadra", conAllegati(unisci(VociMenu.modifica(Area.LAVORO,
+                    Area.SQUADRA), VociMenu.consultazione(Area.CANTIERE))), "all"),
+            new ModelloRuolo("operaio", 3, "Operaio", conAllegati(unisci(VociMenu.modifica(Area.LAVORO),
+                    VociMenu.consultazione(Area.CANTIERE))), "all"),
             // Nessun permesso finché non si decide cosa può fare un subappaltatore o un cottimista.
             modello("subappaltatore", "Subappaltatore / Cottimista", Set.of()));
 
@@ -53,6 +58,11 @@ public final class ModelliRuolo {
     /** Modello alla versione corrente (2: voci di menu con «vedere» e «modificare»). */
     private static ModelloRuolo modello(String codice, String etichetta, Set<String> permessi) {
         return new ModelloRuolo(codice, 2, etichetta, permessi, "all");
+    }
+
+    /** Foto e allegati: chi lavora in cantiere fotografa le attività (le regole di riga le decide ogni modulo). */
+    private static Set<String> conAllegati(Set<String> permessi) {
+        return unisci(permessi, Set.of(Permesso.ATTACHMENTS_READ.code(), Permesso.ATTACHMENTS_WRITE.code()));
     }
 
     private static Set<String> unisci(Set<String> a, Set<String> b) {

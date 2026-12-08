@@ -4,14 +4,14 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
-import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import it.civilbeefy.api.accesso.PermessiEntitaDominio;
 import it.civilbeefy.api.accesso.PermessiEntitaDominio.PermessiEntita;
-import it.civilbeefy.api.accesso.Permesso;
 import it.civilbeefy.api.tenant.ContestoTenant;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,7 +60,7 @@ public class AllegatoService {
     /** Allegati confermati e attivi di un record ("gli allegati di questo record"), più recenti prima. */
     @Transactional(readOnly = true)
     public List<AllegatoDto> list(String entityType, UUID entityId) {
-        requireEntityPermission(entityType, PermessiEntita::read);
+        requireEntityPermission(entityType, entityId, false);
         return attachments
                 .findByTenantIdAndEntityTypeAndEntityIdAndDeletedAtIsNullAndSha256IsNotNullOrderByCreatedAtDesc(
                         ContestoTenant.require(), entityType, entityId)
@@ -78,7 +78,7 @@ public class AllegatoService {
      */
     @Transactional
     public AllegatoDto.RispostaUrlCaricamento createUploadUrl(AllegatoDto.RichiestaUrlCaricamento request, String userId) {
-        requireEntityPermission(request.entityType(), PermessiEntita::write);
+        requireEntityPermission(request.entityType(), request.entityId(), true);
         UUID tenantId = ContestoTenant.require();
 
         Allegato attachment = attachments.findByIdAndTenantId(request.id(), tenantId)
@@ -116,7 +116,7 @@ public class AllegatoService {
         Allegato attachment = attachments.findByIdAndTenantId(id, ContestoTenant.require())
                 .filter(a -> !a.isDeleted())
                 .orElseThrow(AllegatoNonTrovatoException::new);
-        requireEntityPermission(attachment.getEntityType(), PermessiEntita::write);
+        requireEntityPermission(attachment.getEntityType(), attachment.getEntityId(), true);
         attachment.confirm(input.sha256(), userId, clock.instant());
         attachments.flush();
         return AllegatoDto.from(attachment);
@@ -128,7 +128,7 @@ public class AllegatoService {
         Allegato attachment = attachments.findByIdAndTenantId(id, ContestoTenant.require())
                 .filter(a -> !a.isDeleted() && !a.isPending())
                 .orElseThrow(AllegatoNonTrovatoException::new);
-        requireEntityPermission(attachment.getEntityType(), PermessiEntita::read);
+        requireEntityPermission(attachment.getEntityType(), attachment.getEntityId(), false);
 
         PresignedGetObjectRequest presigned = presigner.presignGetObject(GetObjectPresignRequest.builder()
                 .signatureDuration(properties.presignedUrlDuration())
@@ -147,7 +147,7 @@ public class AllegatoService {
     @Transactional
     public void delete(UUID id, String userId) {
         attachments.findByIdAndTenantId(id, ContestoTenant.require()).ifPresent(attachment -> {
-            requireEntityPermission(attachment.getEntityType(), PermessiEntita::write);
+            requireEntityPermission(attachment.getEntityType(), attachment.getEntityId(), true);
             attachment.markDeleted(userId, clock.instant());
         });
         attachments.flush();
@@ -194,15 +194,15 @@ public class AllegatoService {
     /**
      * Niente {@code attachments:read/write}: quello l'ha già controllato {@code @PreAuthorize} sul
      * controller. Qui si controlla solo il permesso dell'entità collegata, letto direttamente
-     * dall'{@link Authentication} corrente (come {@code SincronizzazioneController.grantedAuthorityCodes()},
-     * ma senza materializzare un {@code Set}: basta il primo che corrisponde).
+     * dall'{@link Authentication} corrente (come {@code SincronizzazioneController.grantedAuthorityCodes()}),
+     * più il controllo di riga che il modulo dell'entità può registrare (es. le ore: ognuno vede le sue).
      */
-    private static void requireEntityPermission(String entityType, Function<PermessiEntita, Permesso> which) {
+    private static void requireEntityPermission(String entityType, UUID entityId, boolean scrittura) {
         PermessiEntita permissions = PermessiEntitaDominio.of(entityType);
-        Permesso required = permissions == null ? null : which.apply(permissions);
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        boolean granted = required != null && authentication != null && authentication.getAuthorities().stream()
-                .anyMatch(authority -> required.code().equals(authority.getAuthority()));
+        boolean granted = permissions != null && authentication != null && permissions.consente(entityId,
+                authentication.getName(), authentication.getAuthorities().stream()
+                        .map(GrantedAuthority::getAuthority).collect(Collectors.toSet()), scrittura);
         if (!granted) {
             throw new AccessDeniedException("Permesso mancante per l'entità: " + entityType);
         }

@@ -1,8 +1,8 @@
 # Modulo Maestranze e ore
 
 > Stato: **bozza** da confermare con Jorge (scritta da Alex con Claude). Voce **1.12** di [roadmap.md](../roadmap.md),
-> divisa in quattro PR: **1.12a** elenco personale ✅, **1.12b** ore del giorno e conferma, **1.12c** squadre e
-> cassa integrazione, **1.12d** foto delle attività. Fonte: Beta di Alex (modulo `mae`) e il suo documento di
+> divisa in quattro parti: **1.12a** elenco personale ✅, **1.12b** ore del giorno e conferma ✅, **1.12c** squadre e
+> cassa integrazione ✅, **1.12d** foto delle attività ✅ (1.12b-d in un'unica PR impilata su 1.12a, ADR 0042). Fonte: Beta di Alex (modulo `mae`) e il suo documento di
 > specifica (`Jorge.md`, §5.4, §8.1, §15.2). È la priorità n. 1 per le prove di fine dicembre 2026.
 
 **Scopo.** In cantiere, ogni giorno, l'operaio (dal telefono) segna le sue ore e cosa ha fatto, il caposquadra le
@@ -18,8 +18,9 @@ caposquadra), `team_leader_id` (il suo caposquadra, che deve avere `team_leader`
 `sub`, unico tra le persone attive: così l'operaio che entra vedrà le *sue* ore), `notes`.
 Cantiere e caposquadra si verificano nel servizio sulla stessa azienda, perché le chiavi esterne non applicano la RLS.
 
-Tabella `work_hours` (**1.12b**, ore del giorno; RLS, sincronizzazione): una riga per **persona, cantiere e giorno**
-(unica su `site_id`, `worker_id`, `work_date`), `id` generato sul dispositivo. Campi separati per chi scrive, così
+Tabella `work_hours` (**V16**, ore del giorno; RLS, sincronizzazione): una riga per **persona, cantiere e giorno**
+(unica su `site_id`, `worker_id`, `work_date`), `id` calcolato sul dispositivo da persona, cantiere e giorno (lo
+stesso su due dispositivi offline; il server unisce comunque per chiave naturale). Campi separati per chi scrive, così
 non si sovrascrivono mai a vicenda:
 - `worker_hours`, `worker_activity`, `worker_sent_at` (scritti dall'operaio o dal caposquadra per lui);
 - `manager_hours`, `manager_activity` (scritti dal capocantiere);
@@ -35,7 +36,12 @@ Nessun permesso nuovo: le voci di menu esistono già in `VociMenu` (`maestranze-
 - **Elenco personale (1.12a)**: `GET /api/workers` con `maestranze-elenco:view`, `PUT`/`DELETE /api/workers/{id}` con
   `maestranze-elenco:edit`. L'elenco è di tutta l'azienda (nessun ambito «assegnati»): serve per spostare le persone
   tra i cantieri. Contiene il costo orario, quindi l'operaio e il caposquadra non lo leggono.
-- **Operaio** (1.12b): `maestranze-ore` → vede e scrive solo le righe della persona collegata al suo utente.
+- **Ore** (1.12b-c): `GET /api/work-hours/mine` (`maestranze-ore:view`), `GET /api/work-hours/team`
+  (`maestranze-squadra:view`), `GET /api/work-hours?siteId=&from=&to=` (`maestranze-personale:view` per la ditta,
+  `maestranze-subappalto:view` per subappalto e cottimo), `PUT /api/work-hours/{id}` con `role` = `worker` o `manager`
+  nel corpo, `DELETE /api/work-hours/{id}` (solo capocantiere). Nessun costo orario nelle risposte.
+- **Operaio** (1.12b): `maestranze-ore` → vede e scrive solo le righe della persona collegata al suo utente, sul
+  cantiere su cui è impegnata, non nel futuro e non dopo la conferma.
 - **Caposquadra** (1.12b): in più `maestranze-squadra` → scrive le ore della sua squadra (sempre da confermare).
 - **Capocantiere, Responsabile, Manager, Proprietà** (1.12b): `maestranze-personale` / `-subappalto` → confermano e
   correggono le ore; ambito «assegnati» o «tutti» come per i cantieri. Le pagine delle ore avranno un loro endpoint
@@ -61,7 +67,8 @@ Nessun permesso nuovo: le voci di menu esistono già in `VociMenu` (`maestranze-
 - Esporta in Excel delle ore (CSV).
 
 ## Offline
-Tabelle Dexie `workers` (1.12a, `version(6)`, cancellata all'uscita) e `work_hours` (1.12b); scritture dalla outbox,
+Tabelle Dexie `workers` (1.12a, `version(6)`, cancellata all'uscita), `work_hours` e `work_hours_views` (1.12b,
+`version(7)`: righe e ultima risposta di ogni pagina, per aprirla offline); scritture dalla outbox,
 idempotenti (`PUT /api/workers/{id}`, `PUT /api/work-hours/{id}`). Sull'elenco vale l'ultima modifica. Sulle ore il
 conflitto tipico (operaio e capocantiere sulla stessa riga) non c'è perché scrivono in campi diversi; per lo stesso
 campo vince l'ultima modifica. Indicatore «Sei offline – N elementi in attesa» già presente nella base.
@@ -69,8 +76,11 @@ campo vince l'ultima modifica. Indicatore «Sei offline – N elementi in attesa
 ## Scelte fatte in attesa di conferma (domande aperte per Alex)
 1. Una persona della ditta è impegnata su **un solo cantiere alla volta**? → **Sì** (un solo `site_id`).
    Cambiarlo dopo vuol dire una tabella di assegnazioni al posto della colonna.
-2. Dopo la conferma del capocantiere, l'operaio può ancora cambiare le sue ore? → **No** (si decide in 1.12b).
-3. Le ore di cassa integrazione hanno un costo per l'impresa? → **No, solo conteggiate** (si decide in 1.12c).
+2. Dopo la conferma del capocantiere, l'operaio può ancora cambiare le sue ore? → **No** (409); il capocantiere può
+   riaprire la riga.
+3. Le ore di cassa integrazione hanno un costo per l'impresa? → **No, solo conteggiate**.
+4. Per le foto, Operaio, Caposquadra, Capocantiere, Responsabile e Manager ricevono `attachments:read/write`
+   (nuove versioni dei modelli di ruolo, ADR 0042).
 
 ## Fuori scopo (per ora)
 Scheda completa HR (contratto, IBAN, scadenze, vestiario), corsi e attestati letti con IA, import da Excel,
@@ -80,10 +90,13 @@ scelta dell'utente collegato da un elenco (oggi si scrive l'identificativo, come
 
 ## Note e dipendenze
 Dipende da Cantieri (1.9): `site_id` è una chiave esterna verso `sites`, senza dipendenze Java tra i pacchetti
-(`maestranze/` verifica il cantiere con una query propria). Le foto (1.12d) useranno gli allegati con coda offline.
+(`maestranze/` verifica il cantiere con una query propria e l'ambito con `AmbitiDati`). Le foto (1.12d) usano gli
+allegati con coda offline (`entityType = work_hours`) e il controllo di riga registrato da `FotoOreConfig`.
 Dati riservati (costi, ore delle persone): 🔐 `/security-review`.
 
 ## Fatto quando
 1.12a: migrazione V15 con RLS, backend con test (isolamento tra aziende, `DELETE` ripetuto, cantiere e caposquadra
 della stessa azienda, ditta obbligatoria per subappalto, utente collegato una volta sola, permessi), frontend con
-Dexie, documentazione. 1.12b–d: vedi le voci della roadmap.
+Dexie, documentazione. 1.12b-d: migrazione V16 con RLS, test (`OraLavoroControllerTest`: chi scrive cosa, conferma
+e giallo, squadra, cassa integrazione, stessa riga con due id, tipi visibili al capocantiere, isolamento tra aziende,
+`DELETE` ripetuto, foto con controllo di riga), pagine con Dexie e outbox, esportazione CSV, documentazione.

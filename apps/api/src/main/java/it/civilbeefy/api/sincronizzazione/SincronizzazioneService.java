@@ -22,6 +22,8 @@ import it.civilbeefy.api.allegati.AllegatoRepository;
 import it.civilbeefy.api.tenant.ContestoTenant;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -63,6 +65,8 @@ public class SincronizzazioneService {
     @Transactional(readOnly = true)
     public ModificheDto changes(String rawCursor, Integer rawLimit, Set<String> authorities) {
         UUID tenantId = ContestoTenant.require();
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String utente = authentication == null ? null : authentication.getName();
         Map<String, VoceCursore> cursorIn = decodeCursor(rawCursor);
         int limit = rawLimit == null ? DEFAULT_LIMIT : Math.max(1, Math.min(rawLimit, MAX_LIMIT));
 
@@ -73,7 +77,8 @@ public class SincronizzazioneService {
         hasMore |= syncEntity("attachments", Permesso.ATTACHMENTS_READ, authorities, cursorIn, cursorOut, entities,
                 limit, (after, pageable) -> attachmentsRepo.findChangesSince(tenantId, after.updatedAt(), after.id(), pageable),
                 Allegato::getId, Allegato::getUpdatedAt, Allegato::getVersion, Allegato::isDeleted,
-                AllegatoDto::from, attachment -> hasEntityReadPermission(attachment.getEntityType(), authorities));
+                AllegatoDto::from,
+                attachment -> hasEntityReadPermission(attachment.getEntityType(), attachment.getEntityId(), utente, authorities));
 
         return new ModificheDto(encodeCursor(cursorOut), hasMore, entities);
     }
@@ -129,9 +134,10 @@ public class SincronizzazioneService {
     }
 
     /** Permesso di lettura dell'entità a cui un allegato è appeso (vedi {@code AllegatoService}). */
-    private static boolean hasEntityReadPermission(String entityType, Set<String> authorities) {
+    private static boolean hasEntityReadPermission(String entityType, UUID entityId, String utente,
+                                                   Set<String> authorities) {
         PermessiEntitaDominio.PermessiEntita permissions = PermessiEntitaDominio.of(entityType);
-        return permissions != null && authorities.contains(permissions.read().code());
+        return permissions != null && permissions.consente(entityId, utente, authorities, false);
     }
 
     private Map<String, VoceCursore> decodeCursor(String raw) {

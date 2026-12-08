@@ -1,0 +1,334 @@
+import { HttpClient } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { API_URL } from '../../core/api/api-url';
+import { ProfiloService } from '../../core/profilo/profilo.service';
+import { SincronizzazioneService } from '../../core/sincronizzazione/sincronizzazione.service';
+import { LOCAL_DB } from '../../db/db-locale';
+import { TipoPersona } from './personale.service';
+
+/** Persona come la vedono le pagine delle ore: senza costo orario. */
+export interface PersonaOre {
+  id: string;
+  kind: TipoPersona;
+  firstName: string;
+  lastName: string;
+  qualification: string | null;
+  companyName: string | null;
+  active: boolean;
+  siteId: string | null;
+  teamLeader: boolean;
+  teamLeaderId: string | null;
+}
+
+/** Riga di ore (persona, cantiere, giorno) come la restituisce `GET /api/work-hours`. */
+export interface RigaOre {
+  id: string;
+  workerId: string;
+  siteId: string;
+  workDate: string;
+  workerHours: number | null;
+  workerActivity: string | null;
+  workerSentAt: string | null;
+  managerHours: number | null;
+  managerActivity: string | null;
+  cigHours: number;
+  confirmedBy: string | null;
+  confirmedAt: string | null;
+  enteredBy: string | null;
+  effectiveHours: number | null;
+  differs: boolean;
+  version: number;
+}
+
+export interface CantiereOre {
+  id: string;
+  code: string;
+  name: string;
+}
+
+export interface VistaOre {
+  me: PersonaOre | null;
+  people: PersonaOre[];
+  rows: RigaOre[];
+  sites: CantiereOre[];
+}
+
+/** Da dove viene la pagina: «Le mie ore», «La mia squadra» o la tabella di un cantiere. */
+export type Ambito = { tipo: 'mine' } | { tipo: 'team' } | { tipo: 'site'; siteId: string };
+
+/** Valori modificabili dall'operaio (o dal caposquadra per lui). */
+export interface DatiOperaio {
+  workerHours: number | null;
+  workerActivity: string | null;
+  send: boolean;
+}
+
+/** Valori del capocantiere: correzione, cassa integrazione, conferma. */
+export interface DatiCapocantiere {
+  managerHours: number | null;
+  managerActivity: string | null;
+  cigHours: number;
+  confirmed: boolean;
+}
+
+const ENTITA = 'work-hours';
+
+/** Ore che contano: quelle del capocantiere se ci sono, altrimenti quelle dell'operaio. */
+export function oreEffettive(r: Pick<RigaOre, 'managerHours' | 'workerHours'>): number | null {
+  return r.managerHours ?? r.workerHours;
+}
+
+/** Vero se l'operaio e il capocantiere hanno segnato ore diverse (la cella va in giallo). */
+export function oreDiverse(r: Pick<RigaOre, 'managerHours' | 'workerHours'>): boolean {
+  return r.managerHours != null && r.workerHours != null && r.managerHours !== r.workerHours;
+}
+
+export function nomePersona(p: Pick<PersonaOre, 'firstName' | 'lastName'>): string {
+  return `${p.lastName} ${p.firstName}`.trim();
+}
+
+/** Data locale in `yyyy-MM-dd`, spostata di `giorni`. */
+export function giornoIso(base: Date | string = new Date(), giorni = 0): string {
+  const d = typeof base === 'string' ? new Date(`${base}T12:00:00`) : new Date(base);
+  d.setDate(d.getDate() + giorni);
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${mm}-${dd}`;
+}
+
+/** Lunedì della settimana del giorno indicato. */
+export function lunedi(giorno: string): string {
+  const d = new Date(`${giorno}T12:00:00`);
+  return giornoIso(d, -((d.getDay() + 6) % 7));
+}
+
+/**
+ * Id della riga derivato da persona, cantiere e giorno (UUID versione 8 da SHA-256): operaio e capocantiere che
+ * la creano offline su due dispositivi scrivono la stessa riga. Il server unisce comunque per chiave naturale.
+ */
+export async function idRiga(workerId: string, siteId: string, workDate: string): Promise<string> {
+  const dati = new TextEncoder().encode(`work_hours|${workerId}|${siteId}|${workDate}`);
+  const b = new Uint8Array(await crypto.subtle.digest('SHA-256', dati)).slice(0, 16);
+  b[6] = (b[6] & 0x0f) | 0x80;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+/** CSV con separatore «;» (Excel in italiano) e numeri con la virgola. */
+export function csvOre(vista: VistaOre, righe: RigaOre[]): string {
+  const persone = new Map(vista.people.map((p) => [p.id, p]));
+  const cantieri = new Map(vista.sites.map((c) => [c.id, c]));
+  const num = (n: number | null | undefined) => (n == null ? '' : String(n).replace('.', ','));
+  const testo = (s: string | null | undefined) => `"${(s ?? '').replace(/"/g, '""')}"`;
+  const intestazione = [
+    'Giorno',
+    'Cantiere',
+    'Persona',
+    'Qualifica',
+    'Tipo',
+    'Ditta',
+    'Ore operaio',
+    'Ore capocantiere',
+    'Ore effettive',
+    'Cassa integrazione',
+    'Lavorazione',
+    'Confermata',
+  ];
+  const linee = righe.map((r) => {
+    const p = persone.get(r.workerId);
+    return [
+      r.workDate,
+      testo(cantieri.get(r.siteId)?.name),
+      testo(p ? nomePersona(p) : ''),
+      testo(p?.qualification),
+      p?.kind === 'company' ? 'Ditta' : p?.kind === 'subcontract' ? 'Subappalto' : 'Cottimo',
+      testo(p?.companyName),
+      num(r.workerHours),
+      num(r.managerHours),
+      num(oreEffettive(r)),
+      num(r.cigHours),
+      testo(r.managerActivity ?? r.workerActivity),
+      r.confirmedAt ? 'Sì' : 'No',
+    ].join(';');
+  });
+  return [intestazione.join(';'), ...linee].join('\r\n');
+}
+
+/**
+ * Ore del giorno (voci 1.12b-d). Le letture vengono dal server e, offline, dalla copia locale (righe in
+ * `work_hours`, persone e cantieri in `work_hours_views`); le scritture passano solo dalla outbox
+ * (`PUT /api/work-hours/{id}` con il ruolo di chi scrive).
+ */
+@Injectable({ providedIn: 'root' })
+export class OreService {
+  private readonly http = inject(HttpClient);
+  private readonly apiUrl = `${inject(API_URL)}/work-hours`;
+  private readonly db = inject(LOCAL_DB);
+  private readonly sync = inject(SincronizzazioneService);
+  private readonly profile = inject(ProfiloService);
+
+  /** Carica una pagina per il periodo indicato; `offline` è vero se i dati vengono solo dal dispositivo. */
+  async load(
+    ambito: Ambito,
+    from: string,
+    to: string,
+  ): Promise<{ vista: VistaOre; offline: boolean }> {
+    const chiave = ambito.tipo === 'site' ? `site:${ambito.siteId}` : ambito.tipo;
+    const url =
+      ambito.tipo === 'site'
+        ? this.apiUrl
+        : `${this.apiUrl}/${ambito.tipo === 'mine' ? 'mine' : 'team'}`;
+    const params: Record<string, string> = { from, to };
+    if (ambito.tipo === 'site') {
+      params['siteId'] = ambito.siteId;
+    }
+    const pending = await this.sync.pendingByEntity(ENTITA);
+    let remota: VistaOre;
+    try {
+      remota = await firstValueFrom(this.http.get<VistaOre>(url, { params }));
+    } catch {
+      return { vista: await this.fromLocal(chiave, from, to), offline: true };
+    }
+    const tenantId = (await this.profile.load())?.tenant?.id ?? '';
+    const ids = new Set(remota.people.map((p) => p.id));
+    await this.db.transaction('rw', this.db.work_hours, this.db.work_hours_views, async () => {
+      // Righe della stessa pagina e periodo che il server non ha più (cancellate), tranne quelle ancora in coda.
+      const locali = await this.db.work_hours
+        .where('workDate')
+        .between(from, to, true, true)
+        .toArray();
+      const remote = new Set(remota.rows.map((r) => r.id));
+      const stale = locali
+        .filter((r) => this.inAmbito(ambito, r, ids) && !remote.has(r.id) && !pending.has(r.id))
+        .map((r) => r.id);
+      await this.db.work_hours.bulkDelete(stale);
+      await this.db.work_hours.bulkPut(
+        remota.rows.filter((r) => !pending.has(r.id)).map((r) => ({ ...r, tenantId })),
+      );
+      await this.db.work_hours_views.put({
+        key: chiave,
+        me: remota.me,
+        people: remota.people,
+        sites: remota.sites,
+      });
+    });
+    return { vista: await this.fromLocal(chiave, from, to), offline: false };
+  }
+
+  /** L'operaio (o il caposquadra per lui) segna ore e lavorazione; `send` le invia al capocantiere. */
+  async salvaOperaio(
+    workerId: string,
+    siteId: string,
+    workDate: string,
+    dati: DatiOperaio,
+  ): Promise<RigaOre> {
+    const riga = await this.rigaPer(workerId, siteId, workDate);
+    const aggiornata: RigaOre = {
+      ...riga,
+      workerHours: dati.workerHours,
+      workerActivity: dati.workerActivity?.trim() || null,
+      workerSentAt: dati.send ? new Date().toISOString() : null,
+    };
+    return this.accoda(aggiornata, { role: 'worker', ...dati });
+  }
+
+  /** Il capocantiere corregge, segna la cassa integrazione e conferma. */
+  async salvaCapocantiere(
+    workerId: string,
+    siteId: string,
+    workDate: string,
+    dati: DatiCapocantiere,
+  ): Promise<RigaOre> {
+    const riga = await this.rigaPer(workerId, siteId, workDate);
+    const aggiornata: RigaOre = {
+      ...riga,
+      managerHours: dati.managerHours,
+      managerActivity: dati.managerActivity?.trim() || null,
+      cigHours: dati.cigHours,
+      confirmedAt: dati.confirmed ? (riga.confirmedAt ?? new Date().toISOString()) : null,
+    };
+    return this.accoda(aggiornata, { role: 'manager', ...dati });
+  }
+
+  /** Toglie una riga (solo capocantiere): cancellazione logica sul server. */
+  async remove(riga: RigaOre): Promise<void> {
+    await this.db.work_hours.delete(riga.id);
+    await this.sync.enqueue(ENTITA, 'delete', { id: riga.id });
+    void this.sync.flush();
+  }
+
+  private async accoda(riga: RigaOre, corpo: Record<string, unknown>): Promise<RigaOre> {
+    const completa: RigaOre = {
+      ...riga,
+      effectiveHours: oreEffettive(riga),
+      differs: oreDiverse(riga),
+    };
+    await this.db.work_hours.put({ ...completa });
+    await this.sync.enqueue(ENTITA, 'update', {
+      id: riga.id,
+      workerId: riga.workerId,
+      siteId: riga.siteId,
+      workDate: riga.workDate,
+      ...corpo,
+    });
+    void this.sync.flush();
+    return completa;
+  }
+
+  private async rigaPer(workerId: string, siteId: string, workDate: string): Promise<RigaOre> {
+    const esistente = (await this.db.work_hours
+      .where('workerId')
+      .equals(workerId)
+      .filter((r) => r.siteId === siteId && r.workDate === workDate)
+      .first()) as unknown as RigaOre | undefined;
+    if (esistente) {
+      return esistente;
+    }
+    return {
+      id: await idRiga(workerId, siteId, workDate),
+      workerId,
+      siteId,
+      workDate,
+      workerHours: null,
+      workerActivity: null,
+      workerSentAt: null,
+      managerHours: null,
+      managerActivity: null,
+      cigHours: 0,
+      confirmedBy: null,
+      confirmedAt: null,
+      enteredBy: null,
+      effectiveHours: null,
+      differs: false,
+      version: 0,
+    };
+  }
+
+  private inAmbito(
+    ambito: Ambito,
+    r: { siteId: string; workerId: string },
+    persone: Set<string>,
+  ): boolean {
+    return ambito.tipo === 'site' ? r.siteId === ambito.siteId : persone.has(r.workerId);
+  }
+
+  private async fromLocal(chiave: string, from: string, to: string): Promise<VistaOre> {
+    const salvata = await this.db.work_hours_views.get(chiave);
+    const vista = {
+      me: (salvata?.['me'] as PersonaOre | null) ?? null,
+      people: (salvata?.['people'] as PersonaOre[]) ?? [],
+      sites: (salvata?.['sites'] as CantiereOre[]) ?? [],
+    };
+    const persone = new Set(vista.people.map((p) => p.id));
+    const siteId = chiave.startsWith('site:') ? chiave.slice(5) : null;
+    const righe = (
+      await this.db.work_hours.where('workDate').between(from, to, true, true).toArray()
+    )
+      .filter((r) => (siteId ? r.siteId === siteId : persone.has(r.workerId)))
+      .map((r) => r as unknown as RigaOre)
+      .sort((a, b) => a.workDate.localeCompare(b.workDate));
+    return { ...vista, rows: righe };
+  }
+}
