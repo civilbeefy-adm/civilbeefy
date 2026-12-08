@@ -213,7 +213,11 @@ interface Riga {
                     </span>
                   </span>
                   <span class="col-operaio" role="cell" [class.giallo]="!!r.ore && diverse(r.ore)">
-                    <span class="num">{{ formato(r.ore?.workerHours) }} h</span>
+                    <span class="num">{{
+                      r.ore?.workerHours != null
+                        ? formato(r.ore!.workerHours) + ' h'
+                        : 'Non segnate'
+                    }}</span>
                     @if (r.ore?.workerActivity) {
                       <span class="sotto attivita" [matTooltip]="r.ore!.workerActivity!">{{
                         r.ore!.workerActivity
@@ -389,7 +393,7 @@ interface Riga {
     .riga,
     .totale {
       display: grid;
-      grid-template-columns: minmax(0, 2fr) minmax(140px, 1.6fr) 120px 120px minmax(170px, 1fr);
+      grid-template-columns: minmax(0, 2fr) minmax(140px, 1.5fr) 112px 112px minmax(220px, 1fr);
       align-items: center;
       column-gap: 16px;
       padding: 0 20px;
@@ -453,6 +457,7 @@ interface Riga {
     }
     .col-stato {
       display: flex;
+      white-space: nowrap;
       align-items: center;
       gap: 6px;
       font: var(--mat-sys-body-medium);
