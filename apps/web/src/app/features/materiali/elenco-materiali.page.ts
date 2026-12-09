@@ -361,10 +361,9 @@ export class MaterialeDialog {
     .intestazione,
     .riga {
       display: grid;
-      grid-template-columns: minmax(200px, 3fr) minmax(100px, 1.2fr) minmax(130px, 1.2fr) minmax(
-          150px,
-          1.3fr
-        ) 96px;
+      grid-template-columns:
+        minmax(200px, 3fr) minmax(100px, 1.2fr) minmax(130px, 1.2fr) minmax(150px, 1.3fr)
+        96px;
       align-items: center;
       gap: 12px;
       padding: 8px 16px;

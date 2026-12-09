@@ -1,6 +1,7 @@
 # Modulo Materiali e DDT
 
-> Stato: **confermato da Alex** l'8/12/2026 (risposte alle 9 domande in fondo), da rivedere con Jorge. Voce **1.14** di [roadmap.md](../roadmap.md), divisa in tre parti: **1.14a** elenco materiali e
+> Stato: **confermato da Alex** l'8/12/2026 (risposte alle 9 domande in fondo), da rivedere con Jorge.
+> 1.14a fatta (ADR 0044). Voce **1.14** di [roadmap.md](../roadmap.md), divisa in tre parti: **1.14a** elenco materiali e
 > DDT (caricamento, controllo e conferma, voce WBS per riga con Duplica, Apri e Modifica), **1.14b** lettura della
 > foto con IA, **1.14c** materiale usato e giacenza. 1.14a e 1.14b sono il minimo per le prove di fine dicembre 2026.
 > Fonte: Beta di Alex (modulo `mat`) e `Jorge.md` §5.7, §6 (`materiali`, `movmat`, `ddt`), §7 riga 1, §8 punto 7,
