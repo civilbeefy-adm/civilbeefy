@@ -51,7 +51,26 @@ Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md), con un file
 - **Maestranze** (voce 1.12, [modulo](moduli/maestranze.md)): elenco personale (1.12a) in `features/maestranze/`
   (filtri come funzioni pure in `personale.filtri.ts`, scheda in `persona.dialog.ts`), tabella Dexie `workers`, scritture
   dalla outbox verso `PUT /api/workers/{id}`; nel backend il pacchetto `maestranze/` verifica cantiere e caposquadra sulla
-  stessa azienda con query proprie, senza dipendere dal pacchetto `cantieri/`.
+  stessa azienda con query proprie, senza dipendere dal pacchetto `cantieri/`. Ore del giorno (1.12b-d, ADR 0042):
+  pagine `mie-ore.page.ts` (telefono), `squadra.page.ts` (caposquadra) e `ore-cantiere.page.ts` (capocantiere,
+  «Personale della ditta» e «Subappalto e cottimo»), tabelle Dexie `work_hours` e `work_hours_views`, scritture dalla
+  outbox verso `PUT /api/work-hours/{id}` con il ruolo di chi scrive; foto della lavorazione come allegati
+  `work_hours`, con il controllo di riga che il modulo registra in `PermessiEntitaDominio`.
+- **Rapportini** (voce 1.13a, [modulo](moduli/rapportini.md), ADR 0043): pagine `rapportino-giorno.page.ts`
+  (telefono prima, poi PC) e `archivio-rapportini.page.ts` in `features/rapportini/`, tabelle Dexie `daily_reports`,
+  `daily_report_works` e `daily_report_views`, scritture dalla outbox verso `PUT /api/daily-reports/{id}` (meteo, note,
+  chiusura e riapertura con `status`) e `PUT`/`DELETE /api/daily-report-works/{id}`. Nel backend il pacchetto
+  `rapportini/` calcola i presenti da `work_hours` con query proprie e li fotografa in `snapshot` alla chiusura.
+- **Materiali e DDT** (voce 1.14a, [modulo](moduli/materiali-ddt.md), ADR 0044): pagine `carica-ddt.page.ts`
+  (telefono di chi scarica: foto, cantiere, invio), `ddt.page.ts` (elenco con «Da controllare»), `ddt-scheda.page.ts`
+  (foto e righe con voce WBS, Duplica e quantità come operazioni; sola lettura per chi ha solo «Carica DDT») ed
+  `elenco-materiali.page.ts` in `features/materiali/`, tabelle Dexie `materials`, `delivery_notes` e
+  `delivery_note_views`. Il DDT viaggia con tutte le righe in un'unica scrittura dalla outbox; le foto sono allegati
+  `delivery_notes` che partono da soli. Nel backend il pacchetto `materiali/` scrive i movimenti di carico alla
+  conferma e li sostituisce a ogni salvataggio di un DDT confermato. `LetturaDdtService` (1.14b) legge le foto con
+  l'IA in background quando arriva la prima foto (evento `AllegatoConfermato` di `allegati/`) o il DDT, e riempie solo
+  i campi vuoti; la scheda mostra lo stato della lettura e «Leggi con IA». Il modulo `ia/` accetta immagini e PDF
+  (`MessaggioIa.attachments`) e risposte solo JSON (`RichiestaIa.jsonOutput`).
 - **Menu di navigazione**: un'unica definizione tipizzata (`core/layout/menu.config.ts`: voce, icona,
   rotta, permesso, funzionalità di piano, figli) da cui `filtraMenu` ricava le voci consentite (i gruppi
   rimasti vuoti spariscono) e `rotteSegnaposto` le rotte «In arrivo» dei moduli non ancora esistenti, con

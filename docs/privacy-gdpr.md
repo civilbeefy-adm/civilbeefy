@@ -51,7 +51,7 @@ con l'eliminazione definitiva dell'azienda. Il bucket va incluso nel piano di ba
 |-----------|----------|------|------|
 | Fornitore cloud (hosting) | macchina, dischi, backup | tutti i dati dell'applicazione | regione scelta (es. Torino) |
 | Servizio SMTP (es. Brevo) | invio email delle notifiche | email, nome, testo della notifica | da verificare nel DPA del fornitore |
-| Provider AI (solo se attivo l'assistente) | risposte dell'assistente | solo i dati necessari alla richiesta, se il tenant ha un DPA e la configurazione lo consente | da verificare |
+| Provider AI (solo se attivo l'assistente) | risposte dell'assistente; lettura delle foto dei DDT (voce 1.14b, ADR 0044) | solo i dati necessari alla richiesta, se il tenant ha un DPA e la configurazione lo consente. Per i DDT: le foto/PDF della bolla e i nomi dei materiali dell'elenco, nessun dato di persone (la bolla può riportare nomi di autisti o firme: è il documento stesso) | da verificare |
 | GitHub | codice e pipeline | **nessun dato personale dei clienti** | — |
 
 ## 2. Cookie e dati sul dispositivo

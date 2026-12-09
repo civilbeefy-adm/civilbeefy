@@ -29,16 +29,26 @@ public final class ModelliRuolo {
             // Versione 3: le voci di menu sostituiscono i permessi site:* e management:view (modifica dove prima
             // c'era la voce). Versione 2: tolto roles:manage (era una bozza); un'azienda può concederlo al Manager
             // personalizzando il ruolo.
-            new ModelloRuolo("manager", 3, "Manager", VociMenu.modifica(Area.DIREZIONE, Area.COORDINAMENTO, Area.CANTIERE),
-                    "all"),
-            modello("responsabile", "Responsabile", unisci(VociMenu.consultazione(Area.DIREZIONE),
-                    VociMenu.modifica(Area.COORDINAMENTO, Area.CANTIERE))),
-            modello("amministrativo", "Amministrativo", VociMenu.modifica(Area.DIREZIONE)),
-            modello("capocantiere", "Capocantiere", unisci(VociMenu.modifica(Area.COORDINAMENTO, Area.CANTIERE),
-                    Set.of(Permesso.USERS_MANAGE.code()))),
-            modello("caposquadra", "Caposquadra", unisci(VociMenu.modifica(Area.LAVORO, Area.SQUADRA),
-                    VociMenu.consultazione(Area.CANTIERE))),
-            modello("operaio", "Operaio", unisci(VociMenu.modifica(Area.LAVORO), VociMenu.consultazione(Area.CANTIERE))),
+            // Versione 4 (manager) e 3 (ruoli di cantiere): foto e allegati (attachments:read/write), per le foto
+            // delle attività sulle ore (voce 1.12d). Versione 3 del manager: le voci di menu sostituiscono i permessi
+            // site:* e management:view (modifica dove prima c'era la voce). Versione 2: tolto roles:manage (era una
+            // bozza); un'azienda può concederlo al Manager personalizzando il ruolo.
+            new ModelloRuolo("manager", 4, "Manager", conAllegati(VociMenu.modifica(Area.DIREZIONE, Area.COORDINAMENTO,
+                    Area.CANTIERE)), "all"),
+            new ModelloRuolo("responsabile", 3, "Responsabile", conAllegati(unisci(VociMenu.consultazione(Area.DIREZIONE),
+                    VociMenu.modifica(Area.COORDINAMENTO, Area.CANTIERE))), "all"),
+            // Versione 3 (amministrativo): DDT ed elenco materiali in sola lettura, con le foto dei DDT, per
+            // controllare le fatture (decisione di Alex, voce 1.14a); un'azienda può dargli la modifica dai Ruoli.
+            new ModelloRuolo("amministrativo", 3, "Amministrativo", unisci(VociMenu.modifica(Area.DIREZIONE),
+                    Set.of("materiali-ddt:view", "materiali-elenco:view", Permesso.ATTACHMENTS_READ.code())), "all"),
+            new ModelloRuolo("capocantiere", 3, "Capocantiere", conAllegati(unisci(
+                    VociMenu.modifica(Area.COORDINAMENTO, Area.CANTIERE), Set.of(Permesso.USERS_MANAGE.code()))), "all"),
+            // Versione 4 (caposquadra e operaio): il rapportino del giorno passa all'area COORDINAMENTO, quindi non lo
+            // vedono più (come nella Beta: le lavorazioni le scrivono nelle ore, voce 1.13a).
+            new ModelloRuolo("caposquadra", 4, "Caposquadra", conAllegati(unisci(VociMenu.modifica(Area.LAVORO,
+                    Area.SQUADRA), VociMenu.consultazione(Area.CANTIERE))), "all"),
+            new ModelloRuolo("operaio", 4, "Operaio", conAllegati(unisci(VociMenu.modifica(Area.LAVORO),
+                    VociMenu.consultazione(Area.CANTIERE))), "all"),
             // Nessun permesso finché non si decide cosa può fare un subappaltatore o un cottimista.
             modello("subappaltatore", "Subappaltatore / Cottimista", Set.of()));
 
@@ -53,6 +63,11 @@ public final class ModelliRuolo {
     /** Modello alla versione corrente (2: voci di menu con «vedere» e «modificare»). */
     private static ModelloRuolo modello(String codice, String etichetta, Set<String> permessi) {
         return new ModelloRuolo(codice, 2, etichetta, permessi, "all");
+    }
+
+    /** Foto e allegati: chi lavora in cantiere fotografa le attività (le regole di riga le decide ogni modulo). */
+    private static Set<String> conAllegati(Set<String> permessi) {
+        return unisci(permessi, Set.of(Permesso.ATTACHMENTS_READ.code(), Permesso.ATTACHMENTS_WRITE.code()));
     }
 
     private static Set<String> unisci(Set<String> a, Set<String> b) {

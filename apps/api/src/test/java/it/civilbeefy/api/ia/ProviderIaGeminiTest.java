@@ -107,4 +107,21 @@ class ProviderIaGeminiTest {
                 .hasMessageContaining("AI_API_KEY");
         assertThat(chiaveRicevuta.get()).isNull();
     }
+
+    @Test
+    void mandaLeImmaginiInlineEChiedeIlJson() {
+        RichiestaIa r = new RichiestaIa(UUID.randomUUID(), "utente-1", List.of(
+                new MessaggioIa(MessaggioIa.Ruolo.USER, "Leggi il DDT",
+                        List.of(new MessaggioIa.AllegatoIa("image/jpeg", new byte[] { 1, 2, 3 })))),
+                List.of(), true);
+
+        var corpo = provider("chiave-test").costruisciCorpo(r);
+
+        var parti = corpo.path("contents").path(0).path("parts");
+        assertThat(parti.path(0).path("text").asText()).isEqualTo("Leggi il DDT");
+        assertThat(parti.path(1).path("inlineData").path("mimeType").asText()).isEqualTo("image/jpeg");
+        assertThat(parti.path(1).path("inlineData").path("data").asText()).isEqualTo("AQID");
+        assertThat(corpo.path("generationConfig").path("responseMimeType").asText()).isEqualTo("application/json");
+        assertThat(provider("chiave-test").costruisciCorpo(richiesta()).has("generationConfig")).isFalse();
+    }
 }

@@ -48,6 +48,12 @@ class ArchivioAllegatiS3 implements ArchivioAllegati {
         }
     }
 
+    @Override
+    public byte[] leggi(String chiave) {
+        return client().getObjectAsBytes(software.amazon.awssdk.services.s3.model.GetObjectRequest.builder()
+                .bucket(properties.s3().bucket()).key(chiave).build()).asByteArray();
+    }
+
     private S3Client client() {
         S3Client c = client;
         if (c == null) {

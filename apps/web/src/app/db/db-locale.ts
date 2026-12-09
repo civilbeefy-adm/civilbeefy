@@ -113,6 +113,14 @@ export class DbLocale extends Dexie {
   fileCache!: Table<FileInCache, string>;
   sites!: Table<CantiereLocale, string>;
   workers!: Table<PersonaLocale, string>;
+  work_hours!: Table<OraLocale, string>;
+  work_hours_views!: Table<VistaOreLocale, string>;
+  daily_reports!: Table<RapportinoLocale, string>;
+  daily_report_works!: Table<LavorazioneLocale, string>;
+  daily_report_views!: Table<VistaRapportiniLocale, string>;
+  materials!: Table<MaterialeLocale, string>;
+  delivery_notes!: Table<DdtLocale, string>;
+  delivery_note_views!: Table<VistaDdtLocale, string>;
 
   // Nota: in Dexie si dichiarano solo chiave primaria e indici; i campi non indicizzati
   // (es. OutboxEntry.lastError) si aggiungono senza nuova versione.
@@ -148,6 +156,26 @@ export class DbLocale extends Dexie {
     // Elenco personale (voce 1.12a): persone della ditta, dei subappaltatori e a cottimo.
     this.version(6).stores({
       workers: 'id, tenantId, siteId',
+    });
+    // Ore del giorno (voci 1.12b-d): righe per persona, cantiere e giorno, più l'ultima risposta di ogni pagina
+    // (persone e cantieri, senza costi) per aprirla anche senza rete.
+    this.version(7).stores({
+      work_hours: 'id, tenantId, siteId, workerId, workDate',
+      work_hours_views: 'key',
+    });
+    // Rapportini (voce 1.13a): rapportino per cantiere e giorno, lavorazioni per gruppo, più l'ultima risposta di
+    // ogni pagina (presenti del giorno e archivio, senza costi) per aprirla anche senza rete.
+    this.version(8).stores({
+      daily_reports: 'id, tenantId, siteId, reportDate',
+      daily_report_works: 'id, tenantId, reportId',
+      daily_report_views: 'key',
+    });
+    // Materiali e DDT (voce 1.14a): elenco materiali, DDT con le loro righe, più le ultime voci WBS di ogni cantiere e
+    // il cantiere proposto per «Carica DDT», per lavorare anche senza rete.
+    this.version(9).stores({
+      materials: 'id, tenantId, name',
+      delivery_notes: 'id, tenantId, siteId, status, uploadedBy',
+      delivery_note_views: 'key',
     });
   }
 }
@@ -186,6 +214,41 @@ export interface CalendarioLocale {
 }
 
 /** Persona dell'elenco nella copia locale: stessi campi di `GET /api/workers` (vedi `features/maestranze/personale.service.ts`). */
+/** Riga di ore nella copia locale: stessi campi di `GET /api/work-hours` (vedi `features/maestranze/ore.service.ts`). */
+export interface OraLocale {
+  id: string;
+  tenantId?: string;
+  workerId: string;
+  siteId: string;
+  workDate: string;
+  [campo: string]: unknown;
+}
+
+/** Ultima risposta di una pagina delle ore (`mine`, `team`, `site:<id>`): persone e cantieri. */
+export interface VistaOreLocale {
+  key: string;
+  [campo: string]: unknown;
+}
+
+/** Rapportino nella copia locale: stessi campi di `RapportinoDto` (vedi `features/rapportini/rapportini.service.ts`). */
+export interface RapportinoLocale {
+  id: string;
+  tenantId?: string;
+  siteId: string;
+  reportDate: string;
+  [campo: string]: unknown;
+}
+
+/** Lavorazione di un gruppo del rapportino nella copia locale. */
+export interface LavorazioneLocale {
+  id: string;
+  tenantId?: string;
+  reportId: string;
+  groupKind: string;
+  groupKey: string;
+  [campo: string]: unknown;
+}
+
 export interface PersonaLocale {
   id: string;
   tenantId?: string;
@@ -197,3 +260,32 @@ export const LOCAL_DB = new InjectionToken<DbLocale>('LOCAL_DB', {
   providedIn: 'root',
   factory: () => new DbLocale(),
 });
+
+/** Ultima risposta di una pagina dei rapportini (presenti del giorno o archivio), per aprirla senza rete. */
+export interface VistaRapportiniLocale {
+  key: string;
+  [campo: string]: unknown;
+}
+
+/** Materiale nella copia locale: stessi campi di `GET /api/materials` (vedi `features/materiali/materiali.service.ts`). */
+export interface MaterialeLocale {
+  id: string;
+  tenantId?: string;
+  name: string;
+  [campo: string]: unknown;
+}
+
+/** DDT nella copia locale, con le sue righe: stessi campi di `DdtDto`. */
+export interface DdtLocale {
+  id: string;
+  tenantId?: string;
+  siteId: string;
+  status: string;
+  [campo: string]: unknown;
+}
+
+/** Ultima risposta di una pagina dei DDT (voci WBS di un cantiere, cantiere proposto). */
+export interface VistaDdtLocale {
+  key: string;
+  [campo: string]: unknown;
+}

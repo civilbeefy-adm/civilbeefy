@@ -15,6 +15,16 @@ public interface PersonaRepository extends JpaRepository<Persona, UUID> {
 
     List<Persona> findByTenantIdAndDeletedAtIsNullOrderByLastNameAscFirstNameAsc(UUID tenantId);
 
+    /** La persona attiva collegata a un utente (claim {@code sub}). */
+    Optional<Persona> findFirstByTenantIdAndUserIdAndActiveTrueAndDeletedAtIsNull(UUID tenantId, String userId);
+
+    /** La squadra di un caposquadra (le persone attive che lo hanno come caposquadra). */
+    List<Persona> findByTenantIdAndTeamLeaderIdAndActiveTrueAndDeletedAtIsNullOrderByLastNameAscFirstNameAsc(
+            UUID tenantId, UUID teamLeaderId);
+
+    List<Persona> findByTenantIdAndKindInAndDeletedAtIsNullOrderByLastNameAscFirstNameAsc(UUID tenantId,
+                                                                                         java.util.Collection<String> kinds);
+
     boolean existsByTenantIdAndUserIdAndDeletedAtIsNullAndIdNot(UUID tenantId, String userId, UUID id);
 
     boolean existsByTenantIdAndIdAndTeamLeaderTrueAndDeletedAtIsNull(UUID tenantId, UUID id);
