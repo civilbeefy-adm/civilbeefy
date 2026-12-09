@@ -112,6 +112,7 @@ export class DbLocale extends Dexie {
   pendingUploads!: Table<CaricamentoInAttesa, string>;
   fileCache!: Table<FileInCache, string>;
   sites!: Table<CantiereLocale, string>;
+  workers!: Table<PersonaLocale, string>;
 
   // Nota: in Dexie si dichiarano solo chiave primaria e indici; i campi non indicizzati
   // (es. OutboxEntry.lastError) si aggiungono senza nuova versione.
@@ -143,6 +144,10 @@ export class DbLocale extends Dexie {
     // Baseline del cantiere (voce 1.10d): fotografie del piano da confrontare con le date attuali.
     this.version(5).stores({
       site_baselines: 'id, tenantId, siteId',
+    });
+    // Elenco personale (voce 1.12a): persone della ditta, dei subappaltatori e a cottimo.
+    this.version(6).stores({
+      workers: 'id, tenantId, siteId',
     });
   }
 }
@@ -177,6 +182,13 @@ export interface CalendarioLocale {
   id: string;
   tenantId?: string;
   siteId: string;
+  [campo: string]: unknown;
+}
+
+/** Persona dell'elenco nella copia locale: stessi campi di `GET /api/workers` (vedi `features/maestranze/personale.service.ts`). */
+export interface PersonaLocale {
+  id: string;
+  tenantId?: string;
   [campo: string]: unknown;
 }
 

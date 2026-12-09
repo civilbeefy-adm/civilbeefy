@@ -48,6 +48,10 @@ Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md), con un file
   `cantieri/`, con le attività filtrate dall'ambito dei cantieri. Pianificazione (1.10c): calendario lavorativo per cantiere
   (`site_calendars`, V13), ricalcolo delle successive e percorso critico come funzioni pure nel client. Controllo (1.10d): baseline (`site_baselines`, V14),
   vista WBS ed esportazione (PNG, PDF e stampa) generate nel browser.
+- **Maestranze** (voce 1.12, [modulo](moduli/maestranze.md)): elenco personale (1.12a) in `features/maestranze/`
+  (filtri come funzioni pure in `personale.filtri.ts`, scheda in `persona.dialog.ts`), tabella Dexie `workers`, scritture
+  dalla outbox verso `PUT /api/workers/{id}`; nel backend il pacchetto `maestranze/` verifica cantiere e caposquadra sulla
+  stessa azienda con query proprie, senza dipendere dal pacchetto `cantieri/`.
 - **Menu di navigazione**: un'unica definizione tipizzata (`core/layout/menu.config.ts`: voce, icona,
   rotta, permesso, funzionalità di piano, figli) da cui `filtraMenu` ricava le voci consentite (i gruppi
   rimasti vuoti spariscono) e `rotteSegnaposto` le rotte «In arrivo» dei moduli non ancora esistenti, con

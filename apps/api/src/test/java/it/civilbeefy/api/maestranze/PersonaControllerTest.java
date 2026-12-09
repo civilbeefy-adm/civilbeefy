@@ -1,0 +1,171 @@
+package it.civilbeefy.api.maestranze;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.Set;
+import java.util.UUID;
+
+import it.civilbeefy.api.DatiDiTest;
+import it.civilbeefy.api.JwtDiTest;
+import it.civilbeefy.api.TestIntegrazioneBase;
+import it.civilbeefy.api.accesso.RuoliAziendaService;
+import it.civilbeefy.api.licenze.LicenzaRepository;
+import it.civilbeefy.api.tenant.ContestoTenant;
+import it.civilbeefy.api.tenant.TenantRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/** Elenco personale: permessi, isolamento tra tenant, cantiere e caposquadra validi, idempotenza (voce 1.12a). */
+@AutoConfigureMockMvc
+class PersonaControllerTest extends TestIntegrazioneBase {
+
+    @Autowired
+    MockMvc mvc;
+    @Autowired
+    TransactionTemplate tx;
+    @Autowired
+    TenantRepository tenants;
+    @Autowired
+    LicenzaRepository licenses;
+    @Autowired
+    RuoliAziendaService ruoli;
+    @Autowired
+    JdbcTemplate jdbc;
+
+    UUID tenantA;
+    UUID tenantB;
+
+    @BeforeEach
+    void setUp() {
+        tenantA = DatiDiTest.createTenant(tx, tenants, licenses, "base", Set.of(), 0);
+        tenantB = DatiDiTest.createTenant(tx, tenants, licenses, "base", Set.of(), 0);
+        for (UUID t : new UUID[] { tenantA, tenantB }) {
+            ContestoTenant.runAs(t, () -> ruoli.assicuraRuoli(t));
+            ContestoTenant.runAs(t, () -> jdbc.update(
+                    "INSERT INTO user_roles (tenant_id, user_id, role_id) "
+                            + "SELECT tenant_id, 'u-admin', id FROM tenant_roles WHERE tenant_id = ? AND code = 'admin'",
+                    t));
+        }
+    }
+
+    private JwtRequestPostProcessor admin(UUID tenant) {
+        return JwtDiTest.person(tenant, "u-admin", "Admin", "a@example.com", "admin");
+    }
+
+    private static String corpo(String cognome, String extra) {
+        return """
+                {"kind":"company","firstName":"Mario","lastName":"%s","qualification":"Operaio specializzato",
+                 "hourlyCost":28.50,"active":true%s}
+                """.formatted(cognome, extra);
+    }
+
+    private ResultActions salva(UUID tenant, UUID id, String json) throws Exception {
+        return mvc.perform(put("/api/workers/" + id).with(admin(tenant))
+                .contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    private UUID cantiere(UUID tenant) throws Exception {
+        UUID id = UUID.randomUUID();
+        mvc.perform(put("/api/sites/" + id).with(admin(tenant)).contentType(MediaType.APPLICATION_JSON).content("""
+                {"dati":{"code":"C-%s","name":"Ponte","amount":0,"bidCost":0,"status":"running","progress":0,
+                 "costsManual":0,"invoicedManual":0,"collectedManual":0,"thresholds":{}}}
+                """.formatted(id.toString().substring(0, 8)))).andExpect(status().isOk());
+        return id;
+    }
+
+    @Test
+    void upsertIsIdempotentAndListedByName() throws Exception {
+        UUID id = UUID.randomUUID();
+        salva(tenantA, id, corpo("Rossi", "")).andExpect(status().isOk());
+        salva(tenantA, id, corpo("Rossi", "")).andExpect(status().isOk());
+        salva(tenantA, UUID.randomUUID(), corpo("Bianchi", "")).andExpect(status().isOk());
+
+        mvc.perform(get("/api/workers").with(admin(tenantA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].lastName").value("Bianchi"))
+                .andExpect(jsonPath("$[1].hourlyCost").value(28.5));
+    }
+
+    @Test
+    void aTenantDoesNotSeeTheWorkersOfAnother() throws Exception {
+        UUID id = UUID.randomUUID();
+        salva(tenantA, id, corpo("Rossi", "")).andExpect(status().isOk());
+
+        mvc.perform(get("/api/workers").with(admin(tenantB)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/workers/" + id).with(admin(tenantB))).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/workers/" + id).with(admin(tenantB))).andExpect(status().isNoContent());
+        mvc.perform(get("/api/workers/" + id).with(admin(tenantA))).andExpect(status().isOk());
+    }
+
+    @Test
+    void deleteIsLogicalAndRepeatable() throws Exception {
+        UUID id = UUID.randomUUID();
+        salva(tenantA, id, corpo("Rossi", "")).andExpect(status().isOk());
+        mvc.perform(delete("/api/workers/" + id).with(admin(tenantA))).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/workers/" + id).with(admin(tenantA))).andExpect(status().isNoContent());
+        mvc.perform(get("/api/workers").with(admin(tenantA))).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void siteAndTeamLeaderMustBelongToTheSameCompany() throws Exception {
+        UUID mio = cantiere(tenantA);
+        UUID altrui = cantiere(tenantB);
+        UUID capo = UUID.randomUUID();
+        salva(tenantA, capo, corpo("Verdi", ",\"teamLeader\":true,\"siteId\":\"" + mio + "\"")).andExpect(status().isOk());
+
+        salva(tenantA, UUID.randomUUID(), corpo("Rossi", ",\"siteId\":\"" + mio + "\",\"teamLeaderId\":\"" + capo + "\""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.siteId").value(mio.toString()));
+        salva(tenantA, UUID.randomUUID(), corpo("Neri", ",\"siteId\":\"" + altrui + "\""))
+                .andExpect(status().isUnprocessableEntity());
+        salva(tenantB, UUID.randomUUID(), corpo("Neri", ",\"teamLeaderId\":\"" + capo + "\""))
+                .andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void inactiveWorkerIsReleasedFromTheSite() throws Exception {
+        UUID sito = cantiere(tenantA);
+        salva(tenantA, UUID.randomUUID(), """
+                {"kind":"company","firstName":"Mario","lastName":"Rossi","hourlyCost":20,"active":false,"siteId":"%s"}
+                """.formatted(sito)).andExpect(status().isOk()).andExpect(jsonPath("$.siteId").doesNotExist());
+    }
+
+    @Test
+    void subcontractRequiresTheCompanyName() throws Exception {
+        String senzaDitta = """
+                {"kind":"subcontract","firstName":"Luca","lastName":"Gialli","hourlyCost":30,"active":true}
+                """;
+        salva(tenantA, UUID.randomUUID(), senzaDitta).andExpect(status().isBadRequest());
+        salva(tenantA, UUID.randomUUID(), senzaDitta.replace("\"active\"", "\"companyName\":\"Edil Sud\",\"active\""))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.companyName").value("Edil Sud"));
+    }
+
+    @Test
+    void aUserIsLinkedToOneWorkerOnly() throws Exception {
+        salva(tenantA, UUID.randomUUID(), corpo("Rossi", ",\"userId\":\"u-1\"")).andExpect(status().isOk());
+        salva(tenantA, UUID.randomUUID(), corpo("Bianchi", ",\"userId\":\"u-1\"")).andExpect(status().isConflict());
+    }
+
+    @Test
+    void permissionsAreChecked() throws Exception {
+        JwtRequestPostProcessor nessuno = JwtDiTest.person(tenantA, "u-x", "X", "x@example.com", "operaio");
+        mvc.perform(get("/api/workers").with(nessuno)).andExpect(status().isForbidden());
+        mvc.perform(put("/api/workers/" + UUID.randomUUID()).with(nessuno)
+                        .contentType(MediaType.APPLICATION_JSON).content(corpo("Rossi", "")))
+                .andExpect(status().isForbidden());
+    }
+}
