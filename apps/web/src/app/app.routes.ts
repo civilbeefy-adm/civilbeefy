@@ -40,7 +40,8 @@ export const routes: Routes = [
     children: [
       {
         path: '',
-        loadComponent: () => import('./features/dashboard/dashboard.page').then((m) => m.DashboardPage),
+        loadComponent: () =>
+          import('./features/dashboard/dashboard.page').then((m) => m.DashboardPage),
       },
       {
         path: 'profilo',
@@ -49,7 +50,8 @@ export const routes: Routes = [
       {
         path: 'cantieri',
         canActivate: [permissionGuard('cantieri-elenco:view')],
-        loadComponent: () => import('./features/cantieri/cantieri.page').then((m) => m.CantieriPage),
+        loadComponent: () =>
+          import('./features/cantieri/cantieri.page').then((m) => m.CantieriPage),
       },
       {
         path: 'cantieri/:id',
@@ -69,28 +71,35 @@ export const routes: Routes = [
       },
       {
         path: 'notifiche',
-        loadComponent: () => import('./features/notifiche/notifiche.page').then((m) => m.NotifichePage),
+        loadComponent: () =>
+          import('./features/notifiche/notifiche.page').then((m) => m.NotifichePage),
       },
       {
         path: 'notifiche/:id',
         loadComponent: () =>
-          import('./features/notifiche/dettaglio-notifica.page').then((m) => m.DettaglioNotificaPage),
+          import('./features/notifiche/dettaglio-notifica.page').then(
+            (m) => m.DettaglioNotificaPage,
+          ),
       },
       {
         path: 'comunicazioni',
         canActivate: [permissionGuard('notifications:send')],
-        loadComponent: () => import('./features/comunicazioni/comunicazioni.page').then((m) => m.ComunicazioniPage),
+        loadComponent: () =>
+          import('./features/comunicazioni/comunicazioni.page').then((m) => m.ComunicazioniPage),
       },
       {
         path: 'comunicazioni/:id',
         canActivate: [permissionGuard('notifications:send')],
         loadComponent: () =>
-          import('./features/comunicazioni/riepilogo-comunicazione.page').then((m) => m.RiepilogoComunicazionePage),
+          import('./features/comunicazioni/riepilogo-comunicazione.page').then(
+            (m) => m.RiepilogoComunicazionePage,
+          ),
       },
       {
         path: 'assistente',
         canActivate: [permissionGuard('assistant:use'), featureGuard('aiAssistant')],
-        loadComponent: () => import('./features/assistente/assistente.component').then((m) => m.AssistenteComponent),
+        loadComponent: () =>
+          import('./features/assistente/assistente.component').then((m) => m.AssistenteComponent),
       },
       {
         path: 'gantt',
@@ -112,7 +121,33 @@ export const routes: Routes = [
       {
         path: 'maestranze/elenco',
         canActivate: [permissionGuard('maestranze-elenco:view')],
-        loadComponent: () => import('./features/maestranze/personale.page').then((m) => m.PersonalePage),
+        loadComponent: () =>
+          import('./features/maestranze/personale.page').then((m) => m.PersonalePage),
+      },
+      {
+        path: 'maestranze/ore',
+        canActivate: [permissionGuard('maestranze-ore:view')],
+        loadComponent: () => import('./features/maestranze/mie-ore.page').then((m) => m.MieOrePage),
+      },
+      {
+        path: 'maestranze/squadra',
+        canActivate: [permissionGuard('maestranze-squadra:view')],
+        loadComponent: () =>
+          import('./features/maestranze/squadra.page').then((m) => m.SquadraPage),
+      },
+      {
+        path: 'maestranze/personale',
+        canActivate: [permissionGuard('maestranze-personale:view')],
+        data: { modo: 'personale' },
+        loadComponent: () =>
+          import('./features/maestranze/ore-cantiere.page').then((m) => m.OreCantierePage),
+      },
+      {
+        path: 'maestranze/subappalto',
+        canActivate: [permissionGuard('maestranze-subappalto:view')],
+        data: { modo: 'subappalto' },
+        loadComponent: () =>
+          import('./features/maestranze/ore-cantiere.page').then((m) => m.OreCantierePage),
       },
       // Voci di menu senza modulo (pagina «In arrivo»), generate da core/layout/menu.config.ts.
       ...rotteSegnaposto(),

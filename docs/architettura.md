@@ -51,7 +51,11 @@ Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md), con un file
 - **Maestranze** (voce 1.12, [modulo](moduli/maestranze.md)): elenco personale (1.12a) in `features/maestranze/`
   (filtri come funzioni pure in `personale.filtri.ts`, scheda in `persona.dialog.ts`), tabella Dexie `workers`, scritture
   dalla outbox verso `PUT /api/workers/{id}`; nel backend il pacchetto `maestranze/` verifica cantiere e caposquadra sulla
-  stessa azienda con query proprie, senza dipendere dal pacchetto `cantieri/`.
+  stessa azienda con query proprie, senza dipendere dal pacchetto `cantieri/`. Ore del giorno (1.12b-d, ADR 0042):
+  pagine `mie-ore.page.ts` (telefono), `squadra.page.ts` (caposquadra) e `ore-cantiere.page.ts` (capocantiere,
+  «Personale della ditta» e «Subappalto e cottimo»), tabelle Dexie `work_hours` e `work_hours_views`, scritture dalla
+  outbox verso `PUT /api/work-hours/{id}` con il ruolo di chi scrive; foto della lavorazione come allegati
+  `work_hours`, con il controllo di riga che il modulo registra in `PermessiEntitaDominio`.
 - **Menu di navigazione**: un'unica definizione tipizzata (`core/layout/menu.config.ts`: voce, icona,
   rotta, permesso, funzionalità di piano, figli) da cui `filtraMenu` ricava le voci consentite (i gruppi
   rimasti vuoti spariscono) e `rotteSegnaposto` le rotte «In arrivo» dei moduli non ancora esistenti, con

@@ -49,19 +49,40 @@ export const MENU: VoceMenu[] = [
     etichetta: 'Cantieri',
     icona: 'construction',
     figli: [
-      { etichetta: 'Elenco cantieri', rotta: '/cantieri', permesso: 'cantieri-elenco:view', prefisso: true },
+      {
+        etichetta: 'Elenco cantieri',
+        rotta: '/cantieri',
+        permesso: 'cantieri-elenco:view',
+        prefisso: true,
+      },
     ],
   },
   {
     etichetta: 'Maestranze',
     icona: 'engineering',
     figli: [
-      voce('Le mie ore', '/maestranze/ore', 'maestranze-ore'),
+      { etichetta: 'Le mie ore', rotta: '/maestranze/ore', permesso: 'maestranze-ore:view' },
       voce('Ferie e malattia', '/maestranze/ferie', 'maestranze-ferie'),
-      voce('La mia squadra', '/maestranze/squadra', 'maestranze-squadra'),
-      voce('Personale della ditta', '/maestranze/personale', 'maestranze-personale'),
-      voce('Subappalto e cottimo', '/maestranze/subappalto', 'maestranze-subappalto'),
-      { etichetta: 'Elenco personale', rotta: '/maestranze/elenco', permesso: 'maestranze-elenco:view' },
+      {
+        etichetta: 'La mia squadra',
+        rotta: '/maestranze/squadra',
+        permesso: 'maestranze-squadra:view',
+      },
+      {
+        etichetta: 'Personale della ditta',
+        rotta: '/maestranze/personale',
+        permesso: 'maestranze-personale:view',
+      },
+      {
+        etichetta: 'Subappalto e cottimo',
+        rotta: '/maestranze/subappalto',
+        permesso: 'maestranze-subappalto:view',
+      },
+      {
+        etichetta: 'Elenco personale',
+        rotta: '/maestranze/elenco',
+        permesso: 'maestranze-elenco:view',
+      },
       voce('Richieste', '/maestranze/richieste', 'maestranze-richieste'),
     ],
   },
@@ -127,7 +148,12 @@ export const MENU: VoceMenu[] = [
     etichetta: 'Archivio',
     icona: 'folder',
     figli: [
-      { etichetta: 'Foto di cantiere', rotta: '/archivio/foto', permesso: 'attachments:read', segnaposto: true },
+      {
+        etichetta: 'Foto di cantiere',
+        rotta: '/archivio/foto',
+        permesso: 'attachments:read',
+        segnaposto: true,
+      },
       voce('Contrattualistica', '/archivio/contratti', 'archivio-contratti'),
       voce('Stazione appaltante', '/archivio/stazione-appaltante', 'archivio-stazione-appaltante'),
     ],
@@ -138,15 +164,28 @@ export const MENU: VoceMenu[] = [
     icona: 'campaign',
     figli: [
       { etichetta: 'Notifiche', rotta: '/notifiche', prefisso: true },
-      { etichetta: 'Comunicazioni', rotta: '/comunicazioni', permesso: 'notifications:send', prefisso: true },
-      { etichetta: 'Assistente', rotta: '/assistente', permesso: 'assistant:use', funzionalita: 'aiAssistant' },
+      {
+        etichetta: 'Comunicazioni',
+        rotta: '/comunicazioni',
+        permesso: 'notifications:send',
+        prefisso: true,
+      },
+      {
+        etichetta: 'Assistente',
+        rotta: '/assistente',
+        permesso: 'assistant:use',
+        funzionalita: 'aiAssistant',
+      },
     ],
   },
 ];
 
 /** Permessi delle voci con pagina, nell'ordine del menu: serve a ordinare l'editor dei ruoli come il menu. */
 export function permessiInOrdineDiMenu(voci: readonly VoceMenu[] = MENU): string[] {
-  return voci.flatMap((v) => [...(v.permesso && !v.figli ? [v.permesso] : []), ...permessiInOrdineDiMenu(v.figli ?? [])]);
+  return voci.flatMap((v) => [
+    ...(v.permesso && !v.figli ? [v.permesso] : []),
+    ...permessiInOrdineDiMenu(v.figli ?? []),
+  ]);
 }
 
 /** Etichette dei permessi `:view` e `:edit` delle voci con pagina, per il profilo e la console. */
