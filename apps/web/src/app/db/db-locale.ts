@@ -115,6 +115,9 @@ export class DbLocale extends Dexie {
   workers!: Table<PersonaLocale, string>;
   work_hours!: Table<OraLocale, string>;
   work_hours_views!: Table<VistaOreLocale, string>;
+  daily_reports!: Table<RapportinoLocale, string>;
+  daily_report_works!: Table<LavorazioneLocale, string>;
+  daily_report_views!: Table<VistaRapportiniLocale, string>;
 
   // Nota: in Dexie si dichiarano solo chiave primaria e indici; i campi non indicizzati
   // (es. OutboxEntry.lastError) si aggiungono senza nuova versione.
@@ -156,6 +159,13 @@ export class DbLocale extends Dexie {
     this.version(7).stores({
       work_hours: 'id, tenantId, siteId, workerId, workDate',
       work_hours_views: 'key',
+    });
+    // Rapportini (voce 1.13a): rapportino per cantiere e giorno, lavorazioni per gruppo, più l'ultima risposta di
+    // ogni pagina (presenti del giorno e archivio, senza costi) per aprirla anche senza rete.
+    this.version(8).stores({
+      daily_reports: 'id, tenantId, siteId, reportDate',
+      daily_report_works: 'id, tenantId, reportId',
+      daily_report_views: 'key',
     });
   }
 }
@@ -210,6 +220,25 @@ export interface VistaOreLocale {
   [campo: string]: unknown;
 }
 
+/** Rapportino nella copia locale: stessi campi di `RapportinoDto` (vedi `features/rapportini/rapportini.service.ts`). */
+export interface RapportinoLocale {
+  id: string;
+  tenantId?: string;
+  siteId: string;
+  reportDate: string;
+  [campo: string]: unknown;
+}
+
+/** Lavorazione di un gruppo del rapportino nella copia locale. */
+export interface LavorazioneLocale {
+  id: string;
+  tenantId?: string;
+  reportId: string;
+  groupKind: string;
+  groupKey: string;
+  [campo: string]: unknown;
+}
+
 export interface PersonaLocale {
   id: string;
   tenantId?: string;
@@ -221,3 +250,9 @@ export const LOCAL_DB = new InjectionToken<DbLocale>('LOCAL_DB', {
   providedIn: 'root',
   factory: () => new DbLocale(),
 });
+
+/** Ultima risposta di una pagina dei rapportini (presenti del giorno o archivio), per aprirla senza rete. */
+export interface VistaRapportiniLocale {
+  key: string;
+  [campo: string]: unknown;
+}

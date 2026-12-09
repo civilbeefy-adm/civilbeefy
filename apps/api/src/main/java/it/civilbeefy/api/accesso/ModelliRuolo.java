@@ -40,9 +40,11 @@ public final class ModelliRuolo {
             modello("amministrativo", "Amministrativo", VociMenu.modifica(Area.DIREZIONE)),
             new ModelloRuolo("capocantiere", 3, "Capocantiere", conAllegati(unisci(
                     VociMenu.modifica(Area.COORDINAMENTO, Area.CANTIERE), Set.of(Permesso.USERS_MANAGE.code()))), "all"),
-            new ModelloRuolo("caposquadra", 3, "Caposquadra", conAllegati(unisci(VociMenu.modifica(Area.LAVORO,
+            // Versione 4 (caposquadra e operaio): il rapportino del giorno passa all'area COORDINAMENTO, quindi non lo
+            // vedono più (come nella Beta: le lavorazioni le scrivono nelle ore, voce 1.13a).
+            new ModelloRuolo("caposquadra", 4, "Caposquadra", conAllegati(unisci(VociMenu.modifica(Area.LAVORO,
                     Area.SQUADRA), VociMenu.consultazione(Area.CANTIERE))), "all"),
-            new ModelloRuolo("operaio", 3, "Operaio", conAllegati(unisci(VociMenu.modifica(Area.LAVORO),
+            new ModelloRuolo("operaio", 4, "Operaio", conAllegati(unisci(VociMenu.modifica(Area.LAVORO),
                     VociMenu.consultazione(Area.CANTIERE))), "all"),
             // Nessun permesso finché non si decide cosa può fare un subappaltatore o un cottimista.
             modello("subappaltatore", "Subappaltatore / Cottimista", Set.of()));

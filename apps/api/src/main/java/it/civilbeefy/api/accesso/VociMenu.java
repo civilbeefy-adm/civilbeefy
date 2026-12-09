@@ -22,13 +22,13 @@ public final class VociMenu {
     public enum Area {
         /** Numeri, costi, contabilità, fatture: la direzione. */
         DIREZIONE,
-        /** Coordinamento del cantiere: personale, inventario, DDT, archivio contratti. */
+        /** Coordinamento del cantiere: personale, inventario, DDT, rapportini, archivio contratti. */
         COORDINAMENTO,
         /** Chi lavora in cantiere: ore, ferie, carica DDT, materiale usato. */
         LAVORO,
         /** «La mia squadra» del caposquadra. */
         SQUADRA,
-        /** Consultazione dei dati di cantiere: cantieri, Gantt e WBS, rapportino, richieste di offerta, ore e gasolio. */
+        /** Consultazione dei dati di cantiere: cantieri, Gantt e WBS, richieste di offerta, ore e gasolio. */
         CANTIERE
     }
 
@@ -76,7 +76,7 @@ public final class VociMenu {
             new Voce("attrezzature-gasolio", "attrezzature", "Registro gasolio", Area.CANTIERE),
             new Voce("attrezzature-segnalazioni", "attrezzature", "Segnalazioni", Area.COORDINAMENTO),
 
-            new Voce("rapportini-giorno", "rapportini", "Rapportino del giorno", Area.CANTIERE),
+            new Voce("rapportini-giorno", "rapportini", "Rapportino del giorno", Area.COORDINAMENTO),
             new Voce("rapportini-lista", "rapportini", "Lista da fare", Area.COORDINAMENTO),
             new Voce("rapportini-archivio", "rapportini", "Archivio rapportini", Area.COORDINAMENTO),
 

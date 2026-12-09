@@ -56,6 +56,11 @@ Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md), con un file
   «Personale della ditta» e «Subappalto e cottimo»), tabelle Dexie `work_hours` e `work_hours_views`, scritture dalla
   outbox verso `PUT /api/work-hours/{id}` con il ruolo di chi scrive; foto della lavorazione come allegati
   `work_hours`, con il controllo di riga che il modulo registra in `PermessiEntitaDominio`.
+- **Rapportini** (voce 1.13a, [modulo](moduli/rapportini.md), ADR 0043): pagine `rapportino-giorno.page.ts`
+  (telefono prima, poi PC) e `archivio-rapportini.page.ts` in `features/rapportini/`, tabelle Dexie `daily_reports`,
+  `daily_report_works` e `daily_report_views`, scritture dalla outbox verso `PUT /api/daily-reports/{id}` (meteo, note,
+  chiusura e riapertura con `status`) e `PUT`/`DELETE /api/daily-report-works/{id}`. Nel backend il pacchetto
+  `rapportini/` calcola i presenti da `work_hours` con query proprie e li fotografa in `snapshot` alla chiusura.
 - **Menu di navigazione**: un'unica definizione tipizzata (`core/layout/menu.config.ts`: voce, icona,
   rotta, permesso, funzionalità di piano, figli) da cui `filtraMenu` ricava le voci consentite (i gruppi
   rimasti vuoti spariscono) e `rotteSegnaposto` le rotte «In arrivo» dei moduli non ancora esistenti, con
