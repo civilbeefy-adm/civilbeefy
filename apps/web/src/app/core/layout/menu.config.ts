@@ -119,9 +119,17 @@ export const MENU: VoceMenu[] = [
     etichetta: 'Materiali',
     icona: 'inventory_2',
     figli: [
-      voce('Elenco materiali', '/materiali/elenco', 'materiali-elenco'),
-      voce('DDT', '/materiali/ddt', 'materiali-ddt'),
-      voce('Carica DDT', '/materiali/carica-ddt', 'materiali-carica-ddt'),
+      {
+        etichetta: 'Elenco materiali',
+        rotta: '/materiali/elenco',
+        permesso: 'materiali-elenco:view',
+      },
+      { etichetta: 'DDT', rotta: '/materiali/ddt', permesso: 'materiali-ddt:view' },
+      {
+        etichetta: 'Carica DDT',
+        rotta: '/materiali/carica-ddt',
+        permesso: 'materiali-carica-ddt:view',
+      },
       voce('Materiale usato', '/materiali/usato', 'materiali-usato'),
     ],
   },

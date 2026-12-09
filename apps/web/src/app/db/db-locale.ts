@@ -118,6 +118,9 @@ export class DbLocale extends Dexie {
   daily_reports!: Table<RapportinoLocale, string>;
   daily_report_works!: Table<LavorazioneLocale, string>;
   daily_report_views!: Table<VistaRapportiniLocale, string>;
+  materials!: Table<MaterialeLocale, string>;
+  delivery_notes!: Table<DdtLocale, string>;
+  delivery_note_views!: Table<VistaDdtLocale, string>;
 
   // Nota: in Dexie si dichiarano solo chiave primaria e indici; i campi non indicizzati
   // (es. OutboxEntry.lastError) si aggiungono senza nuova versione.
@@ -166,6 +169,13 @@ export class DbLocale extends Dexie {
       daily_reports: 'id, tenantId, siteId, reportDate',
       daily_report_works: 'id, tenantId, reportId',
       daily_report_views: 'key',
+    });
+    // Materiali e DDT (voce 1.14a): elenco materiali, DDT con le loro righe, più le ultime voci WBS di ogni cantiere e
+    // il cantiere proposto per «Carica DDT», per lavorare anche senza rete.
+    this.version(9).stores({
+      materials: 'id, tenantId, name',
+      delivery_notes: 'id, tenantId, siteId, status, uploadedBy',
+      delivery_note_views: 'key',
     });
   }
 }
@@ -253,6 +263,29 @@ export const LOCAL_DB = new InjectionToken<DbLocale>('LOCAL_DB', {
 
 /** Ultima risposta di una pagina dei rapportini (presenti del giorno o archivio), per aprirla senza rete. */
 export interface VistaRapportiniLocale {
+  key: string;
+  [campo: string]: unknown;
+}
+
+/** Materiale nella copia locale: stessi campi di `GET /api/materials` (vedi `features/materiali/materiali.service.ts`). */
+export interface MaterialeLocale {
+  id: string;
+  tenantId?: string;
+  name: string;
+  [campo: string]: unknown;
+}
+
+/** DDT nella copia locale, con le sue righe: stessi campi di `DdtDto`. */
+export interface DdtLocale {
+  id: string;
+  tenantId?: string;
+  siteId: string;
+  status: string;
+  [campo: string]: unknown;
+}
+
+/** Ultima risposta di una pagina dei DDT (voci WBS di un cantiere, cantiere proposto). */
+export interface VistaDdtLocale {
   key: string;
   [campo: string]: unknown;
 }

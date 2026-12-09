@@ -165,6 +165,36 @@ export const routes: Routes = [
             (m) => m.ArchivioRapportiniPage,
           ),
       },
+      {
+        path: 'materiali/elenco',
+        canActivate: [permissionGuard('materiali-elenco:view')],
+        loadComponent: () =>
+          import('./features/materiali/elenco-materiali.page').then((m) => m.ElencoMaterialiPage),
+      },
+      {
+        path: 'materiali/ddt',
+        canActivate: [permissionGuard('materiali-ddt:view')],
+        loadComponent: () => import('./features/materiali/ddt.page').then((m) => m.DdtPage),
+      },
+      {
+        path: 'materiali/ddt/:id',
+        canActivate: [permissionGuard('materiali-ddt:view')],
+        loadComponent: () =>
+          import('./features/materiali/ddt-scheda.page').then((m) => m.DdtSchedaPage),
+      },
+      {
+        path: 'materiali/carica-ddt',
+        canActivate: [permissionGuard('materiali-carica-ddt:view')],
+        loadComponent: () =>
+          import('./features/materiali/carica-ddt.page').then((m) => m.CaricaDdtPage),
+      },
+      {
+        path: 'materiali/carica-ddt/:id',
+        canActivate: [permissionGuard('materiali-carica-ddt:view')],
+        data: { modo: 'caricati' },
+        loadComponent: () =>
+          import('./features/materiali/ddt-scheda.page').then((m) => m.DdtSchedaPage),
+      },
       // Voci di menu senza modulo (pagina «In arrivo»), generate da core/layout/menu.config.ts.
       ...rotteSegnaposto(),
     ],
