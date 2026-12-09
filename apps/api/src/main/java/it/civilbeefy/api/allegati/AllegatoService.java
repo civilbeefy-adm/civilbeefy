@@ -9,6 +9,7 @@ import java.util.stream.Collectors;
 import it.civilbeefy.api.accesso.PermessiEntitaDominio;
 import it.civilbeefy.api.accesso.PermessiEntitaDominio.PermessiEntita;
 import it.civilbeefy.api.tenant.ContestoTenant;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -48,13 +49,15 @@ public class AllegatoService {
     private final AllegatiProperties properties;
     private final S3Presigner presigner;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     public AllegatoService(AllegatoRepository attachments, AllegatiProperties properties,
-                              S3Presigner presigner, Clock clock) {
+                              S3Presigner presigner, Clock clock, ApplicationEventPublisher events) {
         this.attachments = attachments;
         this.properties = properties;
         this.presigner = presigner;
         this.clock = clock;
+        this.events = events;
     }
 
     /** Allegati confermati e attivi di un record ("gli allegati di questo record"), più recenti prima. */
@@ -119,6 +122,8 @@ public class AllegatoService {
         requireEntityPermission(attachment.getEntityType(), attachment.getEntityId(), true);
         attachment.confirm(input.sha256(), userId, clock.instant());
         attachments.flush();
+        events.publishEvent(new AllegatoConfermato(attachment.getTenantId(), attachment.getEntityType(),
+                attachment.getEntityId(), userId));
         return AllegatoDto.from(attachment);
     }
 

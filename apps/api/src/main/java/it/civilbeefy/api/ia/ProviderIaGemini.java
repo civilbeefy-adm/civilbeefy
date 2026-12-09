@@ -8,6 +8,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -104,6 +105,17 @@ public class ProviderIaGemini implements ProviderIa {
                 // richiede il nome del tool, che il messaggio non porta ancora.
                 case USER, TOOL -> aggiungiMessaggio(contenuti, "user", messaggio.content());
             }
+            if (messaggio.role() != MessaggioIa.Ruolo.SYSTEM && !messaggio.attachments().isEmpty()) {
+                // Immagini e PDF come parti inline dell'ultimo messaggio (documenti brevi, sotto i 20 MB).
+                ArrayNode parti = (ArrayNode) contenuti.get(contenuti.size() - 1).get("parts");
+                for (MessaggioIa.AllegatoIa a : messaggio.attachments()) {
+                    parti.addObject().putObject("inlineData").put("mimeType", a.mimeType())
+                            .put("data", Base64.getEncoder().encodeToString(a.data()));
+                }
+            }
+        }
+        if (request.jsonOutput()) {
+            corpo.putObject("generationConfig").put("responseMimeType", "application/json");
         }
         if (!istruzioniDiSistema.isEmpty()) {
             corpo.putObject("systemInstruction").putArray("parts")

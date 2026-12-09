@@ -55,8 +55,9 @@ class ModelliRuoloTest {
                 "cantieri-elenco:view").doesNotContain("maestranze-personale:view");
         assertThat(permessi("capocantiere")).contains("maestranze-personale:edit", "cantieri-elenco:edit",
                 "users:manage").doesNotContain("home-numeri:view", "contabilita-costi:view");
-        assertThat(permessi("amministrativo")).containsExactlyInAnyOrderElementsOf(
-                VociMenu.modifica(VociMenu.Area.DIREZIONE));
+        assertThat(permessi("amministrativo")).containsAll(VociMenu.modifica(VociMenu.Area.DIREZIONE))
+                .contains("materiali-ddt:view", "materiali-elenco:view", "attachments:read")
+                .doesNotContain("materiali-ddt:edit", "materiali-elenco:edit", "attachments:write");
         assertThat(permessi("manager")).containsAll(VociMenu.modifica(VociMenu.Area.DIREZIONE,
                 VociMenu.Area.COORDINAMENTO, VociMenu.Area.CANTIERE));
         assertThat(permessi("subappaltatore")).isEmpty();

@@ -37,7 +37,10 @@ public final class ModelliRuolo {
                     Area.CANTIERE)), "all"),
             new ModelloRuolo("responsabile", 3, "Responsabile", conAllegati(unisci(VociMenu.consultazione(Area.DIREZIONE),
                     VociMenu.modifica(Area.COORDINAMENTO, Area.CANTIERE))), "all"),
-            modello("amministrativo", "Amministrativo", VociMenu.modifica(Area.DIREZIONE)),
+            // Versione 3 (amministrativo): DDT ed elenco materiali in sola lettura, con le foto dei DDT, per
+            // controllare le fatture (decisione di Alex, voce 1.14a); un'azienda può dargli la modifica dai Ruoli.
+            new ModelloRuolo("amministrativo", 3, "Amministrativo", unisci(VociMenu.modifica(Area.DIREZIONE),
+                    Set.of("materiali-ddt:view", "materiali-elenco:view", Permesso.ATTACHMENTS_READ.code())), "all"),
             new ModelloRuolo("capocantiere", 3, "Capocantiere", conAllegati(unisci(
                     VociMenu.modifica(Area.COORDINAMENTO, Area.CANTIERE), Set.of(Permesso.USERS_MANAGE.code()))), "all"),
             // Versione 4 (caposquadra e operaio): il rapportino del giorno passa all'area COORDINAMENTO, quindi non lo
