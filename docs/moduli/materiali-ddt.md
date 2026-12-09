@@ -91,7 +91,7 @@ già presente; il provider resta sostituibile, così si può provare anche Claud
 foto del DDT e i nomi dei materiali dell'elenco (per l'abbinamento), nessun dato di persone. Risposta JSON con
 fornitore, numero, data e righe (descrizione, quantità, unità, prezzo se scritto, materiale abbinato, `certo`). Ogni lettura registra
 azienda, utente, modello, token e costo, e conta nella quota IA dell'azienda. Se l'IA non è configurata o non
-risponde, il DDT resta «da controllare» e si compila a mano: nessun blocco.
+risponde, il DDT resta «da controllare» e si compila a mano: nessun blocco. **Fatta** (ADR 0044, «Lettura con IA»).
 
 ## Decisioni di Alex (8/12/2026)
 1. **Elenco materiali unico per azienda**; ognuno vede i materiali e i DDT **secondo il suo ruolo**: il

@@ -9,6 +9,7 @@ import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 /**
@@ -70,6 +71,26 @@ public interface DdtRepository extends JpaRepository<Ddt, UUID> {
     @Query(value = "select cast(site_id as text) from workers where tenant_id = :tenantId and user_id = :utente "
             + "and deleted_at is null and site_id is not null limit 1", nativeQuery = true)
     Optional<String> cantiereDellaPersona(UUID tenantId, String utente);
+
+    /** Stato della lettura con IA senza toccare {@code version}: non è una modifica del DDT. */
+    @Modifying
+    @Query(value = "update delivery_notes set ai_status = :stato, ai_error = :errore "
+            + "where tenant_id = :tenantId and id = :id and deleted_at is null", nativeQuery = true)
+    int statoLettura(UUID tenantId, UUID id, String stato, String errore);
+
+    /**
+     * Prenota la lettura automatica: solo un DDT da controllare mai letto, così due foto confermate insieme non
+     * avviano due letture.
+     */
+    @Modifying
+    @Query(value = "update delivery_notes set ai_status = 'pending', ai_error = null where tenant_id = :tenantId "
+            + "and id = :id and deleted_at is null and status = 'to_review' and ai_status = 'none'", nativeQuery = true)
+    int prenotaLettura(UUID tenantId, UUID id);
+
+    /** Il DDT ha almeno una foto o un PDF arrivati (allegati confermati). */
+    @Query(value = "select count(*) > 0 from attachments where tenant_id = :tenantId and entity_type = 'delivery_notes' "
+            + "and entity_id = :id and deleted_at is null and sha256 is not null", nativeQuery = true)
+    boolean haFoto(UUID tenantId, UUID id);
 
     interface Attivita {
         String getId();

@@ -145,6 +145,26 @@ public class Ddt {
         this.updatedAt = at;
     }
 
+    /**
+     * Risultato della lettura con IA: riempie solo i campi ancora vuoti e le righe se non ce ne sono, così non
+     * sovrascrive quello che il capocantiere ha già scritto.
+     */
+    void applicaLettura(String fornitore, String numero, LocalDate data, List<DdtDto.Riga> righe) {
+        if (supplierName == null) {
+            this.supplierName = Materiale.vuotoANull(fornitore);
+        }
+        if (number == null) {
+            this.number = Materiale.vuotoANull(numero);
+        }
+        if (noteDate == null) {
+            this.noteDate = data;
+        }
+        if (getLines().isEmpty() && !righe.isEmpty()) {
+            this.lines = List.copyOf(righe);
+        }
+        lettura("done", null);
+    }
+
     void lettura(String stato, String errore) {
         this.aiStatus = stato;
         this.aiError = errore;

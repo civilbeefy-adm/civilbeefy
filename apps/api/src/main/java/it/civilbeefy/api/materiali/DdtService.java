@@ -368,7 +368,7 @@ public class DdtService {
         int doppioni = d.getSupplierName() == null || d.getNumber() == null ? 0
                 : repository.doppioni(tenantId, d.getId(), d.getSupplierName(), d.getNumber());
         return new DdtDto(d.getId(), d.getSiteId(), d.getSupplierName(), d.getNumber(), d.getNoteDate(),
-                d.getWbsTaskId(), d.getStatus(), d.getLines(), d.getNotes(), d.getAiStatus(), d.getUploadedBy(),
+                d.getWbsTaskId(), d.getStatus(), d.getLines(), d.getNotes(), d.getAiStatus(), d.getAiError(), d.getUploadedBy(),
                 nomi.get(d.getUploadedBy()), d.getCreatedAt(), nomi.get(d.getConfirmedBy()), d.getConfirmedAt(),
                 nomi.get(d.getModifiedBy()), d.getModifiedAt(), doppioni, d.getVersion());
     }

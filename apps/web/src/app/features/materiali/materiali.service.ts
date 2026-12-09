@@ -10,6 +10,8 @@ import { uuidv7 } from '../../shared/uuid';
 
 /** Tipo di allegato delle foto e dei PDF dei DDT (lo stesso nome della tabella sul server). */
 export const ENTITA_FOTO = 'delivery_notes';
+
+export type StatoLetturaIa = 'none' | 'pending' | 'done' | 'failed';
 const DDT = 'delivery-notes';
 const MATERIALI = 'materials';
 
@@ -67,7 +69,10 @@ export interface Ddt {
   status: StatoDdt;
   lines: RigaDdt[];
   notes: string | null;
-  aiStatus: string;
+  /** Lettura della foto con IA (voce 1.14b): `none` mai letta, `pending` in corso, `done`, `failed`. */
+  aiStatus: StatoLetturaIa;
+  /** Perché la lettura con IA non è riuscita (es. quota esaurita): il DDT si compila a mano. */
+  aiError: string | null;
   uploadedBy: string;
   uploadedByName: string | null;
   createdAt: string;
@@ -262,6 +267,24 @@ export function abbinaMateriale(
 ): Materiale | null {
   const d = descrizione.trim().toLowerCase();
   return d ? (materiali.find((m) => m.name.trim().toLowerCase() === d) ?? null) : null;
+}
+
+/**
+ * Risultato della lettura con IA arrivato mentre la scheda è aperta: come sul server, riempie solo i campi ancora vuoti
+ * e le righe se non ce ne sono, così non si perde quello che il capocantiere sta scrivendo. Versione e stato della
+ * lettura vengono dal server (il prossimo salvataggio parte dalla versione giusta).
+ */
+export function unisciLettura(locale: Ddt, server: Ddt): Ddt {
+  return {
+    ...locale,
+    supplierName: locale.supplierName || server.supplierName,
+    number: locale.number || server.number,
+    noteDate: locale.noteDate || server.noteDate,
+    lines: locale.lines.length ? locale.lines : server.lines,
+    aiStatus: server.aiStatus,
+    aiError: server.aiError,
+    version: server.version,
+  };
 }
 
 /** CSV dell'elenco materiali con separatore «;» (Excel in italiano) e numeri con la virgola. */
@@ -467,6 +490,18 @@ export class DdtService {
     return ((await this.db.delivery_notes.get(id)) as unknown as Ddt | undefined) ?? null;
   }
 
+  /**
+   * «Leggi con IA»: il server rilegge le foto e risponde con il DDT aggiornato (solo online: non è una modifica del
+   * DDT, quindi non passa dalla coda). Se l'IA non riesce, il motivo è in `aiError`.
+   */
+  async leggiConIa(id: string): Promise<Ddt> {
+    const d = await firstValueFrom(
+      this.http.post<Ddt>(`${this.apiUrl}/${encodeURIComponent(id)}/read`, null),
+    );
+    await this.inLocale([d]);
+    return d;
+  }
+
   /** Voci WBS del cantiere (attività del Gantt con il codice), anche offline dall'ultima lettura. */
   async wbs(siteId: string): Promise<VoceWbs[]> {
     const chiave = `wbs:${siteId}`;
@@ -500,6 +535,7 @@ export class DdtService {
       lines: [],
       notes: note?.trim() || null,
       aiStatus: 'none',
+      aiError: null,
       uploadedBy: profilo?.userId ?? '',
       uploadedByName: profilo?.name ?? null,
       createdAt: new Date().toISOString(),
@@ -537,6 +573,7 @@ export class DdtService {
       lines: [],
       notes: null,
       aiStatus: 'none',
+      aiError: null,
       uploadedBy: '',
       uploadedByName: null,
       createdAt: new Date().toISOString(),

@@ -17,6 +17,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -34,9 +35,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class DdtController {
 
     private final DdtService service;
+    private final LetturaDdtService lettura;
 
-    public DdtController(DdtService service) {
+    public DdtController(DdtService service, LetturaDdtService lettura) {
         this.service = service;
+        this.lettura = lettura;
     }
 
     /** Elenco paginato (ADR 0014) dei DDT dei cantieri visibili, dal più recente. */
@@ -81,8 +84,21 @@ public class DdtController {
     public DdtDto upsert(@AuthenticationPrincipal Jwt jwt, Authentication auth, @PathVariable UUID id,
                          @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
                          @Valid @RequestBody DdtDto.Input input) {
-        return service.upsert(id, input, VersioneAttesa.daIfMatch(ifMatch), jwt.getSubject(),
+        DdtDto salvato = service.upsert(id, input, VersioneAttesa.daIfMatch(ifMatch), jwt.getSubject(),
                 MaterialeController.permessi(auth));
+        // La foto può essere arrivata prima del DDT (invio offline): la lettura con IA parte adesso.
+        lettura.avviaSeServe(id, jwt.getSubject());
+        return salvato;
+    }
+
+    /**
+     * «Leggi con IA»: rilegge le foto del DDT da controllare e riempie i campi ancora vuoti. Risponde con il DDT
+     * aggiornato; se l'IA non riesce, il motivo è in {@code aiError} e il DDT si compila a mano.
+     */
+    @PostMapping("/{id}/read")
+    @PreAuthorize("hasAuthority('materiali-ddt:edit')")
+    public DdtDto read(@AuthenticationPrincipal Jwt jwt, Authentication auth, @PathVariable UUID id) {
+        return lettura.leggiOra(id, jwt.getSubject(), MaterialeController.permessi(auth));
     }
 
     /** Scarta il DDT (e i suoi movimenti): cancellazione logica, idempotente. */

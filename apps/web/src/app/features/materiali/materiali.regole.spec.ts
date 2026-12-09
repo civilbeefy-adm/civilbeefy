@@ -1,4 +1,5 @@
 import {
+  Ddt,
   Materiale,
   abbinaMateriale,
   bloccoConferma,
@@ -7,6 +8,7 @@ import {
   nuovaRiga,
   ripartizione,
   togliRiga,
+  unisciLettura,
   valutaQuantita,
   wbsEffettiva,
 } from './materiali.service';
@@ -109,5 +111,34 @@ describe('regole del DDT', () => {
     expect(conCosti[0]).toContain('Costo unitario');
     expect(conCosti[1]).toBe(`"'=SOMMA";"pz";"";"";2,5;;3`);
     expect(csvMateriali([m], false)).not.toContain('Costo');
+  });
+
+  it('la lettura con IA riempie solo i campi vuoti e prende la versione del server', () => {
+    const locale = {
+      supplierName: 'Scritto a mano',
+      number: null,
+      noteDate: null,
+      lines: [],
+      aiStatus: 'pending',
+      aiError: null,
+      version: 1,
+    } as unknown as Ddt;
+    const server = {
+      supplierName: 'Letto',
+      number: '845',
+      noteDate: '2026-12-05',
+      lines: [nuovaRiga({ description: 'Sabbia', quantity: 2 })],
+      aiStatus: 'done',
+      aiError: null,
+      version: 2,
+    } as unknown as Ddt;
+    const unito = unisciLettura(locale, server);
+    expect(unito.supplierName).toBe('Scritto a mano');
+    expect(unito.number).toBe('845');
+    expect(unito.lines.length).toBe(1);
+    expect(unito.aiStatus).toBe('done');
+    expect(unito.version).toBe(2);
+    const conRighe = { ...locale, lines: [nuovaRiga({ description: 'Mia' })] };
+    expect(unisciLettura(conRighe, server).lines[0].description).toBe('Mia');
   });
 });

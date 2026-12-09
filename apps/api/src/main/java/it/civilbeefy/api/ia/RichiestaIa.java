@@ -10,11 +10,17 @@ import java.util.UUID;
  * @param userId   utente autenticato che ha avviato la conversazione
  * @param messages conversazione, solo con i dati necessari al task
  * @param tools    tool che il modello può proporre di invocare
+ * @param jsonOutput true per chiedere al modello una risposta solo in JSON (letture di documenti)
  */
-public record RichiestaIa(UUID tenantId, String userId, List<MessaggioIa> messages, List<StrumentoIa> tools) {
+public record RichiestaIa(UUID tenantId, String userId, List<MessaggioIa> messages, List<StrumentoIa> tools,
+        boolean jsonOutput) {
 
     public RichiestaIa {
         messages = List.copyOf(messages);
         tools = List.copyOf(tools);
+    }
+
+    public RichiestaIa(UUID tenantId, String userId, List<MessaggioIa> messages, List<StrumentoIa> tools) {
+        this(tenantId, userId, messages, tools, false);
     }
 }

@@ -18,7 +18,7 @@ import jakarta.validation.constraints.Size;
  * dell'azienda ({@code app_users}); {@code duplicates} conta gli altri DDT attivi con lo stesso fornitore e numero.
  */
 public record DdtDto(UUID id, UUID siteId, String supplierName, String number, LocalDate noteDate, UUID wbsTaskId,
-                     String status, List<Riga> lines, String notes, String aiStatus, String uploadedBy,
+                     String status, List<Riga> lines, String notes, String aiStatus, String aiError, String uploadedBy,
                      String uploadedByName, Instant createdAt, String confirmedByName, Instant confirmedAt,
                      String modifiedByName, Instant modifiedAt, int duplicates, long version) {
 

@@ -36,4 +36,26 @@ l'azienda.
 ## Conseguenze
 - Le righe non sono interrogabili con SQL semplice: per report per materiale si usano i movimenti.
 - Lo scarico («Materiale usato», 1.14c) userà la stessa tabella dei movimenti con `kind = out`.
-- La lettura automatica della foto (1.14b) scriverà le righe nel DDT e userà `ai_status`, già presente.
+- La lettura automatica della foto (1.14b) scrive le righe nel DDT e usa `ai_status`: vedi sotto.
+
+## Lettura con IA (1.14b)
+1. **Immagini nel modulo `ia/`**: `MessaggioIa` porta allegati (tipo MIME e byte) e `RichiestaIa.jsonOutput` chiede
+   una risposta solo JSON. Gemini li riceve come `inlineData` e `responseMimeType: application/json`; un altro
+   provider (Claude) implementa le stesse due cose. I byte arrivano dall'archivio S3 con `FileAllegatiService`
+   (solo allegati confermati, al massimo 14 MB per stare sotto i 20 MB di Gemini dopo il base64).
+2. **Quando parte**: da sola, **una volta**, quando un DDT da controllare ha la sua prima foto confermata. Due punti
+   di partenza, perché offline la foto può arrivare prima o dopo il DDT: l'evento `AllegatoConfermato` (pubblicato da
+   `allegati/` dopo il commit, così `allegati/` non conosce i DDT) e il salvataggio del DDT. Un `UPDATE ... WHERE
+   ai_status = 'none'` prenota la lettura, così due foto insieme non avviano due letture. Gira in un esecutore
+   dedicato (2 alla volta, coda di 200) nel contesto del tenant di chi ha caricato: niente `ContestoWorker`, niente
+   policy RLS nuove. Il capocantiere la rilancia con «Leggi con IA» (`POST /api/delivery-notes/{id}/read`,
+   sincrona, `materiali-ddt:edit`).
+3. **Cosa scrive**: solo i campi ancora vuoti (fornitore, numero, data) e le righe se non ce ne sono, così non
+   sovrascrive il capocantiere; materiale abbinato per nome esatto all'elenco, riga `uncertain` se l'IA non è sicura
+   o la quantità non si legge. Su un DDT già confermato non scrive nulla. Stato `pending` e `failed` si scrivono senza
+   toccare `version` (non sono modifiche del DDT); il risultato sì, così una modifica partita prima riceve 409.
+4. **Limiti**: serve la funzionalità di piano `aiAssistant` e un provider configurato (`AI_PROVIDER`); ogni lettura
+   conta nella quota mensile e si registra in `ai_usage` (azienda, utente, modello, token). Se manca qualcosa o l'IA
+   non risponde, il DDT resta «da controllare» con il motivo in `ai_error`: nessun blocco.
+5. **Dati inviati**: le foto della bolla e i nomi dei materiali; nessun nome di persone dall'applicazione
+   (`docs/privacy-gdpr.md`).

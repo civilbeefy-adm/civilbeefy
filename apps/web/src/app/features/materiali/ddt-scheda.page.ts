@@ -6,6 +6,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -36,6 +37,7 @@ import {
   nuovaRiga,
   ripartizione,
   togliRiga,
+  unisciLettura,
   valutaQuantita,
   wbsEffettiva,
 } from './materiali.service';
@@ -63,6 +65,7 @@ const FORMATO_ORA = new Intl.DateTimeFormat('it-IT', {
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    MatProgressBarModule,
     MatSelectModule,
     MatTooltipModule,
     CampoDataComponent,
@@ -180,6 +183,74 @@ const FORMATO_ORA = new Intl.DateTimeFormat('it-IT', {
                 C'è già {{ d.duplicates === 1 ? 'un altro DDT' : d.duplicates + ' altri DDT' }} con
                 questo fornitore e numero: controlla che non sia un doppione.
               </p>
+            }
+
+            @if (gestisce() && d.status === 'to_review') {
+              @switch (d.aiStatus) {
+                @case ('pending') {
+                  <div class="lettura-ia" role="status" aria-live="polite">
+                    <mat-icon aria-hidden="true">auto_awesome</mat-icon>
+                    <div class="lettura-testo">
+                      <strong>L'IA sta leggendo la foto del DDT…</strong>
+                      <span
+                        >Fornitore, numero, data e righe si riempiono da soli tra pochi
+                        secondi.</span
+                      >
+                      <mat-progress-bar mode="indeterminate" aria-label="Lettura in corso" />
+                    </div>
+                  </div>
+                }
+                @case ('done') {
+                  <div class="lettura-ia fatta" role="status">
+                    <mat-icon aria-hidden="true">auto_awesome</mat-icon>
+                    <div class="lettura-testo">
+                      <strong>Letto con l'IA</strong>
+                      <span
+                        >Controlla i dati con la foto: le righe in giallo sono da verificare.</span
+                      >
+                    </div>
+                  </div>
+                }
+                @case ('failed') {
+                  <div class="lettura-ia errore" role="status">
+                    <mat-icon aria-hidden="true">error_outline</mat-icon>
+                    <div class="lettura-testo">
+                      <strong>Lettura con IA non riuscita</strong>
+                      <span>{{ d.aiError || 'Compila a mano leggendo la foto.' }}</span>
+                    </div>
+                    @if (fotoElenco().length > 0) {
+                      <button
+                        mat-stroked-button
+                        type="button"
+                        (click)="leggiConIa()"
+                        [disabled]="letturaIa()"
+                      >
+                        Riprova
+                      </button>
+                    }
+                  </div>
+                }
+                @default {
+                  @if (fotoElenco().length > 0 && !nuovoDdt()) {
+                    <div class="lettura-ia">
+                      <mat-icon aria-hidden="true">auto_awesome</mat-icon>
+                      <div class="lettura-testo">
+                        <strong>Vuoi che l'IA legga la foto?</strong>
+                        <span>Riempie i campi vuoti: poi controlli e confermi tu.</span>
+                      </div>
+                      <button
+                        mat-flat-button
+                        type="button"
+                        (click)="leggiConIa()"
+                        [disabled]="letturaIa()"
+                        data-testid="ddt-leggi-ia"
+                      >
+                        Leggi con IA
+                      </button>
+                    </div>
+                  }
+                }
+              }
             }
 
             <section class="blocco" aria-labelledby="t-dati">
@@ -557,6 +628,34 @@ const FORMATO_ORA = new Intl.DateTimeFormat('it-IT', {
       font: var(--mat-sys-body-small);
       color: var(--mat-sys-on-surface-variant);
     }
+    .lettura-ia {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 16px;
+      margin: 0 0 16px;
+      border-radius: var(--mat-sys-corner-medium);
+      background: var(--mat-sys-secondary-container);
+      color: var(--mat-sys-on-secondary-container);
+    }
+    .lettura-ia.fatta {
+      background: var(--mat-sys-surface-container-high);
+      color: var(--mat-sys-on-surface);
+    }
+    .lettura-ia.errore {
+      background: var(--mat-sys-error-container);
+      color: var(--mat-sys-on-error-container);
+    }
+    .lettura-testo {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font: var(--mat-sys-body-medium);
+    }
+    .lettura-testo mat-progress-bar {
+      margin-top: 4px;
+    }
     .avviso {
       display: flex;
       align-items: center;
@@ -774,11 +873,14 @@ export class DdtSchedaPage implements OnInit, OnDestroy {
     null,
   );
   protected readonly fotoInCaricamento = signal(false);
+  protected readonly letturaIa = signal(false);
+  protected readonly nuovoDdt = signal(false);
   /** Testo della quantità mentre si scrive (es. «12*3+»), valutato all'uscita dal campo. */
   protected readonly bozzaQuantita = new Map<string, string>();
 
   private nuovo = false;
   private urlFoto: string | null = null;
+  private attesaLettura: ReturnType<typeof setTimeout> | null = null;
 
   protected readonly righe = computed(() => this.ddt()?.lines ?? []);
   protected readonly fotoElenco = computed(() =>
@@ -823,6 +925,7 @@ export class DdtSchedaPage implements OnInit, OnDestroy {
         this.route.snapshot.queryParamMap.get('cantiere') ??
         cantieri.find((c) => c.status !== 'closed')?.id;
       this.nuovo = true;
+      this.nuovoDdt.set(true);
       d = sito ? this.service.nuovo(sito) : null;
     } else {
       d = await this.service.leggi(id);
@@ -834,11 +937,49 @@ export class DdtSchedaPage implements OnInit, OnDestroy {
       await this.allegati.load(ENTITA_FOTO, d.id);
       const prima = this.fotoElenco()[0];
       if (prima) void this.mostra(prima);
+      if (d.aiStatus === 'pending') this.attendiLettura(0);
     }
   }
 
   ngOnDestroy(): void {
     if (this.urlFoto) URL.revokeObjectURL(this.urlFoto);
+    if (this.attesaLettura) clearTimeout(this.attesaLettura);
+  }
+
+  /** La lettura automatica è partita sul server: ricontrolla ogni 4 secondi, per al massimo 2 minuti. */
+  private attendiLettura(tentativo: number): void {
+    if (tentativo >= 30) return;
+    this.attesaLettura = setTimeout(async () => {
+      const locale = this.ddt();
+      if (!locale) return;
+      const server = await this.service.leggi(locale.id).catch(() => null);
+      if (server && server.aiStatus !== 'pending') {
+        this.ddt.set(unisciLettura(this.ddt() ?? locale, server));
+      } else {
+        this.attendiLettura(tentativo + 1);
+      }
+    }, 4000);
+  }
+
+  protected async leggiConIa(): Promise<void> {
+    const d = this.ddt();
+    if (!d || this.letturaIa()) return;
+    this.letturaIa.set(true);
+    this.ddt.set({ ...d, aiStatus: 'pending', aiError: null });
+    try {
+      const server = await this.service.leggiConIa(d.id);
+      this.ddt.set(unisciLettura(this.ddt() ?? d, server));
+    } catch {
+      this.ddt.set({
+        ...(this.ddt() ?? d),
+        aiStatus: 'failed',
+        aiError: navigator.onLine
+          ? 'Lettura con IA non disponibile per la tua azienda: compila a mano.'
+          : 'Senza rete la lettura con IA non parte: riprova quando torna la connessione.',
+      });
+    } finally {
+      this.letturaIa.set(false);
+    }
   }
 
   protected async mostra(a: AllegatoVista): Promise<void> {
@@ -1008,6 +1149,7 @@ export class DdtSchedaPage implements OnInit, OnDestroy {
       const salvato = await this.service.salva(d, status);
       this.ddt.set(salvato);
       this.nuovo = false;
+      this.nuovoDdt.set(false);
       this.snack.open(
         status === 'confirmed'
           ? d.status === 'confirmed'

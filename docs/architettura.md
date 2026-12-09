@@ -67,7 +67,10 @@ Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md), con un file
   `elenco-materiali.page.ts` in `features/materiali/`, tabelle Dexie `materials`, `delivery_notes` e
   `delivery_note_views`. Il DDT viaggia con tutte le righe in un'unica scrittura dalla outbox; le foto sono allegati
   `delivery_notes` che partono da soli. Nel backend il pacchetto `materiali/` scrive i movimenti di carico alla
-  conferma e li sostituisce a ogni salvataggio di un DDT confermato.
+  conferma e li sostituisce a ogni salvataggio di un DDT confermato. `LetturaDdtService` (1.14b) legge le foto con
+  l'IA in background quando arriva la prima foto (evento `AllegatoConfermato` di `allegati/`) o il DDT, e riempie solo
+  i campi vuoti; la scheda mostra lo stato della lettura e «Leggi con IA». Il modulo `ia/` accetta immagini e PDF
+  (`MessaggioIa.attachments`) e risposte solo JSON (`RichiestaIa.jsonOutput`).
 - **Menu di navigazione**: un'unica definizione tipizzata (`core/layout/menu.config.ts`: voce, icona,
   rotta, permesso, funzionalità di piano, figli) da cui `filtraMenu` ricava le voci consentite (i gruppi
   rimasti vuoti spariscono) e `rotteSegnaposto` le rotte «In arrivo» dei moduli non ancora esistenti, con
