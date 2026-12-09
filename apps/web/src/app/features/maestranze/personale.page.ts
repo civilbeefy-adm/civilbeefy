@@ -14,6 +14,7 @@ import { firstValueFrom } from 'rxjs';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { openConfirm } from '../../shared/dialogo-conferma';
 import { euro } from '../../shared/euro';
+import { UtentiService } from '../utenti/utenti.service';
 import { CantieriService } from '../cantieri/cantieri.service';
 import { DatiDialogoPersona, EsitoDialogoPersona, Opzione, PersonaDialog } from './persona.dialog';
 import { Gruppo, conteggi, filtra } from './personale.filtri';
@@ -499,6 +500,8 @@ const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
 export class PersonalePage implements OnInit {
   private readonly service = inject(PersonaleService);
   private readonly cantieriService = inject(CantieriService);
+  private readonly utentiService = inject(UtentiService);
+  private utenti: Opzione[] = [];
   private readonly profile = inject(ProfiloService);
   private readonly dialog = inject(MatDialog);
   private readonly snack = inject(MatSnackBar);
@@ -556,11 +559,34 @@ export class PersonalePage implements OnInit {
 
   async ngOnInit(): Promise<void> {
     try {
-      const [persone, cantieri] = await Promise.all([this.service.load(), this.caricaCantieri()]);
+      const [persone, cantieri, utenti] = await Promise.all([
+        this.service.load(),
+        this.caricaCantieri(),
+        this.caricaUtenti(),
+      ]);
       this.persone.set(persone);
       this.cantieri.set(cantieri);
+      this.utenti = utenti;
     } finally {
       this.caricamento.set(false);
+    }
+  }
+
+  /** Utenti collegabili alle schede: solo chi gestisce gli utenti può elencarli. */
+  private async caricaUtenti(): Promise<Opzione[]> {
+    if (!this.profile.hasPermission('users:manage')) {
+      return [];
+    }
+    try {
+      return (await this.utentiService.list())
+        .filter((u) => u.enabled)
+        .map((u) => ({
+          id: u.id,
+          etichetta:
+            [u.firstName, u.lastName].filter(Boolean).join(' ').trim() || u.username,
+        }));
+    } catch {
+      return [];
     }
   }
 
@@ -581,6 +607,7 @@ export class PersonalePage implements OnInit {
       capisquadra: this.persone()
         .filter((p) => p.teamLeader && p.active)
         .map((p) => ({ id: p.id, etichetta: nomeCompleto(p) })),
+      utenti: this.utenti,
       puoModificare: this.puoModificare(),
     };
     const ref = this.dialog.open<PersonaDialog, DatiDialogoPersona, EsitoDialogoPersona>(

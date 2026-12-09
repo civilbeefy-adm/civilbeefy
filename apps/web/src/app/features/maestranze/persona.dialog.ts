@@ -29,6 +29,8 @@ export interface DatiDialogoPersona {
   persona?: Persona;
   cantieri: Opzione[];
   capisquadra: Opzione[];
+  /** Utenti dell'azienda collegabili alla scheda; vuoto per chi non gestisce gli utenti. */
+  utenti: Opzione[];
   puoModificare: boolean;
 }
 
@@ -94,6 +96,10 @@ const VUOTA: DatiPersona = {
               {{ etichetta(data.capisquadra, d.teamLeaderId) || '—' }}
             }
           </dd>
+          @if (d.userId) {
+            <dt>Utente</dt>
+            <dd>{{ etichetta(data.utenti, d.userId) || 'Collegato' }}</dd>
+          }
           <dt>Telefono</dt>
           <dd>
             @if (d.phone) {
@@ -231,6 +237,18 @@ const VUOTA: DatiPersona = {
                   <mat-option [value]="c.id">{{ c.etichetta }}</mat-option>
                 }
               </mat-select>
+            </mat-form-field>
+          }
+          @if (data.utenti.length > 0) {
+            <mat-form-field>
+              <mat-label>Utente collegato</mat-label>
+              <mat-select name="userId" [(ngModel)]="d.userId">
+                <mat-option [value]="null">Nessuno</mat-option>
+                @for (u of data.utenti; track u.id) {
+                  <mat-option [value]="u.id">{{ u.etichetta }}</mat-option>
+                }
+              </mat-select>
+              <mat-hint>Serve al caposquadra per vedere «La mia squadra»</mat-hint>
             </mat-form-field>
           }
           <mat-form-field>
