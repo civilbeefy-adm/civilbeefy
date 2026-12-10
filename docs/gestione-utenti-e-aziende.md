@@ -134,8 +134,7 @@ modificabili dallo schema in cima alla pagina «Permessi per ruolo» (trasciname
 `PUT /api/roles/hierarchy` (colonna `tenant_roles.hierarchy_level`, V19). Predefinita: Proprietà, Amministrativo,
 Manager, Capocantiere, Caposquadra, Operaio e Subappaltatore / Cottimista (stesso livello). L'Amministratore di Sistema
 ne sta **fuori** (ha tutto il catalogo e non dipende da nessuno: `hierarchyLevel` è `null`, e `PUT /api/roles/hierarchy` lo rifiuta).
-Lo schema ha tre viste tra cui scegliere: Organigramma, Confronto permessi (ruoli per livello contro i moduli del catalogo)
-e Corsie (righe compatte, adatte al telefono).
+Lo schema è un organigramma: un livello per riga, collegamenti tra i livelli, catena evidenziata al passaggio del mouse.
 Finché l'azienda non la salva vale la predefinita; i ruoli personalizzati nascono al livello di Operaio. È
 organizzativa: non cambia i permessi di nessun ruolo.
 

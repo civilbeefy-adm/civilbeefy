@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { GerarchiaRuoli } from './gerarchia-ruoli.component';
-import { CATALOGO, ruolo } from './fixture-catalogo';
+import { ruolo } from './fixture-catalogo';
 
 describe('GerarchiaRuoli', () => {
   const ruoli = [
@@ -8,13 +8,17 @@ describe('GerarchiaRuoli', () => {
     ruolo({ code: 'manager', label: 'Manager', kind: 'standard', hierarchyLevel: 1 }),
     ruolo({ code: 'operaio', label: 'Operaio', kind: 'standard', hierarchyLevel: 2 }),
     ruolo({ code: 'sub', label: 'Subappaltatore', kind: 'standard', hierarchyLevel: 2 }),
-    ruolo({ code: 'admin', label: 'Amministratore di Sistema', kind: 'system', hierarchyLevel: null }),
+    ruolo({
+      code: 'admin',
+      label: 'Amministratore di Sistema',
+      kind: 'system',
+      hierarchyLevel: null,
+    }),
   ];
 
   function crea(selezionato: string | null = 'manager') {
     const fixture = TestBed.createComponent(GerarchiaRuoli);
     fixture.componentRef.setInput('ruoli', ruoli);
-    fixture.componentRef.setInput('permessi', CATALOGO);
     fixture.componentRef.setInput('selezionato', selezionato);
     fixture.detectChanges();
     return fixture;
@@ -78,36 +82,17 @@ describe('GerarchiaRuoli', () => {
     const f = crea();
     expect(el(f).querySelectorAll('.livello')).toHaveLength(3);
     expect(el(f).querySelector('[data-testid="node-admin"]')).toBeNull();
-    expect(el(f).querySelector('[data-testid="node-system"]')!.textContent).toContain('fuori dalla gerarchia');
+    expect(el(f).querySelector('[data-testid="node-system"]')!.textContent).toContain(
+      'fuori dalla gerarchia',
+    );
     expect(f.componentInstance.livelli().flat()).not.toContain('admin');
   });
 
   it('scegliendo il ruolo di sistema non offre spostamenti', () => {
     const f = crea('admin');
     expect(el(f).querySelector('[data-testid="move-up"]')).toBeNull();
-    expect(el(f).querySelector('[data-testid="hierarchy-detail"]')!.textContent).toContain('non si sposta');
-  });
-
-  it('cambia vista tra organigramma, confronto permessi e corsie', async () => {
-    const f = crea();
-    expect(el(f).querySelector('.schema')).not.toBeNull();
-    f.componentInstance.vista.set('confronto');
-    f.detectChanges();
-    expect(el(f).querySelector('.schema')).toBeNull();
-    expect(el(f).querySelectorAll('app-matrice-ruoli tbody tr')).toHaveLength(4);
-    f.componentInstance.vista.set('corsie');
-    f.detectChanges();
-    expect(el(f).querySelectorAll('.corsia')).toHaveLength(3);
-    expect(el(f).querySelector('[data-testid="lane-operaio"]')).not.toBeNull();
-  });
-
-  it('le corsie permettono di scegliere un ruolo', () => {
-    const f = crea();
-    f.componentInstance.vista.set('corsie');
-    f.detectChanges();
-    const scelti: string[] = [];
-    f.componentInstance.selezione.subscribe((c) => scelti.push(c));
-    clic(f, 'lane-manager');
-    expect(scelti).toEqual(['manager']);
+    expect(el(f).querySelector('[data-testid="hierarchy-detail"]')!.textContent).toContain(
+      'non si sposta',
+    );
   });
 });
