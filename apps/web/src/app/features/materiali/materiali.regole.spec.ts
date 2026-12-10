@@ -104,12 +104,14 @@ describe('regole del DDT', () => {
       category: null,
       supplierName: null,
       quantityIn: 2.5,
+      quantityUsed: 1,
+      quantityStock: 1.5,
       minStock: null,
       unitCost: 3,
     } as unknown as Materiale;
     const conCosti = csvMateriali([m], true).split('\r\n');
     expect(conCosti[0]).toContain('Costo unitario');
-    expect(conCosti[1]).toBe(`"'=SOMMA";"pz";"";"";2,5;;3`);
+    expect(conCosti[1]).toBe(`"'=SOMMA";"pz";"";"";2,5;1;1,5;;3`);
     expect(csvMateriali([m], false)).not.toContain('Costo');
   });
 

@@ -36,6 +36,9 @@ export interface Materiale {
   notes: string | null;
   active: boolean;
   quantityIn: number;
+  /** Usata nei cantieri (voce 1.14c); la giacenza è caricato meno usato. */
+  quantityUsed: number;
+  quantityStock: number;
   version: number;
 }
 
@@ -298,6 +301,8 @@ export function csvMateriali(materiali: readonly Materiale[], conCosti: boolean)
     'Categoria',
     'Fornitore',
     'Quantità caricata',
+    'Quantità usata',
+    'Giacenza',
     'Scorta minima',
   ];
   if (conCosti) {
@@ -311,6 +316,8 @@ export function csvMateriali(materiali: readonly Materiale[], conCosti: boolean)
       testo(m.category),
       testo(m.supplierName),
       num(m.quantityIn),
+      num(m.quantityUsed),
+      num(m.quantityStock),
       num(m.minStock),
     ];
     if (conCosti) {
@@ -370,7 +377,14 @@ export class MaterialiService {
   }
 
   async create(dati: DatiMateriale): Promise<Materiale> {
-    const m: Materiale = { ...dati, id: uuidv7(), quantityIn: 0, version: 0 };
+    const m: Materiale = {
+      ...dati,
+      id: uuidv7(),
+      quantityIn: 0,
+      quantityUsed: 0,
+      quantityStock: 0,
+      version: 0,
+    };
     await this.db.materials.put({ ...m });
     await this.sync.enqueue(MATERIALI, 'create', { id: m.id, ...dati });
     void this.sync.flush();

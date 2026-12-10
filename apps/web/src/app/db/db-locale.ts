@@ -121,6 +121,9 @@ export class DbLocale extends Dexie {
   materials!: Table<MaterialeLocale, string>;
   delivery_notes!: Table<DdtLocale, string>;
   delivery_note_views!: Table<VistaDdtLocale, string>;
+  equipment!: Table<AttrezzaturaLocale, string>;
+  equipment_reports!: Table<SegnalazioneLocale, string>;
+  material_movements!: Table<MovimentoLocale, string>;
 
   // Nota: in Dexie si dichiarano solo chiave primaria e indici; i campi non indicizzati
   // (es. OutboxEntry.lastError) si aggiungono senza nuova versione.
@@ -176,6 +179,13 @@ export class DbLocale extends Dexie {
       materials: 'id, tenantId, name',
       delivery_notes: 'id, tenantId, siteId, status, uploadedBy',
       delivery_note_views: 'key',
+    });
+    // Attrezzature (voci 1.16a-b): parco, noleggi e acquisti con i carichi sui cantieri, segnalazioni; materiale usato
+    // (voce 1.14c): scarichi dal cantiere. Per lavorare e segnalare anche senza rete.
+    this.version(10).stores({
+      equipment: 'id, tenantId, origin, siteId',
+      equipment_reports: 'id, tenantId, equipmentId, siteId, status',
+      material_movements: 'id, tenantId, siteId, materialId',
     });
   }
 }
@@ -287,5 +297,29 @@ export interface DdtLocale {
 /** Ultima risposta di una pagina dei DDT (voci WBS di un cantiere, cantiere proposto). */
 export interface VistaDdtLocale {
   key: string;
+  [campo: string]: unknown;
+}
+
+/** Attrezzatura nella copia locale: stessi campi di `GET /api/equipment` (vedi `features/attrezzature`). */
+export interface AttrezzaturaLocale {
+  id: string;
+  tenantId?: string;
+  origin: string;
+  [campo: string]: unknown;
+}
+
+/** Segnalazione nella copia locale: stessi campi di `GET /api/equipment-reports`. */
+export interface SegnalazioneLocale {
+  id: string;
+  tenantId?: string;
+  equipmentId: string;
+  [campo: string]: unknown;
+}
+
+/** Materiale usato nella copia locale: stessi campi di `GET /api/material-movements`. */
+export interface MovimentoLocale {
+  id: string;
+  tenantId?: string;
+  siteId: string;
   [campo: string]: unknown;
 }
