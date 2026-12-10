@@ -93,6 +93,7 @@ function lettera(i: number): string {
             <button mat-flat-button type="button" (click)="selettore.click()" [disabled]="leggendo()">Scegli file</button>
             @if (leggendo()) {
               <mat-progress-bar mode="indeterminate" aria-label="Lettura del file" />
+              <p class="muted" role="status">{{ suggerendo() ? "L'assistente sta leggendo il file…" : 'Leggo il file…' }}</p>
             }
           </div>
           @if (erroreFile()) {
@@ -415,7 +416,7 @@ function lettera(i: number): string {
           <button mat-flat-button type="button" (click)="aAnteprima()" [disabled]="!puoProseguire()" data-testid="import-avanti">Controlla le righe</button>
         }
         @case ('anteprima') {
-          <button mat-button type="button" (click)="passo.set('colonne')">Indietro</button>
+          <button mat-button type="button" (click)="passo.set('colonne')" data-testid="cambia-colonne">Cambia le colonne</button>
           <button mat-flat-button type="button" (click)="crea()" [disabled]="pronte() === 0 || pronte() > posti()" data-testid="import-crea">
             Crea {{ pronte() }} {{ pronte() === 1 ? 'utente' : 'utenti' }}
           </button>
@@ -733,8 +734,13 @@ export class ImportaUtentiDialog {
       this.fogli.set(fogli);
       this.indiceFoglio.set(0);
       this.primaRigaTitoli.set(true);
-      this.ripartiDaiTitoli();
-      this.passo.set('colonne');
+      // L'assistente associa le colonne; se ci riesce si va dritti all'anteprima, altrimenti si associa a mano.
+      await this.ripartiDaiTitoli();
+      if (this.suggerimentoApplicato() && mappaturaCompleta(this.mappatura())) {
+        this.aAnteprima();
+      } else {
+        this.passo.set('colonne');
+      }
     } catch {
       this.erroreFile.set('Non riesco a leggere il file: controlla che sia un Excel (.xlsx) o un CSV valido e non protetto da password.');
     } finally {
@@ -745,24 +751,24 @@ export class ImportaUtentiDialog {
   // ------------------------------------------------------------ passo 2
 
   /** Riparte da zero (nuovo file, altro foglio o titoli diversi): l'associazione la propone l'assistente, se c'è. */
-  private ripartiDaiTitoli(): void {
+  private async ripartiDaiTitoli(): Promise<void> {
     this.mappatura.set(MAPPATURA_VUOTA);
     this.associazione.set({});
     this.esitoAssistente.set(null);
     this.suggerimentoApplicato.set(false);
     if (this.assistenteDisponibile()) {
-      void this.suggerisci();
+      await this.suggerisci();
     }
   }
 
   cambiaFoglio(indice: number): void {
     this.indiceFoglio.set(indice);
-    this.ripartiDaiTitoli();
+    void this.ripartiDaiTitoli();
   }
 
   cambiaTitoli(valore: boolean): void {
     this.primaRigaTitoli.set(valore);
-    this.ripartiDaiTitoli();
+    void this.ripartiDaiTitoli();
   }
 
   imposta<K extends keyof Mappatura>(campo: K, valore: Mappatura[K]): void {

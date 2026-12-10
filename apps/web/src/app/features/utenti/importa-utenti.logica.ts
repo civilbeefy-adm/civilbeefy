@@ -206,6 +206,16 @@ function dividiNomeCompleto(testo: string, cognomePrima: boolean): { nome: strin
     : { nome: parti[0], cognome: parti.slice(1).join(' ') };
 }
 
+/**
+ * Nome e cognome da due colonne. Se il cognome manca ma il nome ha più parole («Mario Rossi» nella colonna del nome)
+ * la cella si divide: la prima parola è il nome, il resto il cognome. Capita riga per riga, quindi lo decide il codice
+ * sui dati veri, non l'assistente (che vede solo la forma).
+ */
+function nomeECognome(nome: string, cognome: string): { nome: string; cognome: string } {
+  const parti = nome.split(/\s+/).filter(Boolean);
+  return cognome === '' && parti.length >= 2 ? { nome: parti[0], cognome: parti.slice(1).join(' ') } : { nome, cognome };
+}
+
 /** Costruisce le righe dell'anteprima. Gli username mancanti si generano e si rendono unici. */
 export function costruisciRighe(
   dati: Tabella,
@@ -219,7 +229,7 @@ export function costruisciRighe(
     const persona =
       mappatura.nomeCompleto !== null
         ? dividiNomeCompleto(cella(r, mappatura.nomeCompleto), mappatura.cognomePrima)
-        : { nome: cella(r, mappatura.nome), cognome: cella(r, mappatura.cognome) };
+        : nomeECognome(cella(r, mappatura.nome), cella(r, mappatura.cognome));
     let username = cella(r, mappatura.username);
     if (username === '') {
       const base = generaUsername(persona.nome, persona.cognome);

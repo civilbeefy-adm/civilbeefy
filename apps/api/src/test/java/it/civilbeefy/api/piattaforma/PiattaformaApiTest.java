@@ -167,11 +167,15 @@ class PiattaformaApiTest extends TestIntegrazioneBase {
                 .andExpect(jsonPath("$.admin.user.roles[0]").value("admin"))
                 .andExpect(jsonPath("$.admin.temporaryPassword").isString());
 
-        // Il database è condiviso tra i test: la pagina deve contenere anche le aziende create dagli altri.
-        mvc.perform(get("/api/platform/tenants?size=100").with(admin()))
+        // Il database è condiviso e le aziende dei test hanno quasi tutte lo stesso nome: senza filtro, in una sola
+        // pagina da 100 una di esse può non esserci (a parità di nome l'ordine segue l'id, casuale). Si cerca per slug.
+        mvc.perform(get("/api/platform/tenants?q=rossi-" + id.toString().substring(0, 8)).with(admin()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[?(@.id == '%s')].name".formatted(id)).value("Rossi S.r.l."))
-                .andExpect(jsonPath("$.content[?(@.id == '%s')].usedUsers".formatted(id)).value(1))
+                .andExpect(jsonPath("$.content[?(@.id == '%s')].usedUsers".formatted(id)).value(1));
+        // La console vede anche le aziende create altrove (qui quella del setUp), non solo la propria.
+        mvc.perform(get("/api/platform/tenants?q=t-" + existingTenant).with(admin()))
+                .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[?(@.id == '%s')].slug".formatted(existingTenant)).exists());
 
         mvc.perform(put("/api/platform/tenants/{id}/license", id).with(admin()).contentType(MediaType.APPLICATION_JSON)
