@@ -4,10 +4,12 @@ import {
   controllaRighe,
   costruisciRighe,
   csvErrori,
+  formaCella,
   generaUsername,
   leggiCsv,
   mappaturaCompleta,
   suggerisciMappatura,
+  valoriRuoloInviabili,
 } from './importa-utenti.logica';
 import { RuoloDisponibile, UtenteAzienda } from './utenti.service';
 
@@ -138,5 +140,21 @@ describe('righe e controlli', () => {
     ]);
     expect(csv.split('\r\n')).toHaveLength(2);
     expect(csv).toContain('"Piano pieno"');
+  });
+});
+
+describe('dati inviati all’assistente', () => {
+  it('le celle diventano solo forma: nessun nome, email o codice vero', () => {
+    expect(formaCella('Mario Rossi')).toBe('Xxxxx Xxxxx');
+    expect(formaCella('m.rossi@ditta.it')).toBe('x.xxxxx@xxxxx.xx');
+    expect(formaCella('RSSMRA80A01H501U')).toBe('XXXXXX99X99X999X');
+    expect(formaCella('a-b-'.repeat(25))).toHaveLength(40);
+  });
+
+  it('i valori del ruolo partono solo se sono mansioni ripetute, non una colonna di nomi', () => {
+    expect(valoriRuoloInviabili(['Capo', 'Geometra'], 10)).toEqual(['Capo', 'Geometra']);
+    expect(valoriRuoloInviabili(['Mario Rossi', 'Luca Verdi'], 2)).toEqual([]);
+    expect(valoriRuoloInviabili(['a@x.it', 'b@x.it'], 10)).toEqual([]);
+    expect(valoriRuoloInviabili(Array.from({ length: 40 }, (_, i) => `r${i}`), 100)).toEqual([]);
   });
 });

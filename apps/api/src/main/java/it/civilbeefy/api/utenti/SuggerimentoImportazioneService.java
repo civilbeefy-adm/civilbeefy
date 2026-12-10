@@ -30,28 +30,34 @@ import org.springframework.stereotype.Service;
  * CSV di un'azienda, propone quale colonna è l'email, il nome, il cognome, il nome utente e il ruolo, e a quale ruolo
  * dell'azienda corrisponde ogni valore della colonna del ruolo.
  *
- * <p>Al fornitore IA vanno solo i titoli delle colonne, al massimo 3 righe di esempio (con le email e i codici di 16
- * caratteri mascherati) e i nomi dei ruoli dell'azienda. Il suggerimento non crea nulla: l'utente lo vede nei menu
- * dell'associazione e lo conferma o lo corregge; gli utenti si creano poi con l'invito di sempre.
+ * <p>Al fornitore IA vanno solo i titoli delle colonne, al massimo 3 righe di esempio ridotte alla sola FORMA (lettere
+ * maiuscole {@code X}, minuscole {@code x}, cifre {@code 9}, punteggiatura invariata: nessun dato reale di persone),
+ * i valori della colonna del ruolo (mansioni, che il client manda solo se si ripetono) e i nomi dei ruoli
+ * dell'azienda. Il suggerimento non crea nulla: l'utente lo vede nei menu dell'associazione e lo conferma o lo
+ * corregge; gli utenti si creano poi con l'invito di sempre.
  */
 @Service
 public class SuggerimentoImportazioneService {
 
     private static final int MASSIMO_CELLA = 40;
-    private static final Pattern CODICE_LUNGO = Pattern.compile("[A-Za-z0-9]{16,}");
+    private static final Pattern LETTERA_MAIUSCOLA = Pattern.compile("\\p{Lu}");
+    private static final Pattern LETTERA_MINUSCOLA = Pattern.compile("\\p{Ll}");
+    private static final Pattern CIFRA = Pattern.compile("\\p{Nd}");
 
     private static final String ISTRUZIONI = """
             Aiuti a importare l'elenco dei dipendenti di un'impresa edile italiana da un file Excel. Ti do i titoli \
             delle colonne (con il loro indice, da 0), poche righe di esempio, i valori distinti della colonna dei \
-            ruoli e i ruoli disponibili nell'azienda. Rispondi SOLO con un oggetto JSON con questa forma:
+            ruoli e i ruoli disponibili nell'azienda. Per privacy gli esempi non contengono i dati veri ma solo la loro \
+            forma: ogni lettera maiuscola è X, ogni minuscola è x, ogni cifra è 9; spazi e punteggiatura restano. \
+            Per esempio "Xxxxx Xxxxx" è un nome e un cognome insieme, "xxxx.xxxxx@xxxxx.xx" un indirizzo email, \
+            "XXXXX Xxxxx" un cognome in maiuscolo e un nome. Rispondi SOLO con un oggetto JSON con questa forma:
             {"email": int|null, "nome": int|null, "cognome": int|null, "nomeCompleto": int|null, \
             "cognomePrima": boolean, "username": int|null, "ruolo": int|null, "ruoli": {"valore del file": "codice ruolo"}}
             Regole: ogni numero è l'indice di una colonna, mai usato due volte. "nomeCompleto" solo se nome e cognome \
             sono nella stessa colonna (allora "nome" e "cognome" sono null) e "cognomePrima" dice se il cognome viene \
             prima del nome. "username" è un nome utente o login, non il nome della persona. "ruolo" è la colonna con \
             mansione, qualifica o ruolo. In "ruoli" associa un valore del file a un ruolo dell'azienda, usando il suo \
-            "codice", solo se il significato è chiaramente lo stesso; altrimenti omettilo. Gli indirizzi email negli \
-            esempi sono mascherati. Non inventare: se non c'è una colonna adatta, metti null.""";
+            "codice", solo se il significato è chiaramente lo stesso; altrimenti omettilo. Non inventare: se non c'è una colonna adatta, metti null.""";
 
     private final AbilitazioniService abilitazioni;
     private final QuotaIaService quota;
@@ -83,7 +89,7 @@ public class SuggerimentoImportazioneService {
                 new HashSet<>(ruoliAzienda.stream().map(r -> r.code()).toList()), mapper);
     }
 
-    /** Il messaggio per il modello: titoli con indice, esempi mascherati, valori dei ruoli e ruoli dell'azienda. */
+    /** Il messaggio per il modello: titoli con indice, esempi ridotti alla forma, valori dei ruoli e ruoli dell'azienda. */
     String descrivi(RichiestaSuggerimento input, List<Map<String, String>> ruoliAzienda) {
         List<Map<String, Object>> colonne = new ArrayList<>();
         for (int i = 0; i < input.headers().size(); i++) {
@@ -92,7 +98,7 @@ public class SuggerimentoImportazioneService {
         List<List<String>> esempi = new ArrayList<>();
         if (input.sample() != null) {
             for (List<String> riga : input.sample()) {
-                esempi.add(riga.stream().map(SuggerimentoImportazioneService::maschera).toList());
+                esempi.add(riga.stream().map(SuggerimentoImportazioneService::forma).toList());
             }
         }
         Map<String, Object> messaggio = new LinkedHashMap<>();
@@ -107,17 +113,19 @@ public class SuggerimentoImportazioneService {
         }
     }
 
-    /** Email e codici lunghi (codice fiscale, IBAN) non lasciano il server; il resto serve a capire cosa contiene la colonna. */
-    static String maschera(String cella) {
+    /**
+     * Riduce una cella alla sua forma: maiuscole in {@code X}, minuscole in {@code x}, cifre in {@code 9}; spazi e
+     * punteggiatura restano. Nessun dato reale (nome, email, codice fiscale) arriva al fornitore, ma si distingue
+     * ancora «Xxxxx Xxxxx» (nome e cognome insieme) da «xxxx@xxxx.xx» (email). Idempotente: il client lo applica già.
+     */
+    static String forma(String cella) {
         String c = cella == null ? "" : cella.strip();
-        int chiocciola = c.indexOf('@');
-        if (chiocciola >= 0) {
-            return "***" + c.substring(chiocciola);
+        if (c.length() > MASSIMO_CELLA) {
+            c = c.substring(0, MASSIMO_CELLA);
         }
-        if (CODICE_LUNGO.matcher(c.replace(" ", "")).matches()) {
-            return "***";
-        }
-        return c.length() > MASSIMO_CELLA ? c.substring(0, MASSIMO_CELLA) : c;
+        c = LETTERA_MAIUSCOLA.matcher(c).replaceAll("X");
+        c = LETTERA_MINUSCOLA.matcher(c).replaceAll("x");
+        return CIFRA.matcher(c).replaceAll("9");
     }
 
     /**

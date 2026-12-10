@@ -209,6 +209,28 @@ export function mappaturaCompleta(m: Mappatura): boolean {
   return m.email !== null && (m.nomeCompleto !== null || (m.nome !== null && m.cognome !== null));
 }
 
+/**
+ * Riduce una cella alla sua forma (maiuscole `X`, minuscole `x`, cifre `9`, resto invariato): è tutto ciò che
+ * dell'esempio arriva all'assistente, mai il dato vero. Lo stesso fa il server (`SuggerimentoImportazioneService`).
+ */
+export function formaCella(testo: string): string {
+  return testo
+    .slice(0, 40)
+    .replace(/\p{Lu}/gu, 'X')
+    .replace(/\p{Ll}/gu, 'x')
+    .replace(/\p{Nd}/gu, '9');
+}
+
+/**
+ * Valori della colonna del ruolo che si possono mandare all'assistente: servono (non si associa «Geometra» a un ruolo
+ * senza leggerlo), ma una colonna di nomi non deve partire per errore. Si mandano solo se sono mansioni, cioè pochi e
+ * ripetuti nel file: una colonna in cui quasi ogni riga ha un valore diverso, o con indirizzi email, resta qui.
+ */
+export function valoriRuoloInviabili(valori: readonly string[], righe: number): string[] {
+  const ripetuti = valori.length < righe;
+  return ripetuti && valori.length <= 30 && !valori.some((v) => v.includes('@')) ? valori.map((v) => v.slice(0, 100)) : [];
+}
+
 /** Valori distinti (non vuoti) di una colonna, nell'ordine di apparizione. */
 export function valoriDistinti(dati: Tabella, colonna: number): string[] {
   return [...new Set(dati.map((r) => r[colonna] ?? '').filter((v) => v !== ''))];
