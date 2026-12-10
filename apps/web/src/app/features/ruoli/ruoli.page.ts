@@ -73,7 +73,6 @@ export const ORIGINE: Record<Ruolo['kind'], string> = {
       @if (!loading() || ruoli().length > 0) {
         <app-gerarchia-ruoli
           [ruoli]="ruoli()"
-          [permessi]="permessi()"
           [selezionato]="nuovoRuolo() ? null : (selezionato()?.code ?? null)"
           [occupato]="busy()"
           (selezione)="sceltaDalloSchema($event)"
