@@ -38,7 +38,7 @@ assegna da solo). A mano, nella console di Keycloak:
 
 ### Aggiungere un utente
 
-1. **Users → Add user**: username (es. `mario.rossi`), email, nome, cognome. Spunta *Email verified*
+1. **Users → Add user**: email (è anche lo username: il realm usa l'email come nome di accesso, [ADR 0045](decisioni/0045-email-come-nome-di-accesso.md)), nome, cognome. Spunta *Email verified*
    se l'indirizzo è sicuro. **Create**.
 2. Scheda **Attributes**: `tenant_id` = l'id dell'azienda (vedi «Aziende» sotto). **Save**.
    Senza `tenant_id` l'utente entra ma non vede dati.
@@ -67,14 +67,14 @@ assegna da solo). A mano, nella console di Keycloak:
 L'amministratore dell'azienda (ruolo `admin`, permesso `users:manage`) gestisce da solo i propri utenti
 dalla pagina **Utenti** dell'app, senza passare dalla console di piattaforma:
 
-- **Invita utente**: nome, cognome, email, nome utente e ruoli (anche più d'uno: i permessi sono l'unione; il
+- **Invita utente**: nome, cognome, email (è il nome con cui accede: unica in tutta la piattaforma, non solo nell'azienda) e ruoli (anche più d'uno: i permessi sono l'unione; il
   selettore elenca i ruoli dell'azienda dal database: di sistema, standard e personalizzati). L'utente riceve un'email con un link, valido 72 ore, per
   scegliere la password; *Reinvia invito* ne manda uno nuovo. Serve l'SMTP del server (`SMTP_*` nel
   `.env`, vedi [deploy](deploy-cloud.md#9-email-delle-notifiche-facoltativo)): senza, l'invito dà
   errore e l'utente va invitato dalla console con una password provvisoria.
 - **Importa da file** (roadmap 2.11): carica un Excel (`.xlsx`) o un CSV con le persone da invitare. Il file si
   legge nel browser e non viene caricato. L'associazione delle colonne (email, nome e cognome separati o in una
-  colonna, nome utente, ruolo) e dei valori della colonna del ruolo ai ruoli dell'azienda la propone **solo
+  colonna, ruolo) e dei valori della colonna del ruolo ai ruoli dell'azienda la propone **solo
   l'assistente**, da solo al caricamento del file («Chiedi di nuovo all'assistente» la rifà); senza assistente nel
   piano, o se non risponde, i menu restano vuoti e si associa a mano. Al fornitore IA vanno i titoli delle colonne,
   la **forma** di tre righe di esempio (maiuscole `X`, minuscole `x`, cifre `9`: «Mario Rossi» diventa «Xxxxx

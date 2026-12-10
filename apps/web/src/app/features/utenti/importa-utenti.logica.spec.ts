@@ -4,7 +4,6 @@ import {
   costruisciRighe,
   csvErrori,
   formaCella,
-  generaUsername,
   leggiCsv,
   mappaturaCompleta,
   valoriRuoloInviabili,
@@ -51,21 +50,8 @@ describe('righe e controlli', () => {
   const ctx = (esistenti: UtenteAzienda[] = []) => ({ esistenti, ruoli: RUOLI });
   const ASSOCIAZIONE = { Capo: 'capo' };
 
-  it('genera lo username da nome e cognome e lo rende unico', () => {
-    expect(generaUsername('Màrio', "D'Angelo")).toBe('mario.dangelo');
-    const righe = costruisciRighe(
-      [
-        ['Mario', 'Rossi', 'a@x.it'],
-        ['Mario', 'Rossi', 'b@x.it'],
-      ],
-      { ...MAPPATURA_VUOTA, nome: 0, cognome: 1, email: 2 },
-      [utente('mario.rossi', 'z@x.it')],
-    );
-    expect(righe.map((r) => r.username)).toEqual(['mario.rossi2', 'mario.rossi3']);
-  });
-
   it('divide «Rossi Mario» in cognome e nome', () => {
-    const [r] = costruisciRighe([['Rossi Mario De Luca', 'a@x.it']], { ...MAPPATURA_VUOTA, nomeCompleto: 0, email: 1 }, []);
+    const [r] = costruisciRighe([['Rossi Mario De Luca', 'a@x.it']], { ...MAPPATURA_VUOTA, nomeCompleto: 0, email: 1 });
     expect(r).toMatchObject({ cognome: 'Rossi', nome: 'Mario De Luca' });
   });
 
@@ -73,7 +59,6 @@ describe('righe e controlli', () => {
     const righe = costruisciRighe(
       [['Mario', 'Rossi', 'm@x.it', 'Capo']],
       { ...MAPPATURA_VUOTA, nome: 0, cognome: 1, email: 2, ruolo: 3 },
-      [],
       ASSOCIAZIONE,
     );
     expect(righe[0].ruolo).toBe('capo');
@@ -84,17 +69,15 @@ describe('righe e controlli', () => {
     const righe = costruisciRighe(
       [['', 'Rossi', 'non-una-mail', 'Geometra']],
       { ...MAPPATURA_VUOTA, nome: 0, cognome: 1, email: 2, ruolo: 3 },
-      [],
     );
     const [problemi] = controllaRighe(righe, ctx());
     expect(problemi).toContain('manca il nome');
     expect(problemi).toContain('email non valida');
-    expect(problemi).toContain('manca il nome utente');
     expect(problemi).toContain('scegli il ruolo («Geometra» non è associato)');
   });
 
   it('il ruolo scelto o cambiato a mano nell’anteprima fa sparire il problema', () => {
-    const [riga] = costruisciRighe([['Mario', 'Rossi', 'm@x.it']], { ...MAPPATURA_VUOTA, nome: 0, cognome: 1, email: 2 }, []);
+    const [riga] = costruisciRighe([['Mario', 'Rossi', 'm@x.it']], { ...MAPPATURA_VUOTA, nome: 0, cognome: 1, email: 2 });
     expect(riga.ruolo).toBeNull();
     expect(controllaRighe([riga], ctx())[0]).toEqual(['scegli il ruolo']);
     riga.ruolo = 'operator';
@@ -111,7 +94,6 @@ describe('righe e controlli', () => {
         ['Luca', 'Verdi', 'esiste@x.it'],
       ],
       { ...MAPPATURA_VUOTA, nome: 0, cognome: 1, email: 2 },
-      [],
     );
     righe.forEach((r) => (r.ruolo = 'operator'));
     const esiti = controllaRighe(righe, ctx([utente('altro', 'ESISTE@x.it')]));
@@ -123,7 +105,7 @@ describe('righe e controlli', () => {
   });
 
   it('il CSV degli errori contiene solo le righe fallite, con il motivo', () => {
-    const [riga] = costruisciRighe([['Anna', 'Bianchi', 'anna@x.it']], { ...MAPPATURA_VUOTA, nome: 0, cognome: 1, email: 2 }, []);
+    const [riga] = costruisciRighe([['Anna', 'Bianchi', 'anna@x.it']], { ...MAPPATURA_VUOTA, nome: 0, cognome: 1, email: 2 });
     const csv = csvErrori([
       { riga, stato: 'errore', messaggio: 'Piano pieno' },
       { riga, stato: 'creato', messaggio: null },
@@ -138,15 +120,15 @@ describe('file di prova con righe incomplete', () => {
   const csv = 'Nome;Cognome;Ruolo;Mail;Ditta\nPippo;Pluto;Manager;g@mail.it;aria\nCiccio ;pasticcio;Operaio;;fuoco\nMario Rossi;;Giocoliere;;\nPierino;Frassica;;;';
   const mappatura = { ...MAPPATURA_VUOTA, nome: 0, cognome: 1, ruolo: 2, email: 3 };
   const [, ...corpo] = leggiCsv(csv);
-  const righe = costruisciRighe(corpo, mappatura, [], { Manager: 'capo', Operaio: 'operator' });
+  const righe = costruisciRighe(corpo, mappatura, { Manager: 'capo', Operaio: 'operator' });
   const problemi = controllaRighe(righe, { esistenti: [], ruoli: RUOLI });
 
   it('divide «Mario Rossi» della colonna del nome riga per riga e ripulisce gli spazi', () => {
-    expect(righe.map((r) => [r.nome, r.cognome, r.username])).toEqual([
-      ['Pippo', 'Pluto', 'pippo.pluto'],
-      ['Ciccio', 'pasticcio', 'ciccio.pasticcio'],
-      ['Mario', 'Rossi', 'mario.rossi'],
-      ['Pierino', 'Frassica', 'pierino.frassica'],
+    expect(righe.map((r) => [r.nome, r.cognome])).toEqual([
+      ['Pippo', 'Pluto'],
+      ['Ciccio', 'pasticcio'],
+      ['Mario', 'Rossi'],
+      ['Pierino', 'Frassica'],
     ]);
   });
 

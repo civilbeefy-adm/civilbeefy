@@ -112,17 +112,6 @@ export class PasswordDialog {
           <input matInput autocomplete="off" spellcheck="false" type="email" name="email" [(ngModel)]="user.email" required email />
         </mat-form-field>
         <mat-form-field>
-          <mat-label>Nome utente</mat-label>
-          <input
-            matInput
-            name="username"
-            [(ngModel)]="user.username"
-            required
-            pattern="[a-zA-Z0-9._@-]{3,60}"
-          />
-          <mat-hint>Es. mario.rossi: senza spazi</mat-hint>
-        </mat-form-field>
-        <mat-form-field>
           <mat-label>Ruoli</mat-label>
           <mat-select
             name="roles"
@@ -178,7 +167,6 @@ export class NuovoUtenteDialog {
     MatDialogRef<NuovoUtenteDialog, { username: string; password: string }>,
   );
   readonly user: NuovoUtenteInput = {
-    username: '',
     email: '',
     firstName: '',
     lastName: '',

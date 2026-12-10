@@ -25,8 +25,6 @@ public final class PiattaformaDtos {
 
     /** Sigla dell'azienda: minuscole, cifre e trattini. */
     static final String SLUG = "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$";
-    /** Nome utente come lo accetta il provider di identità (senza spazi). */
-    static final String USERNAME = "^[a-zA-Z0-9._@-]{3,60}$";
 
     public record AmministratoreDto(String id, String name, String email) {
     }
@@ -62,8 +60,7 @@ public final class PiattaformaDtos {
      * {@code roles}: codici validi per {@link it.civilbeefy.api.accesso.Ruolo}, al più uno d'account e uno di
      * sito (verificato in {@code PiattaformaService}).
      */
-    public record NuovoUtenteInput(@NotBlank @Pattern(regexp = USERNAME) String username,
-                               @NotBlank @Email @Size(max = 255) String email,
+    public record NuovoUtenteInput(@NotBlank @Email @Size(max = 255) String email,
                                @NotBlank @Size(max = 100) String firstName,
                                @NotBlank @Size(max = 100) String lastName,
                                @NotEmpty List<@NotBlank String> roles) {

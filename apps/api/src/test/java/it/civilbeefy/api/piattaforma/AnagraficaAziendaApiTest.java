@@ -212,7 +212,7 @@ class AnagraficaAziendaApiTest extends TestIntegrazioneBase {
     @Test
     void purchasedUsersCannotGoBelowTheExistingOnes() throws Exception {
         UUID id = newCompany(3);
-        String user = "{\"username\":\"anna.verdi\",\"email\":\"anna@rossi.example\",\"firstName\":\"Anna\",\"lastName\":\"Verdi\",\"roles\":[\"operaio\"]}";
+        String user = "{\"email\":\"anna@rossi.example\",\"firstName\":\"Anna\",\"lastName\":\"Verdi\",\"roles\":[\"operaio\"]}";
         mvc.perform(post("/api/platform/tenants/{id}/users", id).with(admin()).contentType(MediaType.APPLICATION_JSON)
                 .content(user)).andExpect(status().isCreated());
         String license = "{\"plan\":\"standard\",\"maxUsers\":%d,\"features\":[],\"aiQuotaMonthly\":0}";

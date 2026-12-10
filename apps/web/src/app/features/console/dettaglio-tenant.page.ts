@@ -259,7 +259,7 @@ import { CONSOLE_BASE } from './console-base';
                       <th mat-header-cell *matHeaderCellDef>Utente</th>
                       <td mat-cell *matCellDef="let u">
                         <strong>{{ u.firstName }} {{ u.lastName }}</strong>
-                        <div class="muted">{{ u.username }} · {{ u.email }}</div>
+                        <div class="muted">{{ u.email || u.username }}</div>
                       </td>
                     </ng-container>
                     <ng-container matColumnDef="role">

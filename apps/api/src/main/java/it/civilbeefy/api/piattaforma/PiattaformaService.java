@@ -219,7 +219,7 @@ public class PiattaformaService {
         String password = PasswordTemporanee.generate();
         UtenteTenant creato;
         try {
-            creato = identity.createUser(input.id(), new NuovoUtenteTenant(input.slug() + ".admin",
+            creato = identity.createUser(input.id(), new NuovoUtenteTenant(
                     principale.email(), principale.firstName(), principale.lastName()), password);
         } catch (RuntimeException e) {
             // Niente aziende a metà: senza account amministratore l'azienda non nasce.
@@ -491,8 +491,8 @@ public class PiattaformaService {
                     "Raggiunto il numero massimo di utenti della licenza (" + maxUsers + "): aumentalo o disattiva un utente");
         }
         String password = PasswordTemporanee.generate();
-        UtenteTenant created = identity.createUser(tenantId, new NuovoUtenteTenant(input.username().trim(),
-                input.email().trim(), input.firstName().trim(), input.lastName().trim()), password);
+        UtenteTenant created = identity.createUser(tenantId, new NuovoUtenteTenant(input.email().trim(),
+                input.firstName().trim(), input.lastName().trim()), password);
         try {
             ContestoWorker.callAs(WORKER, () -> {
                 ruoliAzienda(tenantId, admin).impostaRuoli(created.id(), codici);

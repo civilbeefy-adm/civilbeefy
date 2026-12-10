@@ -136,7 +136,6 @@ export interface ConsoleUser {
 }
 
 export interface NuovoUtenteInput {
-  username: string;
   email: string;
   firstName: string;
   lastName: string;

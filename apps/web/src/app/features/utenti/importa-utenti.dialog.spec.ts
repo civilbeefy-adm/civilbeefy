@@ -76,7 +76,6 @@ describe('ImportaUtentiDialog', () => {
     fixture.detectChanges();
 
     expect(invite).toHaveBeenNthCalledWith(1, {
-      username: 'mario.rossi',
       email: 'm@x.it',
       firstName: 'Mario',
       lastName: 'Rossi',

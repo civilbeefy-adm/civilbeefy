@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -87,8 +88,10 @@ public class KeycloakAmministrazioneIdentita implements AmministrazioneIdentita 
     @Override
     public UtenteTenant createUser(UUID tenantId, NuovoUtenteTenant user, String temporaryPassword) {
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("username", user.username());
-        body.put("email", user.email());
+        // Il realm usa l'email come nome di accesso (ADR 0045): lo stesso nome e cognome può esistere in più aziende.
+        String email = user.email().trim().toLowerCase(Locale.ROOT);
+        body.put("username", email);
+        body.put("email", email);
         body.put("firstName", user.firstName());
         body.put("lastName", user.lastName());
         body.put("enabled", true);
@@ -256,7 +259,7 @@ public class KeycloakAmministrazioneIdentita implements AmministrazioneIdentita 
                 throw new AmministrazioneIdentitaException(NOT_FOUND, "Utente non trovato", e);
             }
             if (e.getStatusCode() == HttpStatus.CONFLICT) {
-                throw new AmministrazioneIdentitaException(CONFLICT, "Nome utente o email già in uso", e);
+                throw new AmministrazioneIdentitaException(CONFLICT, "Email già in uso", e);
             }
             if (e.getStatusCode() == HttpStatus.UNAUTHORIZED) {
                 accessToken = null;

@@ -22,7 +22,6 @@ export interface EsitoInvito {
 }
 
 export interface InvitoInput {
-  username: string;
   email: string;
   firstName: string;
   lastName: string;

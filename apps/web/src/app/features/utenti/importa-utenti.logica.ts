@@ -10,8 +10,6 @@ import { RuoloDisponibile, UtenteAzienda } from './utenti.service';
 /** Righe massime per importazione: oltre, il file va diviso (ogni riga è una chiamata al provider di identità). */
 export const RIGHE_MASSIME = 200;
 
-/** Stesso formato accettato dal server per il nome utente (`UtentiAziendaDtos.USERNAME`). */
-const USERNAME = /^[a-zA-Z0-9._@-]{3,60}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export type Tabella = string[][];
@@ -29,7 +27,6 @@ export interface Mappatura {
   /** Alternativa a nome e cognome separati: una sola colonna («Mario Rossi» o «Rossi Mario»). */
   nomeCompleto: number | null;
   cognomePrima: boolean;
-  username: number | null;
   ruolo: number | null;
 }
 
@@ -39,7 +36,6 @@ export const MAPPATURA_VUOTA: Mappatura = {
   cognome: null,
   nomeCompleto: null,
   cognomePrima: true,
-  username: null,
   ruolo: null,
 };
 
@@ -50,7 +46,6 @@ export interface RigaImport {
   nome: string;
   cognome: string;
   email: string;
-  username: string;
   /** Valore grezzo della colonna del ruolo (vuoto se il file non l'ha). */
   ruoloGrezzo: string;
   /** Codice del ruolo dell'azienda: proposto dall'associazione, poi scelto o cambiato dall'utente nell'anteprima. */
@@ -64,22 +59,6 @@ export type AssociazioneRuoli = Record<string, string>;
 export interface ContestoControllo {
   esistenti: readonly UtenteAzienda[];
   ruoli: readonly RuoloDisponibile[];
-}
-
-/** Minuscolo, senza accenti né simboli: confronto tollerante tra intestazioni, ruoli e utenti. */
-export function normalizza(testo: string): string {
-  return testo
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, '');
-}
-
-/** Nome utente automatico `nome.cognome`: minuscolo, senza accenti, spazi e simboli. */
-export function generaUsername(nome: string, cognome: string): string {
-  const n = normalizza(nome);
-  const c = normalizza(cognome);
-  return n && c ? `${n}.${c}` : '';
 }
 
 // ---------------------------------------------------------------- lettura del file
@@ -216,37 +195,23 @@ function nomeECognome(nome: string, cognome: string): { nome: string; cognome: s
   return cognome === '' && parti.length >= 2 ? { nome: parti[0], cognome: parti.slice(1).join(' ') } : { nome, cognome };
 }
 
-/** Costruisce le righe dell'anteprima. Gli username mancanti si generano e si rendono unici. */
+/** Costruisce le righe dell'anteprima. Il nome di accesso è l'email (ADR 0045): nessun nome utente da generare. */
 export function costruisciRighe(
   dati: Tabella,
   mappatura: Mappatura,
-  esistenti: readonly UtenteAzienda[],
   associazione: AssociazioneRuoli = {},
 ): RigaImport[] {
-  const presi = new Set(esistenti.map((u) => u.username.toLowerCase()));
   const cella = (r: string[], i: number | null) => (i === null ? '' : (r[i] ?? ''));
   return dati.map((r, idx) => {
     const persona =
       mappatura.nomeCompleto !== null
         ? dividiNomeCompleto(cella(r, mappatura.nomeCompleto), mappatura.cognomePrima)
         : nomeECognome(cella(r, mappatura.nome), cella(r, mappatura.cognome));
-    let username = cella(r, mappatura.username);
-    if (username === '') {
-      const base = generaUsername(persona.nome, persona.cognome);
-      username = base;
-      for (let k = 2; base !== '' && presi.has(username.toLowerCase()); k++) {
-        username = `${base}${k}`;
-      }
-    }
-    if (username !== '') {
-      presi.add(username.toLowerCase());
-    }
     return {
       n: idx + 1,
       nome: persona.nome,
       cognome: persona.cognome,
       email: cella(r, mappatura.email),
-      username,
       ruoloGrezzo: cella(r, mappatura.ruolo),
       ruolo: associazione[cella(r, mappatura.ruolo)] ?? null,
       includi: true,
@@ -259,31 +224,23 @@ export function costruisciRighe(
  * come duplicato e non ha errori da mostrare. Restituisce, per ogni riga, i problemi in italiano (vuoto = pronta).
  */
 export function controllaRighe(righe: readonly RigaImport[], ctx: ContestoControllo): string[][] {
-  const usernameEsistenti = new Set(ctx.esistenti.map((u) => u.username.toLowerCase()));
   const emailEsistenti = new Set(ctx.esistenti.map((u) => (u.email ?? '').toLowerCase()).filter(Boolean));
   const codici = new Set(ctx.ruoli.map((r) => r.code));
-  const usernameNelFile = new Set<string>();
   const emailNelFile = new Set<string>();
   return righe.map((r) => {
     if (!r.includi) {
       return [];
     }
     const problemi: string[] = [];
-    const username = r.username.trim().toLowerCase();
     const email = r.email.trim().toLowerCase();
     if (r.nome.trim() === '') problemi.push('manca il nome');
     if (r.cognome.trim() === '') problemi.push('manca il cognome');
     if (email === '') problemi.push('manca l’email');
     else if (!EMAIL.test(email) || email.length > 255) problemi.push('email non valida');
-    if (username === '') problemi.push('manca il nome utente');
-    else if (!USERNAME.test(r.username.trim())) problemi.push('nome utente non valido (3-60 caratteri: lettere, numeri . _ @ -)');
     if (r.ruolo === null) problemi.push(r.ruoloGrezzo !== '' ? `scegli il ruolo («${r.ruoloGrezzo}» non è associato)` : 'scegli il ruolo');
     else if (!codici.has(r.ruolo)) problemi.push('ruolo non più disponibile');
-    if (username !== '' && usernameEsistenti.has(username)) problemi.push('nome utente già in uso nell’azienda');
-    else if (username !== '' && usernameNelFile.has(username)) problemi.push('nome utente ripetuto nel file');
     if (email !== '' && emailEsistenti.has(email)) problemi.push('email già presente nell’azienda');
     else if (email !== '' && emailNelFile.has(email)) problemi.push('email ripetuta nel file');
-    if (username !== '') usernameNelFile.add(username);
     if (email !== '') emailNelFile.add(email);
     return problemi;
   });
@@ -300,9 +257,9 @@ export interface EsitoRiga {
 /** CSV (`;`, con BOM: si apre bene in Excel) delle righe non importate, con il motivo, da correggere e riprovare. */
 export function csvErrori(esiti: readonly EsitoRiga[]): string {
   const cella = (v: string) => `"${v.replace(/"/g, '""')}"`;
-  const righe = [['Nome', 'Cognome', 'Email', 'Nome utente', 'Ruolo', 'Motivo']];
+  const righe = [['Nome', 'Cognome', 'Email', 'Ruolo', 'Motivo']];
   for (const e of esiti.filter((x) => x.stato === 'errore')) {
-    righe.push([e.riga.nome, e.riga.cognome, e.riga.email, e.riga.username, e.riga.ruoloGrezzo, e.messaggio ?? '']);
+    righe.push([e.riga.nome, e.riga.cognome, e.riga.email, e.riga.ruoloGrezzo, e.messaggio ?? '']);
   }
   return '﻿' + righe.map((r) => r.map(cella).join(';')).join('\r\n');
 }
