@@ -39,7 +39,8 @@ Nessun permesso nuovo: le voci esistono già in `VociMenu` (`attrezzature-parco`
 - **Inventario di cantiere**: carica e rilascia dal parco (`attrezzature-inventario:edit`, Capocantiere e superiori),
   ambito «assegnati» come per i cantieri.
 - **Noleggi e acquisti**: registra, prolunga, restituisce (`attrezzature-noleggi:edit`). I **costi** (tariffa,
-  prezzo, costo orario) li vede solo chi ha `attrezzature-parco:view` o `attrezzature-noleggi:edit`.
+  prezzo, costo orario) li vede chi ha `attrezzature-noleggi:view` (Proprietà, Manager, Amministrativo,
+  Capocantiere); Operaio e Caposquadra no.
 - **Segnalazioni**: chi ha `attrezzature-segnalazioni:edit` le prende in carico e le chiude. Operaio e Caposquadra
   possono **aprirle** dal telefono: nuova versione dei loro modelli di ruolo con `attrezzature-segnalazioni:view`
   e un endpoint di sola apertura (da confermare).
@@ -60,7 +61,19 @@ scritture dalla outbox con `PUT`/`DELETE` idempotenti. La regola «non oltre la 
 se due cantieri caricano offline lo stesso mezzo, il secondo invio è rifiutato e compare tra i conflitti.
 
 ## Domande aperte (con la scelta fatta in attesa di risposta)
-Vedi il messaggio ad Alex del 10/12/2026; le risposte si riportano qui prima del codice.
+Risposte di Alex del 10/12/2026:
+1. Parco modificato solo da Manager e Proprietà; il capocantiere carica e rilascia sul suo cantiere. **Sì.**
+2. Quantità divisibili tra cantieri; un mezzo con scheda su un solo cantiere. **Sì.**
+3. Scadenze: revisione, assicurazione, prossima manutenzione (date). **Sì.**
+4. Noleggio con tariffa al giorno o al mese, fine noleggio, «Prolunga», «Restituito». **Sì.**
+5. Costi visibili a Proprietà, Manager, Amministrativo **e anche al Capocantiere**.
+6. Scadenze come etichetta nelle pagine; notifiche automatiche più avanti. **Sì.**
+7. Operaio e Caposquadra aprono segnalazioni dal telefono con foto. **Sì.**
+8. Notifica al responsabile del cantiere e ai capocantiere del cantiere. **Sì.**
+9. Prendono in carico e chiudono con esito e costo il capocantiere **e il Manager**; aperta = mezzo guasto.
+10. Venduto o eliminato resta nello storico. **Sì.**
+11. Materiale: solo ciò che c'è nella Beta → materiale usato e giacenza (1.14c); niente magazzino centrale.
+12. Materiale usato da operaio e caposquadra con voce WBS; correggono capocantiere **e Manager**.
 
 ## Fuori scopo (per ora)
 Ore attrezzature e costo nei rapportini (1.16c), registro gasolio (1.16d), import da Excel e fatture di manutenzione
