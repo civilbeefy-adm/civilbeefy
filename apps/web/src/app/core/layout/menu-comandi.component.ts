@@ -1,46 +1,61 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, HostListener, computed, inject, input, output, signal } from '@angular/core';
+import { Component, HostListener, inject, input, output, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { filter, map } from 'rxjs';
-import { LogoutService } from '../autenticazione/logout.service';
-import { ProfiloService } from '../profilo/profilo.service';
 import { VoceMenu } from './menu.config';
 import { contieneRotta, vociNavigabili } from './menu.filter';
 import { apriRicercaMenu } from './palette-comandi.dialog';
 
 /**
  * Variante D: barra laterale chiara e sobria, con ricerca rapida (Ctrl+K), gruppi a fisarmonica con
- * icona in un riquadro tonale, voce attiva evidenziata e blocco utente in fondo. Stile da applicazione
- * di ultima generazione, solo CSS proprio e colori del tema (segue il marchio del cliente).
+ * icona in un riquadro tonale e voce attiva evidenziata. Si può ridurre alle sole icone (`ridotto`): un
+ * clic su un gruppo la riespande aprendolo. Il profilo non è qui ma nella testata, in alto a destra.
+ * Solo CSS proprio e colori del tema (segue il marchio del cliente).
  */
 @Component({
   selector: 'app-menu-comandi',
-  imports: [NgTemplateOutlet, MatIconModule, RouterLink, RouterLinkActive],
+  host: { '[class.ridotto]': 'ridotto()' },
+  imports: [NgTemplateOutlet, MatIconModule, MatTooltipModule, RouterLink, RouterLinkActive],
   template: `
-    <button type="button" class="cerca" (click)="cerca()" data-testid="menu-cerca">
-      <mat-icon aria-hidden="true">search</mat-icon>
-      <span class="etichetta">Cerca o vai a…</span>
-      <kbd aria-hidden="true">Ctrl K</kbd>
-      <span class="solo-lettori">Cerca una pagina, scorciatoia Ctrl K</span>
-    </button>
+    <div class="testata">
+      <button
+        type="button"
+        class="cerca"
+        (click)="cerca()"
+        data-testid="menu-cerca"
+        [matTooltip]="ridotto() ? 'Cerca o vai a… (Ctrl K)' : ''"
+        matTooltipPosition="right"
+      >
+        <mat-icon aria-hidden="true">search</mat-icon>
+        @if (!ridotto()) {
+          <span class="etichetta">Cerca o vai a…</span>
+          <kbd aria-hidden="true">Ctrl K</kbd>
+        }
+        <span class="solo-lettori">Cerca una pagina, scorciatoia Ctrl K</span>
+      </button>
+      @if (riducibile()) {
+        <button
+          type="button"
+          class="riduci"
+          (click)="alterna.emit()"
+          [attr.aria-expanded]="!ridotto()"
+          [attr.aria-label]="ridotto() ? 'Espandi il menu' : 'Riduci il menu a icone'"
+          [matTooltip]="ridotto() ? 'Espandi il menu' : 'Riduci il menu a icone'"
+          matTooltipPosition="right"
+          data-testid="menu-riduci"
+        >
+          <mat-icon aria-hidden="true">{{ ridotto() ? 'left_panel_open' : 'left_panel_close' }}</mat-icon>
+        </button>
+      }
+    </div>
 
     <nav aria-label="Menu principale" class="menu">
       <ng-container *ngTemplateOutlet="livello; context: { $implicit: voci() }" />
     </nav>
-
-    <div class="utente">
-      <span class="avatar" aria-hidden="true">{{ iniziali() }}</span>
-      <div class="dati">
-        <strong>{{ nome() }}</strong>
-        <a routerLink="/profilo" (click)="scelta.emit()">Profilo</a>
-      </div>
-      <button type="button" class="esci" aria-label="Esci" (click)="logout.logout()">
-        <mat-icon aria-hidden="true">logout</mat-icon>
-      </button>
-    </div>
 
     <ng-template #livello let-elenco>
       @for (v of elenco; track v.etichetta) {
@@ -49,15 +64,19 @@ import { apriRicercaMenu } from './palette-comandi.dialog';
             type="button"
             class="gruppo"
             [class.attivo]="!aperto(v) && contieneRotta(v, url())"
-            [attr.aria-expanded]="aperto(v)"
-            [attr.aria-controls]="'menu-d-' + idDi(v)"
-            (click)="alterna(v)"
+            [attr.aria-expanded]="aperto(v) && !ridotto()"
+            [attr.aria-controls]="ridotto() ? null : 'menu-d-' + idDi(v)"
+            [matTooltip]="ridotto() ? v.etichetta : ''"
+            matTooltipPosition="right"
+            (click)="clicGruppo(v)"
           >
             <span class="riquadro" aria-hidden="true"><mat-icon>{{ v.icona }}</mat-icon></span>
-            <span class="testo">{{ v.etichetta }}</span>
-            <mat-icon class="freccia" aria-hidden="true">expand_more</mat-icon>
+            @if (!ridotto()) {
+              <span class="testo">{{ v.etichetta }}</span>
+              <mat-icon class="freccia" aria-hidden="true">expand_more</mat-icon>
+            }
           </button>
-          @if (aperto(v)) {
+          @if (aperto(v) && !ridotto()) {
             <div [id]="'menu-d-' + idDi(v)" role="group" [attr.aria-label]="v.etichetta" class="figli">
               <ng-container *ngTemplateOutlet="livello; context: { $implicit: v.figli }" />
             </div>
@@ -69,14 +88,19 @@ import { apriRicercaMenu } from './palette-comandi.dialog';
             routerLinkActive="corrente"
             ariaCurrentWhenActive="page"
             [routerLinkActiveOptions]="{ exact: !v.prefisso }"
+            [matTooltip]="ridotto() ? v.etichetta : ''"
+            matTooltipPosition="right"
+            [attr.aria-label]="ridotto() ? v.etichetta : null"
             (click)="scelta.emit()"
           >
             @if (v.icona) {
               <span class="riquadro" aria-hidden="true"><mat-icon>{{ v.icona }}</mat-icon></span>
             }
-            <span class="testo">{{ v.etichetta }}</span>
+            @if (!ridotto()) {
+              <span class="testo">{{ v.etichetta }}</span>
+            }
             @if (v.rotta === '/notifiche' && badgeNotifiche() > 0) {
-              <span class="conteggio">{{ badgeNotifiche() }}</span>
+              <span class="conteggio" [class.puntino]="ridotto()">{{ ridotto() ? '' : badgeNotifiche() }}</span>
             }
           </a>
         }
@@ -248,53 +272,63 @@ import { apriRicercaMenu } from './palette-comandi.dialog';
       font-variant-numeric: tabular-nums;
       text-align: center;
     }
-    .utente {
+    .testata {
       display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 12px 8px 0;
-      border-top: 1px solid var(--mat-sys-outline-variant);
+      gap: 6px;
     }
-    .avatar {
-      display: grid;
-      place-items: center;
-      flex: none;
-      width: 36px;
-      height: 36px;
-      border-radius: var(--mat-sys-corner-full);
-      background: var(--mat-sys-primary-container);
-      color: var(--mat-sys-on-primary-container);
-      font: var(--mat-sys-label-large);
-    }
-    .dati {
-      display: flex;
-      flex-direction: column;
+    .testata .cerca {
       flex: 1;
       min-width: 0;
     }
-    .dati strong {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      font: var(--mat-sys-label-large);
-    }
-    .dati a {
-      color: var(--mat-sys-on-surface-variant);
-      font: var(--mat-sys-body-small);
-    }
-    .esci {
+    .riduci {
       display: grid;
       place-items: center;
-      width: 36px;
-      height: 36px;
+      flex: none;
+      width: 40px;
+      height: 40px;
       border: 0;
-      border-radius: var(--mat-sys-corner-full);
+      border-radius: var(--mat-sys-corner-medium);
       background: none;
       color: var(--mat-sys-on-surface-variant);
       cursor: pointer;
+      transition: background 0.15s;
     }
-    .esci:hover {
+    .riduci:hover {
       background: var(--mat-sys-surface-container-high);
+    }
+    .riduci:focus-visible {
+      outline: 2px solid var(--mat-sys-primary);
+      outline-offset: 2px;
+    }
+    /* Barra ridotta: solo icone centrate, testata in colonna. */
+    :host(.ridotto) {
+      padding-inline: 8px;
+      padding-left: calc(8px + var(--app-safe-left));
+    }
+    :host(.ridotto) .testata {
+      flex-direction: column;
+    }
+    :host(.ridotto) .testata .cerca,
+    :host(.ridotto) .riduci {
+      flex: none;
+      width: 100%;
+      justify-content: center;
+      padding: 0;
+    }
+    :host(.ridotto) .gruppo,
+    :host(.ridotto) .voce {
+      position: relative;
+      justify-content: center;
+      padding: 0;
+    }
+    .conteggio.puntino {
+      position: absolute;
+      top: 4px;
+      right: 8px;
+      min-width: 0;
+      width: 10px;
+      height: 10px;
+      padding: 0;
     }
     @media (prefers-reduced-motion: reduce) {
       * {
@@ -306,23 +340,18 @@ import { apriRicercaMenu } from './palette-comandi.dialog';
 export class MenuComandiComponent {
   readonly voci = input.required<VoceMenu[]>();
   readonly badgeNotifiche = input(0);
+  /** Barra ridotta alle sole icone. */
+  readonly ridotto = input(false);
+  /** Mostra il pulsante per ridurre/espandere (non sul telefono, dove il menu è a scomparsa). */
+  readonly riducibile = input(false);
   /** Emesso quando si sceglie una voce (il menu a scomparsa si chiude). */
   readonly scelta = output<void>();
+  /** Richiesta di ridurre o espandere la barra. */
+  readonly alterna = output<void>();
 
-  protected readonly profilo = inject(ProfiloService);
-  protected readonly logout = inject(LogoutService);
   protected readonly contieneRotta = contieneRotta;
   private readonly dialog = inject(MatDialog);
   private readonly router = inject(Router);
-  protected readonly nome = computed(() => this.profilo.me()?.name ?? this.profilo.me()?.username ?? '');
-  protected readonly iniziali = computed(() =>
-    this.nome()
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((p) => p[0].toUpperCase())
-      .join(''),
-  );
   protected readonly url = toSignal(
     this.router.events.pipe(
       filter((e): e is NavigationEnd => e instanceof NavigationEnd),
@@ -337,7 +366,13 @@ export class MenuComandiComponent {
     return this.scelte()[v.etichetta] ?? contieneRotta(v, this.url());
   }
 
-  protected alterna(v: VoceMenu): void {
+  /** Nella barra ridotta un gruppo la espande aprendo quel gruppo; altrimenti lo apre o lo chiude. */
+  protected clicGruppo(v: VoceMenu): void {
+    if (this.ridotto()) {
+      this.scelte.update((s) => ({ ...s, [v.etichetta]: true }));
+      this.alterna.emit();
+      return;
+    }
     this.scelte.update((s) => ({ ...s, [v.etichetta]: !this.aperto(v) }));
   }
 

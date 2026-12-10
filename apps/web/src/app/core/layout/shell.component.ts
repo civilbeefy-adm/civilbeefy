@@ -1,12 +1,10 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { Component, computed, inject, signal, viewChild } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { Component, computed, inject, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatSidenav, MatSidenavModule } from '@angular/material/sidenav';
@@ -29,28 +27,25 @@ import { MENU } from './menu.config';
 import { filtraMenu } from './menu.filter';
 import { MenuBarraComponent } from './menu-barra.component';
 import { MenuComandiComponent } from './menu-comandi.component';
-import { MenuFisarmonicaComponent } from './menu-fisarmonica.component';
-import { MenuIconeComponent } from './menu-icone.component';
+import { LayoutService } from './layout.service';
+import { SelettoreLayoutComponent } from './selettore-layout.component';
 import { ConflittiDialog } from '../sincronizzazione/conflitti-dialog';
 import { SincronizzazioneService } from '../sincronizzazione/sincronizzazione.service';
 
-/** Varianti di presentazione del menu in prova: A fisarmonica, B barra con tendine, C icone con pannello, D chiaro con ricerca. */
-type VarianteMenu = 'fisarmonica' | 'barra' | 'icone' | 'comandi';
-
 /**
  * Layout principale (pensato per il PC): barra superiore con logo, azienda, notifiche e menu
- * utente; menu laterale fisso. Su schermi stretti il menu diventa a scomparsa.
+ * utente (il profilo sta solo qui, in alto a destra). Il menu si sceglie tra due disposizioni
+ * (ADR 0039): barra laterale chiara, riducibile alle icone, oppure barra orizzontale con tendine.
+ * Su schermi stretti il menu diventa a scomparsa.
  */
 @Component({
   selector: 'app-shell',
   imports: [
     RouterOutlet,
     RouterLink,
-    FormsModule,
     MatButtonModule,
     MatDividerModule,
     MatIconModule,
-    MatButtonToggleModule,
     MatMenuModule,
     MatSidenavModule,
     MatToolbarModule,
@@ -59,8 +54,7 @@ type VarianteMenu = 'fisarmonica' | 'barra' | 'icone' | 'comandi';
     LogoComponent,
     MenuBarraComponent,
     MenuComandiComponent,
-    MenuFisarmonicaComponent,
-    MenuIconeComponent,
+    SelettoreLayoutComponent,
     SelettoreTemaComponent,
   ],
   template: `
@@ -104,20 +98,7 @@ type VarianteMenu = 'fisarmonica' | 'barra' | 'icone' | 'comandi';
         </button>
       }
       @if (!handset()) {
-        <!-- Provvisorio: serve a confrontare le tre varianti, poi resta quella scelta. -->
-        <mat-button-toggle-group
-          class="varianti"
-          [ngModel]="variante()"
-          (ngModelChange)="variante.set($event)"
-          hideSingleSelectionIndicator
-          aria-label="Versione del menu"
-          data-testid="varianti-menu"
-        >
-          <mat-button-toggle value="fisarmonica" aria-label="Menu versione A: barra laterale a fisarmonica">A</mat-button-toggle>
-          <mat-button-toggle value="barra" aria-label="Menu versione B: barra con tendine">B</mat-button-toggle>
-          <mat-button-toggle value="icone" aria-label="Menu versione C: icone con pannello">C</mat-button-toggle>
-          <mat-button-toggle value="comandi" aria-label="Menu versione D: chiaro con ricerca rapida">D</mat-button-toggle>
-        </mat-button-toggle-group>
+        <app-selettore-layout />
       }
       <app-selettore-tema />
       <app-notification-bell />
@@ -143,41 +124,26 @@ type VarianteMenu = 'fisarmonica' | 'barra' | 'icone' | 'comandi';
       </mat-menu>
     </mat-toolbar>
 
-    @if (!handset() && variante() === 'barra') {
+    @if (barraSuperiore()) {
       <app-menu-barra [voci]="nav()" [badgeNotifiche]="notifications.badge()" />
     }
-    <mat-sidenav-container class="container">
-      @if (handset() || variante() !== 'barra') {
+    <mat-sidenav-container class="container" autosize>
+      @if (!barraSuperiore()) {
         <mat-sidenav
           #drawer
           [mode]="handset() ? 'over' : 'side'"
           [opened]="!handset()"
           class="sidenav"
-          [class.icone]="!handset() && (variante() === 'icone' || (variante() === 'fisarmonica' && compatto()))"
-          [class.chiaro]="variante() === 'comandi'"
+          [class.ridotto]="ridotto()"
         >
-          @if (variante() === 'comandi') {
-            <app-menu-comandi [voci]="nav()" [badgeNotifiche]="notifications.badge()" (scelta)="handset() && sidenav()?.close()" />
-          } @else if (!handset() && variante() === 'icone') {
-            <app-menu-icone [voci]="nav()" [badgeNotifiche]="notifications.badge()" />
-          } @else if (!handset() && compatto()) {
-            <!-- Variante A compressa: diventa la barra di icone della C, nel colore del tema. -->
-            <app-menu-icone
-              class="primario"
-              [voci]="nav()"
-              [badgeNotifiche]="notifications.badge()"
-              [espandibile]="true"
-              (espandi)="compatto.set(false)"
-            />
-          } @else {
-            <app-menu-fisarmonica
-              [voci]="nav()"
-              [badgeNotifiche]="notifications.badge()"
-              [comprimibile]="!handset()"
-              (comprimi)="compatto.set(true)"
-              (scelta)="handset() && sidenav()?.close()"
-            />
-          }
+          <app-menu-comandi
+            [voci]="nav()"
+            [badgeNotifiche]="notifications.badge()"
+            [ridotto]="ridotto()"
+            [riducibile]="!handset()"
+            (alterna)="layout.alternaRiduzione()"
+            (scelta)="handset() && sidenav()?.close()"
+          />
         </mat-sidenav>
       }
       <mat-sidenav-content>
@@ -274,21 +240,17 @@ type VarianteMenu = 'fisarmonica' | 'barra' | 'icone' | 'comandi';
     }
     .sidenav {
       width: 264px;
-      border-right: 0;
-      /* Lo sfondo scuro lo disegnano i componenti del menu. */
-      background: var(--mat-sys-inverse-surface);
-    }
-    .sidenav.icone {
-      width: auto;
-    }
-    /* Variante D: barra chiara con filetto, al posto dello sfondo scuro. */
-    .sidenav.chiaro {
       background: var(--mat-sys-surface-container-lowest);
       border-right: 1px solid var(--mat-sys-outline-variant);
+      transition: width 0.2s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    .varianti {
-      margin-right: 8px;
-      --mat-button-toggle-height: 32px;
+    .sidenav.ridotto {
+      width: 72px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .sidenav {
+        transition: none;
+      }
     }
     @media (max-width: 700px) {
       app-logo {
@@ -329,9 +291,10 @@ export class ShellComponent {
     event.preventDefault();
     document.getElementById('contenuto')?.focus();
   }
-  readonly variante = signal<VarianteMenu>('fisarmonica');
-  /** Variante A ridotta alla barra di icone (solo in memoria, nulla nel browser). */
-  readonly compatto = signal(false);
+  readonly layout = inject(LayoutService);
+  /** Sul telefono il menu è sempre a scomparsa: la disposizione superiore vale solo su schermi larghi. */
+  readonly barraSuperiore = computed(() => !this.handset() && this.layout.disposizione() === 'superiore');
+  readonly ridotto = computed(() => !this.handset() && this.layout.ridotto());
 
   readonly nav = computed(() =>
     filtraMenu(MENU, { permessi: this.profile.permissions(), funzionalita: this.entitlements.features() }),
