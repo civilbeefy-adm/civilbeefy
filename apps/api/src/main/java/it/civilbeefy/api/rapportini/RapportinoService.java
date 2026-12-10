@@ -19,6 +19,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 import it.civilbeefy.api.accesso.AmbitiDati;
+import it.civilbeefy.api.allegati.FileAllegatiService;
 import it.civilbeefy.api.condiviso.ConflittoVersioneException;
 import it.civilbeefy.api.tenant.ContestoTenant;
 import org.springframework.http.HttpStatus;
@@ -47,13 +48,17 @@ public class RapportinoService {
 
     private final RapportinoRepository repository;
     private final LavorazioneRapportinoRepository lavorazioni;
+    private final RaccontoRepository racconti;
+    private final FileAllegatiService file;
     private final AmbitiDati ambiti;
     private final Clock clock;
 
     public RapportinoService(RapportinoRepository repository, LavorazioneRapportinoRepository lavorazioni,
-                             AmbitiDati ambiti, Clock clock) {
+                             RaccontoRepository racconti, FileAllegatiService file, AmbitiDati ambiti, Clock clock) {
         this.repository = repository;
         this.lavorazioni = lavorazioni;
+        this.racconti = racconti;
+        this.file = file;
         this.ambiti = ambiti;
         this.clock = clock;
     }
@@ -68,13 +73,14 @@ public class RapportinoService {
         if (rapportino.filter(Rapportino::isClosed).isPresent()) {
             Rapportino r = rapportino.get();
             return new RapportinoDto.Giorno(cantiere, date, RapportinoDto.from(r),
-                    r.getSnapshot() == null ? List.of() : r.getSnapshot(), lavorazioniDi(tenantId, r), 0);
+                    r.getSnapshot() == null ? List.of() : r.getSnapshot(), lavorazioniDi(tenantId, r), 0,
+                    raccontiDi(tenantId, r));
         }
         List<RapportinoRepository.OraPresente> ore = repository.presenti(tenantId, siteId, date);
         int daConfermare = (int) ore.stream().filter(o -> !o.getConfirmed()).count();
         return new RapportinoDto.Giorno(cantiere, date, rapportino.map(RapportinoDto::from).orElse(null),
                 gruppi(tenantId, ore, true), rapportino.map(r -> lavorazioniDi(tenantId, r)).orElse(List.of()),
-                daConfermare);
+                daConfermare, rapportino.map(r -> raccontiDi(tenantId, r)).orElse(List.of()));
     }
 
     /**
@@ -143,6 +149,7 @@ public class RapportinoService {
         if (chiudi) {
             r.chiudi(gruppi(tenantId, repository.presenti(tenantId, r.getSiteId(), r.getReportDate()), false),
                     utente, at);
+            cancellaAudio(tenantId, r, utente, at);
         }
         return RapportinoDto.from(repository.saveAndFlush(r));
     }
@@ -151,17 +158,8 @@ public class RapportinoService {
     @Transactional
     public RapportinoDto.Lavorazione upsertLavorazione(UUID id, RapportinoDto.LavorazioneInput input, String utente) {
         UUID tenantId = ContestoTenant.require();
-        cantiere(tenantId, input.siteId(), utente);
-        if (input.reportDate().isAfter(oggi())) {
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Il rapportino non può essere nel futuro");
-        }
+        Rapportino r = apertoPerScrivere(tenantId, input.reportId(), input.siteId(), input.reportDate(), utente);
         var at = clock.instant();
-        Rapportino r = rapportinoPer(tenantId, input.reportId(), input.siteId(), input.reportDate())
-                .orElseGet(() -> new Rapportino(input.reportId(), tenantId, input.siteId(), input.reportDate(), utente,
-                        at));
-        if (r.isClosed()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Il rapportino è chiuso: riaprilo per modificarlo");
-        }
         String chiave = input.groupKey().strip();
         Optional<LavorazioneRapportino> attiva = lavorazioni
                 .findByTenantIdAndReportIdAndGroupKindAndGroupKeyAndDeletedAtIsNull(tenantId, r.getId(),
@@ -176,8 +174,6 @@ public class RapportinoService {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
                     "La lavorazione è di un altro rapportino o gruppo");
         }
-        r.tocca(utente, at);
-        repository.saveAndFlush(r);
         LavorazioneRapportino l = esistente.orElseGet(() -> new LavorazioneRapportino(id, tenantId, r.getId(),
                 input.groupKind(), chiave, utente, at));
         l.scrivi(input.description(), utente, at);
@@ -204,6 +200,49 @@ public class RapportinoService {
         l.get().markDeleted(utente, at);
         r.tocca(utente, at);
         lavorazioni.flush();
+    }
+
+    /**
+     * Il rapportino aperto su cui scrivere (lavorazioni, racconti), creato se è la prima scrittura del giorno: il
+     * cantiere è nell'ambito dell'utente, il giorno non è nel futuro, un rapportino chiuso risponde 409.
+     */
+    @Transactional
+    Rapportino apertoPerScrivere(UUID tenantId, UUID reportId, UUID siteId, LocalDate date, String utente) {
+        cantiere(tenantId, siteId, utente);
+        if (date.isAfter(oggi())) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Il rapportino non può essere nel futuro");
+        }
+        var at = clock.instant();
+        Rapportino r = rapportinoPer(tenantId, reportId, siteId, date)
+                .orElseGet(() -> new Rapportino(reportId, tenantId, siteId, date, utente, at));
+        if (r.isClosed()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Il rapportino è chiuso: riaprilo per modificarlo");
+        }
+        r.tocca(utente, at);
+        return repository.saveAndFlush(r);
+    }
+
+    /** Il rapportino (attivo) con questo id, se è nell'ambito dell'utente. */
+    Optional<Rapportino> rapportino(UUID tenantId, UUID id, String utente) {
+        return repository.findByIdAndTenantId(id, tenantId).filter(r -> !r.isDeleted())
+                .filter(r -> ambiti.risorseVisibili(tenantId, utente, TIPO_CANTIERE).consente(r.getSiteId()));
+    }
+
+    /** Alla chiusura l'audio dei racconti si cancella e resta il testo (decisione di Alex, domanda V2). */
+    private void cancellaAudio(UUID tenantId, Rapportino r, String utente, java.time.Instant at) {
+        List<Racconto> conAudio = racconti.findByTenantIdAndReportIdAndDeletedAtIsNullOrderByCreatedAtAsc(tenantId,
+                r.getId()).stream().filter(Racconto::isHasAudio).toList();
+        if (conAudio.isEmpty()) {
+            return;
+        }
+        file.cancella(AllegatiRapportiniConfig.AUDIO_RACCONTI, conAudio.stream().map(Racconto::getId).toList(), utente);
+        conAudio.forEach(x -> x.senzaAudio(utente, at));
+        racconti.saveAll(conAudio);
+    }
+
+    private List<RaccontoDto> raccontiDi(UUID tenantId, Rapportino r) {
+        return racconti.findByTenantIdAndReportIdAndDeletedAtIsNullOrderByCreatedAtAsc(tenantId, r.getId()).stream()
+                .map(RaccontoDto::from).toList();
     }
 
     /** Scrittura partita da una copia vecchia: 409 con lo stato attuale (ADR 0018), non si sovrascrive. */

@@ -1,7 +1,7 @@
 # Modulo Rapportini
 
-> Stato: 1.13a **confermata da Alex** l'8/12/2026 e fatta (ADR 0043); 1.13b e 1.13c in **bozza** del 10/12/2026
-> (sezioni in fondo, domande per Alex). Voce **1.13** di [roadmap.md](../roadmap.md),
+> Stato: 1.13a **confermata da Alex** l'8/12/2026 e fatta (ADR 0043); 1.13b e 1.13c **confermate da Alex**
+> l'11/12/2026 (sezioni in fondo, con le risposte alle domande). Voce **1.13** di [roadmap.md](../roadmap.md),
 > divisa in tre parti: **1.13a** rapportino del giorno e archivio (minimo per le prove di fine dicembre 2026),
 > **1.13b** messaggi vocali e smistamento con IA, **1.13c** lista da fare. Fonte: Beta di Alex (modulo `rap`) e il suo
 > documento di specifica (`Jorge.md`, §5.6, §7 riga 2, §15.2 righe 4, 9, 27, 28, Appendice A «Rapportini»). È la
@@ -118,7 +118,7 @@ pagine con Dexie e outbox, esportazione CSV, schermate su PC e telefono in tema 
 
 # 1.13b Messaggi vocali e smistamento con IA
 
-> Stato: **bozza** del 10/12/2026, da confermare con Alex (domande V1–V4 in fondo). Fonte: Beta (azioni «Detta o
+> Stato: **confermato da Alex** l'11/12/2026 (domande V1–V4 in fondo). Fonte: Beta (azioni «Detta o
 > scrivi tutto», «■ Ferma», «Smista tra le ditte», «Aggiungi»), Jorge.md §3.2 (`dictation`: «registrazione audio
 > locale + trascrizione al ritorno della rete, da fare»), §5.6, §7 riga 2.
 
@@ -144,7 +144,7 @@ in attesa di rete, `transcribing`, `ready` pronto da smistare, `sorted` smistato
    «1 racconto pronto da smistare».
 3. «Smista tra le ditte»: il server manda all'IA il testo e l'elenco dei gruppi presenti quel giorno (es. «Squadra
    Rossi (Bianchi, Verdi)», «Edil Sud srl») e riceve un testo per gruppo e le note del giorno, con un segno sui pezzi
-   incerti. Il capocantiere vede la proposta gruppo per gruppo, corregge e preme «Aggiungi»: il testo si **aggiunge in
+   incerti. Il capocantiere vede la proposta gruppo per gruppo, può modificarla e scriverci altro testo, poi preme «Aggiungi»: il testo si **aggiunge in
    fondo** alle lavorazioni già scritte, non le sostituisce. Le scritture partono dalla outbox come sempre.
 4. Un rapportino chiuso non accetta né racconti né smistamenti (409, come le altre modifiche).
 
@@ -180,7 +180,7 @@ chiaro e scuro, privacy (`/privacy` e `docs/privacy-gdpr.md`: microfono e audio)
 
 # 1.13c Lista da fare
 
-> Stato: **bozza** del 10/12/2026, da confermare con Alex (domande L1–L5 in fondo). Fonte: Beta (pagina `rlista`,
+> Stato: **confermato da Alex** l'11/12/2026 (domande L1–L5 in fondo). Fonte: Beta (pagina `rlista`,
 > schede `cardMan` e `cardSq`, azioni «+ Nuovo compito», «Invia al capocantiere», «Gira di nuovo», «Segna come da
 > fare», «Modifica», «Sposta a domani», «📍 Usa la mia posizione»), Jorge.md §5.6 e §15.2 righe 27 e 28.
 
@@ -235,21 +235,25 @@ chiaro e scuro, privacy (posizione), documentazione.
 
 ---
 
-## Domande aperte per Alex (1.13b e 1.13c), con la risposta proposta
+## Domande per Alex (1.13b e 1.13c): risposte dell'11/12/2026
+Alex ha risposto «ok a tutto» con tre correzioni, riportate sotto ogni domanda (**Deciso**).
 **V1. Vocale registrato sul telefono anche senza rete**, trascritto dall'IA quando torna la rete (invece della
 dettatura in diretta del browser, che offline non va). → **Proposta: sì.**
 **V2. L'audio si tiene?** → **Proposta: resta ascoltabile finché il rapportino è aperto e si cancella alla chiusura**;
 del racconto resta il testo. Meno dati personali (la voce) conservati.
 **V3. Lo smistamento dell'IA è solo una proposta**: il capocantiere controlla e preme «Aggiungi»; il testo va in fondo
-a quello già scritto. → **Proposta: sì.**
+a quello già scritto. → **Proposta: sì.** **Deciso**: sì, e il testo proposto si può anche modificare e
+allungare prima di aggiungerlo.
 **V4. Fornitore dell'IA**: lo stesso già usato per i DDT (oggi Gemini, si cambia da un'impostazione).
 → **Proposta: sì.**
 **L1. Chi assegna i compiti**: il capocantiere alle squadre e agli operai; il Manager (e la Proprietà) al
 capocantiere, che li gira. → **Proposta: sì, come nella Beta.**
 **L2. Compito dato a una squadra**: basta che uno della squadra lo segni fatto (di solito il caposquadra); tutti vedono
-chi l'ha segnato. → **Proposta: sì.**
+chi l'ha segnato. → **Proposta: sì.** **Deciso**: per i compiti della squadra **solo il caposquadra**
+segna l'esito, per tutta la squadra; l'operaio segna solo i compiti dati a lui personalmente.
 **L3. Compiti non fatti**: restano in evidenza nei giorni dopo («non fatto ieri») finché il capocantiere non li
 sposta o li chiude. → **Proposta: sì.**
 **L4. Notifica sul telefono quando arriva un compito**: nella Beta non c'è, il compito compare in cima a «Le mie ore».
-→ **Proposta: no, per ora** (si aggiunge dopo se serve).
+→ **Proposta: no, per ora.** **Deciso**: **sì, notifica** a chi riceve il compito (operai, caposquadra,
+capocantiere quando glielo manda il Manager) e al capocantiere quando arriva un esito.
 **L5. Attrezzature del compito**: solo quelle nell'inventario del cantiere (1.16a). → **Proposta: sì.**

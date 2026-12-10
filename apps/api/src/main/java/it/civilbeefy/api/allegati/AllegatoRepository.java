@@ -1,6 +1,7 @@
 package it.civilbeefy.api.allegati;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -23,6 +24,10 @@ public interface AllegatoRepository extends JpaRepository<Allegato, UUID> {
      */
     List<Allegato> findByTenantIdAndEntityTypeAndEntityIdAndDeletedAtIsNullAndSha256IsNotNullOrderByCreatedAtDesc(
             UUID tenantId, String entityType, UUID entityId);
+
+    /** Allegati attivi (anche ancora in caricamento) di più record dello stesso tipo. */
+    List<Allegato> findByTenantIdAndEntityTypeAndEntityIdInAndDeletedAtIsNull(UUID tenantId, String entityType,
+            Collection<UUID> entityIds);
 
     /** Modifiche (comprese le cancellazioni logiche) dopo il cursore, per {@code GET /api/sync/changes}. */
     @Query("""
