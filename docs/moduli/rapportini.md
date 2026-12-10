@@ -1,7 +1,7 @@
 # Modulo Rapportini
 
 > Stato: 1.13a **confermata da Alex** l'8/12/2026 e fatta (ADR 0043); 1.13b e 1.13c **confermate da Alex**
-> l'11/12/2026 (sezioni in fondo, con le risposte alle domande). Voce **1.13** di [roadmap.md](../roadmap.md),
+> l'11/12/2026 e fatte (ADR 0047) (sezioni in fondo, con le risposte alle domande). Voce **1.13** di [roadmap.md](../roadmap.md),
 > divisa in tre parti: **1.13a** rapportino del giorno e archivio (minimo per le prove di fine dicembre 2026),
 > **1.13b** messaggi vocali e smistamento con IA, **1.13c** lista da fare. Fonte: Beta di Alex (modulo `rap`) e il suo
 > documento di specifica (`Jorge.md`, §5.6, §7 riga 2, §15.2 righe 4, 9, 27, 28, Appendice A «Rapportini»). È la

@@ -158,6 +158,12 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'rapportini/lista',
+        canActivate: [permissionGuard('rapportini-lista:view')],
+        loadComponent: () =>
+          import('./features/rapportini/lista-da-fare.page').then((m) => m.ListaDaFarePage),
+      },
+      {
         path: 'rapportini/archivio',
         canActivate: [permissionGuard('rapportini-archivio:view')],
         loadComponent: () =>

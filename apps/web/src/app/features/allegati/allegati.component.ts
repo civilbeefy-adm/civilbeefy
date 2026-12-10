@@ -100,7 +100,7 @@ export class AllegatiComponent {
   readonly service = inject(AllegatiService);
   private readonly dialog = inject(MatDialog);
 
-  readonly accept = [...TIPI_AMMESSI, '.heic'].join(',');
+  readonly accept = [...TIPI_AMMESSI.filter((t) => !t.startsWith('audio/')), '.heic'].join(',');
   readonly error = signal<string | null>(null);
   readonly opening = signal<string | null>(null);
 

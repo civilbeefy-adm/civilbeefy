@@ -68,6 +68,7 @@ describe('rapportini', () => {
       groups: [squadra],
       works: [],
       unconfirmed: 1,
+      dictations: [],
     };
     const csv = csvRapportino(
       giorno,
