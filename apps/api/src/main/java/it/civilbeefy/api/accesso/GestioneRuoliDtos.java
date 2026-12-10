@@ -25,11 +25,12 @@ public final class GestioneRuoliDtos {
      * @param kind     {@code system}, {@code standard} o {@code custom}
      * @param version  contatore delle modifiche alla definizione, da rimandare in {@link RuoloInput#version()}
      * @param userCount utenti a cui il ruolo è assegnato
-     * @param hierarchyLevel livello nella gerarchia dell'azienda (0 = in cima); più ruoli possono averne uno uguale
+     * @param hierarchyLevel livello nella gerarchia dell'azienda (0 = in cima); più ruoli possono averne uno uguale.
+     *                       {@code null} per il ruolo di sistema, che sta fuori dalla gerarchia
      */
     public record RuoloDto(String code, String label, String kind, boolean customized, String dataScope,
             long version, String templateCode, Integer templateVersion, Set<String> permissions, int userCount,
-            AggiornamentoModelloDto templateUpdate, int hierarchyLevel) {
+            AggiornamentoModelloDto templateUpdate, Integer hierarchyLevel) {
     }
 
     /**
@@ -65,7 +66,7 @@ public final class GestioneRuoliDtos {
 
     /**
      * Gerarchia completa: {@code levels} elenca i codici dei ruoli per livello, dal più alto al più basso. Ogni ruolo
-     * dell'azienda compare una sola volta e nessun livello è vuoto.
+     * dell'azienda, escluso quello di sistema, compare una sola volta e nessun livello è vuoto.
      */
     public record GerarchiaInput(
             @NotNull @Size(min = 1, max = ModelliRuolo.LIVELLO_MASSIMO + 1) List<@NotNull @Size(min = 1, max = 50) List<@NotBlank String>> levels) {

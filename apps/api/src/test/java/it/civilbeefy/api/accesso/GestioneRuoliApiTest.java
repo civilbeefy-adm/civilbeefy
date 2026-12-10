@@ -105,6 +105,15 @@ class GestioneRuoliApiTest extends TestIntegrazioneBase {
 
     @Test
     void laGerarchiaPredefinitaEQuellaConcordata() throws Exception {
+        // Il ruolo di sistema sta fuori dalla gerarchia: nessun livello.
+        mvc.perform(get("/api/roles").with(ada(acme))).andDo(r -> {
+            var radice = new com.fasterxml.jackson.databind.ObjectMapper().readTree(r.getResponse().getContentAsString());
+            for (var n : radice) {
+                if ("admin".equals(n.get("code").asText())) {
+                    assertThat(n.get("hierarchyLevel").isNull()).isTrue();
+                }
+            }
+        });
         mvc.perform(get("/api/roles").with(ada(acme)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.code=='proprieta')].hierarchyLevel").value(0))
@@ -114,7 +123,6 @@ class GestioneRuoliApiTest extends TestIntegrazioneBase {
                 .andExpect(jsonPath("$[?(@.code=='caposquadra')].hierarchyLevel").value(4))
                 .andExpect(jsonPath("$[?(@.code=='operaio')].hierarchyLevel").value(5))
                 .andExpect(jsonPath("$[?(@.code=='subappaltatore')].hierarchyLevel").value(5))
-                .andExpect(jsonPath("$[?(@.code=='admin')].hierarchyLevel").value(6))
                 .andExpect(jsonPath("$[?(@.code=='admin')].label").value("Amministratore di Sistema"))
                 .andExpect(jsonPath("$[?(@.code=='responsabile')]").isEmpty());
     }
@@ -141,13 +149,11 @@ class GestioneRuoliApiTest extends TestIntegrazioneBase {
         resto.removeAll(alto);
         resto.remove("admin");
         livelli.add(resto);
-        livelli.add(List.of("admin"));
         String corpo = "{\"levels\":[" + livelli.stream().map(l -> "[\"" + String.join("\",\"", l) + "\"]")
                 .collect(java.util.stream.Collectors.joining(",")) + "]}";
         mvc.perform(put("/api/roles/hierarchy").with(ada(acme)).contentType(JSON).content(corpo))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.code=='posatore')].hierarchyLevel").value(5))
-                .andExpect(jsonPath("$[?(@.code=='admin')].hierarchyLevel").value(6));
+                .andExpect(jsonPath("$[?(@.code=='posatore')].hierarchyLevel").value(5));
         // Un'altra azienda non vede la gerarchia scelta da questa.
         mvc.perform(get("/api/roles").with(ada(beta)))
                 .andExpect(jsonPath("$[?(@.code=='posatore')]").isEmpty());
@@ -163,6 +169,10 @@ class GestioneRuoliApiTest extends TestIntegrazioneBase {
                 .andExpect(status().isBadRequest());
         mvc.perform(put("/api/roles/hierarchy").with(ada(acme)).contentType(JSON)
                         .content("{\"levels\":[[\"proprieta\"],[]]}"))
+                .andExpect(status().isBadRequest());
+        // Il ruolo di sistema non entra nella gerarchia, nemmeno se lo si indica.
+        mvc.perform(put("/api/roles/hierarchy").with(ada(acme)).contentType(JSON)
+                        .content("{\"levels\":[[\"admin\"]]}"))
                 .andExpect(status().isBadRequest());
         mvc.perform(put("/api/roles/hierarchy").with(JwtDiTest.user(acme, "operator")).contentType(JSON)
                         .content("{\"levels\":[[\"proprieta\"]]}"))
