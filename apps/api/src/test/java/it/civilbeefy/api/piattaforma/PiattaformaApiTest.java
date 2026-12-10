@@ -269,7 +269,7 @@ class PiattaformaApiTest extends TestIntegrazioneBase {
         // Nel registro niente password.
         String details = ContestoTenant.callAs(id, () -> jdbc.queryForObject(
                 "select string_agg(details::text, ' ') from platform_audit where tenant_id = ?", String.class, id));
-        assertThat(details).contains("mario.rossi").doesNotContainIgnoringCase("password\":");
+        assertThat(details).contains("mario@rossi.example").doesNotContainIgnoringCase("password\":");
     }
 
     // --- Ruoli personalizzati (ADR 0025) ----------------------------------------------------------
