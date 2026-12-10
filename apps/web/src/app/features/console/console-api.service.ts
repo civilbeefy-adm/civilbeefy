@@ -40,6 +40,30 @@ export interface ProfiloAzienda {
   notes: string | null;
 }
 
+/** Un campo dell'anagrafica cambiato da un utente dell'azienda. */
+export interface CampoModificato {
+  field: string;
+  from: string | null;
+  to: string | null;
+}
+
+/** Avviso per la console: un'azienda ha modificato i propri dati. */
+export interface NotificaConsole {
+  id: string;
+  tenantId: string;
+  tenantName: string;
+  type: string;
+  actorName: string | null;
+  changes: CampoModificato[];
+  createdAt: string;
+  readAt: string | null;
+}
+
+export interface NotificheConsole {
+  unread: number;
+  items: NotificaConsole[];
+}
+
 export interface Referente {
   id: string;
   firstName: string;
@@ -338,6 +362,22 @@ export class ConsoleApiService {
   ): Promise<ConsoleTenant> {
     return this.call(
       this.http.put<ConsoleTenant>(`${this.base}/tenants/${id}`, input, this.options()),
+    );
+  }
+
+  notifications(): Promise<NotificheConsole> {
+    return this.call(this.http.get<NotificheConsole>(`${this.base}/notifications`, this.options()));
+  }
+
+  markNotificationRead(id: string): Promise<void> {
+    return this.call(
+      this.http.post<void>(`${this.base}/notifications/${id}/read`, null, this.options()),
+    );
+  }
+
+  markAllNotificationsRead(): Promise<void> {
+    return this.call(
+      this.http.post<void>(`${this.base}/notifications/read-all`, null, this.options()),
     );
   }
 

@@ -43,9 +43,10 @@ public final class ModelliRuolo {
     public static final List<ModelloRuolo> STANDARD = List.of(
             // Proprietà: tutte le voci di menu in modifica e le funzioni operative. Non ha roles:manage, che per
             // impostazione ha solo il ruolo di sistema (ADR 0035, sezione 9).
-            new ModelloRuolo("proprieta", 1, "Proprietà", unisci(VociMenu.tutti(), Set.of(
+            // Versione 2: aggiunto company:manage (dati anagrafici dell'azienda).
+            new ModelloRuolo("proprieta", 2, "Proprietà", unisci(VociMenu.tutti(), Set.of(
                     Permesso.USERS_MANAGE.code(), Permesso.NOTIFICATIONS_SEND.code(), Permesso.ASSISTANT_USE.code(),
-                    Permesso.ATTACHMENTS_WRITE.code())), "all"),
+                    Permesso.ATTACHMENTS_WRITE.code(), Permesso.COMPANY_MANAGE.code())), "all"),
             // Versione 3: le voci di menu sostituiscono i permessi site:* e management:view (modifica dove prima
             // c'era la voce). Versione 2: tolto roles:manage (era una bozza); un'azienda può concederlo al Manager
             // personalizzando il ruolo.

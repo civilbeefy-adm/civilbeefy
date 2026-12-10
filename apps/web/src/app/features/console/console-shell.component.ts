@@ -6,6 +6,7 @@ import { RouterLink, RouterOutlet } from '@angular/router';
 import { BrandingService } from '../../core/branding/branding.service';
 import { LogoComponent } from '../../core/branding/logo.component';
 import { SelettoreTemaComponent } from '../../core/tema/selettore-tema.component';
+import { NotificheConsoleComponent } from './notifiche-console.component';
 import { SelettoreVersioneComponent } from './selettore-versione.component';
 import { ConsoleAuthService } from './console-auth.service';
 
@@ -22,6 +23,7 @@ import { ConsoleAuthService } from './console-auth.service';
     RouterOutlet,
     SelettoreTemaComponent,
     SelettoreVersioneComponent,
+    NotificheConsoleComponent,
   ],
   template: `
     <mat-toolbar class="topbar">
@@ -48,6 +50,7 @@ import { ConsoleAuthService } from './console-auth.service';
       <span class="admin" data-testid="console-admin"
         ><mat-icon>shield_person</mat-icon>{{ auth.name() }}</span
       >
+      <app-notifiche-console />
       <app-selettore-versione />
       <app-selettore-tema />
       <button mat-button (click)="auth.logout()" data-testid="console-logout">

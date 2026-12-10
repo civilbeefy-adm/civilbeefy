@@ -12,7 +12,9 @@ public enum Permesso {
     ATTACHMENTS_READ("attachments:read"),
     ATTACHMENTS_WRITE("attachments:write"),
     /** Gestire ruoli e assegnazioni dell'azienda (API {@code /api/roles}, ADR 0035); per impostazione solo il ruolo di sistema. Distinto da {@code users:manage}. */
-    ROLES_MANAGE("roles:manage");
+    ROLES_MANAGE("roles:manage"),
+    /** Vedere e modificare i dati anagrafici della propria azienda (popup dal nome azienda); la console riceve un avviso. */
+    COMPANY_MANAGE("company:manage");
 
     private final String code;
 

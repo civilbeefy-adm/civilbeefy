@@ -1,3 +1,4 @@
+import { DatiAziendaDialog } from '../../features/azienda/dati-azienda.dialog';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, computed, inject, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -68,9 +69,23 @@ import { SincronizzazioneService } from '../sincronizzazione/sincronizzazione.se
       </a>
       <span class="spacer"></span>
       @if (profile.me()?.tenant; as tenant) {
-        <span class="tenant" data-testid="tenant">
-          <mat-icon aria-hidden="true">apartment</mat-icon>{{ tenant.name }}
-        </span>
+        @if (profile.hasPermission('company:manage')) {
+          <button
+            type="button"
+            class="tenant tenant-modificabile"
+            data-testid="tenant"
+            aria-haspopup="dialog"
+            aria-label="Dati dell'azienda {{ tenant.name }}: apri per modificarli"
+            (click)="apriDatiAzienda()"
+          >
+            <mat-icon aria-hidden="true">apartment</mat-icon>{{ tenant.name }}
+            <mat-icon aria-hidden="true" class="modifica">edit</mat-icon>
+          </button>
+        } @else {
+          <span class="tenant" data-testid="tenant">
+            <mat-icon aria-hidden="true">apartment</mat-icon>{{ tenant.name }}
+          </span>
+        }
       }
       @if (sync.conflicts() > 0) {
         <button
@@ -205,6 +220,24 @@ import { SincronizzazioneService } from '../sincronizzazione/sincronizzazione.se
       font: var(--mat-sys-label-large);
       color: var(--mat-sys-on-surface-variant);
     }
+    .tenant-modificabile {
+      appearance: none;
+      background: none;
+      border-top: 0;
+      border-left: 0;
+      border-bottom: 0;
+      cursor: pointer;
+    }
+    .tenant-modificabile:hover .modifica,
+    .tenant-modificabile:focus-visible .modifica {
+      opacity: 1;
+    }
+    .tenant-modificabile .modifica {
+      opacity: 0.6;
+      font-size: 16px;
+      width: 16px;
+      height: 16px;
+    }
     .tenant mat-icon {
       font-size: 20px;
       width: 20px;
@@ -311,6 +344,10 @@ export class ShellComponent {
       this.sync.esitoInvio() ??
       (this.sync.pending() === 0 ? 'Tutto sincronizzato' : `Inviate ${inviate} modifiche, altre sono in attesa`);
     this.snackBar.open(messaggio, 'OK', { duration: 8000 });
+  }
+
+  apriDatiAzienda(): void {
+    this.dialog.open(DatiAziendaDialog, { maxWidth: '95vw' });
   }
 
   openConflicts(): void {

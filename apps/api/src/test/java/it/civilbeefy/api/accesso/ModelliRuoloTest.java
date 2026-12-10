@@ -65,7 +65,7 @@ class ModelliRuoloTest {
 
     @Test
     void laProprietaHaTutteLeVociInModificaMaNonGestisceIRuoli() {
-        assertThat(permessi("proprieta")).containsAll(VociMenu.tutti()).contains("users:manage")
+        assertThat(permessi("proprieta")).containsAll(VociMenu.tutti()).contains("users:manage", "company:manage")
                 .doesNotContain("roles:manage");
     }
 
