@@ -11,6 +11,7 @@ import { RouterLink, RouterOutlet } from '@angular/router';
 import { map } from 'rxjs';
 import { LogoComponent } from '../../core/branding/logo.component';
 import { SelettoreTemaComponent } from '../../core/tema/selettore-tema.component';
+import { NotificheConsoleComponent } from './notifiche-console.component';
 import { SelettoreVersioneComponent } from './selettore-versione.component';
 import { ConsoleAuthService } from './console-auth.service';
 import { navigazioneConsole } from './console-nav';
@@ -31,6 +32,7 @@ import { navigazioneConsole } from './console-nav';
     RouterOutlet,
     SelettoreTemaComponent,
     SelettoreVersioneComponent,
+    NotificheConsoleComponent,
   ],
   template: `
     <mat-sidenav-container class="contenitore">
@@ -91,6 +93,8 @@ import { navigazioneConsole } from './console-nav';
           @if (!aperta()) {
             <span class="area">Console di piattaforma</span>
           }
+          <span class="spazio"></span>
+          <app-notifiche-console />
         </mat-toolbar>
         <main><router-outlet /></main>
       </mat-sidenav-content>

@@ -34,6 +34,8 @@ class PermessiNucleo implements ContributoCatalogo {
                     "Caricare e modificare gli allegati").implicando(Permesso.ATTACHMENTS_READ.code());
             case ROLES_MANAGE -> DefinizionePermesso.di(codice, "utenti", LivelloPermesso.MANAGE,
                     "Gestire i ruoli e le assegnazioni dell'azienda");
+            case COMPANY_MANAGE -> DefinizionePermesso.di(codice, "utenti", LivelloPermesso.MANAGE,
+                    "Modificare i dati anagrafici dell'azienda");
         };
     }
 }

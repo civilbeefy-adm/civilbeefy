@@ -115,14 +115,18 @@ class AnagraficaAziendaApiTest extends TestIntegrazioneBase {
         UUID id = newCompany(3);
         assertThat(countAsPlatform("select count(*) from tenant_profiles where tenant_id = ?", id)).isEqualTo(1);
         assertThat(countAsPlatform("select count(*) from tenant_contacts where tenant_id = ?", id)).isEqualTo(1);
-        // Nel contesto dell'azienda stessa (e di un'altra) le tabelle risultano vuote.
+        // Nel contesto di un'altra azienda le tabelle risultano vuote; la propria anagrafica (non i referenti) è visibile.
         UUID other = DatiDiTest.createTenant(tx, tenants, licenses, "base", Set.of(), 0);
-        for (UUID tenant : List.of(id, other)) {
-            for (String table : List.of("tenant_profiles", "tenant_contacts", "tenant_deletions")) {
-                Long n = ContestoTenant.callAs(tenant, () -> jdbc.queryForObject("select count(*) from " + table, Long.class));
-                assertThat(n).as(table).isZero();
-            }
+        for (String table : List.of("tenant_profiles", "tenant_contacts", "tenant_deletions")) {
+            Long n = ContestoTenant.callAs(other, () -> jdbc.queryForObject("select count(*) from " + table, Long.class));
+            assertThat(n).as(table).isZero();
         }
+        for (String table : List.of("tenant_contacts", "tenant_deletions")) {
+            Long n = ContestoTenant.callAs(id, () -> jdbc.queryForObject("select count(*) from " + table, Long.class));
+            assertThat(n).as(table).isZero();
+        }
+        assertThat(ContestoTenant.callAs(id, () -> jdbc.queryForObject("select count(*) from tenant_profiles",
+                Long.class))).isEqualTo(1);
     }
 
     @Test

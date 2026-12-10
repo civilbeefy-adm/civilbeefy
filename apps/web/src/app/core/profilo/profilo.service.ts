@@ -30,6 +30,7 @@ export const PERMISSION_LABELS: Record<string, string> = {
   'users:manage': 'Gestire gli utenti',
   'attachments:read': 'Consultare gli allegati e le foto',
   'attachments:write': 'Aggiungere e rimuovere allegati e foto',
+  'company:manage': "Modificare i dati anagrafici dell'azienda",
   'roles:manage': 'Gestire i ruoli e le assegnazioni dell\'azienda',
 };
 
