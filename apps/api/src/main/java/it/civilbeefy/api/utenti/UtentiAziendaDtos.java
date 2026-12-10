@@ -1,10 +1,12 @@
 package it.civilbeefy.api.utenti;
 
 import java.util.List;
+import java.util.Map;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
@@ -42,5 +44,23 @@ public final class UtentiAziendaDtos {
      * @param kind {@code system}, {@code standard} o {@code custom}
      */
     public record RuoloDisponibile(String code, String label, String kind) {
+    }
+
+    /**
+     * Richiesta di suggerimento per l'importazione da file: solo i titoli delle colonne, poche righe di esempio e i
+     * valori distinti della colonna del ruolo (nessun altro dato del file).
+     */
+    public record RichiestaSuggerimento(@NotEmpty @Size(max = 60) List<@NotNull @Size(max = 100) String> headers,
+                                        @Size(max = 3) List<@NotNull @Size(max = 60) List<@NotNull @Size(max = 100) String>> sample,
+                                        @Size(max = 60) List<@NotNull @Size(max = 100) String> roleValues) {
+    }
+
+    /**
+     * Associazione proposta dall'assistente: indici delle colonne (da 0, {@code null} = nessuna) e, per i valori della
+     * colonna del ruolo, il codice del ruolo dell'azienda. È solo un suggerimento: l'utente lo conferma o lo corregge.
+     */
+    public record SuggerimentoMappatura(Integer email, Integer firstName, Integer lastName, Integer fullName,
+                                        boolean surnameFirst, Integer username, Integer role,
+                                        Map<String, String> roles) {
     }
 }

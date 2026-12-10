@@ -1,0 +1,174 @@
+package it.civilbeefy.api.utenti;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import it.civilbeefy.api.accesso.GestioneRuoliService;
+import it.civilbeefy.api.ia.IaNonDisponibileException;
+import it.civilbeefy.api.ia.MessaggioIa;
+import it.civilbeefy.api.ia.ProviderIa;
+import it.civilbeefy.api.ia.QuotaIaService;
+import it.civilbeefy.api.ia.RichiestaIa;
+import it.civilbeefy.api.ia.RispostaIa;
+import it.civilbeefy.api.licenze.AbilitazioniService;
+import it.civilbeefy.api.licenze.Funzionalita;
+import it.civilbeefy.api.tenant.ContestoTenant;
+import it.civilbeefy.api.utenti.UtentiAziendaDtos.RichiestaSuggerimento;
+import it.civilbeefy.api.utenti.UtentiAziendaDtos.SuggerimentoMappatura;
+import org.springframework.stereotype.Service;
+
+/**
+ * Suggerimento dell'assistente per l'importazione di utenti da file (roadmap 2.11b): dato l'aspetto di un file Excel o
+ * CSV di un'azienda, propone quale colonna è l'email, il nome, il cognome, il nome utente e il ruolo, e a quale ruolo
+ * dell'azienda corrisponde ogni valore della colonna del ruolo.
+ *
+ * <p>Al fornitore IA vanno solo i titoli delle colonne, al massimo 3 righe di esempio (con le email e i codici di 16
+ * caratteri mascherati) e i nomi dei ruoli dell'azienda. Il suggerimento non crea nulla: l'utente lo vede nei menu
+ * dell'associazione e lo conferma o lo corregge; gli utenti si creano poi con l'invito di sempre.
+ */
+@Service
+public class SuggerimentoImportazioneService {
+
+    private static final int MASSIMO_CELLA = 40;
+    private static final Pattern CODICE_LUNGO = Pattern.compile("[A-Za-z0-9]{16,}");
+
+    private static final String ISTRUZIONI = """
+            Aiuti a importare l'elenco dei dipendenti di un'impresa edile italiana da un file Excel. Ti do i titoli \
+            delle colonne (con il loro indice, da 0), poche righe di esempio, i valori distinti della colonna dei \
+            ruoli e i ruoli disponibili nell'azienda. Rispondi SOLO con un oggetto JSON con questa forma:
+            {"email": int|null, "nome": int|null, "cognome": int|null, "nomeCompleto": int|null, \
+            "cognomePrima": boolean, "username": int|null, "ruolo": int|null, "ruoli": {"valore del file": "codice ruolo"}}
+            Regole: ogni numero è l'indice di una colonna, mai usato due volte. "nomeCompleto" solo se nome e cognome \
+            sono nella stessa colonna (allora "nome" e "cognome" sono null) e "cognomePrima" dice se il cognome viene \
+            prima del nome. "username" è un nome utente o login, non il nome della persona. "ruolo" è la colonna con \
+            mansione, qualifica o ruolo. In "ruoli" associa un valore del file a un ruolo dell'azienda, usando il suo \
+            "codice", solo se il significato è chiaramente lo stesso; altrimenti omettilo. Gli indirizzi email negli \
+            esempi sono mascherati. Non inventare: se non c'è una colonna adatta, metti null.""";
+
+    private final AbilitazioniService abilitazioni;
+    private final QuotaIaService quota;
+    private final ProviderIa provider;
+    private final GestioneRuoliService ruoli;
+    private final ObjectMapper mapper;
+
+    public SuggerimentoImportazioneService(AbilitazioniService abilitazioni, QuotaIaService quota, ProviderIa provider,
+                                           GestioneRuoliService ruoli, ObjectMapper mapper) {
+        this.abilitazioni = abilitazioni;
+        this.quota = quota;
+        this.provider = provider;
+        this.ruoli = ruoli;
+        this.mapper = mapper;
+    }
+
+    public SuggerimentoMappatura suggerisci(String utente, RichiestaSuggerimento input) {
+        abilitazioni.requireFeature(Funzionalita.AI_ASSISTANT);
+        quota.checkQuota();
+        var ruoliAzienda = ruoli.elenca();
+        List<String> valori = input.roleValues() == null ? List.of() : input.roleValues();
+        RispostaIa risposta = provider.chat(new RichiestaIa(ContestoTenant.require(), utente, List.of(
+                new MessaggioIa(MessaggioIa.Ruolo.SYSTEM, ISTRUZIONI),
+                new MessaggioIa(MessaggioIa.Ruolo.USER, descrivi(input,
+                        ruoliAzienda.stream().map(r -> Map.of("codice", r.code(), "nome", r.label())).toList()))),
+                List.of(), true));
+        quota.recordUsage(utente, risposta);
+        return interpreta(risposta.content(), input.headers().size(), new HashSet<>(valori),
+                new HashSet<>(ruoliAzienda.stream().map(r -> r.code()).toList()), mapper);
+    }
+
+    /** Il messaggio per il modello: titoli con indice, esempi mascherati, valori dei ruoli e ruoli dell'azienda. */
+    String descrivi(RichiestaSuggerimento input, List<Map<String, String>> ruoliAzienda) {
+        List<Map<String, Object>> colonne = new ArrayList<>();
+        for (int i = 0; i < input.headers().size(); i++) {
+            colonne.add(Map.of("indice", i, "titolo", input.headers().get(i)));
+        }
+        List<List<String>> esempi = new ArrayList<>();
+        if (input.sample() != null) {
+            for (List<String> riga : input.sample()) {
+                esempi.add(riga.stream().map(SuggerimentoImportazioneService::maschera).toList());
+            }
+        }
+        Map<String, Object> messaggio = new LinkedHashMap<>();
+        messaggio.put("colonne", colonne);
+        messaggio.put("righeDiEsempio", esempi);
+        messaggio.put("valoriDelRuolo", input.roleValues() == null ? List.of() : input.roleValues());
+        messaggio.put("ruoliAzienda", ruoliAzienda);
+        try {
+            return mapper.writeValueAsString(messaggio);
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Email e codici lunghi (codice fiscale, IBAN) non lasciano il server; il resto serve a capire cosa contiene la colonna. */
+    static String maschera(String cella) {
+        String c = cella == null ? "" : cella.strip();
+        int chiocciola = c.indexOf('@');
+        if (chiocciola >= 0) {
+            return "***" + c.substring(chiocciola);
+        }
+        if (CODICE_LUNGO.matcher(c.replace(" ", "")).matches()) {
+            return "***";
+        }
+        return c.length() > MASSIMO_CELLA ? c.substring(0, MASSIMO_CELLA) : c;
+    }
+
+    /**
+     * Legge la risposta del modello e tiene solo ciò che è sensato: indici nel file e mai ripetuti, valori del ruolo
+     * davvero presenti, codici ruolo dell'azienda. Il resto si scarta senza errore (resta da associare a mano).
+     */
+    static SuggerimentoMappatura interpreta(String testo, int colonne, Set<String> valoriRuolo, Set<String> codici,
+                                            ObjectMapper mapper) {
+        JsonNode radice;
+        try {
+            radice = mapper.readTree(senzaRecinto(testo));
+        } catch (IOException | RuntimeException e) {
+            radice = null;
+        }
+        if (radice == null || !radice.isObject()) {
+            throw new IaNonDisponibileException("L'assistente non ha dato una risposta utilizzabile: associa le colonne a mano");
+        }
+        Set<Integer> usate = new HashSet<>();
+        Integer nomeCompleto = colonna(radice, "nomeCompleto", colonne, usate);
+        Integer nome = nomeCompleto != null ? null : colonna(radice, "nome", colonne, usate);
+        Integer cognome = nomeCompleto != null ? null : colonna(radice, "cognome", colonne, usate);
+        Integer email = colonna(radice, "email", colonne, usate);
+        Integer username = colonna(radice, "username", colonne, usate);
+        Integer ruolo = colonna(radice, "ruolo", colonne, usate);
+        Map<String, String> associazioni = new LinkedHashMap<>();
+        if (ruolo != null) {
+            radice.path("ruoli").fields().forEachRemaining(e -> {
+                String codice = e.getValue().asText(null);
+                if (valoriRuolo.contains(e.getKey()) && codice != null && codici.contains(codice)) {
+                    associazioni.put(e.getKey(), codice);
+                }
+            });
+        }
+        return new SuggerimentoMappatura(email, nome, cognome, nomeCompleto,
+                radice.path("cognomePrima").asBoolean(true), username, ruolo, associazioni);
+    }
+
+    private static Integer colonna(JsonNode radice, String campo, int colonne, Set<Integer> usate) {
+        JsonNode n = radice.get(campo);
+        if (n == null || !n.isInt()) {
+            return null;
+        }
+        int i = n.intValue();
+        return i >= 0 && i < colonne && usate.add(i) ? i : null;
+    }
+
+    private static String senzaRecinto(String testo) {
+        String t = testo == null ? "" : testo.strip();
+        if (t.startsWith("```")) {
+            t = t.replaceFirst("^```[a-zA-Z]*\\s*", "").replaceFirst("\\s*```$", "");
+        }
+        return t;
+    }
+}

@@ -29,6 +29,27 @@ export interface InvitoInput {
   roles: string[];
 }
 
+/**
+ * Associazione delle colonne di un file proposta dall'assistente (voce 2.11b): indici da 0, `null` = nessuna colonna.
+ * `roles` associa i valori della colonna del ruolo ai codici dei ruoli dell'azienda.
+ */
+export interface SuggerimentoMappatura {
+  email: number | null;
+  firstName: number | null;
+  lastName: number | null;
+  fullName: number | null;
+  surnameFirst: boolean;
+  username: number | null;
+  role: number | null;
+  roles: Record<string, string>;
+}
+
+export interface RichiestaSuggerimento {
+  headers: string[];
+  sample: string[][];
+  roleValues: string[];
+}
+
 /** Ruolo dell'azienda assegnabile agli utenti, dal database (voce 2.7): `roles` degli utenti sono questi codici. */
 export interface RuoloDisponibile {
   code: string;
@@ -56,6 +77,10 @@ export class UtentiService {
 
   invite(input: InvitoInput): Promise<EsitoInvito> {
     return this.call(this.http.post<EsitoInvito>(this.apiUrl, input));
+  }
+
+  suggestMapping(input: RichiestaSuggerimento): Promise<SuggerimentoMappatura> {
+    return this.call(this.http.post<SuggerimentoMappatura>(`${this.apiUrl}/import/suggest-mapping`, input));
   }
 
   update(id: string, input: { enabled?: boolean; roles?: string[] }): Promise<UtenteAzienda> {

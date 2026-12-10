@@ -7,7 +7,9 @@ import it.civilbeefy.api.identita.UtenteTenant;
 import it.civilbeefy.api.utenti.UtentiAziendaDtos.AggiornamentoInput;
 import it.civilbeefy.api.utenti.UtentiAziendaDtos.EsitoInvito;
 import it.civilbeefy.api.utenti.UtentiAziendaDtos.InvitoInput;
+import it.civilbeefy.api.utenti.UtentiAziendaDtos.RichiestaSuggerimento;
 import it.civilbeefy.api.utenti.UtentiAziendaDtos.RuoloDisponibile;
+import it.civilbeefy.api.utenti.UtentiAziendaDtos.SuggerimentoMappatura;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -31,9 +33,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class UtentiAziendaController {
 
     private final UtentiAziendaService service;
+    private final SuggerimentoImportazioneService suggerimenti;
 
-    public UtentiAziendaController(UtentiAziendaService service) {
+    public UtentiAziendaController(UtentiAziendaService service, SuggerimentoImportazioneService suggerimenti) {
         this.service = service;
+        this.suggerimenti = suggerimenti;
     }
 
     @GetMapping
@@ -51,6 +55,13 @@ public class UtentiAziendaController {
     public EsitoInvito invite(@Valid @RequestBody InvitoInput input, @AuthenticationPrincipal Jwt jwt,
                               Authentication auth) {
         return service.invite(input, attore(jwt, auth), name(jwt));
+    }
+
+    /** Propone l'associazione delle colonne di un file da importare (assistente AI); non crea né modifica nulla. */
+    @PostMapping("/import/suggest-mapping")
+    public SuggerimentoMappatura suggerisciMappatura(@Valid @RequestBody RichiestaSuggerimento input,
+                                                     @AuthenticationPrincipal Jwt jwt) {
+        return suggerimenti.suggerisci(jwt.getSubject(), input);
     }
 
     @PutMapping("/{id}")
