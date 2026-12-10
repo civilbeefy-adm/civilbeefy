@@ -63,6 +63,13 @@ public class GestioneRuoliController {
         return service.crea(input, attore(jwt, auth));
     }
 
+    /** Sostituisce la gerarchia dei ruoli: i codici per livello, dal più alto al più basso. */
+    @PutMapping("/hierarchy")
+    public List<RuoloDto> hierarchy(@Valid @RequestBody GestioneRuoliDtos.GerarchiaInput input,
+            @AuthenticationPrincipal Jwt jwt, Authentication auth) {
+        return service.impostaGerarchia(input, attore(jwt, auth));
+    }
+
     @PutMapping("/{code}")
     public RuoloDto update(@PathVariable String code, @Valid @RequestBody RuoloInput input,
             @AuthenticationPrincipal Jwt jwt, Authentication auth) {

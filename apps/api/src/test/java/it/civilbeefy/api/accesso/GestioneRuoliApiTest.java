@@ -101,6 +101,74 @@ class GestioneRuoliApiTest extends TestIntegrazioneBase {
                 + String.join("\",\"", permessi) + "\"]}";
     }
 
+    // ------------------------------------------------------------ gerarchia
+
+    @Test
+    void laGerarchiaPredefinitaEQuellaConcordata() throws Exception {
+        mvc.perform(get("/api/roles").with(ada(acme)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.code=='proprieta')].hierarchyLevel").value(0))
+                .andExpect(jsonPath("$[?(@.code=='amministrativo')].hierarchyLevel").value(1))
+                .andExpect(jsonPath("$[?(@.code=='manager')].hierarchyLevel").value(2))
+                .andExpect(jsonPath("$[?(@.code=='capocantiere')].hierarchyLevel").value(3))
+                .andExpect(jsonPath("$[?(@.code=='caposquadra')].hierarchyLevel").value(4))
+                .andExpect(jsonPath("$[?(@.code=='operaio')].hierarchyLevel").value(5))
+                .andExpect(jsonPath("$[?(@.code=='subappaltatore')].hierarchyLevel").value(5))
+                .andExpect(jsonPath("$[?(@.code=='admin')].hierarchyLevel").value(6))
+                .andExpect(jsonPath("$[?(@.code=='admin')].label").value("Amministratore di Sistema"))
+                .andExpect(jsonPath("$[?(@.code=='responsabile')]").isEmpty());
+    }
+
+    @Test
+    void laGerarchiaSiSalvaEUnRuoloNuovoNasceAlLivelloBase() throws Exception {
+        mvc.perform(post("/api/roles").with(ada(acme)).contentType(JSON).content("{\"code\":\"posatore\",\"label\":\"Posatore\",\"permissions\":[]}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.hierarchyLevel").value(5));
+        mvc.perform(post("/api/roles").with(ada(acme)).contentType(JSON)
+                        .content("{\"code\":\"alto\",\"label\":\"Alto\",\"permissions\":[],\"hierarchyLevel\":1}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.hierarchyLevel").value(1));
+        List<String> codici = new java.util.ArrayList<>();
+        mvc.perform(get("/api/roles").with(ada(acme))).andDo(r -> {
+            var radice = new com.fasterxml.jackson.databind.ObjectMapper().readTree(r.getResponse().getContentAsString());
+            radice.forEach(n -> codici.add(n.get("code").asText()));
+        });
+        // Operaio e Subappaltatore restano insieme; tutti gli altri su un livello proprio, dall'alto al basso.
+        List<List<String>> livelli = new java.util.ArrayList<>();
+        List<String> alto = List.of("proprieta", "amministrativo", "manager", "capocantiere", "caposquadra");
+        alto.forEach(c -> livelli.add(List.of(c)));
+        List<String> resto = new java.util.ArrayList<>(codici);
+        resto.removeAll(alto);
+        resto.remove("admin");
+        livelli.add(resto);
+        livelli.add(List.of("admin"));
+        String corpo = "{\"levels\":[" + livelli.stream().map(l -> "[\"" + String.join("\",\"", l) + "\"]")
+                .collect(java.util.stream.Collectors.joining(",")) + "]}";
+        mvc.perform(put("/api/roles/hierarchy").with(ada(acme)).contentType(JSON).content(corpo))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.code=='posatore')].hierarchyLevel").value(5))
+                .andExpect(jsonPath("$[?(@.code=='admin')].hierarchyLevel").value(6));
+        // Un'altra azienda non vede la gerarchia scelta da questa.
+        mvc.perform(get("/api/roles").with(ada(beta)))
+                .andExpect(jsonPath("$[?(@.code=='posatore')]").isEmpty());
+    }
+
+    @Test
+    void laGerarchiaRifiutaRuoliMancantiDuplicatiOSconosciuti() throws Exception {
+        mvc.perform(put("/api/roles/hierarchy").with(ada(acme)).contentType(JSON)
+                        .content("{\"levels\":[[\"proprieta\"]]}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put("/api/roles/hierarchy").with(ada(acme)).contentType(JSON)
+                        .content("{\"levels\":[[\"proprieta\",\"proprieta\"],[\"inesistente\"]]}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put("/api/roles/hierarchy").with(ada(acme)).contentType(JSON)
+                        .content("{\"levels\":[[\"proprieta\"],[]]}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put("/api/roles/hierarchy").with(JwtDiTest.user(acme, "operator")).contentType(JSON)
+                        .content("{\"levels\":[[\"proprieta\"]]}"))
+                .andExpect(status().isForbidden());
+    }
+
     // ------------------------------------------------------------ accesso
 
     @Test

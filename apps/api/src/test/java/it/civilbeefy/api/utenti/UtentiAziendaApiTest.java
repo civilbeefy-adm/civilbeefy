@@ -183,7 +183,7 @@ class UtentiAziendaApiTest extends TestIntegrazioneBase {
         mvc.perform(get("/api/users/roles").with(as(acme, adminAcme, "admin")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.code == 'admin')].kind").value("system"))
-                .andExpect(jsonPath("$[?(@.code == 'admin')].label").value("Amministratore"))
+                .andExpect(jsonPath("$[?(@.code == 'admin')].label").value("Amministratore di Sistema"))
                 .andExpect(jsonPath("$[?(@.code == 'capocantiere')].kind").value("standard"))
                 .andExpect(jsonPath("$[?(@.code == 'contabile')].kind").value("custom"))
                 .andExpect(jsonPath("$[?(@.code == 'contabile')].label").value("Ruolo contabile"))
@@ -205,11 +205,11 @@ class UtentiAziendaApiTest extends TestIntegrazioneBase {
     @Test
     void aUserCanHaveSeveralRolesAndTheProviderHasNone() throws Exception {
         mvc.perform(post("/api/users").with(as(acme, adminAcme, "admin")).contentType(MediaType.APPLICATION_JSON)
-                        .content(invito("mario", "operaio", "responsabile", "caposquadra")))
+                        .content(invito("mario", "operaio", "capocantiere", "caposquadra")))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.user.roles.length()").value(3));
         UtenteTenant created = identity.find(acme, "mario");
-        assertThat(ruoliDb(acme, created.id())).containsExactly("caposquadra", "operaio", "responsabile");
+        assertThat(ruoliDb(acme, created.id())).containsExactly("capocantiere", "caposquadra", "operaio");
         assertThat(created.roles()).as("il provider non ha ruoli").isEmpty();
 
         mvc.perform(put("/api/users/{id}", created.id()).with(as(acme, adminAcme, "admin"))
@@ -272,12 +272,12 @@ class UtentiAziendaApiTest extends TestIntegrazioneBase {
                         .contentType(MediaType.APPLICATION_JSON).content(invito("mario", "admin")))
                 .andExpect(status().isForbidden());
         assertThat(identity.users.get(acme)).as("nessun utente creato a metà").hasSize(2);
-        // Anche i ruoli con permessi che non ha sono rifiutati: operaio (maestranze-ore) e responsabile (home-numeri).
+        // Anche i ruoli con permessi che non ha sono rifiutati: operaio (maestranze-ore) e amministrativo (home-numeri).
         mvc.perform(post("/api/users").with(as(acme, capo, "users:manage", "cantieri-elenco:view", "maestranze-personale:view"))
                         .contentType(MediaType.APPLICATION_JSON).content(invito("mario", "operaio")))
                 .andExpect(status().isForbidden());
         mvc.perform(post("/api/users").with(as(acme, capo, "users:manage", "cantieri-elenco:view", "maestranze-personale:view"))
-                        .contentType(MediaType.APPLICATION_JSON).content(invito("mario", "responsabile")))
+                        .contentType(MediaType.APPLICATION_JSON).content(invito("mario", "amministrativo")))
                 .andExpect(status().isForbidden());
         // Un ruolo con solo permessi che ha, invece, lo può dare.
         ruoloPersonalizzato(acme, "visore", "cantieri-elenco:view");

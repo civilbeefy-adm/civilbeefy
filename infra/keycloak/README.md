@@ -37,7 +37,7 @@ Password per tutti: `demo-password`.
 |--------|-------|---------------|
 | `admin.demo` | `admin` | tutto |
 | `operatore.demo` | `operaio` | lavora in cantiere |
-| `lettore.demo` | `responsabile` | consulta la direzione, modifica coordinamento e cantiere |
+| `lettore.demo` | `capocantiere` | modifica coordinamento e cantiere |
 
 I ruoli non stanno in Keycloak: gli utenti demo hanno id fissi e li assegna `PopolatoreTenantDemo`.
 

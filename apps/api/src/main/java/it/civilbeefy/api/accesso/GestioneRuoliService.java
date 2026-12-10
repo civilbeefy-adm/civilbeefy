@@ -85,7 +85,7 @@ public class GestioneRuoliService {
     }
 
     private record RuoloDb(UUID id, String codice, String etichetta, String tipo, boolean personalizzato,
-            String ambito, long versione, String modello, Integer versioneModello, Integer ignorata) {
+            String ambito, long versione, String modello, Integer versioneModello, Integer ignorata, Integer livello) {
     }
 
     private final JdbcTemplate jdbc;
@@ -120,7 +120,12 @@ public class GestioneRuoliService {
      * ancora utenti, per poterli riassegnare.
      */
     public List<RuoloDto> elenca() {
-        return elencaDi(ContestoTenant.require()).stream()
+        return visibili(elencaDi(ContestoTenant.require()));
+    }
+
+    /** Esclude i ruoli standard il cui modello non esiste più e che non hanno utenti. */
+    private static List<RuoloDto> visibili(List<RuoloDto> ruoli) {
+        return ruoli.stream()
                 .filter(r -> !("standard".equals(r.kind()) && ModelliRuolo.trova(r.templateCode()).isEmpty()
                         && r.userCount() == 0))
                 .toList();
@@ -182,7 +187,8 @@ public class GestioneRuoliService {
         // Nessuno ha ancora il ruolo: non c'è nulla da espellere dalla cache.
         return tx.execute(status -> {
             bloccaAzienda(ctx.tenantId());
-            return creaInTx(ctx, input.code(), input.label().trim(), input.permissions(), input.dataScope());
+            return creaInTx(ctx, input.code(), input.label().trim(), input.permissions(), input.dataScope(),
+                    input.hierarchyLevel());
         });
     }
 
@@ -200,12 +206,50 @@ public class GestioneRuoliService {
         return risultato;
     }
 
+    /**
+     * Sostituisce la gerarchia dei ruoli visibili: {@code livelli} elenca i codici per livello, dall'alto. Non
+     * cambia i permessi di nessun ruolo, quindi non tocca la versione dei ruoli né la cache dei permessi.
+     */
+    public List<RuoloDto> impostaGerarchia(GestioneRuoliDtos.GerarchiaInput input, Attore attore) {
+        Contesto ctx = ctxAzienda(attore);
+        tx.executeWithoutResult(status -> {
+            bloccaAzienda(ctx.tenantId());
+            Set<String> visibili = new HashSet<>();
+            visibili(elencaDi(ctx.tenantId())).forEach(r -> visibili.add(r.code()));
+            Set<String> indicati = new HashSet<>();
+            for (List<String> livello : input.levels()) {
+                for (String codice : livello) {
+                    if (!visibili.contains(codice)) {
+                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ruolo sconosciuto: " + codice);
+                    }
+                    if (!indicati.add(codice)) {
+                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                                "Il ruolo " + codice + " compare più volte nella gerarchia");
+                    }
+                }
+            }
+            if (!indicati.equals(visibili)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "La gerarchia deve contenere tutti i ruoli dell'azienda");
+            }
+            for (int i = 0; i < input.levels().size(); i++) {
+                for (String codice : input.levels().get(i)) {
+                    jdbc.update("UPDATE tenant_roles SET hierarchy_level = ?, updated_at = now(), updated_by = ? "
+                            + "WHERE tenant_id = ? AND code = ?", i, ctx.attore().id(), ctx.tenantId(), codice);
+                }
+            }
+            audit(ctx, "role.update", null, null, Map.of("hierarchy", input.levels()));
+        });
+        return visibili(elencaDi(ctx.tenantId()));
+    }
+
     /** Elimina un ruolo personalizzato non assegnato. Idempotente: un ruolo che non c'è più non è un errore. */
     public void elimina(String codice, Attore attore) {
         eliminaDi(ctxAzienda(attore), codice);
     }
 
-    private RuoloDto creaInTx(Contesto ctx, String codice, String etichetta, Set<String> permessi, String dataScope) {
+    private RuoloDto creaInTx(Contesto ctx, String codice, String etichetta, Set<String> permessi, String dataScope,
+            Integer livello) {
         UUID tenantId = ctx.tenantId();
         Set<String> richiesti = espandi(permessi);
         if (trova(tenantId, codice) != null || riservato(codice)) {
@@ -214,9 +258,9 @@ public class GestioneRuoliService {
         verificaConcessione(richiesti, permessiDi(ctx), funzioniDelPiano(ctx));
         UUID id = UUID.randomUUID();
         String ambito = dataScope == null ? "all" : dataScope;
-        jdbc.update("INSERT INTO tenant_roles (id, tenant_id, code, label, kind, data_scope, created_by, "
-                + "updated_by) VALUES (?, ?, ?, ?, 'custom', ?, ?, ?)", id, tenantId, codice, etichetta, ambito,
-                ctx.attore().id(), ctx.attore().id());
+        jdbc.update("INSERT INTO tenant_roles (id, tenant_id, code, label, kind, data_scope, hierarchy_level, "
+                + "created_by, updated_by) VALUES (?, ?, ?, ?, 'custom', ?, ?, ?, ?)", id, tenantId, codice, etichetta,
+                ambito, livello == null ? ModelliRuolo.LIVELLO_BASE : livello, ctx.attore().id(), ctx.attore().id());
         richiesti.forEach(p -> jdbc.update("INSERT INTO tenant_role_permissions (tenant_id, role_id, "
                 + "permission_code) VALUES (?, ?, ?)", tenantId, id, p));
         audit(ctx, "role.create", codice, null, Map.of("added", new TreeSet<>(richiesti), "dataScope", ambito));
@@ -533,7 +577,7 @@ public class GestioneRuoliService {
                 bloccaAzienda(ctx.tenantId());
                 RuoloDb esistente = trova(ctx.tenantId(), codice);
                 if (esistente == null) {
-                    return creaInTx(ctx, codice, codice, permessi, null);
+                    return creaInTx(ctx, codice, codice, permessi, null, null);
                 }
                 if (!"custom".equals(esistente.tipo())) {
                     throw new ResponseStatusException(HttpStatus.CONFLICT,
@@ -716,7 +760,7 @@ public class GestioneRuoliService {
 
     /** Codici del ruolo di sistema e dei modelli standard: restano di quei ruoli anche se l'azienda non li ha (ancora). */
     private static boolean riservato(String codice) {
-        return ModelliRuolo.CODICE_SISTEMA.equals(codice)
+        return ModelliRuolo.CODICE_SISTEMA.equals(codice) || "hierarchy".equals(codice)
                 || ModelliRuolo.STANDARD.stream().anyMatch(m -> m.codice().equals(codice));
     }
 
@@ -728,12 +772,21 @@ public class GestioneRuoliService {
 
     private List<RuoloDb> ruoli(UUID tenantId) {
         return jdbc.query("SELECT id, code, label, kind, customized, data_scope, version, template_code, "
-                + "template_version, ignored_template_version FROM tenant_roles WHERE tenant_id = ?", (rs, i) -> new RuoloDb(
+                + "template_version, ignored_template_version, hierarchy_level FROM tenant_roles WHERE tenant_id = ?", (rs, i) -> new RuoloDb(
                         UUID.fromString(rs.getString("id")), rs.getString("code"), rs.getString("label"),
                         rs.getString("kind"), rs.getBoolean("customized"), rs.getString("data_scope"),
                         rs.getLong("version"), rs.getString("template_code"),
-                        (Integer) rs.getObject("template_version"), (Integer) rs.getObject("ignored_template_version")),
+                        (Integer) rs.getObject("template_version"), (Integer) rs.getObject("ignored_template_version"),
+                        (Integer) rs.getObject("hierarchy_level")),
                 tenantId);
+    }
+
+    /** Livello nella gerarchia: quello scelto dall'azienda, altrimenti il predefinito del modello. */
+    private static int livello(RuoloDb r) {
+        if (r.livello() != null) {
+            return r.livello();
+        }
+        return ModelliRuolo.livelloPredefinito("system".equals(r.tipo()) ? ModelliRuolo.CODICE_SISTEMA : r.modello());
     }
 
     private RuoloDb trova(UUID tenantId, String codice) {
@@ -769,8 +822,10 @@ public class GestioneRuoliService {
                 : new TreeSet<>(permessi.getOrDefault(r.id(), Set.of()));
         // I codici che il catalogo non conosce più si ignorano, come nel calcolo dei permessi effettivi.
         codici.removeIf(c -> !catalogo.contiene(c));
-        return new RuoloDto(r.codice(), r.etichetta(), r.tipo(), r.personalizzato(), r.ambito(), r.versione(),
-                r.modello(), r.versioneModello(), codici, utenti, aggiornamentoModello(r, codici));
+        // Il ruolo di sistema ha sempre l'etichetta del codice: le aziende create prima la salvarono come «Amministratore».
+        String etichetta = "system".equals(r.tipo()) ? ModelliRuolo.ETICHETTA_SISTEMA : r.etichetta();
+        return new RuoloDto(r.codice(), etichetta, r.tipo(), r.personalizzato(), r.ambito(), r.versione(),
+                r.modello(), r.versioneModello(), codici, utenti, aggiornamentoModello(r, codici), livello(r));
     }
 
     /**

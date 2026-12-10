@@ -29,7 +29,7 @@ class ModelliRuoloTest {
     @Test
     void iRuoliDellAziendaSonoQuelliConcordati() {
         Set<String> visibili = ModelliRuolo.STANDARD.stream().map(ModelloRuolo::codice).collect(Collectors.toSet());
-        assertThat(visibili).containsExactlyInAnyOrder("proprieta", "manager", "responsabile", "amministrativo",
+        assertThat(visibili).containsExactlyInAnyOrder("proprieta", "manager", "amministrativo",
                 "capocantiere", "caposquadra", "operaio", "subappaltatore");
         assertThat(ModelliRuolo.trova("subappaltatore").orElseThrow().etichetta())
                 .isEqualTo("Subappaltatore / Cottimista");

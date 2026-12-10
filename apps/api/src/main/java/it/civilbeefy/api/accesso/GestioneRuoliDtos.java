@@ -3,6 +3,8 @@ package it.civilbeefy.api.accesso;
 import java.util.List;
 import java.util.Set;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -23,10 +25,11 @@ public final class GestioneRuoliDtos {
      * @param kind     {@code system}, {@code standard} o {@code custom}
      * @param version  contatore delle modifiche alla definizione, da rimandare in {@link RuoloInput#version()}
      * @param userCount utenti a cui il ruolo è assegnato
+     * @param hierarchyLevel livello nella gerarchia dell'azienda (0 = in cima); più ruoli possono averne uno uguale
      */
     public record RuoloDto(String code, String label, String kind, boolean customized, String dataScope,
             long version, String templateCode, Integer templateVersion, Set<String> permissions, int userCount,
-            AggiornamentoModelloDto templateUpdate) {
+            AggiornamentoModelloDto templateUpdate, int hierarchyLevel) {
     }
 
     /**
@@ -56,7 +59,16 @@ public final class GestioneRuoliDtos {
             @NotNull @Pattern(regexp = "[a-z0-9-]{2,40}", message = "il codice è di 2-40 caratteri tra a-z, 0-9 e -") String code,
             @NotBlank @Size(max = 60) String label,
             @NotNull Set<@NotBlank @Size(max = 100) String> permissions,
-            @Pattern(regexp = "all|assigned") String dataScope) {
+            @Pattern(regexp = "all|assigned") String dataScope,
+            @Min(0) @Max(ModelliRuolo.LIVELLO_MASSIMO) Integer hierarchyLevel) {
+    }
+
+    /**
+     * Gerarchia completa: {@code levels} elenca i codici dei ruoli per livello, dal più alto al più basso. Ogni ruolo
+     * dell'azienda compare una sola volta e nessun livello è vuoto.
+     */
+    public record GerarchiaInput(
+            @NotNull @Size(min = 1, max = ModelliRuolo.LIVELLO_MASSIMO + 1) List<@NotNull @Size(min = 1, max = 50) List<@NotBlank String>> levels) {
     }
 
     /** Sostituzione completa di etichetta, permessi e ambito; {@code version} opzionale per il blocco ottimistico. */

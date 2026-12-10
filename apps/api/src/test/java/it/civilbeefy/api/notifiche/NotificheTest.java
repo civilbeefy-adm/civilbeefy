@@ -56,11 +56,11 @@ class NotificheTest extends TestIntegrazioneBase {
         admin = JwtDiTest.person(tenant, "anna", "Anna Admin", "anna@example.com", "admin");
         operator = JwtDiTest.person(tenant, "oscar", "Oscar Operatore", "oscar@example.com", "operator");
         viewer = JwtDiTest.person(tenant, "laura", "Laura Lettrice", null, "viewer");
-        // I ruoli della rubrica vengono dal database (ADR 0035): operaio e responsabile come ruoli degli utenti di prova.
+        // I ruoli della rubrica vengono dal database (ADR 0035): operaio e capocantiere come ruoli degli utenti di prova.
         ContestoTenant.runAs(tenant, () -> ruoli.assicuraRuoli(tenant));
         daiRuolo("anna", "admin");
         daiRuolo("oscar", "operaio");
-        daiRuolo("laura", "responsabile");
+        daiRuolo("laura", "capocantiere");
         // Primo accesso: registra gli utenti nella rubrica.
         for (RequestPostProcessor user : new RequestPostProcessor[] {admin, operator, viewer}) {
             mvc.perform(get("/api/me").with(user)).andExpect(status().isOk());
@@ -197,7 +197,7 @@ class NotificheTest extends TestIntegrazioneBase {
         UUID forViewers = UUID.randomUUID();
         announce(admin, mandatory, body("tenant", null, true)).andExpect(status().isOk());
         announce(admin, informative, body("tenant", null, false)).andExpect(status().isOk());
-        announce(admin, forViewers, body("role", "responsabile", true)).andExpect(status().isOk());
+        announce(admin, forViewers, body("role", "capocantiere", true)).andExpect(status().isOk());
 
         daiRuolo("nuovo", "operaio");
         RequestPostProcessor newcomer = JwtDiTest.person(tenant, "nuovo", "Nuovo Assunto", null, "operator");
