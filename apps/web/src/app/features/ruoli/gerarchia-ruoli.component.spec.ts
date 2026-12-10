@@ -1,0 +1,66 @@
+import { TestBed } from '@angular/core/testing';
+import { GerarchiaRuoli } from './gerarchia-ruoli.component';
+import { ruolo } from './fixture-catalogo';
+
+describe('GerarchiaRuoli', () => {
+  const ruoli = [
+    ruolo({ code: 'proprieta', label: 'Proprietà', kind: 'standard', hierarchyLevel: 0 }),
+    ruolo({ code: 'manager', label: 'Manager', kind: 'standard', hierarchyLevel: 1 }),
+    ruolo({ code: 'operaio', label: 'Operaio', kind: 'standard', hierarchyLevel: 2 }),
+    ruolo({ code: 'sub', label: 'Subappaltatore', kind: 'standard', hierarchyLevel: 2 }),
+  ];
+
+  function crea(selezionato: string | null = 'manager') {
+    const fixture = TestBed.createComponent(GerarchiaRuoli);
+    fixture.componentRef.setInput('ruoli', ruoli);
+    fixture.componentRef.setInput('selezionato', selezionato);
+    fixture.detectChanges();
+    return fixture;
+  }
+  const el = (f: ReturnType<typeof crea>) => f.nativeElement as HTMLElement;
+  const clic = (f: ReturnType<typeof crea>, testid: string) =>
+    (el(f).querySelector(`[data-testid="${testid}"]`) as HTMLButtonElement).click();
+
+  it('disegna un livello per riga e i ruoli pari livello insieme', () => {
+    const f = crea();
+    expect(el(f).querySelectorAll('.livello')).toHaveLength(3);
+    expect(el(f).querySelectorAll('.livello')[2].querySelectorAll('.nodo')).toHaveLength(2);
+    expect(el(f).querySelector('[data-testid="hierarchy-dirty"]')).toBeNull();
+  });
+
+  it('descrive da chi dipende il ruolo scelto e chi coordina', () => {
+    const f = crea();
+    const testo = el(f).querySelector('[data-testid="hierarchy-detail"]')!.textContent!;
+    expect(testo).toContain('Risponde a Proprietà');
+    expect(testo).toContain('Coordina Operaio, Subappaltatore');
+  });
+
+  it('alza un ruolo, mostra la barra di salvataggio e salva i livelli', () => {
+    const f = crea('manager');
+    const salvati: string[][][] = [];
+    f.componentInstance.salva.subscribe((l) => salvati.push(l));
+    clic(f, 'move-up');
+    f.detectChanges();
+    expect(f.componentInstance.livelli()).toEqual([['proprieta', 'manager'], ['operaio', 'sub']]);
+    clic(f, 'hierarchy-save');
+    expect(salvati).toEqual([[['proprieta', 'manager'], ['operaio', 'sub']]]);
+  });
+
+  it('annulla le modifiche', () => {
+    const f = crea('operaio');
+    clic(f, 'move-split');
+    f.detectChanges();
+    expect(f.componentInstance.livelli()).toHaveLength(4);
+    clic(f, 'hierarchy-cancel');
+    f.detectChanges();
+    expect(f.componentInstance.livelli()).toHaveLength(3);
+  });
+
+  it('segnala la scelta di un ruolo', () => {
+    const f = crea();
+    const scelti: string[] = [];
+    f.componentInstance.selezione.subscribe((c) => scelti.push(c));
+    clic(f, 'node-operaio');
+    expect(scelti).toEqual(['operaio']);
+  });
+});

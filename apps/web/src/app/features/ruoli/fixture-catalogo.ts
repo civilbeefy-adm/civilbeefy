@@ -35,5 +35,6 @@ export const ruolo = (extra: Partial<Ruolo> & Pick<Ruolo, 'code' | 'kind'>): Ruo
   templateVersion: null,
   permissions: [],
   userCount: 0,
+  hierarchyLevel: 5,
   ...extra,
 });

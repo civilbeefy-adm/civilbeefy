@@ -18,6 +18,8 @@ export interface Ruolo {
   templateVersion: number | null;
   permissions: string[];
   userCount: number;
+  /** Livello nella gerarchia dell'azienda: 0 in cima, più ruoli possono averne uno uguale. */
+  hierarchyLevel: number;
   /** Nuova versione del modello di un ruolo standard personalizzato, finché l'amministratore non decide (voce 2.8). */
   templateUpdate?: AggiornamentoModello | null;
 }
@@ -75,6 +77,11 @@ export class RuoliService {
 
   create(input: NuovoRuolo): Promise<Ruolo> {
     return this.call(this.http.post<Ruolo>(this.apiUrl, input));
+  }
+
+  /** Salva la gerarchia: i codici di tutti i ruoli per livello, dal più alto al più basso. */
+  saveHierarchy(levels: string[][]): Promise<Ruolo[]> {
+    return this.call(this.http.put<Ruolo[]>(`${this.apiUrl}/hierarchy`, { levels }));
   }
 
   update(code: string, input: ModificaRuolo): Promise<Ruolo> {

@@ -10,6 +10,7 @@ import { MatListModule } from '@angular/material/list';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { openConfirm } from '../../shared/dialogo-conferma';
 import { EditorPermessi } from './editor-permessi.component';
+import { GerarchiaRuoli } from './gerarchia-ruoli.component';
 import { PermessoConcedibile, Ruolo, RuoliService } from './ruoli.service';
 
 /** Codice breve (a-z, 0-9, trattino) proposto a partire dal nome del ruolo. */
@@ -46,6 +47,7 @@ export const ORIGINE: Record<Ruolo['kind'], string> = {
     MatInputModule,
     MatListModule,
     EditorPermessi,
+    GerarchiaRuoli,
   ],
   template: `
     <div class="page">
@@ -68,10 +70,20 @@ export const ORIGINE: Record<Ruolo['kind'], string> = {
         <div class="banner error" role="alert"><mat-icon>error</mat-icon>{{ error() }}</div>
       }
 
+      @if (!loading() || ruoli().length > 0) {
+        <app-gerarchia-ruoli
+          [ruoli]="ruoli()"
+          [selezionato]="nuovoRuolo() ? null : (selezionato()?.code ?? null)"
+          [occupato]="busy()"
+          (selezione)="sceltaDalloSchema($event)"
+          (salva)="salvaGerarchia($event)"
+        />
+      }
+
       <div class="grid-2">
         <mat-card appearance="outlined">
           <mat-action-list aria-label="Ruoli dell'azienda">
-            @for (r of ruoli(); track r.code) {
+            @for (r of elenco(); track r.code) {
               <button
                 mat-list-item
                 (click)="seleziona(r)"
@@ -264,6 +276,11 @@ export class RuoliPage implements OnInit {
   readonly permessiScelti = signal<ReadonlySet<string>>(new Set());
   codiceModificato = false;
 
+  /** L'elenco segue la gerarchia: dal livello più alto al più basso, poi per nome. */
+  readonly elenco = computed(() =>
+    [...this.ruoli()].sort((a, b) => a.hierarchyLevel - b.hierarchyLevel || a.label.localeCompare(b.label, 'it')),
+  );
+
   readonly soloLettura = computed(() => !this.nuovoRuolo() && this.selezionato()?.kind === 'system');
   readonly puoEliminare = computed(() => {
     const r = this.selezionato();
@@ -280,6 +297,21 @@ export class RuoliPage implements OnInit {
     this.bozza.set({ code: ruolo.code, label: ruolo.label });
     this.permessiScelti.set(new Set(ruolo.permissions));
     this.error.set(null);
+  }
+
+  sceltaDalloSchema(code: string): void {
+    const ruolo = this.ruoli().find((r) => r.code === code);
+    if (ruolo) {
+      this.seleziona(ruolo);
+    }
+  }
+
+  async salvaGerarchia(livelli: string[][]): Promise<void> {
+    await this.run(async () => {
+      await this.service.saveHierarchy(livelli);
+      await this.carica(this.selezionato()?.code);
+      this.snack.open('Gerarchia salvata', 'Chiudi', { duration: 4000 });
+    });
   }
 
   nuovo(): void {

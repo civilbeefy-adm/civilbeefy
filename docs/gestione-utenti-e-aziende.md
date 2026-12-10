@@ -105,12 +105,22 @@ ruoli (selettore **Ruoli** dell'utente: un ruolo base più, a piacere, quelli pe
 ## Ruoli standard di ogni azienda (ADR 0035)
 
 Alla creazione di un'azienda (e, all'avvio, per quelle esistenti) si predispongono in `tenant_roles` il ruolo di
-sistema e i modelli standard sotto. I ruoli dell'azienda sono **otto, più l'Amministratore**:
+sistema e i modelli standard sotto. I ruoli dell'azienda sono **sette, più l'Amministratore di Sistema**:
 
-- **Amministratore** (`admin`, di sistema): è il primo utente fornito all'azienda; ha tutto il catalogo, calcolato, non si
+- **Amministratore di Sistema** (`admin`, di sistema): è il primo utente fornito all'azienda; ha tutto il catalogo, calcolato, non si
   modifica e non si elimina. È l'unico ad avere `roles:manage` per impostazione.
-- **Proprietà, Manager, Responsabile, Amministrativo, Capocantiere, Caposquadra, Operaio, Subappaltatore / Cottimista**:
+- **Proprietà, Manager, Amministrativo, Capocantiere, Caposquadra, Operaio, Subappaltatore / Cottimista**:
   modelli standard, personalizzabili dall'azienda (restano «standard», non si eliminano).
+
+**Gerarchia.** I ruoli stanno su livelli (0 = in cima; più ruoli possono dividere un livello), mostrati e
+modificabili dallo schema in cima alla pagina «Permessi per ruolo» (trascinamento o pulsanti) e salvati con
+`PUT /api/roles/hierarchy` (colonna `tenant_roles.hierarchy_level`, V19). Predefinita: Proprietà, Amministrativo,
+Manager, Capocantiere, Caposquadra, Operaio e Subappaltatore / Cottimista (stesso livello), Amministratore di Sistema.
+Finché l'azienda non la salva vale la predefinita; i ruoli personalizzati nascono al livello di Operaio. È
+organizzativa: non cambia i permessi di nessun ruolo.
+
+Il ruolo **Responsabile** è stato tolto dai modelli: le aziende nuove non lo hanno; in quelle esistenti resta
+visibile finché ha utenti (come Operatore e Consultazione), poi sparisce dall'elenco.
 
 I vecchi ruoli base Operatore (`operator`) e Consultazione (`viewer`) **non esistono più**: non si creano per le nuove
 aziende. Se in un'azienda esistente qualche utente li ha ancora, restano visibili (per riassegnarli) finché hanno
@@ -141,7 +151,6 @@ squadra»), **Cantiere** (cantieri e scheda, ore attrezzature, gasolio, rapporti
 |---|---|
 | Proprietà (`proprieta`, v1) | tutte le voci di menu in **Modifica**, `users:manage`, `notifications:send`, `assistant:use`, `attachments:write`; non `roles:manage` |
 | Manager (`manager`, v3) | Direzione, Coordinamento e Cantiere in Modifica |
-| Responsabile (`responsabile`, v2) | Direzione in Consultazione; Coordinamento e Cantiere in Modifica |
 | Amministrativo (`amministrativo`, v2) | Direzione in Modifica |
 | Capocantiere (`capocantiere`, v2) | Coordinamento e Cantiere in Modifica, `users:manage` |
 | Caposquadra (`caposquadra`, v2) | Lavoro e Squadra in Modifica, Cantiere in Consultazione |

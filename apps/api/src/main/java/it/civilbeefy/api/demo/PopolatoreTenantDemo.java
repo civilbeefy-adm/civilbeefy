@@ -104,7 +104,7 @@ public class PopolatoreTenantDemo implements ApplicationRunner {
         for (String[] assegnazione : new String[][] {
                 {"00000000-0000-7000-8000-00000000de01", "admin"},
                 {"00000000-0000-7000-8000-00000000de02", "operaio"},
-                {"00000000-0000-7000-8000-00000000de03", "responsabile"}}) {
+                {"00000000-0000-7000-8000-00000000de03", "capocantiere"}}) {
             jdbc.update("INSERT INTO user_roles (tenant_id, user_id, role_id) "
                     + "SELECT tenant_id, ?, id FROM tenant_roles WHERE tenant_id = ? AND code = ?",
                     assegnazione[0], DEMO_TENANT_ID, assegnazione[1]);

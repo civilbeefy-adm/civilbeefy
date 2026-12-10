@@ -284,7 +284,7 @@ e menu laterale. Scelta e alternative: [ADR 0006](docs/decisioni/0006-interfacci
   [infra/keycloak/README.md](infra/keycloak/README.md).
 - I ruoli dell'azienda si gestiscono dall'app: pagina **Utenti → Permessi per ruolo** (`roles:manage`) e selettore
   multiplo dei ruoli nella pagina **Utenti** (un utente può averne più d'uno). Stanno nel database
-  ([ADR 0035](docs/decisioni/0035-ruoli-e-permessi-dinamici-per-azienda.md)); Keycloak non ha ruoli. L'azienda ha Amministratore, Proprietà, Manager, Responsabile, Amministrativo, Capocantiere, Caposquadra, Operaio e Subappaltatore / Cottimista; nella pagina «Permessi per ruolo» ogni voce di menu ha una casella e la scelta Consultazione / Modifica.
+  ([ADR 0035](docs/decisioni/0035-ruoli-e-permessi-dinamici-per-azienda.md)); Keycloak non ha ruoli. L'azienda ha Amministratore di Sistema, Proprietà, Manager, Amministrativo, Capocantiere, Caposquadra, Operaio e Subappaltatore / Cottimista; nella pagina «Permessi per ruolo» ogni voce di menu ha una casella e la scelta Consultazione / Modifica, e uno schema interattivo in cima mostra e modifica la gerarchia dei ruoli (`PUT /api/roles/hierarchy`, colonna `hierarchy_level`, V19; solo organizzativa, non cambia i permessi).
 - Il ruolo di sistema `admin` ha tutto il catalogo; gli altri ruoli concedono i permessi scelti dall'azienda (modelli in `ModelliRuolo`). Permessi principali:
 
 | Permesso | ruolo di sistema (`admin`) |

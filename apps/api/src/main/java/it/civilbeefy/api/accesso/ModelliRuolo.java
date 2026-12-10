@@ -7,7 +7,7 @@ import it.civilbeefy.api.accesso.VociMenu.Area;
 
 /**
  * Modelli dei ruoli standard copiati in ogni azienda alla creazione (ADR 0035, sezione 5): Proprietà, Manager,
- * Responsabile, Amministrativo, Capocantiere, Caposquadra, Operaio e Subappaltatore/Cottimista. Il ruolo di sistema («Amministratore», il primo utente fornito
+ * Amministrativo, Capocantiere, Caposquadra, Operaio e Subappaltatore/Cottimista. Il ruolo di sistema («Amministratore», il primo utente fornito
  * all'azienda) non è un modello: ha tutto il catalogo, calcolato.
  *
  * <p>I permessi dei ruoli operativi sono una prima bozza, da confermare col proprietario del prodotto
@@ -18,7 +18,26 @@ public final class ModelliRuolo {
 
     /** Codice e etichetta del ruolo di sistema (il ruolo {@code admin}). */
     public static final String CODICE_SISTEMA = "admin";
-    public static final String ETICHETTA_SISTEMA = "Amministratore";
+    public static final String ETICHETTA_SISTEMA = "Amministratore di Sistema";
+
+    /**
+     * Livello gerarchico predefinito (0 = in cima), usato finché l'azienda non ha ordinato i ruoli dalla pagina dei
+     * Ruoli. Più ruoli possono stare allo stesso livello (Operaio e Subappaltatore / Cottimista).
+     */
+    private static final java.util.Map<String, Integer> LIVELLI = java.util.Map.of(
+            "proprieta", 0, "amministrativo", 1, "manager", 2, "capocantiere", 3, "caposquadra", 4, "operaio", 5,
+            "subappaltatore", 5, CODICE_SISTEMA, 6);
+
+    /** Livello dei ruoli personalizzati e dei modelli non più in catalogo, finché non li si colloca. */
+    public static final int LIVELLO_BASE = 5;
+
+    /** Livello massimo ammesso (vincolo della colonna {@code hierarchy_level}). */
+    public static final int LIVELLO_MASSIMO = 19;
+
+    /** Livello predefinito di un ruolo: dal codice del modello (o del ruolo di sistema), altrimenti quello di base. */
+    public static int livelloPredefinito(String codiceModelloOSistema) {
+        return codiceModelloOSistema == null ? LIVELLO_BASE : LIVELLI.getOrDefault(codiceModelloOSistema, LIVELLO_BASE);
+    }
 
     public static final List<ModelloRuolo> STANDARD = List.of(
             // Proprietà: tutte le voci di menu in modifica e le funzioni operative. Non ha roles:manage, che per
@@ -35,8 +54,6 @@ public final class ModelliRuolo {
             // bozza); un'azienda può concederlo al Manager personalizzando il ruolo.
             new ModelloRuolo("manager", 4, "Manager", conAllegati(VociMenu.modifica(Area.DIREZIONE, Area.COORDINAMENTO,
                     Area.CANTIERE)), "all"),
-            new ModelloRuolo("responsabile", 3, "Responsabile", conAllegati(unisci(VociMenu.consultazione(Area.DIREZIONE),
-                    VociMenu.modifica(Area.COORDINAMENTO, Area.CANTIERE))), "all"),
             // Versione 3 (amministrativo): DDT ed elenco materiali in sola lettura, con le foto dei DDT, per
             // controllare le fatture (decisione di Alex, voce 1.14a); un'azienda può dargli la modifica dai Ruoli.
             new ModelloRuolo("amministrativo", 3, "Amministrativo", unisci(VociMenu.modifica(Area.DIREZIONE),
