@@ -81,10 +81,13 @@ dalla pagina **Utenti** dell'app, senza passare dalla console di piattaforma:
   create; il piano limita i posti. Alla conferma ogni riga passa da `POST /api/users`, come un invito singolo
   (stessi controlli e stesso audit), al massimo 200 righe per volta; a fine corsa si vede l'esito e si possono
   scaricare in CSV le righe non importate.
-  Se il piano include l'assistente, «Suggerisci con l'assistente» propone l'associazione di colonne e ruoli per i
-  file con titoli insoliti: al fornitore IA vanno solo i titoli, tre righe di esempio (email e codici di 16 o più
-  caratteri mascherati) e i nomi dei ruoli dell'azienda, mai l'intero file; la chiamata conta nella quota mensile
-  e nel registro dei consumi. Il suggerimento riempie gli stessi menu e va controllato.
+  Se il piano include l'assistente, l'associazione di colonne e ruoli la propone lui, da solo, al caricamento del
+  file («Chiedi di nuovo all'assistente» la rifà): al fornitore IA vanno i titoli delle colonne, la **forma** di tre
+  righe di esempio (maiuscole `X`, minuscole `x`, cifre `9`: «Mario Rossi» diventa «Xxxxx Xxxxx», nessun dato vero,
+  la riduzione avviene già nel browser), i valori della colonna del ruolo solo se sono mansioni ripetute (mai una
+  colonna di nomi) e i nomi dei ruoli dell'azienda; mai l'intero file. La chiamata conta nella quota mensile e nel
+  registro dei consumi. Se l'assistente non risponde resta l'associazione dai titoli. Il risultato riempie gli
+  stessi menu e va controllato.
 - **Cambia ruoli**: selettore multiplo, salvato nel database (`user_roles`) con le regole dei ruoli dell'azienda
   (sotto): nessuna escalation, l'ultimo titolare del ruolo di sistema resta. I permessi si applicano dal prossimo
   accesso o rinnovo della sessione (la cache dei permessi si espelle subito: la revoca vale entro 60 secondi).

@@ -21,11 +21,13 @@ import {
   controllaRighe,
   costruisciRighe,
   csvErrori,
+  formaCella,
   leggiFile,
   mappaturaCompleta,
   ruoloDellaRiga,
   suggerisciMappatura,
   valoriDistinti,
+  valoriRuoloInviabili,
 } from './importa-utenti.logica';
 import { RuoloDisponibile, SuggerimentoMappatura, UtenteAzienda, UtentiService } from './utenti.service';
 
@@ -129,11 +131,12 @@ function lettera(i: number): string {
           @if (assistenteDisponibile()) {
             <div class="assistente">
               <button mat-stroked-button type="button" (click)="suggerisci()" [disabled]="suggerendo()" data-testid="suggerisci">
-                <mat-icon>auto_awesome</mat-icon>Suggerisci con l'assistente
+                <mat-icon>auto_awesome</mat-icon>{{ suggerimentoApplicato() ? "Chiedi di nuovo all'assistente" : "Suggerisci con l'assistente" }}
               </button>
               <span class="muted">
-                All'assistente vanno solo i titoli delle colonne e tre righe di esempio, con le email nascoste. Controlla sempre
-                il risultato.
+                Parte da solo quando carichi il file. All'assistente vanno solo i titoli delle colonne e la forma di tre righe
+                (nomi, email e numeri diventano «Xxxxx», «xxxx@xxxx.xx», «999»), mai i dati veri. Se la colonna del ruolo ha
+                mansioni ripetute, vanno anche quelle. Controlla sempre il risultato.
               </span>
             </div>
             @if (suggerendo()) {
@@ -728,6 +731,10 @@ export class ImportaUtentiDialog {
     const predefinito = this.data.roles.some((r) => r.code === 'operator') ? 'operator' : null;
     this.associazione.set({ perValore: {}, predefinito });
     this.aggiornaAssociazioneRuoli();
+    // L'associazione la fa l'assistente (se il piano lo include); quella dai titoli resta se non risponde.
+    if (this.assistenteDisponibile()) {
+      void this.suggerisci();
+    }
   }
 
   cambiaFoglio(indice: number): void {
@@ -795,16 +802,20 @@ export class ImportaUtentiDialog {
    * stessi menu e l'utente lo corregge. Se l'assistente non risponde, resta l'associazione dai titoli.
    */
   async suggerisci(): Promise<void> {
+    if (this.suggerendo()) {
+      return;
+    }
     this.suggerendo.set(true);
     this.esitoAssistente.set(null);
     this.suggerimentoApplicato.set(false);
     const taglia = (t: string) => t.slice(0, 100);
     const headers = this.colonne().map((c) => taglia(c.titolo));
+    // Gli esempi lasciano il browser già ridotti alla forma: i dati veri non arrivano nemmeno al nostro server.
     const sample = this.corpo()
       .slice(0, 3)
-      .map((r) => r.map(taglia));
+      .map((r) => r.map(formaCella));
     const valoriDi = (colonna: number | null) =>
-      colonna === null ? [] : valoriDistinti(this.corpo(), colonna).slice(0, 60).map(taglia);
+      colonna === null ? [] : valoriRuoloInviabili(valoriDistinti(this.corpo(), colonna), this.corpo().length);
     try {
       let inviati = valoriDi(this.mappatura().ruolo);
       let suggerimento = await this.service.suggestMapping({ headers, sample, roleValues: inviati });
