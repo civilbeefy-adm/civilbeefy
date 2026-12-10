@@ -72,6 +72,15 @@ dalla pagina **Utenti** dell'app, senza passare dalla console di piattaforma:
   scegliere la password; *Reinvia invito* ne manda uno nuovo. Serve l'SMTP del server (`SMTP_*` nel
   `.env`, vedi [deploy](deploy-cloud.md#9-email-delle-notifiche-facoltativo)): senza, l'invito dà
   errore e l'utente va invitato dalla console con una password provvisoria.
+- **Importa da file** (roadmap 2.11): carica un Excel (`.xlsx`) o un CSV con le persone da invitare. Il file si
+  legge nel browser e non viene caricato; si associano le colonne (proposte dai titoli: email, nome e cognome
+  separati o in una colonna, nome utente, ruolo), si associano i valori della colonna del ruolo ai ruoli
+  dell'azienda (o si sceglie un ruolo per tutti) e si controlla l'anteprima, dove ogni cella si può correggere.
+  Il nome utente mancante si genera come `nome.cognome` (con un numero se è già preso). Le righe con problemi
+  (campo mancante, email non valida, duplicato nel file o già in azienda, ruolo non associato) non vengono
+  create; il piano limita i posti. Alla conferma ogni riga passa da `POST /api/users`, come un invito singolo
+  (stessi controlli e stesso audit), al massimo 200 righe per volta; a fine corsa si vede l'esito e si possono
+  scaricare in CSV le righe non importate.
 - **Cambia ruoli**: selettore multiplo, salvato nel database (`user_roles`) con le regole dei ruoli dell'azienda
   (sotto): nessuna escalation, l'ultimo titolare del ruolo di sistema resta. I permessi si applicano dal prossimo
   accesso o rinnovo della sessione (la cache dei permessi si espelle subito: la revoca vale entro 60 secondi).

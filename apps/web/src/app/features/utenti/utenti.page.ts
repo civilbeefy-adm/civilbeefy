@@ -13,6 +13,7 @@ import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { openConfirm } from '../../shared/dialogo-conferma';
+import { ImportaUtentiDialog } from './importa-utenti.dialog';
 import { EsitoInvito, RuoloDisponibile, UtenteAzienda, UtentiService } from './utenti.service';
 
 /** Etichetta di un ruolo dal suo codice; un codice che l'azienda non ha più si mostra com'è. */
@@ -211,6 +212,9 @@ export class RuoliUtenteDialog {
         <h1>Utenti</h1>
         <span class="subtitle">{{ users().length }} nell'azienda</span>
         <span class="spacer"></span>
+        <button mat-stroked-button (click)="importa()" [disabled]="!roles() || loading()" data-testid="import-users">
+          <mat-icon>upload_file</mat-icon>Importa da file
+        </button>
         <button mat-flat-button (click)="invite()" [disabled]="!roles()" data-testid="new-user">
           <mat-icon>person_add</mat-icon>Invita utente
         </button>
@@ -327,6 +331,21 @@ export class UtentiPage implements OnInit {
         ? `Invito inviato a ${created.user.email}`
         : `Utente creato ma invito non inviato (${created.errore}): usa «Reinvia invito»`;
       this.snack.open(message, 'Chiudi', { duration: created.invitoInviato ? 5000 : 12000 });
+      await this.reload();
+    }
+  }
+
+  async importa(): Promise<void> {
+    const roles = this.roles();
+    if (!roles) {
+      return;
+    }
+    const creati = await firstValueFrom(
+      this.dialog
+        .open(ImportaUtentiDialog, { data: { roles, users: this.users() }, width: 'min(1100px, 96vw)', maxWidth: '96vw' })
+        .afterClosed(),
+    );
+    if (creati) {
       await this.reload();
     }
   }
