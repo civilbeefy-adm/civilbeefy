@@ -22,11 +22,12 @@ public final class ModelliRuolo {
 
     /**
      * Livello gerarchico predefinito (0 = in cima), usato finché l'azienda non ha ordinato i ruoli dalla pagina dei
-     * Ruoli. Più ruoli possono stare allo stesso livello (Operaio e Subappaltatore / Cottimista).
+     * Ruoli. Più ruoli possono stare allo stesso livello (Operaio e Subappaltatore / Cottimista). Il ruolo di sistema
+     * non fa parte della gerarchia: ha tutto il catalogo e non dipende da nessuno.
      */
     private static final java.util.Map<String, Integer> LIVELLI = java.util.Map.of(
             "proprieta", 0, "amministrativo", 1, "manager", 2, "capocantiere", 3, "caposquadra", 4, "operaio", 5,
-            "subappaltatore", 5, CODICE_SISTEMA, 6);
+            "subappaltatore", 5);
 
     /** Livello dei ruoli personalizzati e dei modelli non più in catalogo, finché non li si colloca. */
     public static final int LIVELLO_BASE = 5;
@@ -34,7 +35,7 @@ public final class ModelliRuolo {
     /** Livello massimo ammesso (vincolo della colonna {@code hierarchy_level}). */
     public static final int LIVELLO_MASSIMO = 19;
 
-    /** Livello predefinito di un ruolo: dal codice del modello (o del ruolo di sistema), altrimenti quello di base. */
+    /** Livello predefinito di un ruolo: dal codice del modello, altrimenti quello di base. */
     public static int livelloPredefinito(String codiceModelloOSistema) {
         return codiceModelloOSistema == null ? LIVELLO_BASE : LIVELLI.getOrDefault(codiceModelloOSistema, LIVELLO_BASE);
     }

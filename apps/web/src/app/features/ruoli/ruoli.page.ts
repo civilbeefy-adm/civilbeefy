@@ -73,6 +73,7 @@ export const ORIGINE: Record<Ruolo['kind'], string> = {
       @if (!loading() || ruoli().length > 0) {
         <app-gerarchia-ruoli
           [ruoli]="ruoli()"
+          [permessi]="permessi()"
           [selezionato]="nuovoRuolo() ? null : (selezionato()?.code ?? null)"
           [occupato]="busy()"
           (selezione)="sceltaDalloSchema($event)"
@@ -278,7 +279,7 @@ export class RuoliPage implements OnInit {
 
   /** L'elenco segue la gerarchia: dal livello più alto al più basso, poi per nome. */
   readonly elenco = computed(() =>
-    [...this.ruoli()].sort((a, b) => a.hierarchyLevel - b.hierarchyLevel || a.label.localeCompare(b.label, 'it')),
+    [...this.ruoli()].sort((a, b) => (a.hierarchyLevel ?? 99) - (b.hierarchyLevel ?? 99) || a.label.localeCompare(b.label, 'it')),
   );
 
   readonly soloLettura = computed(() => !this.nuovoRuolo() && this.selezionato()?.kind === 'system');

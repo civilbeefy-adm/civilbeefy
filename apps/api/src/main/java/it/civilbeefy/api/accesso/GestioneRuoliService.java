@@ -207,7 +207,7 @@ public class GestioneRuoliService {
     }
 
     /**
-     * Sostituisce la gerarchia dei ruoli visibili: {@code livelli} elenca i codici per livello, dall'alto. Non
+     * Sostituisce la gerarchia dei ruoli visibili, escluso quello di sistema: {@code livelli} elenca i codici per livello, dall'alto. Non
      * cambia i permessi di nessun ruolo, quindi non tocca la versione dei ruoli né la cache dei permessi.
      */
     public List<RuoloDto> impostaGerarchia(GestioneRuoliDtos.GerarchiaInput input, Attore attore) {
@@ -215,10 +215,15 @@ public class GestioneRuoliService {
         tx.executeWithoutResult(status -> {
             bloccaAzienda(ctx.tenantId());
             Set<String> visibili = new HashSet<>();
-            visibili(elencaDi(ctx.tenantId())).forEach(r -> visibili.add(r.code()));
+            visibili(elencaDi(ctx.tenantId())).stream().filter(r -> !"system".equals(r.kind()))
+                    .forEach(r -> visibili.add(r.code()));
             Set<String> indicati = new HashSet<>();
             for (List<String> livello : input.levels()) {
                 for (String codice : livello) {
+                    if (ModelliRuolo.CODICE_SISTEMA.equals(codice)) {
+                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                                "Il ruolo di sistema non fa parte della gerarchia");
+                    }
                     if (!visibili.contains(codice)) {
                         throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ruolo sconosciuto: " + codice);
                     }
@@ -781,12 +786,15 @@ public class GestioneRuoliService {
                 tenantId);
     }
 
-    /** Livello nella gerarchia: quello scelto dall'azienda, altrimenti il predefinito del modello. */
-    private static int livello(RuoloDb r) {
-        if (r.livello() != null) {
-            return r.livello();
+    /**
+     * Livello nella gerarchia: quello scelto dall'azienda, altrimenti il predefinito del modello. Il ruolo di
+     * sistema non ne ha: sta fuori dalla gerarchia.
+     */
+    private static Integer livello(RuoloDb r) {
+        if ("system".equals(r.tipo())) {
+            return null;
         }
-        return ModelliRuolo.livelloPredefinito("system".equals(r.tipo()) ? ModelliRuolo.CODICE_SISTEMA : r.modello());
+        return r.livello() != null ? r.livello() : ModelliRuolo.livelloPredefinito(r.modello());
     }
 
     private RuoloDb trova(UUID tenantId, String codice) {

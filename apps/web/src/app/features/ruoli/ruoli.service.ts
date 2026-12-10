@@ -18,8 +18,8 @@ export interface Ruolo {
   templateVersion: number | null;
   permissions: string[];
   userCount: number;
-  /** Livello nella gerarchia dell'azienda: 0 in cima, più ruoli possono averne uno uguale. */
-  hierarchyLevel: number;
+  /** Livello nella gerarchia dell'azienda: 0 in cima, più ruoli possono averne uno uguale. `null` per il ruolo di sistema, che ne sta fuori. */
+  hierarchyLevel: number | null;
   /** Nuova versione del modello di un ruolo standard personalizzato, finché l'amministratore non decide (voce 2.8). */
   templateUpdate?: AggiornamentoModello | null;
 }

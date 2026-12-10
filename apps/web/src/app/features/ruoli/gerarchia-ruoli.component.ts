@@ -1,4 +1,10 @@
-import { CdkDrag, CdkDragDrop, CdkDragPlaceholder, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
+import {
+  CdkDrag,
+  CdkDragDrop,
+  CdkDragPlaceholder,
+  CdkDropList,
+  CdkDropListGroup,
+} from '@angular/cdk/drag-drop';
 import {
   Component,
   ElementRef,
@@ -11,6 +17,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
 import {
   Livelli,
@@ -25,7 +32,8 @@ import {
   spostaInLivello,
   uguali,
 } from './gerarchia';
-import { Ruolo } from './ruoli.service';
+import { MatriceRuoli } from './matrice-ruoli.component';
+import { PermessoConcedibile, Ruolo } from './ruoli.service';
 
 interface Collegamento {
   d: string;
@@ -33,7 +41,13 @@ interface Collegamento {
   a: string;
 }
 
-const ORIGINE: Record<Ruolo['kind'], string> = { system: 'Di sistema', standard: 'Standard', custom: 'Personalizzato' };
+export type Vista = 'organigramma' | 'confronto' | 'corsie';
+
+const ORIGINE: Record<Ruolo['kind'], string> = {
+  system: 'Di sistema',
+  standard: 'Standard',
+  custom: 'Personalizzato',
+};
 
 /**
  * Schema vivo della gerarchia dei ruoli: un livello per riga, dal più alto al più basso, con i collegamenti tra un
@@ -44,136 +58,319 @@ const ORIGINE: Record<Ruolo['kind'], string> = { system: 'Di sistema', standard:
  */
 @Component({
   selector: 'app-gerarchia-ruoli',
-  imports: [CdkDropListGroup, CdkDropList, CdkDrag, CdkDragPlaceholder, MatButtonModule, MatIconModule],
+  imports: [
+    CdkDropListGroup,
+    CdkDropList,
+    CdkDrag,
+    CdkDragPlaceholder,
+    MatButtonModule,
+    MatButtonToggleModule,
+    MatIconModule,
+    MatriceRuoli,
+  ],
   template: `
     <section class="cornice" aria-labelledby="gerarchia-titolo" data-testid="hierarchy">
       <header class="testa">
         <div>
           <h2 id="gerarchia-titolo">Gerarchia dei ruoli</h2>
           <p class="muted">
-            Trascina un ruolo su un livello per affiancarlo ai pari, o tra due livelli per crearne uno nuovo.
-            Non cambia i permessi.
+            Scegli come vederla. Trascina un ruolo su un livello per affiancarlo ai pari, o tra due
+            livelli per crearne uno nuovo. La gerarchia non cambia i permessi.
           </p>
         </div>
         <span class="spacer"></span>
-        <button mat-button type="button" (click)="ripristina()" [disabled]="occupato() || isPredefinita()" data-testid="hierarchy-reset">
+        <button
+          mat-button
+          type="button"
+          (click)="ripristina()"
+          [disabled]="occupato() || isPredefinita()"
+          data-testid="hierarchy-reset"
+        >
           <mat-icon>restart_alt</mat-icon>Gerarchia predefinita
         </button>
       </header>
 
+      <mat-button-toggle-group
+        class="viste"
+        [value]="vista()"
+        (change)="vista.set($event.value)"
+        hideSingleSelectionIndicator
+        aria-label="Vista della gerarchia"
+        data-testid="hierarchy-views"
+      >
+        <mat-button-toggle value="organigramma" data-testid="view-organigramma"
+          ><mat-icon>account_tree</mat-icon>Organigramma</mat-button-toggle
+        >
+        <mat-button-toggle value="confronto" data-testid="view-confronto"
+          ><mat-icon>grid_view</mat-icon>Confronto permessi</mat-button-toggle
+        >
+        <mat-button-toggle value="corsie" data-testid="view-corsie"
+          ><mat-icon>view_list</mat-icon>Corsie</mat-button-toggle
+        >
+      </mat-button-toggle-group>
+
       @if (livelli().length === 0) {
         <p class="vuota muted">Nessun ruolo da disporre: crea il primo ruolo qui sotto.</p>
       } @else {
-        <div class="schema" cdkDropListGroup #schema (mouseleave)="passaSu(null)">
-          <svg class="collegamenti" aria-hidden="true">
-            @for (c of collegamenti(); track c.da + c.a) {
-              <path [attr.d]="c.d" [class.acceso]="acceso(c)" />
-            }
-          </svg>
-
-          @for (livello of livelli(); track $index; let i = $index) {
-            <div
-              class="varco"
-              cdkDropList
-              [cdkDropListData]="'varco-' + i"
-              (cdkDropListDropped)="rilascia($event)"
-              [attr.data-testid]="'gap-' + i"
-            >
-              <span>Nuovo livello qui</span>
-            </div>
-            <div
-              class="livello"
-              [style.--profondita]="profondita(i)"
-              [style.--i]="i"
-              cdkDropList
-              cdkDropListOrientation="mixed"
-              cdkDropListSortingDisabled
-              [cdkDropListData]="i"
-              (cdkDropListDropped)="rilascia($event)"
-              [attr.aria-label]="'Livello ' + (i + 1)"
-              role="group"
-            >
-              <span class="numero" aria-hidden="true">{{ i + 1 }}</span>
-              <div class="ruoli">
-                @for (code of livello; track code) {
-                  @let r = ruolo(code);
-                  @if (r) {
-                    <div
-                      class="nodo"
-                      cdkDrag
-                      [cdkDragData]="code"
-                      [cdkDragDisabled]="occupato()"
-                      [attr.data-code]="code"
-                      [class.scelto]="code === selezionato()"
-                      [class.sopra]="parenti().superiori.has(code)"
-                      [class.sotto]="parenti().inferiori.has(code)"
-                      [class.pari]="parenti().pari.has(code)"
-                      [class.attenuato]="attivo() !== null && !nellaCatena(code)"
-                    >
-                      <button
-                        type="button"
-                        class="nodo-bottone"
-                        (click)="scegli(code)"
-                        (mouseenter)="passaSu(code)"
-                        (focus)="passaSu(code)"
-                        (blur)="passaSu(null)"
-                        [attr.aria-pressed]="code === selezionato()"
-                        [attr.data-testid]="'node-' + code"
-                      >
-                        <span class="avatar" [class.sistema]="r.kind === 'system'" aria-hidden="true">{{ iniziali(r.label) }}</span>
-                        <span class="testo">
-                          <span class="nome">{{ r.label }}</span>
-                          <span class="dettaglio">
-                            {{ r.userCount }} {{ r.userCount === 1 ? 'utente' : 'utenti' }}, {{ r.permissions.length }}
-                            {{ r.permissions.length === 1 ? 'permesso' : 'permessi' }}
-                          </span>
-                        </span>
-                      </button>
-                      <span class="misura" aria-hidden="true">
-                        <span [style.width.%]="percentualePermessi(r)"></span>
-                      </span>
-                      <div class="segnaposto" *cdkDragPlaceholder></div>
-                    </div>
-                  }
+        @switch (vista()) {
+          @case ('organigramma') {
+            <div class="schema" cdkDropListGroup #schema (mouseleave)="passaSu(null)">
+              <svg class="collegamenti" aria-hidden="true">
+                @for (c of collegamenti(); track c.da + c.a) {
+                  <path [attr.d]="c.d" [class.acceso]="acceso(c)" />
                 }
+              </svg>
+
+              @for (livello of livelli(); track $index; let i = $index) {
+                <div
+                  class="varco"
+                  cdkDropList
+                  [cdkDropListData]="'varco-' + i"
+                  (cdkDropListDropped)="rilascia($event)"
+                  [attr.data-testid]="'gap-' + i"
+                >
+                  <span>Nuovo livello qui</span>
+                </div>
+                <div
+                  class="livello"
+                  [style.--profondita]="profondita(i)"
+                  [style.--i]="i"
+                  cdkDropList
+                  cdkDropListOrientation="mixed"
+                  cdkDropListSortingDisabled
+                  [cdkDropListData]="i"
+                  (cdkDropListDropped)="rilascia($event)"
+                  [attr.aria-label]="'Livello ' + (i + 1)"
+                  role="group"
+                >
+                  <span class="numero" aria-hidden="true">{{ i + 1 }}</span>
+                  <div class="ruoli">
+                    @for (code of livello; track code) {
+                      @let r = ruolo(code);
+                      @if (r) {
+                        <div
+                          class="nodo"
+                          cdkDrag
+                          [cdkDragData]="code"
+                          [cdkDragDisabled]="occupato()"
+                          [attr.data-code]="code"
+                          [class.scelto]="code === selezionato()"
+                          [class.sopra]="parenti().superiori.has(code)"
+                          [class.sotto]="parenti().inferiori.has(code)"
+                          [class.pari]="parenti().pari.has(code)"
+                          [class.attenuato]="inCatena() && !nellaCatena(code)"
+                        >
+                          <button
+                            type="button"
+                            class="nodo-bottone"
+                            (click)="scegli(code)"
+                            (mouseenter)="passaSu(code)"
+                            (focus)="passaSu(code)"
+                            (blur)="passaSu(null)"
+                            [attr.aria-pressed]="code === selezionato()"
+                            [attr.data-testid]="'node-' + code"
+                          >
+                            <span
+                              class="avatar"
+                              [class.sistema]="r.kind === 'system'"
+                              aria-hidden="true"
+                              >{{ iniziali(r.label) }}</span
+                            >
+                            <span class="testo">
+                              <span class="nome">{{ r.label }}</span>
+                              <span class="dettaglio">
+                                {{ r.userCount }} {{ r.userCount === 1 ? 'utente' : 'utenti' }},
+                                {{ r.permissions.length }}
+                                {{ r.permissions.length === 1 ? 'permesso' : 'permessi' }}
+                              </span>
+                            </span>
+                          </button>
+                          <span class="misura" aria-hidden="true">
+                            <span [style.width.%]="percentualePermessi(r)"></span>
+                          </span>
+                          <div class="segnaposto" *cdkDragPlaceholder></div>
+                        </div>
+                      }
+                    }
+                  </div>
+                </div>
+              }
+              <div
+                class="varco"
+                cdkDropList
+                [cdkDropListData]="'varco-' + livelli().length"
+                (cdkDropListDropped)="rilascia($event)"
+                [attr.data-testid]="'gap-' + livelli().length"
+              >
+                <span>Nuovo livello qui</span>
               </div>
             </div>
           }
-          <div
-            class="varco"
-            cdkDropList
-            [cdkDropListData]="'varco-' + livelli().length"
-            (cdkDropListDropped)="rilascia($event)"
-            [attr.data-testid]="'gap-' + livelli().length"
+          @case ('confronto') {
+            <app-matrice-ruoli
+              [livelli]="livelli()"
+              [ruoli]="ruoli()"
+              [catalogo]="permessi()"
+              [selezionato]="selezionato()"
+              [attivo]="attivo()"
+              (scegli)="scegli($event)"
+              (passaSu)="passaSu($event)"
+            />
+          }
+          @case ('corsie') {
+            <div class="corsie" cdkDropListGroup>
+              @for (livello of livelli(); track $index; let i = $index) {
+                <div
+                  class="varco"
+                  cdkDropList
+                  [cdkDropListData]="'varco-' + i"
+                  (cdkDropListDropped)="rilascia($event)"
+                >
+                  <span>Nuovo livello qui</span>
+                </div>
+                <div
+                  class="livello corsia"
+                  [style.--profondita]="profondita(i)"
+                  cdkDropList
+                  cdkDropListOrientation="mixed"
+                  cdkDropListSortingDisabled
+                  [cdkDropListData]="i"
+                  (cdkDropListDropped)="rilascia($event)"
+                  role="group"
+                  [attr.aria-label]="'Livello ' + (i + 1)"
+                >
+                  <span class="numero" aria-hidden="true">{{ i + 1 }}</span>
+                  <div class="ruoli inizio">
+                    @for (code of livello; track code) {
+                      @let r = ruolo(code);
+                      @if (r) {
+                        <div
+                          class="pastiglia"
+                          cdkDrag
+                          [cdkDragData]="code"
+                          [cdkDragDisabled]="occupato()"
+                          [class.scelto]="code === selezionato()"
+                          [class.attenuato]="inCatena() && !nellaCatena(code)"
+                        >
+                          <button
+                            type="button"
+                            (click)="scegli(code)"
+                            (mouseenter)="passaSu(code)"
+                            (focus)="passaSu(code)"
+                            (blur)="passaSu(null)"
+                            [attr.aria-pressed]="code === selezionato()"
+                            [attr.data-testid]="'lane-' + code"
+                          >
+                            <mat-icon aria-hidden="true">drag_indicator</mat-icon>
+                            {{ r.label }}
+                            <span class="conteggio">{{ r.userCount }}</span>
+                          </button>
+                          <div class="pastiglia-segnaposto" *cdkDragPlaceholder></div>
+                        </div>
+                      }
+                    }
+                  </div>
+                </div>
+              }
+              <div
+                class="varco"
+                cdkDropList
+                [cdkDropListData]="'varco-' + livelli().length"
+                (cdkDropListDropped)="rilascia($event)"
+              >
+                <span>Nuovo livello qui</span>
+              </div>
+            </div>
+          }
+        }
+
+        @if (sistema(); as sis) {
+          <button
+            type="button"
+            class="sistema"
+            [class.scelto]="sis.code === selezionato()"
+            (click)="scegli(sis.code)"
+            (mouseenter)="passaSu(sis.code)"
+            (mouseleave)="passaSu(null)"
+            (focus)="passaSu(sis.code)"
+            (blur)="passaSu(null)"
+            [attr.aria-pressed]="sis.code === selezionato()"
+            data-testid="node-system"
           >
-            <span>Nuovo livello qui</span>
-          </div>
-        </div>
+            <span class="avatar sistema" aria-hidden="true"
+              ><mat-icon>shield_person</mat-icon></span
+            >
+            <span class="testo">
+              <span class="nome">{{ sis.label }}</span>
+              <span class="dettaglio">
+                Ruolo di sistema, fuori dalla gerarchia: ha tutti i permessi e non dipende da
+                nessuno.
+                {{ sis.userCount }} {{ sis.userCount === 1 ? 'utente' : 'utenti' }}.
+              </span>
+            </span>
+          </button>
+        }
 
         <div class="scheda" aria-live="polite" data-testid="hierarchy-detail">
           @if (attivoRuolo(); as r) {
-            <div class="scheda-testo">
-              <strong>{{ r.label }}</strong>
-              <span class="muted">
-                {{ origine[r.kind] }}. Livello {{ indiceAttivo() + 1 }} di {{ livelli().length }}.
-                {{ parenti().rispondeA.length ? 'Risponde a ' + nomi(parenti().rispondeA) + '.' : 'È al vertice.' }}
-                {{ parenti().coordina.length ? 'Coordina ' + nomi(parenti().coordina) + '.' : 'Nessuno sotto di lui.' }}
-                @if (parenti().pari.size) {
-                  Pari livello: {{ nomi([...parenti().pari]) }}.
-                }
-              </span>
-            </div>
-            <div class="mosse" role="group" aria-label="Sposta il ruolo">
-              <button mat-stroked-button type="button" (click)="muovi('alza')" [disabled]="occupato() || indiceAttivo() <= 0" data-testid="move-up">
-                <mat-icon>arrow_upward</mat-icon>Alza
-              </button>
-              <button mat-stroked-button type="button" (click)="muovi('abbassa')" [disabled]="occupato() || indiceAttivo() >= livelli().length - 1" data-testid="move-down">
-                <mat-icon>arrow_downward</mat-icon>Abbassa
-              </button>
-              <button mat-stroked-button type="button" (click)="muovi('separa')" [disabled]="occupato() || parenti().pari.size === 0" data-testid="move-split">
-                <mat-icon>call_split</mat-icon>Livello proprio
-              </button>
-            </div>
+            @if (r.kind === 'system') {
+              <div class="scheda-testo">
+                <strong>{{ r.label }}</strong>
+                <span class="muted">
+                  Ruolo di sistema: ha l'intero catalogo, sta fuori dai livelli e non si sposta. Si
+                  modifica solo assegnandolo agli utenti.
+                </span>
+              </div>
+            } @else {
+              <div class="scheda-testo">
+                <strong>{{ r.label }}</strong>
+                <span class="muted">
+                  {{ origine[r.kind] }}. Livello {{ indiceAttivo() + 1 }} di {{ livelli().length }}.
+                  {{
+                    parenti().rispondeA.length
+                      ? 'Risponde a ' + nomi(parenti().rispondeA) + '.'
+                      : 'È al vertice.'
+                  }}
+                  {{
+                    parenti().coordina.length
+                      ? 'Coordina ' + nomi(parenti().coordina) + '.'
+                      : 'Nessuno sotto di lui.'
+                  }}
+                  @if (parenti().pari.size) {
+                    Pari livello: {{ nomi([...parenti().pari]) }}.
+                  }
+                </span>
+              </div>
+              <div class="mosse" role="group" aria-label="Sposta il ruolo">
+                <button
+                  mat-stroked-button
+                  type="button"
+                  (click)="muovi('alza')"
+                  [disabled]="occupato() || indiceAttivo() <= 0"
+                  data-testid="move-up"
+                >
+                  <mat-icon>arrow_upward</mat-icon>Alza
+                </button>
+                <button
+                  mat-stroked-button
+                  type="button"
+                  (click)="muovi('abbassa')"
+                  [disabled]="occupato() || indiceAttivo() >= livelli().length - 1"
+                  data-testid="move-down"
+                >
+                  <mat-icon>arrow_downward</mat-icon>Abbassa
+                </button>
+                <button
+                  mat-stroked-button
+                  type="button"
+                  (click)="muovi('separa')"
+                  [disabled]="occupato() || parenti().pari.size === 0"
+                  data-testid="move-split"
+                >
+                  <mat-icon>call_split</mat-icon>Livello proprio
+                </button>
+              </div>
+            }
           } @else {
             <span class="muted">Scegli un ruolo per vedere da chi dipende e chi coordina.</span>
           }
@@ -184,8 +381,22 @@ const ORIGINE: Record<Ruolo['kind'], string> = { system: 'Di sistema', standard:
             <mat-icon>edit_note</mat-icon>
             <span>Modifiche alla gerarchia non ancora salvate.</span>
             <span class="spacer"></span>
-            <button mat-button type="button" (click)="annulla()" [disabled]="occupato()" data-testid="hierarchy-cancel">Annulla</button>
-            <button mat-flat-button type="button" (click)="salva.emit(livelli())" [disabled]="occupato()" data-testid="hierarchy-save">
+            <button
+              mat-button
+              type="button"
+              (click)="annulla()"
+              [disabled]="occupato()"
+              data-testid="hierarchy-cancel"
+            >
+              Annulla
+            </button>
+            <button
+              mat-flat-button
+              type="button"
+              (click)="salva.emit(livelli())"
+              [disabled]="occupato()"
+              data-testid="hierarchy-save"
+            >
               Salva gerarchia
             </button>
           </div>
@@ -229,7 +440,13 @@ const ORIGINE: Record<Ruolo['kind'], string> = { system: 'Di sistema', standard:
       margin: 16px 0 0;
     }
 
-    .schema {
+    .viste {
+      margin-top: 16px;
+      max-inline-size: 100%;
+      flex-wrap: wrap;
+    }
+    .schema,
+    .corsie {
       position: relative;
       margin-top: 16px;
       display: flex;
@@ -269,7 +486,11 @@ const ORIGINE: Record<Ruolo['kind'], string> = { system: 'Di sistema', standard:
       min-height: 84px;
       padding: 12px 16px;
       border-radius: var(--mat-sys-corner-medium);
-      background: color-mix(in srgb, var(--mat-sys-primary) var(--forza), var(--mat-sys-surface-container-lowest));
+      background: color-mix(
+        in srgb,
+        var(--mat-sys-primary) var(--forza),
+        var(--mat-sys-surface-container-lowest)
+      );
       animation: sale 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
       animation-delay: calc(var(--i, 0) * 70ms);
     }
@@ -322,6 +543,88 @@ const ORIGINE: Record<Ruolo['kind'], string> = { system: 'Di sistema', standard:
       color: var(--mat-sys-on-primary-container);
     }
 
+    .corsia {
+      min-block-size: 52px;
+      padding: 8px 12px;
+      animation: none;
+    }
+    .ruoli.inizio {
+      justify-content: flex-start;
+    }
+    .pastiglia {
+      border-radius: var(--mat-sys-corner-full);
+      background: var(--mat-sys-surface-container-lowest);
+      border: 1px solid var(--mat-sys-outline-variant);
+      cursor: grab;
+      transition: opacity 0.2s;
+    }
+    .pastiglia.scelto {
+      border-color: var(--mat-sys-primary);
+      box-shadow: 0 0 0 2px var(--mat-sys-primary);
+    }
+    .pastiglia.attenuato {
+      opacity: 0.45;
+    }
+    .pastiglia button {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px 6px 6px;
+      border: 0;
+      background: none;
+      color: var(--mat-sys-on-surface);
+      font: var(--mat-sys-label-large);
+      cursor: inherit;
+      border-radius: inherit;
+    }
+    .pastiglia button:focus-visible {
+      outline: 3px solid var(--mat-sys-primary);
+      outline-offset: 1px;
+    }
+    .pastiglia mat-icon {
+      inline-size: 18px;
+      block-size: 18px;
+      font-size: 18px;
+      color: var(--mat-sys-on-surface-variant);
+    }
+    .conteggio {
+      min-inline-size: 22px;
+      padding: 0 6px;
+      border-radius: var(--mat-sys-corner-full);
+      background: var(--mat-sys-secondary-container);
+      color: var(--mat-sys-on-secondary-container);
+      font: var(--mat-sys-label-medium);
+      text-align: center;
+    }
+    .pastiglia-segnaposto {
+      min-inline-size: 120px;
+      min-block-size: 36px;
+      border-radius: var(--mat-sys-corner-full);
+      border: 2px dashed var(--mat-sys-primary);
+    }
+    .sistema {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      inline-size: 100%;
+      margin-top: 16px;
+      padding: 10px 14px;
+      border-radius: var(--mat-sys-corner-medium);
+      border: 2px dashed var(--mat-sys-outline);
+      background: none;
+      color: var(--mat-sys-on-surface);
+      font: inherit;
+      text-align: start;
+      cursor: pointer;
+    }
+    .sistema.scelto {
+      border-style: solid;
+      border-color: var(--mat-sys-primary);
+    }
+    .sistema:focus-visible {
+      outline: 3px solid var(--mat-sys-primary);
+      outline-offset: 2px;
+    }
     .nodo {
       position: relative;
       min-inline-size: 190px;
@@ -493,6 +796,8 @@ const ORIGINE: Record<Ruolo['kind'], string> = { system: 'Di sistema', standard:
 })
 export class GerarchiaRuoli {
   readonly ruoli = input.required<Ruolo[]>();
+  /** Catalogo dei permessi, per la vista «Confronto permessi». */
+  readonly permessi = input<PermessoConcedibile[]>([]);
   readonly selezionato = input<string | null>(null);
   readonly occupato = input(false);
 
@@ -500,6 +805,7 @@ export class GerarchiaRuoli {
   readonly salva = output<Livelli>();
 
   readonly origine = ORIGINE;
+  readonly vista = signal<Vista>('organigramma');
   /** Livelli in modifica: ripartono da quelli salvati ogni volta che arrivano nuovi dati. */
   readonly livelli = linkedSignal<Livelli>(() => livelliDa(this.ruoli()));
   readonly modificata = computed(() => !uguali(this.livelli(), livelliDa(this.ruoli())));
@@ -510,12 +816,19 @@ export class GerarchiaRuoli {
   /** Il ruolo illuminato: quello sotto il puntatore o, in sua assenza, quello scelto. */
   readonly attivo = computed(() => this.sopra() ?? this.selezionato());
   readonly attivoRuolo = computed(() => this.ruolo(this.attivo()));
+  readonly sistema = computed(() => this.ruoli().find((r) => r.kind === 'system'));
+  /** C'è una catena da evidenziare: il ruolo di sistema sta fuori dalla gerarchia e non ne ha. */
+  readonly inCatena = computed(
+    () => this.attivo() !== null && this.attivoRuolo()?.kind !== 'system',
+  );
   readonly indiceAttivo = computed(() => indiceLivello(this.livelli(), this.attivo() ?? ''));
   readonly parenti = computed(() => parentela(this.livelli(), this.attivo() ?? ''));
   readonly collegamenti = signal<Collegamento[]>([]);
 
   private readonly schema = viewChild<ElementRef<HTMLElement>>('schema');
-  private readonly permessiMax = computed(() => Math.max(1, ...this.ruoli().map((r) => r.permissions.length)));
+  private readonly permessiMax = computed(() =>
+    Math.max(1, ...this.ruoli().map((r) => r.permissions.length)),
+  );
 
   constructor() {
     // Dopo ogni disegno si rimisurano i nodi e si ritracciano i collegamenti; il ridimensionamento fa lo stesso.
@@ -570,7 +883,7 @@ export class GerarchiaRuoli {
 
   /** Un collegamento si accende quando entrambi i capi stanno nella catena del ruolo illuminato. */
   acceso(c: Collegamento): boolean {
-    return this.attivo() !== null && this.nellaCatena(c.da) && this.nellaCatena(c.a);
+    return this.inCatena() && this.nellaCatena(c.da) && this.nellaCatena(c.a);
   }
 
   passaSu(code: string | null): void {
@@ -616,7 +929,9 @@ export class GerarchiaRuoli {
       return;
     }
     this.livelli.set(livelli);
-    this.annuncio.set(`${this.ruolo(code)?.label ?? code} ora è al livello ${indiceLivello(livelli, code) + 1} di ${livelli.length}.`);
+    this.annuncio.set(
+      `${this.ruolo(code)?.label ?? code} ora è al livello ${indiceLivello(livelli, code) + 1} di ${livelli.length}.`,
+    );
   }
 
   /** Traccia una curva dal fondo di ogni ruolo alla cima di ogni ruolo del livello successivo. */
@@ -646,7 +961,11 @@ export class GerarchiaRuoli {
           const x2 = r2.left + r2.width / 2 - base.left;
           const y2 = r2.top - base.top;
           const m = (y2 - y1) / 2;
-          percorsi.push({ da, a, d: `M ${x1} ${y1} C ${x1} ${y1 + m}, ${x2} ${y2 - m}, ${x2} ${y2}` });
+          percorsi.push({
+            da,
+            a,
+            d: `M ${x1} ${y1} C ${x1} ${y1 + m}, ${x2} ${y2 - m}, ${x2} ${y2}`,
+          });
         }
       }
     }

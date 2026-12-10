@@ -11,27 +11,62 @@ import {
   uguali,
 } from './gerarchia';
 
-const r = (code: string, hierarchyLevel: number, label = code) => ({ code, label, hierarchyLevel });
+const r = (
+  code: string,
+  hierarchyLevel: number | null,
+  label = code,
+  kind: 'system' | 'standard' = 'standard',
+) => ({
+  code,
+  label,
+  hierarchyLevel,
+  kind,
+});
 
 describe('gerarchia dei ruoli', () => {
   const base = [['a'], ['b', 'c'], ['d']];
 
   it('raggruppa per livello e ordina per nome dentro il livello', () => {
-    expect(livelliDa([r('d', 2), r('c', 1, 'Zeta'), r('a', 0), r('b', 1, 'Alfa')])).toEqual([['a'], ['b', 'c'], ['d']]);
+    expect(livelliDa([r('d', 2), r('c', 1, 'Zeta'), r('a', 0), r('b', 1, 'Alfa')])).toEqual([
+      ['a'],
+      ['b', 'c'],
+      ['d'],
+    ]);
   });
 
-  it('la predefinita tiene Operaio e Subappaltatore insieme e il ruolo di sistema in fondo', () => {
-    const codici = ['admin', 'operaio', 'subappaltatore', 'proprieta', 'amministrativo', 'manager', 'capocantiere', 'caposquadra', 'posa'];
-    const livelli = livelliPredefiniti(codici.map((c) => r(c, 0)));
-    expect(livelli.map((l) => l.length)).toEqual([1, 1, 1, 1, 1, 3, 1]);
+  it('la predefinita tiene Operaio e Subappaltatore insieme e lascia fuori il ruolo di sistema', () => {
+    const codici = [
+      'operaio',
+      'subappaltatore',
+      'proprieta',
+      'amministrativo',
+      'manager',
+      'capocantiere',
+      'caposquadra',
+      'posa',
+    ];
+    const livelli = livelliPredefiniti([
+      ...codici.map((c) => r(c, 0)),
+      r('admin', null, 'Amministratore di Sistema', 'system'),
+    ]);
+    expect(livelli.map((l) => l.length)).toEqual([1, 1, 1, 1, 1, 3]);
     expect(livelli[0]).toEqual(['proprieta']);
     expect(livelli[5]).toEqual(['operaio', 'posa', 'subappaltatore']);
-    expect(livelli[6]).toEqual(['admin']);
+    expect(livelli.flat()).not.toContain('admin');
+  });
+
+  it('i livelli salvati non includono il ruolo di sistema', () => {
+    expect(livelliDa([r('a', 0), r('admin', null, 'Amministratore di Sistema', 'system')])).toEqual(
+      [['a']],
+    );
   });
 
   it('sposta in un altro livello e fa sparire quello rimasto vuoto', () => {
     expect(spostaInLivello(base, 'd', 1)).toEqual([['a'], ['b', 'c', 'd']]);
-    expect(spostaInLivello(base, 'a', 2)).toEqual([['b', 'c'], ['d', 'a']]);
+    expect(spostaInLivello(base, 'a', 2)).toEqual([
+      ['b', 'c'],
+      ['d', 'a'],
+    ]);
   });
 
   it('crea un livello nuovo in una posizione', () => {
