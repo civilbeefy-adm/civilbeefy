@@ -1,6 +1,5 @@
 import {
   MAPPATURA_VUOTA,
-  associaRuoliAutomatica,
   controllaRighe,
   costruisciRighe,
   csvErrori,
@@ -8,7 +7,6 @@ import {
   generaUsername,
   leggiCsv,
   mappaturaCompleta,
-  suggerisciMappatura,
   valoriRuoloInviabili,
 } from './importa-utenti.logica';
 import { RuoloDisponibile, UtenteAzienda } from './utenti.service';
@@ -41,42 +39,17 @@ describe('lettura CSV', () => {
 });
 
 describe('mappatura delle colonne', () => {
-  it('propone nome, cognome, email, ruolo dai titoli', () => {
-    const m = suggerisciMappatura(['Cognome', 'Nome', 'E-mail', 'Mansione']);
-    expect(m).toMatchObject({ cognome: 0, nome: 1, email: 2, ruolo: 3, nomeCompleto: null, username: null });
-    expect(mappaturaCompleta(m)).toBe(true);
-  });
-
-  it('«Nome utente» è lo username, non il nome', () => {
-    const m = suggerisciMappatura(['Nome utente', 'Nome', 'Cognome', 'Posta elettronica']);
-    expect(m).toMatchObject({ username: 0, nome: 1, cognome: 2, email: 3 });
-  });
-
-  it('una colonna «Nome e cognome» diventa nomeCompleto', () => {
-    const m = suggerisciMappatura(['Nome e cognome', 'Email']);
-    expect(m).toMatchObject({ nomeCompleto: 0, email: 1, nome: null, cognome: null });
-    expect(mappaturaCompleta(m)).toBe(true);
-  });
-
-  it('senza email la mappatura non è completa', () => {
-    expect(mappaturaCompleta(suggerisciMappatura(['Nome', 'Cognome']))).toBe(false);
+  it('serve almeno l’email e un modo di avere nome e cognome', () => {
+    expect(mappaturaCompleta({ ...MAPPATURA_VUOTA, email: 2, nome: 1, cognome: 0 })).toBe(true);
+    expect(mappaturaCompleta({ ...MAPPATURA_VUOTA, email: 1, nomeCompleto: 0 })).toBe(true);
+    expect(mappaturaCompleta({ ...MAPPATURA_VUOTA, nome: 0, cognome: 1 })).toBe(false);
     expect(mappaturaCompleta(MAPPATURA_VUOTA)).toBe(false);
-  });
-
-  it('associa i valori ai ruoli con lo stesso nome, ignorando maiuscole e accenti', () => {
-    expect(associaRuoliAutomatica(['capocantiere', 'OPERATORE', 'Geometra'], RUOLI)).toEqual({
-      capocantiere: 'capo',
-      OPERATORE: 'operator',
-    });
   });
 });
 
 describe('righe e controlli', () => {
-  const ctx = (esistenti: UtenteAzienda[] = [], predefinito: string | null = 'operator') => ({
-    esistenti,
-    ruoli: RUOLI,
-    associazione: { perValore: { Capo: 'capo' }, predefinito },
-  });
+  const ctx = (esistenti: UtenteAzienda[] = []) => ({ esistenti, ruoli: RUOLI });
+  const ASSOCIAZIONE = { Capo: 'capo' };
 
   it('genera lo username da nome e cognome e lo rende unico', () => {
     expect(generaUsername('Màrio', "D'Angelo")).toBe('mario.dangelo');
@@ -97,7 +70,13 @@ describe('righe e controlli', () => {
   });
 
   it('una riga valida non ha problemi', () => {
-    const righe = costruisciRighe([['Mario', 'Rossi', 'm@x.it', 'Capo']], { ...MAPPATURA_VUOTA, nome: 0, cognome: 1, email: 2, ruolo: 3 }, []);
+    const righe = costruisciRighe(
+      [['Mario', 'Rossi', 'm@x.it', 'Capo']],
+      { ...MAPPATURA_VUOTA, nome: 0, cognome: 1, email: 2, ruolo: 3 },
+      [],
+      ASSOCIAZIONE,
+    );
+    expect(righe[0].ruolo).toBe('capo');
     expect(controllaRighe(righe, ctx())).toEqual([[]]);
   });
 
@@ -107,11 +86,21 @@ describe('righe e controlli', () => {
       { ...MAPPATURA_VUOTA, nome: 0, cognome: 1, email: 2, ruolo: 3 },
       [],
     );
-    const [problemi] = controllaRighe(righe, ctx(undefined, null));
+    const [problemi] = controllaRighe(righe, ctx());
     expect(problemi).toContain('manca il nome');
     expect(problemi).toContain('email non valida');
     expect(problemi).toContain('manca il nome utente');
-    expect(problemi).toContain('ruolo «Geometra» non associato');
+    expect(problemi).toContain('scegli il ruolo («Geometra» non è associato)');
+  });
+
+  it('il ruolo scelto o cambiato a mano nell’anteprima fa sparire il problema', () => {
+    const [riga] = costruisciRighe([['Mario', 'Rossi', 'm@x.it']], { ...MAPPATURA_VUOTA, nome: 0, cognome: 1, email: 2 }, []);
+    expect(riga.ruolo).toBeNull();
+    expect(controllaRighe([riga], ctx())[0]).toEqual(['scegli il ruolo']);
+    riga.ruolo = 'operator';
+    expect(controllaRighe([riga], ctx())[0]).toEqual([]);
+    riga.ruolo = 'sparito';
+    expect(controllaRighe([riga], ctx())[0]).toEqual(['ruolo non più disponibile']);
   });
 
   it('segnala utenti già presenti e duplicati nel file; una riga scartata non conta', () => {
@@ -124,6 +113,7 @@ describe('righe e controlli', () => {
       { ...MAPPATURA_VUOTA, nome: 0, cognome: 1, email: 2 },
       [],
     );
+    righe.forEach((r) => (r.ruolo = 'operator'));
     const esiti = controllaRighe(righe, ctx([utente('altro', 'ESISTE@x.it')]));
     expect(esiti[0]).toEqual([]);
     expect(esiti[1]).toEqual(expect.arrayContaining(['email ripetuta nel file']));

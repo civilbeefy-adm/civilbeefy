@@ -73,21 +73,22 @@ dalla pagina **Utenti** dell'app, senza passare dalla console di piattaforma:
   `.env`, vedi [deploy](deploy-cloud.md#9-email-delle-notifiche-facoltativo)): senza, l'invito dà
   errore e l'utente va invitato dalla console con una password provvisoria.
 - **Importa da file** (roadmap 2.11): carica un Excel (`.xlsx`) o un CSV con le persone da invitare. Il file si
-  legge nel browser e non viene caricato; si associano le colonne (proposte dai titoli: email, nome e cognome
-  separati o in una colonna, nome utente, ruolo), si associano i valori della colonna del ruolo ai ruoli
-  dell'azienda (o si sceglie un ruolo per tutti) e si controlla l'anteprima, dove ogni cella si può correggere.
-  Il nome utente mancante si genera come `nome.cognome` (con un numero se è già preso). Le righe con problemi
-  (campo mancante, email non valida, duplicato nel file o già in azienda, ruolo non associato) non vengono
-  create; il piano limita i posti. Alla conferma ogni riga passa da `POST /api/users`, come un invito singolo
-  (stessi controlli e stesso audit), al massimo 200 righe per volta; a fine corsa si vede l'esito e si possono
-  scaricare in CSV le righe non importate.
-  Se il piano include l'assistente, l'associazione di colonne e ruoli la propone lui, da solo, al caricamento del
-  file («Chiedi di nuovo all'assistente» la rifà): al fornitore IA vanno i titoli delle colonne, la **forma** di tre
-  righe di esempio (maiuscole `X`, minuscole `x`, cifre `9`: «Mario Rossi» diventa «Xxxxx Xxxxx», nessun dato vero,
-  la riduzione avviene già nel browser), i valori della colonna del ruolo solo se sono mansioni ripetute (mai una
-  colonna di nomi) e i nomi dei ruoli dell'azienda; mai l'intero file. La chiamata conta nella quota mensile e nel
-  registro dei consumi. Se l'assistente non risponde resta l'associazione dai titoli. Il risultato riempie gli
-  stessi menu e va controllato.
+  legge nel browser e non viene caricato. L'associazione delle colonne (email, nome e cognome separati o in una
+  colonna, nome utente, ruolo) e dei valori della colonna del ruolo ai ruoli dell'azienda la propone **solo
+  l'assistente**, da solo al caricamento del file («Chiedi di nuovo all'assistente» la rifà); senza assistente nel
+  piano, o se non risponde, i menu restano vuoti e si associa a mano. Al fornitore IA vanno i titoli delle colonne,
+  la **forma** di tre righe di esempio (maiuscole `X`, minuscole `x`, cifre `9`: «Mario Rossi» diventa «Xxxxx
+  Xxxxx», nessun dato vero, la riduzione avviene già nel browser), i valori della colonna del ruolo solo se sono
+  mansioni ripetute (mai una colonna di nomi) e i nomi dei ruoli dell'azienda; mai l'intero file. La chiamata conta
+  nella quota mensile e nel registro dei consumi.
+
+  Nel passo «Controlla» ogni cella si può correggere e **il ruolo si sceglie, si cambia o si assegna riga per
+  riga** (c'è anche «Assegna un ruolo alle righe senza ruolo»); una riga senza ruolo non viene creata. Il nome
+  utente mancante si genera come `nome.cognome` (con un numero se è già preso). Le righe con problemi (campo
+  mancante, email non valida, duplicato nel file o già in azienda, ruolo da scegliere) non vengono create; il piano
+  limita i posti. Alla conferma ogni riga passa da `POST /api/users`, come un invito singolo (stessi controlli e
+  stesso audit), al massimo 200 righe per volta; a fine corsa si vede l'esito e si possono scaricare in CSV le righe
+  non importate.
 - **Cambia ruoli**: selettore multiplo, salvato nel database (`user_roles`) con le regole dei ruoli dell'azienda
   (sotto): nessuna escalation, l'ultimo titolare del ruolo di sistema resta. I permessi si applicano dal prossimo
   accesso o rinnovo della sessione (la cache dei permessi si espelle subito: la revoca vale entro 60 secondi).
