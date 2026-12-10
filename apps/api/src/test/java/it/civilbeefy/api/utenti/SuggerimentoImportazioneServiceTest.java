@@ -68,20 +68,25 @@ class SuggerimentoImportazioneServiceTest {
     }
 
     @Test
-    void emailsAndLongCodesNeverLeaveTheServerInTheExamples() {
-        assertThat(SuggerimentoImportazioneService.maschera("mario.rossi@ditta.it")).isEqualTo("***@ditta.it");
-        assertThat(SuggerimentoImportazioneService.maschera("RSSMRA80A01H501U")).isEqualTo("***");
-        assertThat(SuggerimentoImportazioneService.maschera("Mario")).isEqualTo("Mario");
-        assertThat(SuggerimentoImportazioneService.maschera("a-b-".repeat(25))).hasSize(40);
+    void examplesAreReducedToTheirShapeSoNoRealDataLeavesTheServer() {
+        assertThat(SuggerimentoImportazioneService.forma("Mario Rossi")).isEqualTo("Xxxxx Xxxxx");
+        assertThat(SuggerimentoImportazioneService.forma("ROSSI Mario")).isEqualTo("XXXXX Xxxxx");
+        assertThat(SuggerimentoImportazioneService.forma("mario.rossi@ditta.it")).isEqualTo("xxxxx.xxxxx@xxxxx.xx");
+        assertThat(SuggerimentoImportazioneService.forma("RSSMRA80A01H501U")).isEqualTo("XXXXXX99X99X999X");
+        assertThat(SuggerimentoImportazioneService.forma("D'Angelo Àlvaro")).isEqualTo("X'Xxxxxx Xxxxxx");
+        assertThat(SuggerimentoImportazioneService.forma("a-b-".repeat(25))).hasSize(40);
+        assertThat(SuggerimentoImportazioneService.forma(null)).isEmpty();
+        // Idempotente: il client ha già ridotto le celle.
+        assertThat(SuggerimentoImportazioneService.forma("Xxxxx Xxxxx")).isEqualTo("Xxxxx Xxxxx");
     }
 
     @Test
-    void theMessageForTheModelCarriesOnlyHeadersMaskedExamplesAndRoles() {
+    void theMessageForTheModelCarriesOnlyHeadersShapesRoleValuesAndRoles() {
         var servizio = new SuggerimentoImportazioneService(null, null, null, null, MAPPER);
         String messaggio = servizio.descrivi(new RichiestaSuggerimento(List.of("Cognome", "Email"),
                 List.of(List.of("Rossi", "m.rossi@ditta.it")), List.of("Geometra")),
                 List.of(Map.of("codice", "capo", "nome", "Capocantiere")));
-        assertThat(messaggio).contains("\"titolo\":\"Cognome\"", "***@ditta.it", "Geometra", "Capocantiere")
-                .doesNotContain("m.rossi");
+        assertThat(messaggio).contains("\"titolo\":\"Cognome\"", "Xxxxx", "x.xxxxx@xxxxx.xx", "Geometra", "Capocantiere")
+                .doesNotContain("Rossi", "m.rossi", "ditta");
     }
 }
