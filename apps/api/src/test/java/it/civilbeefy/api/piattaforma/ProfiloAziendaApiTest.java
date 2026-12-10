@@ -120,6 +120,20 @@ class ProfiloAziendaApiTest extends TestIntegrazioneBase {
         assertThat(citta.path("to").asText()).isEqualTo("Torino");
         assertThat(avvisi.path("unread").asInt()).isPositive();
 
+        // Registro della console: voce con valore vecchio e nuovo.
+        JsonNode registro = json.readTree(mvc.perform(get("/api/platform/tenants/{id}/audit", id).with(admin()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        JsonNode voce = null;
+        for (JsonNode e : registro) {
+            if (e.path("action").asText().equals("profile.update-by-owner")) {
+                assertThat(voce).as("una sola voce di registro").isNull();
+                voce = e;
+            }
+        }
+        assertThat(voce).isNotNull();
+        assertThat(voce.path("actorName").asText()).isEqualTo("Paola Proprietaria");
+        assertThat(voce.at("/details/changes/0/to").asText()).isNotEmpty();
+
         mvc.perform(post("/api/platform/notifications/{id}/read", mia.path("id").asText()).with(admin()))
                 .andExpect(status().isNoContent());
         mvc.perform(post("/api/platform/notifications/read-all").with(admin())).andExpect(status().isNoContent());

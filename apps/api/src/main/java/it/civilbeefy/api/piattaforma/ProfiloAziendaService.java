@@ -31,6 +31,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class ProfiloAziendaService {
 
     static final String TIPO_MODIFICA = "profile.updated-by-owner";
+    /** Azione nel registro delle operazioni della console (V21). */
+    static final String AZIONE_REGISTRO = "profile.update-by-owner";
 
     private final JdbcTemplate jdbc;
     private final TenantRepository tenants;
@@ -101,11 +103,17 @@ public class ProfiloAziendaService {
 
     private void avvisaLaConsole(UUID tenantId, String userId, String userName, List<CampoModificato> changes) {
         try {
+            String dettagli = json.writeValueAsString(Map.of("changes", changes));
+            // Registro della console: chi, cosa, valore vecchio e nuovo.
+            jdbc.update("""
+                    INSERT INTO platform_audit (id, tenant_id, actor_id, actor_name, action, details)
+                    VALUES (?, ?, ?, ?, ?, ?::jsonb)
+                    """, UUID.randomUUID(), tenantId, userId, userName, AZIONE_REGISTRO, dettagli);
             jdbc.update("""
                     INSERT INTO platform_notifications (id, tenant_id, type, actor_id, actor_name, details)
                     VALUES (?, ?, ?, ?, ?, ?::jsonb)
                     """, UUID.randomUUID(), tenantId, TIPO_MODIFICA, userId, userName,
-                    json.writeValueAsString(Map.of("changes", changes)));
+                    dettagli);
         } catch (JsonProcessingException e) {
             throw new IllegalStateException(e);
         }

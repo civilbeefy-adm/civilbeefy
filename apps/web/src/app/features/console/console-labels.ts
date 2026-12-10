@@ -18,6 +18,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'tenant.activate': 'Azienda riattivata',
   'tenant.archive': 'Azienda archiviata',
   'profile.update': 'Anagrafica aggiornata',
+  'profile.update-by-owner': "Dati modificati dall'azienda",
   'contact.save': 'Referente salvato',
   'contact.delete': 'Referente eliminato',
   'license.update': 'Licenza aggiornata',

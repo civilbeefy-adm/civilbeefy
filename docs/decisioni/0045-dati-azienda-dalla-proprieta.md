@@ -20,6 +20,9 @@ in alto. La console deve accorgersene subito.
 4. **Avvisi**: tabella `platform_notifications` (V20), policy `platform_admin` e una sola policy `INSERT` per il tenant
    (`tenant_id = current_tenant_id()`). Ogni modifica effettiva scrive un avviso con i campi cambiati (prima → dopo); una
    modifica identica non scrive nulla. Diversamente da `platform_audit` restano i valori, che la console già vede.
+   La stessa modifica scrive anche una voce nel registro delle operazioni (`platform_audit`, azione
+   `profile.update-by-owner`, V21: il tenant può solo inserire quell'azione) con i valori prima e dopo, mostrata nella scheda
+   azienda, scheda «Registro».
 5. **Console**: `GET /api/platform/notifications` (ultime 50 e non lette), `POST …/{id}/read` e `…/read-all`. La campanella
    interroga ogni 15 secondi, annuncia con una snackbar l'avviso nuovo e lo mostra con il vecchio valore barrato e il nuovo
    evidenziato; aprirlo porta alla scheda dell'azienda.

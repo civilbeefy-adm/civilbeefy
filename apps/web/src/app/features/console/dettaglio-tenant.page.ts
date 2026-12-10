@@ -23,6 +23,7 @@ import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import {
   VoceAudit,
+  CampoModificato,
   Catalog,
   ConsoleApiService,
   ConsoleTenant,
@@ -40,6 +41,7 @@ import {
   rolesLabel,
   normalizeRoles,
 } from './console-labels';
+import { ETICHETTE_ANAGRAFICA } from '../../shared/etichette-anagrafica';
 import { openConfirm } from '../../shared/dialogo-conferma';
 import { NuovoUtenteDialog, PasswordDialog, RuoloDialog } from './dialogs';
 import { AnagraficaTenantComponent } from './anagrafica-tenant.component';
@@ -443,6 +445,18 @@ import { CONSOLE_BASE } from './console-base';
                       <strong>{{ actionLabel(entry.action) }}</strong>
                       <span>{{ summary(entry) }}</span>
                       <span class="muted">· {{ entry.actorName }}</span>
+                      @if (modifiche(entry); as cambi) {
+                        <ul class="cambi" data-testid="audit-cambi">
+                          @for (c of cambi; track c.field) {
+                            <li>
+                              <span class="campo">{{ etichettaCampo(c.field) }}</span>
+                              <del>{{ c.from || 'vuoto' }}</del>
+                              <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+                              <mark>{{ c.to || 'vuoto' }}</mark>
+                            </li>
+                          }
+                        </ul>
+                      }
                     </div>
                   } @empty {
                     <p class="muted">Nessuna operazione registrata.</p>
@@ -513,6 +527,36 @@ import { CONSOLE_BASE } from './console-base';
     }
     .role {
       width: 160px;
+    }
+    .cambi {
+      flex-basis: 100%;
+      list-style: none;
+      margin: 0;
+      padding: 0 0 0 16px;
+    }
+    .cambi li {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font: var(--mat-sys-body-small);
+    }
+    .cambi .campo {
+      font-weight: 600;
+    }
+    .cambi mat-icon {
+      font-size: 16px;
+      width: 16px;
+      height: 16px;
+    }
+    .cambi del {
+      color: var(--mat-sys-on-surface-variant);
+    }
+    .cambi mark {
+      padding: 0 4px;
+      border-radius: var(--mat-sys-corner-extra-small);
+      background: var(--mat-sys-tertiary-container);
+      color: var(--mat-sys-on-tertiary-container);
     }
     .audit {
       display: flex;
@@ -825,6 +869,19 @@ export class DettaglioTenantPage {
 
   actionLabel(action: string): string {
     return ACTION_LABELS[action] ?? action;
+  }
+
+  /** Campi cambiati (prima → dopo) delle modifiche fatte dall'azienda; null per le altre voci. */
+  modifiche(entry: VoceAudit): CampoModificato[] | null {
+    if (entry.action !== 'profile.update-by-owner') {
+      return null;
+    }
+    const c = (entry.details as { changes?: CampoModificato[] }).changes;
+    return c && c.length > 0 ? c : null;
+  }
+
+  etichettaCampo(campo: string): string {
+    return ETICHETTE_ANAGRAFICA[campo] ?? campo;
   }
 
   summary(entry: VoceAudit): string {
