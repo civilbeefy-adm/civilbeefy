@@ -91,11 +91,27 @@ export const MENU: VoceMenu[] = [
     icona: 'build',
     figli: [
       voce('Ore attrezzature', '/attrezzature/ore', 'attrezzature-ore'),
-      voce('Inventario di cantiere', '/attrezzature/inventario', 'attrezzature-inventario'),
-      voce('Noleggi e acquisti', '/attrezzature/noleggi', 'attrezzature-noleggi'),
-      voce('Parco di proprietà', '/attrezzature/parco', 'attrezzature-parco'),
+      {
+        etichetta: 'Inventario di cantiere',
+        rotta: '/attrezzature/inventario',
+        permesso: 'attrezzature-inventario:view',
+      },
+      {
+        etichetta: 'Noleggi e acquisti',
+        rotta: '/attrezzature/noleggi',
+        permesso: 'attrezzature-noleggi:view',
+      },
+      {
+        etichetta: 'Parco di proprietà',
+        rotta: '/attrezzature/parco',
+        permesso: 'attrezzature-parco:view',
+      },
       voce('Registro gasolio', '/attrezzature/gasolio', 'attrezzature-gasolio'),
-      voce('Segnalazioni', '/attrezzature/segnalazioni', 'attrezzature-segnalazioni'),
+      {
+        etichetta: 'Segnalazioni',
+        rotta: '/attrezzature/segnalazioni',
+        permesso: 'attrezzature-segnalazioni:view',
+      },
     ],
   },
   {
@@ -130,7 +146,7 @@ export const MENU: VoceMenu[] = [
         rotta: '/materiali/carica-ddt',
         permesso: 'materiali-carica-ddt:view',
       },
-      voce('Materiale usato', '/materiali/usato', 'materiali-usato'),
+      { etichetta: 'Materiale usato', rotta: '/materiali/usato', permesso: 'materiali-usato:view' },
     ],
   },
   {

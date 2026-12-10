@@ -195,6 +195,39 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/materiali/ddt-scheda.page').then((m) => m.DdtSchedaPage),
       },
+      {
+        path: 'materiali/usato',
+        canActivate: [permissionGuard('materiali-usato:view')],
+        loadComponent: () =>
+          import('./features/materiali/materiale-usato.page').then((m) => m.MaterialeUsatoPage),
+      },
+      {
+        path: 'attrezzature/parco',
+        canActivate: [permissionGuard('attrezzature-parco:view')],
+        data: { modo: 'parco' },
+        loadComponent: () =>
+          import('./features/attrezzature/attrezzature.page').then((m) => m.AttrezzaturePage),
+      },
+      {
+        path: 'attrezzature/inventario',
+        canActivate: [permissionGuard('attrezzature-inventario:view')],
+        data: { modo: 'inventario' },
+        loadComponent: () =>
+          import('./features/attrezzature/attrezzature.page').then((m) => m.AttrezzaturePage),
+      },
+      {
+        path: 'attrezzature/noleggi',
+        canActivate: [permissionGuard('attrezzature-noleggi:view')],
+        data: { modo: 'noleggi' },
+        loadComponent: () =>
+          import('./features/attrezzature/attrezzature.page').then((m) => m.AttrezzaturePage),
+      },
+      {
+        path: 'attrezzature/segnalazioni',
+        canActivate: [permissionGuard('attrezzature-segnalazioni:view')],
+        loadComponent: () =>
+          import('./features/attrezzature/segnalazioni.page').then((m) => m.SegnalazioniPage),
+      },
       // Voci di menu senza modulo (pagina «In arrivo»), generate da core/layout/menu.config.ts.
       ...rotteSegnaposto(),
     ],

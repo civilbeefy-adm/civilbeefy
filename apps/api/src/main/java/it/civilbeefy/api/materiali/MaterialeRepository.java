@@ -21,10 +21,14 @@ public interface MaterialeRepository extends JpaRepository<Materiale, UUID> {
             + "and lower(m.name) = lower(:name)")
     Optional<Materiale> attivoPerNome(UUID tenantId, String name);
 
-    /** Quantità caricata (carichi meno scarichi) per materiale, nei cantieri indicati o in tutti ({@code tutti}). */
+    /**
+     * Quantità caricata ({@code in}) e usata ({@code out}, voce 1.14c) per materiale, nei cantieri indicati o in tutti
+     * ({@code tutti}). La giacenza è la differenza.
+     */
     @Query(value = """
             select cast(material_id as text) as materialId,
-                   sum(case when kind = 'in' then quantity else -quantity end) as quantity
+                   sum(case when kind = 'in' then quantity else 0 end) as quantity,
+                   sum(case when kind = 'out' then quantity else 0 end) as used
             from material_movements
             where tenant_id = :tenantId and deleted_at is null and (:tutti or site_id in (:siti))
             group by material_id
@@ -34,5 +38,6 @@ public interface MaterialeRepository extends JpaRepository<Materiale, UUID> {
     interface Quantita {
         String getMaterialId();
         BigDecimal getQuantity();
+        BigDecimal getUsed();
     }
 }

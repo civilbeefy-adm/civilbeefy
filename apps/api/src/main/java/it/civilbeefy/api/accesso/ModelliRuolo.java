@@ -40,6 +40,9 @@ public final class ModelliRuolo {
         return codiceModelloOSistema == null ? LIVELLO_BASE : LIVELLI.getOrDefault(codiceModelloOSistema, LIVELLO_BASE);
     }
 
+    /** Aprire e vedere le proprie segnalazioni sulle attrezzature (voce 1.16b). */
+    private static final Set<String> SEGNALA = Set.of("attrezzature-segnalazioni:view");
+
     public static final List<ModelloRuolo> STANDARD = List.of(
             // Proprietà: tutte le voci di menu in modifica e le funzioni operative. Non ha roles:manage, che per
             // impostazione ha solo il ruolo di sistema (ADR 0035, sezione 9).
@@ -58,16 +61,24 @@ public final class ModelliRuolo {
                     Area.CANTIERE)), "all"),
             // Versione 3 (amministrativo): DDT ed elenco materiali in sola lettura, con le foto dei DDT, per
             // controllare le fatture (decisione di Alex, voce 1.14a); un'azienda può dargli la modifica dai Ruoli.
-            new ModelloRuolo("amministrativo", 3, "Amministrativo", unisci(VociMenu.modifica(Area.DIREZIONE),
-                    Set.of("materiali-ddt:view", "materiali-elenco:view", Permesso.ATTACHMENTS_READ.code())), "all"),
-            new ModelloRuolo("capocantiere", 3, "Capocantiere", conAllegati(unisci(
-                    VociMenu.modifica(Area.COORDINAMENTO, Area.CANTIERE), Set.of(Permesso.USERS_MANAGE.code()))), "all"),
+            // Versione 4 (amministrativo): parco, inventario e noleggi delle attrezzature in sola lettura, con i costi
+            // (decisione di Alex, voce 1.16a).
+            new ModelloRuolo("amministrativo", 4, "Amministrativo", unisci(VociMenu.modifica(Area.DIREZIONE),
+                    Set.of("materiali-ddt:view", "materiali-elenco:view", Permesso.ATTACHMENTS_READ.code(),
+                            "attrezzature-parco:view", "attrezzature-inventario:view", "attrezzature-noleggi:view")),
+                    "all"),
+            // Versione 4 (capocantiere): il parco di proprietà lo modificano solo Manager e Proprietà; il capocantiere
+            // lo consulta e carica o rilascia i mezzi sui suoi cantieri dall'inventario (decisione di Alex, voce 1.16a).
+            new ModelloRuolo("capocantiere", 4, "Capocantiere", conAllegati(senza(unisci(
+                    VociMenu.modifica(Area.COORDINAMENTO, Area.CANTIERE), Set.of(Permesso.USERS_MANAGE.code())),
+                    "attrezzature-parco:edit")), "all"),
             // Versione 4 (caposquadra e operaio): il rapportino del giorno passa all'area COORDINAMENTO, quindi non lo
             // vedono più (come nella Beta: le lavorazioni le scrivono nelle ore, voce 1.13a).
-            new ModelloRuolo("caposquadra", 4, "Caposquadra", conAllegati(unisci(VociMenu.modifica(Area.LAVORO,
-                    Area.SQUADRA), VociMenu.consultazione(Area.CANTIERE))), "all"),
-            new ModelloRuolo("operaio", 4, "Operaio", conAllegati(unisci(VociMenu.modifica(Area.LAVORO),
-                    VociMenu.consultazione(Area.CANTIERE))), "all"),
+            // Versione 5 (caposquadra e operaio): «Segnala un problema» sulle attrezzature dal telefono (voce 1.16b).
+            new ModelloRuolo("caposquadra", 5, "Caposquadra", conAllegati(unisci(unisci(VociMenu.modifica(Area.LAVORO,
+                    Area.SQUADRA), VociMenu.consultazione(Area.CANTIERE)), SEGNALA)), "all"),
+            new ModelloRuolo("operaio", 5, "Operaio", conAllegati(unisci(unisci(VociMenu.modifica(Area.LAVORO),
+                    VociMenu.consultazione(Area.CANTIERE)), SEGNALA)), "all"),
             // Nessun permesso finché non si decide cosa può fare un subappaltatore o un cottimista.
             modello("subappaltatore", "Subappaltatore / Cottimista", Set.of()));
 
@@ -87,6 +98,12 @@ public final class ModelliRuolo {
     /** Foto e allegati: chi lavora in cantiere fotografa le attività (le regole di riga le decide ogni modulo). */
     private static Set<String> conAllegati(Set<String> permessi) {
         return unisci(permessi, Set.of(Permesso.ATTACHMENTS_READ.code(), Permesso.ATTACHMENTS_WRITE.code()));
+    }
+
+    private static Set<String> senza(Set<String> permessi, String tolto) {
+        Set<String> risultato = new java.util.HashSet<>(permessi);
+        risultato.remove(tolto);
+        return risultato;
     }
 
     private static Set<String> unisci(Set<String> a, Set<String> b) {

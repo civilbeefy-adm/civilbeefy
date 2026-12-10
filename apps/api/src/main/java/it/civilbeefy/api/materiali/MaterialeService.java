@@ -1,6 +1,5 @@
 package it.civilbeefy.api.materiali;
 
-import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -56,8 +55,8 @@ public class MaterialeService {
         } else {
             quantita = repository.quantita(tenantId, true, DdtService.nonVuoto(Set.of()));
         }
-        Map<String, BigDecimal> perMateriale = quantita.stream().collect(Collectors.toMap(
-                MaterialeRepository.Quantita::getMaterialId, MaterialeRepository.Quantita::getQuantity));
+        Map<String, MaterialeRepository.Quantita> perMateriale = quantita.stream().collect(Collectors.toMap(
+                MaterialeRepository.Quantita::getMaterialId, q -> q));
         boolean costi = autorita.contains(ELENCO_VIEW) || autorita.contains(ELENCO_EDIT);
         return repository.findByTenantIdAndDeletedAtIsNullOrderByNameAsc(tenantId).stream()
                 .map(m -> MaterialeDto.from(m, costi, perMateriale.get(m.getId().toString())))

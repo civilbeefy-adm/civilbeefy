@@ -1,0 +1,24 @@
+package it.civilbeefy.api.attrezzature;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+
+/** Soggetto a RLS: il filtro per tenant è difesa in profondità. */
+public interface SegnalazioneRepository extends JpaRepository<Segnalazione, UUID> {
+
+    Optional<Segnalazione> findByIdAndTenantId(UUID id, UUID tenantId);
+
+    List<Segnalazione> findByTenantIdAndDeletedAtIsNullOrderByCreatedAtDesc(UUID tenantId);
+
+    List<Segnalazione> findByTenantIdAndReportedByAndDeletedAtIsNullOrderByCreatedAtDesc(UUID tenantId,
+                                                                                        String reportedBy);
+
+    /** Altri guasti ancora aperti sullo stesso mezzo: finché ce n'è uno, il mezzo resta guasto. */
+    @Query("select count(s) > 0 from Segnalazione s where s.tenantId = :tenantId and s.equipmentId = :equipmentId "
+            + "and s.id <> :escluso and s.kind = 'fault' and s.status <> 'closed' and s.deletedAt is null")
+    boolean altriGuastiAperti(UUID tenantId, UUID equipmentId, UUID escluso);
+}

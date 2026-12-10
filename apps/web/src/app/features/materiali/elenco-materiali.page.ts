@@ -251,7 +251,7 @@ export class MaterialeDialog {
           <div class="intestazione" role="row">
             <span role="columnheader">Materiale</span>
             <span role="columnheader">Categoria</span>
-            <span role="columnheader" class="num">Caricato</span>
+            <span role="columnheader" class="num">Giacenza</span>
             @if (conCosti()) {
               <span role="columnheader" class="num">Costo unitario</span>
             }
@@ -267,9 +267,14 @@ export class MaterialeDialog {
               </span>
               <span role="cell" class="sotto">{{ m.category ?? '–' }}</span>
               <span role="cell" class="num">
-                {{ numero(m.quantityIn) }} {{ m.unit }}
-                @if (m.minStock != null && m.quantityIn < m.minStock) {
+                {{ numero(m.quantityStock ?? m.quantityIn) }} {{ m.unit }}
+                @if (m.minStock != null && (m.quantityStock ?? m.quantityIn) < m.minStock) {
                   <span class="chip scorta">Sotto scorta</span>
+                }
+                @if (m.quantityUsed) {
+                  <span class="sotto"
+                    >caricato {{ numero(m.quantityIn) }} · usato {{ numero(m.quantityUsed) }}</span
+                  >
                 }
               </span>
               @if (conCosti()) {

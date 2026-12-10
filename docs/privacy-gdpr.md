@@ -72,6 +72,7 @@ Civil Beefy usa **solo cookie tecnici**: secondo le Linee guida del Garante (pro
 | cache del service worker | Cache Storage | web app | file dell'applicazione, senza dati personali | fino all'aggiornamento |
 | `civil-beefy.tema` | localStorage | web app e app installate | modalità chiara/scura scelta dall'utente | fino a quando non la cambia |
 | `civil-beefy.layout` | localStorage | web app e app installate | disposizione del menu (laterale o superiore) e barra laterale ridotta o estesa, scelte dall'utente | fino a quando non la cambia |
+| `attrezzature.cantiere`, `materiali.usato.cantiere` | localStorage | web app e app installate | ultimo cantiere scelto nelle pagine Attrezzature e Materiale usato (solo l'identificativo del cantiere) | fino a quando non lo cambia |
 | `civil-beefy.serverUrl`, `civil-beefy.config` | localStorage | app desktop | server dell'azienda e sua configurazione | fino a «Cambia server» |
 
 Nessun cookie di profilazione, nessuno strumento di statistica, nessun contenuto di terze parti:
