@@ -2,7 +2,7 @@ import readXlsxFile from 'read-excel-file/browser';
 import { RuoloDisponibile, UtenteAzienda } from './utenti.service';
 
 /**
- * Logica dell'importazione degli utenti da Excel o CSV (voce 5.4): lettura del file, associazione delle colonne,
+ * Logica dell'importazione degli utenti da Excel o CSV (voce 5.4): lettura del file, mappatura delle colonne,
  * costruzione e controllo delle righe. Funzioni pure, senza interfaccia: il file non lascia il browser e le righe
  * si creano una a una con `POST /api/users`, che rifà ogni controllo (piano, ruoli, duplicati).
  */
@@ -43,7 +43,7 @@ export const MAPPATURA_VUOTA: Mappatura = {
   ruolo: null,
 };
 
-/** Riga dell'anteprima: gli unici campi modificabili dall'utente prima della conferma. */
+/** Riga dell'anteprima: tutti i campi sono modificabili dall'utente prima della conferma. */
 export interface RigaImport {
   /** Numero di riga nel file (la prima riga dati è la numero 1). */
   n: number;
@@ -53,19 +53,17 @@ export interface RigaImport {
   username: string;
   /** Valore grezzo della colonna del ruolo (vuoto se il file non l'ha). */
   ruoloGrezzo: string;
+  /** Codice del ruolo dell'azienda: proposto dall'associazione, poi scelto o cambiato dall'utente nell'anteprima. */
+  ruolo: string | null;
   includi: boolean;
 }
 
-/** Associazione dei valori della colonna del ruolo ai codici ruolo dell'azienda; `predefinito` per gli altri. */
-export interface AssociazioneRuoli {
-  perValore: Record<string, string>;
-  predefinito: string | null;
-}
+/** Associazione dei valori della colonna del ruolo ai codici ruolo dell'azienda (proposta dall'assistente). */
+export type AssociazioneRuoli = Record<string, string>;
 
 export interface ContestoControllo {
   esistenti: readonly UtenteAzienda[];
   ruoli: readonly RuoloDisponibile[];
-  associazione: AssociazioneRuoli;
 }
 
 /** Minuscolo, senza accenti né simboli: confronto tollerante tra intestazioni, ruoli e utenti. */
@@ -163,47 +161,6 @@ export async function leggiFile(file: File): Promise<Foglio[]> {
 
 // ---------------------------------------------------------------- mappatura
 
-const PAROLE = {
-  email: /mail|posta/,
-  username: /username|nomeutente|login|userid|^utente$/,
-  ruolo: /ruolo|mansione|qualifica|profilo|funzione|role/,
-  cognomeEsatto: /^cognome$|surname|lastname|familyname/,
-  nomeEsatto: /^nome$|^name$|firstname|givenname/,
-  completo: /nominativo|nome.*cognome|cognome.*nome|fullname|dipendente|persona/,
-  cognome: /cognome/,
-  nome: /^nome/,
-} as const;
-
-/** Propone l'associazione dalle intestazioni; l'utente la può sempre correggere. */
-export function suggerisciMappatura(intestazioni: readonly string[]): Mappatura {
-  const norm = intestazioni.map(normalizza);
-  const usate = new Set<number>();
-  const trova = (campo: keyof typeof PAROLE): number | null => {
-    const i = norm.findIndex((h, idx) => h !== '' && !usate.has(idx) && PAROLE[campo].test(h));
-    if (i >= 0) {
-      usate.add(i);
-    }
-    return i >= 0 ? i : null;
-  };
-  // L'ordine conta: «nome utente» è lo username, non il nome; «nome e cognome» è una colonna sola.
-  const username = trova('username');
-  const email = trova('email');
-  const ruolo = trova('ruolo');
-  let cognome = trova('cognomeEsatto');
-  let nome = trova('nomeEsatto');
-  let nomeCompleto: number | null = null;
-  if (cognome === null || nome === null) {
-    nomeCompleto = trova('completo');
-    if (nomeCompleto !== null) {
-      cognome = nome = null;
-    } else {
-      cognome ??= trova('cognome');
-      nome ??= trova('nome');
-    }
-  }
-  return { email, nome, cognome, nomeCompleto, cognomePrima: true, username, ruolo };
-}
-
 /** I dati minimi per proseguire: email e un modo di avere nome e cognome. */
 export function mappaturaCompleta(m: Mappatura): boolean {
   return m.email !== null && (m.nomeCompleto !== null || (m.nome !== null && m.cognome !== null));
@@ -236,19 +193,6 @@ export function valoriDistinti(dati: Tabella, colonna: number): string[] {
   return [...new Set(dati.map((r) => r[colonna] ?? '').filter((v) => v !== ''))];
 }
 
-/** Associa in automatico i valori del file ai ruoli dell'azienda che hanno lo stesso nome (o codice). */
-export function associaRuoliAutomatica(valori: readonly string[], ruoli: readonly RuoloDisponibile[]): Record<string, string> {
-  const risultato: Record<string, string> = {};
-  for (const v of valori) {
-    const n = normalizza(v);
-    const ruolo = ruoli.find((r) => normalizza(r.label) === n || normalizza(r.code) === n);
-    if (ruolo) {
-      risultato[v] = ruolo.code;
-    }
-  }
-  return risultato;
-}
-
 // ---------------------------------------------------------------- righe e controlli
 
 function dividiNomeCompleto(testo: string, cognomePrima: boolean): { nome: string; cognome: string } {
@@ -267,6 +211,7 @@ export function costruisciRighe(
   dati: Tabella,
   mappatura: Mappatura,
   esistenti: readonly UtenteAzienda[],
+  associazione: AssociazioneRuoli = {},
 ): RigaImport[] {
   const presi = new Set(esistenti.map((u) => u.username.toLowerCase()));
   const cella = (r: string[], i: number | null) => (i === null ? '' : (r[i] ?? ''));
@@ -293,14 +238,10 @@ export function costruisciRighe(
       email: cella(r, mappatura.email),
       username,
       ruoloGrezzo: cella(r, mappatura.ruolo),
+      ruolo: associazione[cella(r, mappatura.ruolo)] ?? null,
       includi: true,
     };
   });
-}
-
-/** Ruolo (codice) della riga: quello associato al suo valore, altrimenti il predefinito. */
-export function ruoloDellaRiga(riga: RigaImport, associazione: AssociazioneRuoli): string | null {
-  return (riga.ruoloGrezzo !== '' ? associazione.perValore[riga.ruoloGrezzo] : undefined) ?? associazione.predefinito;
 }
 
 /**
@@ -326,9 +267,8 @@ export function controllaRighe(righe: readonly RigaImport[], ctx: ContestoContro
     else if (!EMAIL.test(email) || email.length > 255) problemi.push('email non valida');
     if (username === '') problemi.push('manca il nome utente');
     else if (!USERNAME.test(r.username.trim())) problemi.push('nome utente non valido (3-60 caratteri: lettere, numeri . _ @ -)');
-    const ruolo = ruoloDellaRiga(r, ctx.associazione);
-    if (ruolo === null) problemi.push(r.ruoloGrezzo !== '' ? `ruolo «${r.ruoloGrezzo}» non associato` : 'manca il ruolo');
-    else if (!codici.has(ruolo)) problemi.push('ruolo non più disponibile');
+    if (r.ruolo === null) problemi.push(r.ruoloGrezzo !== '' ? `scegli il ruolo («${r.ruoloGrezzo}» non è associato)` : 'scegli il ruolo');
+    else if (!codici.has(r.ruolo)) problemi.push('ruolo non più disponibile');
     if (username !== '' && usernameEsistenti.has(username)) problemi.push('nome utente già in uso nell’azienda');
     else if (username !== '' && usernameNelFile.has(username)) problemi.push('nome utente ripetuto nel file');
     if (email !== '' && emailEsistenti.has(email)) problemi.push('email già presente nell’azienda');

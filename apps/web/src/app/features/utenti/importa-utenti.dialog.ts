@@ -17,15 +17,12 @@ import {
   Mappatura,
   RIGHE_MASSIME,
   RigaImport,
-  associaRuoliAutomatica,
   controllaRighe,
   costruisciRighe,
   csvErrori,
   formaCella,
   leggiFile,
   mappaturaCompleta,
-  ruoloDellaRiga,
-  suggerisciMappatura,
   valoriDistinti,
   valoriRuoloInviabili,
 } from './importa-utenti.logica';
@@ -109,8 +106,12 @@ function lettera(i: number): string {
 
         @case ('colonne') {
           <p class="muted">
-            File: <strong>{{ nomeFile() }}</strong>, {{ corpo().length }} righe. Indica quale colonna contiene ogni dato: abbiamo
-            già proposto un'associazione dai titoli.
+            File: <strong>{{ nomeFile() }}</strong>, {{ corpo().length }} righe. Indica quale colonna contiene ogni dato.
+            @if (assistenteDisponibile()) {
+              L'associazione la propone l'assistente: controllala e correggila dove serve.
+            } @else {
+              Il tuo piano non include l'assistente: associa le colonne a mano.
+            }
           </p>
           <div class="griglia">
             @if (fogli().length > 1) {
@@ -234,17 +235,6 @@ function lettera(i: number): string {
                 }
               </mat-select>
             </mat-form-field>
-            <mat-form-field>
-              <mat-label>{{ mappatura().ruolo === null ? 'Ruolo per tutti' : 'Ruolo se non indicato' }}</mat-label>
-              <mat-select [value]="associazione().predefinito" (selectionChange)="ruoloPredefinito($event.value)" data-testid="ruolo-predefinito">
-                @if (mappatura().ruolo !== null) {
-                  <mat-option [value]="null">Nessuno: la riga resta da correggere</mat-option>
-                }
-                @for (r of data.roles; track r.code) {
-                  <mat-option [value]="r.code">{{ r.label }}</mat-option>
-                }
-              </mat-select>
-            </mat-form-field>
           </div>
 
           @if (valoriRuolo().length > 0) {
@@ -253,8 +243,8 @@ function lettera(i: number): string {
               @for (v of valoriRuolo(); track v) {
                 <mat-form-field>
                   <mat-label>«{{ v }}» diventa</mat-label>
-                  <mat-select [value]="associazione().perValore[v] ?? null" (selectionChange)="associaValore(v, $event.value)">
-                    <mat-option [value]="null">Da correggere dopo</mat-option>
+                  <mat-select [value]="associazione()[v] ?? null" (selectionChange)="associaValore(v, $event.value)">
+                    <mat-option [value]="null">Lo scelgo nel passo dopo</mat-option>
                     @for (r of data.roles; track r.code) {
                       <mat-option [value]="r.code">{{ r.label }}</mat-option>
                     }
@@ -285,6 +275,17 @@ function lettera(i: number): string {
             <div class="banner error" role="alert">
               <mat-icon>error</mat-icon>Il piano permette ancora {{ posti() }} utenti: scarta almeno {{ pronte() - posti() }} righe oppure chiedi un piano più ampio.
             </div>
+          }
+          @if (senzaRuolo() > 0) {
+            <mat-form-field class="assegna-ruolo">
+              <mat-label>Assegna un ruolo alle {{ senzaRuolo() }} righe senza ruolo</mat-label>
+              <mat-select (selectionChange)="assegnaASenzaRuolo($event.value)" data-testid="assegna-ruolo">
+                @for (ruolo of data.roles; track ruolo.code) {
+                  <mat-option [value]="ruolo.code">{{ ruolo.label }}</mat-option>
+                }
+              </mat-select>
+              <mat-hint>Poi puoi cambiarlo riga per riga.</mat-hint>
+            </mat-form-field>
           }
           <div class="tabella">
             <table mat-table [dataSource]="righe()">
@@ -324,7 +325,20 @@ function lettera(i: number): string {
               </ng-container>
               <ng-container matColumnDef="ruolo">
                 <th mat-header-cell *matHeaderCellDef>Ruolo</th>
-                <td mat-cell *matCellDef="let r">{{ ruoloTesto(r) }}</td>
+                <td mat-cell *matCellDef="let r">
+                  <mat-select
+                    class="cella-ruolo"
+                    placeholder="Scegli il ruolo"
+                    [value]="r.ruolo"
+                    (selectionChange)="cambiaRuolo(r, $event.value)"
+                    [disabled]="!r.includi"
+                    [attr.aria-label]="'Ruolo, riga ' + r.n"
+                  >
+                    @for (ruolo of data.roles; track ruolo.code) {
+                      <mat-option [value]="ruolo.code">{{ ruolo.label }}</mat-option>
+                    }
+                  </mat-select>
+                </td>
               </ng-container>
               <ng-container matColumnDef="controllo">
                 <th mat-header-cell *matHeaderCellDef>Controllo</th>
@@ -501,6 +515,13 @@ function lettera(i: number): string {
     .griglia.ruoli {
       grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
     }
+    .assegna-ruolo {
+      width: min(420px, 100%);
+      margin-bottom: 8px;
+    }
+    .cella-ruolo {
+      min-width: 150px;
+    }
     .riepilogo {
       display: flex;
       flex-wrap: wrap;
@@ -617,7 +638,7 @@ export class ImportaUtentiDialog {
 
   // passo 2: colonne
   readonly mappatura = signal<Mappatura>(MAPPATURA_VUOTA);
-  readonly associazione = signal<AssociazioneRuoli>({ perValore: {}, predefinito: null });
+  readonly associazione = signal<AssociazioneRuoli>({});
 
   private readonly tutteLeRighe = computed(() => this.fogli()[this.indiceFoglio()]?.dati ?? []);
   readonly corpo = computed(() => (this.primaRigaTitoli() ? this.tutteLeRighe().slice(1) : this.tutteLeRighe()));
@@ -638,8 +659,7 @@ export class ImportaUtentiDialog {
     () =>
       mappaturaCompleta(this.mappatura()) &&
       this.corpo().length > 0 &&
-      this.corpo().length <= RIGHE_MASSIME &&
-      (this.mappatura().ruolo !== null || this.associazione().predefinito !== null),
+      this.corpo().length <= RIGHE_MASSIME,
   );
 
   readonly suggerendo = signal(false);
@@ -652,7 +672,7 @@ export class ImportaUtentiDialog {
   private readonly modifiche = signal(0);
   readonly problemi = computed(() => {
     this.modifiche();
-    return controllaRighe(this.righe(), { esistenti: this.data.users, ruoli: this.data.roles, associazione: this.associazione() });
+    return controllaRighe(this.righe(), { esistenti: this.data.users, ruoli: this.data.roles });
   });
   readonly pronte = computed(() => this.righe().filter((r, i) => r.includi && this.problemi()[i].length === 0).length);
   readonly conProblemi = computed(() => this.righe().filter((r, i) => r.includi && this.problemi()[i].length > 0).length);
@@ -724,14 +744,12 @@ export class ImportaUtentiDialog {
 
   // ------------------------------------------------------------ passo 2
 
-  /** Rilegge i titoli e ripropone mappatura e ruoli (dopo un nuovo file, un altro foglio o il cambio dei titoli). */
+  /** Riparte da zero (nuovo file, altro foglio o titoli diversi): l'associazione la propone l'assistente, se c'è. */
   private ripartiDaiTitoli(): void {
-    const titoli = this.primaRigaTitoli() ? (this.tutteLeRighe()[0] ?? []) : [];
-    this.mappatura.set(suggerisciMappatura(titoli));
-    const predefinito = this.data.roles.some((r) => r.code === 'operator') ? 'operator' : null;
-    this.associazione.set({ perValore: {}, predefinito });
-    this.aggiornaAssociazioneRuoli();
-    // L'associazione la fa l'assistente (se il piano lo include); quella dai titoli resta se non risponde.
+    this.mappatura.set(MAPPATURA_VUOTA);
+    this.associazione.set({});
+    this.esitoAssistente.set(null);
+    this.suggerimentoApplicato.set(false);
     if (this.assistenteDisponibile()) {
       void this.suggerisci();
     }
@@ -762,29 +780,19 @@ export class ImportaUtentiDialog {
 
   cambiaColonnaRuolo(colonna: number | null): void {
     this.imposta('ruolo', colonna);
-    this.aggiornaAssociazioneRuoli();
-  }
-
-  private aggiornaAssociazioneRuoli(): void {
-    const colonna = this.mappatura().ruolo;
-    const perValore = colonna === null ? {} : associaRuoliAutomatica(valoriDistinti(this.corpo(), colonna), this.data.roles);
-    this.associazione.update((a) => ({ ...a, perValore }));
+    this.associazione.set({});
   }
 
   associaValore(valore: string, codice: string | null): void {
     this.associazione.update((a) => {
-      const perValore = { ...a.perValore };
+      const nuova = { ...a };
       if (codice === null) {
-        delete perValore[valore];
+        delete nuova[valore];
       } else {
-        perValore[valore] = codice;
+        nuova[valore] = codice;
       }
-      return { ...a, perValore };
+      return nuova;
     });
-  }
-
-  ruoloPredefinito(codice: string | null): void {
-    this.associazione.update((a) => ({ ...a, predefinito: codice }));
   }
 
   /** Primo valore non vuoto della colonna, per riconoscerla a colpo d'occhio. */
@@ -799,7 +807,7 @@ export class ImportaUtentiDialog {
   /**
    * «Suggerisci con l'assistente»: titoli, tre righe di esempio e i valori della colonna del ruolo. La colonna del ruolo
    * si sa solo dopo la prima risposta, quindi i valori si mandano con una seconda richiesta; il risultato riempie gli
-   * stessi menu e l'utente lo corregge. Se l'assistente non risponde, resta l'associazione dai titoli.
+   * stessi menu e l'utente lo corregge. Se l'assistente non risponde, le colonne si associano a mano.
    */
   async suggerisci(): Promise<void> {
     if (this.suggerendo()) {
@@ -844,13 +852,11 @@ export class ImportaUtentiDialog {
       username: s.username,
       ruolo: s.role,
     });
-    const colonna = s.role;
-    const automatici = colonna === null ? {} : associaRuoliAutomatica(valoriDistinti(this.corpo(), colonna), this.data.roles);
-    this.associazione.update((a) => ({ ...a, perValore: { ...automatici, ...s.roles } }));
+    this.associazione.set({ ...s.roles });
   }
 
   aAnteprima(): void {
-    this.righe.set(costruisciRighe(this.corpo(), this.mappatura(), this.data.users));
+    this.righe.set(costruisciRighe(this.corpo(), this.mappatura(), this.data.users, this.associazione()));
     this.modifiche.update((n) => n + 1);
     this.passo.set('anteprima');
   }
@@ -867,9 +873,24 @@ export class ImportaUtentiDialog {
     this.modifiche.update((n) => n + 1);
   }
 
-  ruoloTesto(riga: RigaImport): string {
-    const codice = ruoloDellaRiga(riga, this.associazione());
-    return this.data.roles.find((r) => r.code === codice)?.label ?? (riga.ruoloGrezzo || '—');
+  cambiaRuolo(riga: RigaImport, codice: string): void {
+    riga.ruolo = codice;
+    this.modifiche.update((n) => n + 1);
+  }
+
+  /** Righe ancora da importare che non hanno un ruolo (il file non l'aveva o l'assistente non l'ha associato). */
+  readonly senzaRuolo = computed(() => {
+    this.modifiche();
+    return this.righe().filter((r) => r.includi && r.ruolo === null).length;
+  });
+
+  assegnaASenzaRuolo(codice: string): void {
+    for (const r of this.righe()) {
+      if (r.includi && r.ruolo === null) {
+        r.ruolo = codice;
+      }
+    }
+    this.modifiche.update((n) => n + 1);
   }
 
   // ------------------------------------------------------------ passo 4
@@ -883,7 +904,6 @@ export class ImportaUtentiDialog {
     this.ref.disableClose = true;
     this.passo.set('esito');
     for (const riga of daCreare) {
-      const ruolo = ruoloDellaRiga(riga, this.associazione()) as string;
       let esito: EsitoRiga;
       try {
         const r = await this.service.invite({
@@ -891,7 +911,7 @@ export class ImportaUtentiDialog {
           email: riga.email.trim(),
           firstName: riga.nome.trim(),
           lastName: riga.cognome.trim(),
-          roles: [ruolo],
+          roles: [riga.ruolo as string],
         });
         esito = { riga, stato: r.invitoInviato ? 'creato' : 'senzaInvito', messaggio: r.errore };
       } catch (e) {

@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { AbilitazioniService } from '../../core/abilitazioni/abilitazioni.service';
 import { ImportaUtentiDialog } from './importa-utenti.dialog';
+import { MAPPATURA_VUOTA } from './importa-utenti.logica';
 import { RuoloDisponibile, UtenteAzienda, UtentiService } from './utenti.service';
 
 const RUOLI: RuoloDisponibile[] = [
@@ -35,25 +36,40 @@ describe('ImportaUtentiDialog', () => {
     return fixture;
   }
 
-  it('dal CSV agli utenti creati, saltando le righe con problemi e riportando gli errori del server', async () => {
+  it('dal CSV agli utenti creati: ruolo scelto nell’anteprima, righe con problemi saltate, errori del server riportati', async () => {
     const fixture = crea();
     const dialog = fixture.componentInstance;
     const csv = 'Cognome;Nome;Email;Mansione\nRossi;Mario;m@x.it;Capocantiere\nBianchi;Anna;gia@x.it;\nVerdi;Luca;l@x.it;';
     await (dialog as unknown as { carica(f: File): Promise<void> }).carica(new File([csv], 'utenti.csv', { type: 'text/csv' }));
     fixture.detectChanges();
 
+    // Senza assistente nulla è precompilato: le colonne si associano a mano.
     expect(dialog.passo()).toBe('colonne');
-    expect(dialog.mappatura()).toMatchObject({ cognome: 0, nome: 1, email: 2, ruolo: 3 });
-    expect(dialog.associazione().perValore).toEqual({ Capocantiere: 'capo' });
+    expect(dialog.puoProseguire()).toBe(false);
+    dialog.imposta('cognome', 0);
+    dialog.imposta('nome', 1);
+    dialog.imposta('email', 2);
+    dialog.cambiaColonnaRuolo(3);
+    dialog.associaValore('Capocantiere', 'capo');
     expect(dialog.puoProseguire()).toBe(true);
 
     dialog.aAnteprima();
     fixture.detectChanges();
-    // Mario: ruolo dal file; Anna: email già presente; Luca: ruolo predefinito «operator».
+    // Mario ha il ruolo dal file; Anna e Luca non ce l'hanno: vanno scelti.
+    expect(dialog.righe().map((r) => r.ruolo)).toEqual(['capo', null, null]);
+    expect(dialog.senzaRuolo()).toBe(2);
+    expect(dialog.pronte()).toBe(1);
+
+    dialog.assegnaASenzaRuolo('operator');
+    dialog.cambiaRuolo(dialog.righe()[0], 'operator');
+    fixture.detectChanges();
+    expect(dialog.senzaRuolo()).toBe(0);
+    // Anna: email già presente nell'azienda, non viene creata.
     expect(dialog.pronte()).toBe(2);
     expect(dialog.conProblemi()).toBe(1);
     expect(fixture.nativeElement.textContent).toContain('email già presente nell’azienda');
 
+    dialog.cambiaRuolo(dialog.righe()[0], 'capo');
     invite.mockResolvedValueOnce({ user: {}, invitoInviato: true, errore: null });
     invite.mockRejectedValueOnce(new Error('Raggiunto il numero massimo di utenti del piano'));
     await dialog.crea();
@@ -118,7 +134,7 @@ describe('ImportaUtentiDialog', () => {
     expect(suggestMapping.mock.calls[1][0].roleValues).toEqual(['Capo squadra', 'Boh']);
     expect(JSON.stringify(suggestMapping.mock.calls)).not.toMatch(/Rossi|Mario|m@x\.it/);
     expect(dialog.mappatura()).toMatchObject({ email: 2, nome: 1, cognome: 0, ruolo: 3 });
-    expect(dialog.associazione().perValore).toEqual({ 'Capo squadra': 'capo' });
+    expect(dialog.associazione()).toEqual({ 'Capo squadra': 'capo' });
     expect(dialog.suggerimentoApplicato()).toBe(true);
     expect(dialog.puoProseguire()).toBe(true);
   });
@@ -133,21 +149,21 @@ describe('ImportaUtentiDialog', () => {
     expect(JSON.stringify(suggestMapping.mock.calls)).not.toMatch(/Rossi|Verdi/);
   });
 
-  it('senza assistente nel piano non parte nessuna richiesta e restano le colonne proposte dai titoli', async () => {
+  it('senza assistente nel piano non parte nessuna richiesta e le colonne restano da associare a mano', async () => {
     const fixture = crea();
     await carica(fixture.componentInstance, 'Cognome;Nome;Email\nRossi;Mario;m@x.it');
     expect(suggestMapping).not.toHaveBeenCalled();
-    expect(fixture.componentInstance.mappatura()).toMatchObject({ cognome: 0, nome: 1, email: 2 });
+    expect(fixture.componentInstance.mappatura()).toEqual(MAPPATURA_VUOTA);
   });
 
-  it('se l’assistente non risponde l’associazione resta quella dai titoli e si dice di proseguire a mano', async () => {
+  it('se l’assistente non risponde le colonne restano vuote e si dice di associarle a mano', async () => {
     const fixture = conAssistente();
     const dialog = fixture.componentInstance;
     suggestMapping.mockRejectedValue(new Error('Servizio non disponibile'));
     await carica(dialog, 'Cognome;Nome;Email\nRossi;Mario;m@x.it');
     await attendi(dialog);
     fixture.detectChanges();
-    expect(dialog.mappatura()).toMatchObject({ cognome: 0, nome: 1, email: 2 });
+    expect(dialog.mappatura()).toEqual(MAPPATURA_VUOTA);
     expect(dialog.esitoAssistente()).toContain('Associa le colonne a mano');
     expect(dialog.suggerimentoApplicato()).toBe(false);
   });
