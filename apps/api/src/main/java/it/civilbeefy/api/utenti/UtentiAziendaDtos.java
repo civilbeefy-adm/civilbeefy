@@ -7,21 +7,16 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /** Contratto REST della gestione utenti da parte dell'azienda (ADR 0027). L'azienda non compare mai: viene dal token. */
 public final class UtentiAziendaDtos {
 
-    /** Nome utente come lo accetta il provider di identità (senza spazi). */
-    static final String USERNAME = "^[a-zA-Z0-9._@-]{3,60}$";
-
     private UtentiAziendaDtos() {
     }
 
     /** Invito: i ruoli sono codici di ruoli dell'azienda (database, ADR 0035); un utente può averne più d'uno. */
-    public record InvitoInput(@NotBlank @Pattern(regexp = USERNAME) String username,
-                              @NotBlank @Email @Size(max = 255) String email,
+    public record InvitoInput(@NotBlank @Email @Size(max = 255) String email,
                               @NotBlank @Size(max = 100) String firstName,
                               @NotBlank @Size(max = 100) String lastName,
                               @NotEmpty List<@NotBlank String> roles) {

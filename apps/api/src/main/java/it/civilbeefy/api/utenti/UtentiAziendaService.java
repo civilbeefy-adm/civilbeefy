@@ -107,8 +107,8 @@ public class UtentiAziendaService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Raggiunto il numero massimo di utenti del piano (" + maxUsers + "): chiedi un piano più ampio");
         }
-        UtenteTenant created = identity.createUser(tenantId, new NuovoUtenteTenant(input.username().trim(),
-                input.email().trim(), input.firstName().trim(), input.lastName().trim()), null);
+        UtenteTenant created = identity.createUser(tenantId, new NuovoUtenteTenant(input.email().trim(),
+                input.firstName().trim(), input.lastName().trim()), null);
         try {
             ruoli.impostaRuoli(created.id(), codici, attore);
         } catch (RuntimeException e) {

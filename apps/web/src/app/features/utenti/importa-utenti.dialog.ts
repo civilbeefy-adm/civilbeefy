@@ -164,16 +164,6 @@ function lettera(i: number): string {
               <mat-hint>{{ esempio(mappatura().email) }}</mat-hint>
             </mat-form-field>
 
-            <mat-form-field>
-              <mat-label>Nome utente</mat-label>
-              <mat-select [value]="mappatura().username" (selectionChange)="imposta('username', $event.value)">
-                <mat-option [value]="null">Genera da nome e cognome</mat-option>
-                @for (c of colonne(); track c.i) {
-                  <mat-option [value]="c.i">{{ c.etichetta }}</mat-option>
-                }
-              </mat-select>
-              <mat-hint>{{ mappatura().username === null ? 'Sarà nome.cognome' : esempio(mappatura().username) }}</mat-hint>
-            </mat-form-field>
           </div>
 
           <mat-slide-toggle
@@ -316,12 +306,6 @@ function lettera(i: number): string {
                 <th mat-header-cell *matHeaderCellDef>Email</th>
                 <td mat-cell *matCellDef="let r">
                   <input class="cella" type="email" spellcheck="false" [value]="r.email" (input)="modifica(r, 'email', $event)" [disabled]="!r.includi" [attr.aria-label]="'Email, riga ' + r.n" />
-                </td>
-              </ng-container>
-              <ng-container matColumnDef="username">
-                <th mat-header-cell *matHeaderCellDef>Nome utente</th>
-                <td mat-cell *matCellDef="let r">
-                  <input class="cella" spellcheck="false" [value]="r.username" (input)="modifica(r, 'username', $event)" [disabled]="!r.includi" [attr.aria-label]="'Nome utente, riga ' + r.n" />
                 </td>
               </ng-container>
               <ng-container matColumnDef="ruolo">
@@ -622,7 +606,7 @@ export class ImportaUtentiDialog {
 
   readonly passi = PASSI;
   readonly massimo = RIGHE_MASSIME;
-  readonly colonneTabella = ['includi', 'n', 'nome', 'cognome', 'email', 'username', 'ruolo', 'controllo'];
+  readonly colonneTabella = ['includi', 'n', 'nome', 'cognome', 'email', 'ruolo', 'controllo'];
   readonly colonneEsito = ['persona', 'stato'];
 
   readonly passo = signal<Passo>('file');
@@ -855,21 +839,20 @@ export class ImportaUtentiDialog {
       cognome: s.lastName,
       nomeCompleto: s.fullName,
       cognomePrima: s.surnameFirst,
-      username: s.username,
       ruolo: s.role,
     });
     this.associazione.set({ ...s.roles });
   }
 
   aAnteprima(): void {
-    this.righe.set(costruisciRighe(this.corpo(), this.mappatura(), this.data.users, this.associazione()));
+    this.righe.set(costruisciRighe(this.corpo(), this.mappatura(), this.associazione()));
     this.modifiche.update((n) => n + 1);
     this.passo.set('anteprima');
   }
 
   // ------------------------------------------------------------ passo 3
 
-  modifica(riga: RigaImport, campo: 'nome' | 'cognome' | 'email' | 'username', evento: Event): void {
+  modifica(riga: RigaImport, campo: 'nome' | 'cognome' | 'email', evento: Event): void {
     riga[campo] = (evento.target as HTMLInputElement).value;
     this.modifiche.update((n) => n + 1);
   }
@@ -913,7 +896,6 @@ export class ImportaUtentiDialog {
       let esito: EsitoRiga;
       try {
         const r = await this.service.invite({
-          username: riga.username.trim(),
           email: riga.email.trim(),
           firstName: riga.nome.trim(),
           lastName: riga.cognome.trim(),

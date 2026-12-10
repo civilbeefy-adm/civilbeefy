@@ -42,13 +42,16 @@ class KeycloakAmministrazioneIdentitaTest {
         server.expect(requestTo(ADMIN + "/users")).andExpect(method(HttpMethod.POST))
                 .andExpect(org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath("$.attributes.tenant_id[0]")
                         .value(TENANT.toString()))
+                // Lo stesso nome e cognome può esistere in più aziende: il nome di accesso è l'email (ADR 0045).
+                .andExpect(org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath("$.username")
+                        .value("m@example.com"))
                 .andRespond(withStatus(HttpStatus.CREATED).location(java.net.URI.create(ADMIN + "/users/" + USER)));
         server.expect(requestTo(ADMIN + "/users/" + USER)).andExpect(method(HttpMethod.GET))
                 .andRespond(withSuccess("{\"id\":\"" + USER + "\",\"username\":\"mario\",\"enabled\":true,"
                         + "\"attributes\":{\"tenant_id\":[\"" + TENANT + "\"]}}", MediaType.APPLICATION_JSON));
         // Nessuna chiamata ai ruoli attesa: il mock rifiuterebbe qualunque altra richiesta.
         UtenteTenant created = identity.createUser(TENANT,
-                new NuovoUtenteTenant("mario", "m@example.com", "Mario", "Rossi"), "provvisoria1234");
+                new NuovoUtenteTenant("M@Example.com", "Mario", "Rossi"), "provvisoria1234");
         assertThat(created.id()).isEqualTo(USER);
         assertThat(created.roles()).isEmpty();
         server.verify();

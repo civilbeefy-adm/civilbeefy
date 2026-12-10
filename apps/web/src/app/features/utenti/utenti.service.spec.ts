@@ -20,7 +20,6 @@ describe('UtentiService', () => {
 
   it("non manda mai l'azienda: le richieste vanno a /api/users", async () => {
     const pending = service.invite({
-      username: 'mario',
       email: 'm@example.com',
       firstName: 'Mario',
       lastName: 'Rossi',
@@ -49,7 +48,7 @@ describe('UtentiService', () => {
   });
 
   it("riporta il dettaglio dell'errore dell'API (es. limite di utenti)", async () => {
-    const pending = service.invite({ username: 'x', email: 'x@e.it', firstName: 'x', lastName: 'x', roles: ['viewer'] });
+    const pending = service.invite({ email: 'x@e.it', firstName: 'x', lastName: 'x', roles: ['viewer'] });
     http
       .expectOne('/api/users')
       .flush({ detail: 'Raggiunto il numero massimo di utenti del piano (10)' }, { status: 409, statusText: 'Conflict' });
@@ -65,7 +64,7 @@ describe('UtentiService', () => {
   });
 
   it('mostra il messaggio dell’API quando un invito è rifiutato (nessuna escalation)', async () => {
-    const pending = service.invite({ username: 'x', email: 'x@e.it', firstName: 'x', lastName: 'x', roles: ['admin'] });
+    const pending = service.invite({ email: 'x@e.it', firstName: 'x', lastName: 'x', roles: ['admin'] });
     http.expectOne('/api/users').flush({ detail: 'Non puoi concedere permessi che non hai: users:manage' }, { status: 403, statusText: 'Forbidden' });
     await expect(pending).rejects.toThrow('Non puoi concedere permessi che non hai');
   });

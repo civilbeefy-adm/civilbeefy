@@ -114,8 +114,8 @@ class UtentiAziendaApiTest extends TestIntegrazioneBase {
     static String invito(String username, String... roles) {
         String list = String.join("\",\"", roles);
         return """
-                {"username":"%s","email":"%s@example.com","firstName":"Nome","lastName":"Cognome","roles":["%s"]}
-                """.formatted(username, username, list);
+                {"email":"%s@example.com","firstName":"Nome","lastName":"Cognome","roles":["%s"]}
+                """.formatted(username, list);
     }
 
     int audit(UUID tenant, String sql) {
@@ -166,7 +166,7 @@ class UtentiAziendaApiTest extends TestIntegrazioneBase {
         mvc.perform(post("/api/users").with(as(acme, adminAcme, "admin")).contentType(MediaType.APPLICATION_JSON)
                         .content(invito("mario", "operaio")))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.user.username").value("mario"))
+                .andExpect(jsonPath("$.user.username").value("mario@example.com"))
                 .andExpect(jsonPath("$.invitoInviato").value(true))
                 .andExpect(jsonPath("$..password").doesNotExist())
                 .andExpect(jsonPath("$..temporaryPassword").doesNotExist());
@@ -184,7 +184,7 @@ class UtentiAziendaApiTest extends TestIntegrazioneBase {
     void aCompanyNeitherSeesNorChangesTheUsersOfAnother() throws Exception {
         UtenteTenant ofBeta = identity.add(beta, "carla", List.of());
         mvc.perform(get("/api/users").with(as(acme, adminAcme, "admin")))
-                .andExpect(jsonPath("$[?(@.username == 'carla')]").isEmpty());
+                .andExpect(jsonPath("$[?(@.username == 'carla@example.com')]").isEmpty());
         mvc.perform(put("/api/users/{id}", ofBeta.id()).with(as(acme, adminAcme, "admin"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":false}"))
                 .andExpect(status().isNotFound());
@@ -225,9 +225,9 @@ class UtentiAziendaApiTest extends TestIntegrazioneBase {
         UtenteTenant mario = identity.add(acme, "mario", List.of());
         daiRuoli(acme, mario.id(), "manager", "caposquadra");
         mvc.perform(get("/api/users").with(as(acme, adminAcme, "admin")))
-                .andExpect(jsonPath("$[?(@.username == 'mario')].roles[0]").value("caposquadra"))
-                .andExpect(jsonPath("$[?(@.username == 'mario')].roles[1]").value("manager"))
-                .andExpect(jsonPath("$[?(@.username == 'ada')].roles[0]").value("admin"));
+                .andExpect(jsonPath("$[?(@.username == 'mario@example.com')].roles[0]").value("caposquadra"))
+                .andExpect(jsonPath("$[?(@.username == 'mario@example.com')].roles[1]").value("manager"))
+                .andExpect(jsonPath("$[?(@.username == 'ada@example.com')].roles[0]").value("admin"));
     }
 
     @Test
@@ -276,7 +276,7 @@ class UtentiAziendaApiTest extends TestIntegrazioneBase {
         mvc.perform(post("/api/users").with(as(acme, adminAcme, "admin")).contentType(MediaType.APPLICATION_JSON)
                         .content(invito("mario", "operaio", "operaio"))).andExpect(status().isBadRequest());
         mvc.perform(post("/api/users").with(as(acme, adminAcme, "admin")).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"mario\",\"email\":\"m@example.com\",\"firstName\":\"M\","
+                        .content("{\"email\":\"m@example.com\",\"firstName\":\"M\","
                                 + "\"lastName\":\"R\",\"roles\":[]}")).andExpect(status().isBadRequest());
         UtenteTenant luigi = identity.add(acme, "luigi", List.of());
         mvc.perform(put("/api/users/{id}", luigi.id()).with(as(acme, adminAcme, "admin"))
@@ -428,14 +428,15 @@ class UtentiAziendaApiTest extends TestIntegrazioneBase {
         }
 
         UtenteTenant add(UUID tenantId, String username, List<String> userRoles) {
-            UtenteTenant u = new UtenteTenant(UUID.randomUUID().toString(), username, username + "@example.com", "N", "C",
-                    true, userRoles, Instant.now());
+            // Come nel provider reale (ADR 0045): il nome di accesso è l'email.
+            UtenteTenant u = new UtenteTenant(UUID.randomUUID().toString(), username + "@example.com",
+                    username + "@example.com", "N", "C", true, userRoles, Instant.now());
             users.computeIfAbsent(tenantId, k -> new ArrayList<>()).add(u);
             return u;
         }
 
         UtenteTenant find(UUID tenantId, String username) {
-            return users.get(tenantId).stream().filter(u -> u.username().equals(username)).findFirst().orElseThrow();
+            return users.get(tenantId).stream().filter(u -> u.username().equals(username + "@example.com")).findFirst().orElseThrow();
         }
 
         @Override
@@ -450,7 +451,7 @@ class UtentiAziendaApiTest extends TestIntegrazioneBase {
 
         @Override
         public UtenteTenant createUser(UUID tenantId, NuovoUtenteTenant u, String temporaryPassword) {
-            UtenteTenant created = add(tenantId, u.username(), List.of());
+            UtenteTenant created = add(tenantId, u.email().replace("@example.com", ""), List.of());
             if (temporaryPassword != null) {
                 passwords.put(created.id(), temporaryPassword);
             }

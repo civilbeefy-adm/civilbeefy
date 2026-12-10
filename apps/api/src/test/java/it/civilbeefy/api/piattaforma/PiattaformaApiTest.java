@@ -163,7 +163,7 @@ class PiattaformaApiTest extends TestIntegrazioneBase {
                 .andExpect(jsonPath("$.tenant.license.maxUsers").value(5))
                 .andExpect(jsonPath("$.tenant.license.features[0]").value("aiAssistant"))
                 .andExpect(jsonPath("$.tenant.contacts[0].primary").value(true))
-                .andExpect(jsonPath("$.admin.user.username").value("rossi-" + id.toString().substring(0, 8) + ".admin"))
+                .andExpect(jsonPath("$.admin.user.username").value("mario@rossi.example"))
                 .andExpect(jsonPath("$.admin.user.roles[0]").value("admin"))
                 .andExpect(jsonPath("$.admin.temporaryPassword").isString());
 
@@ -234,7 +234,7 @@ class PiattaformaApiTest extends TestIntegrazioneBase {
         mvc.perform(post("/api/platform/tenants").with(admin()).contentType(MediaType.APPLICATION_JSON)
                 .content(newTenantJson(id, "lim-" + id.toString().substring(0, 8), 2))).andExpect(status().isCreated());
 
-        String user = "{\"username\":\"mario.rossi\",\"email\":\"mario@rossi.example\",\"firstName\":\"Mario\",\"lastName\":\"Rossi\",\"roles\":[\"admin\"]}";
+        String user = "{\"email\":\"mario@rossi.example\",\"firstName\":\"Mario\",\"lastName\":\"Rossi\",\"roles\":[\"admin\"]}";
         mvc.perform(post("/api/platform/tenants/{id}/users", id).with(admin()).contentType(MediaType.APPLICATION_JSON).content(user))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.user.roles[0]").value("admin"))
@@ -333,7 +333,7 @@ class PiattaformaApiTest extends TestIntegrazioneBase {
         mvc.perform(put("/api/platform/tenants/{id}/roles/{n}", a[0], "contabile").with(admin())
                 .contentType(MediaType.APPLICATION_JSON).content(ROLE_BODY)).andExpect(status().isOk());
 
-        String userOfB = "{\"username\":\"anna.verdi\",\"email\":\"anna@verdi.example\",\"firstName\":\"Anna\",\"lastName\":\"Verdi\",\"roles\":[\"operaio\",\"%s.contabile\"]}"
+        String userOfB = "{\"email\":\"anna@verdi.example\",\"firstName\":\"Anna\",\"lastName\":\"Verdi\",\"roles\":[\"operaio\",\"%s.contabile\"]}"
                 .formatted(a[1]);
         // Creazione e aggiornamento di un utente di B con il ruolo di A: rifiutati.
         mvc.perform(post("/api/platform/tenants/{id}/users", b[0]).with(admin()).contentType(MediaType.APPLICATION_JSON)
@@ -361,7 +361,7 @@ class PiattaformaApiTest extends TestIntegrazioneBase {
         String[] a = createCompany("acme").split("\\|");
         mvc.perform(put("/api/platform/tenants/{id}/roles/{n}", a[0], "contabile").with(admin())
                 .contentType(MediaType.APPLICATION_JSON).content(ROLE_BODY)).andExpect(status().isOk());
-        String user = "{\"username\":\"mario.rossi\",\"email\":\"mario@rossi.example\",\"firstName\":\"Mario\",\"lastName\":\"Rossi\",\"roles\":[\"operaio\",\"%s.contabile\"]}"
+        String user = "{\"email\":\"mario@rossi.example\",\"firstName\":\"Mario\",\"lastName\":\"Rossi\",\"roles\":[\"operaio\",\"%s.contabile\"]}"
                 .formatted(a[1]);
         mvc.perform(post("/api/platform/tenants/{id}/users", a[0]).with(admin()).contentType(MediaType.APPLICATION_JSON)
                         .content(user))
@@ -435,7 +435,7 @@ class PiattaformaApiTest extends TestIntegrazioneBase {
             if (failCreate) {
                 throw new AmministrazioneIdentitaException(AmministrazioneIdentitaException.Kind.UNAVAILABLE, "Provider non raggiungibile");
             }
-            UtenteTenant user = new UtenteTenant(UUID.randomUUID().toString(), u.username(), u.email(), u.firstName(),
+            UtenteTenant user = new UtenteTenant(UUID.randomUUID().toString(), u.email(), u.email(), u.firstName(),
                     u.lastName(), true, List.of(), Instant.now());
             users.computeIfAbsent(tenantId, k -> new ArrayList<>()).add(new Stored(user, temporaryPassword));
             return user;

@@ -8,6 +8,8 @@
 #     ruoli e permessi non stanno in Keycloak ma nel database (ADR 0035);
 #   - passkey facoltativa nel realm civil-beefy (voce 5.14, ADR 0026): policy WebAuthn Passwordless con
 #     passkey attive; il realm piattaforma non si tocca;
+#   - email come nome di accesso nel realm civil-beefy (ADR 0045): lo stesso nome e cognome può esistere in più
+#     aziende, l'unicità sta sull'email;
 #   - verifica che il realm "piattaforma" esista (lo importa Keycloak all'avvio, --import-realm).
 #
 # Usa l'amministratore di Keycloak del .env (KEYCLOAK_ADMIN / KEYCLOAK_ADMIN_PASSWORD). Se non è
@@ -91,6 +93,17 @@ if [ -n "$scope_id" ]; then
   "$KC" update "clients/$id/default-client-scopes/$scope_id" --config "$CFG" -r civil-beefy > /dev/null
 fi
 echo "Client $CLIENT pronto (solo gestione utenti del realm civil-beefy)."
+
+# --- Email come nome di accesso (ADR 0045) --------------------------------------------------------
+# Lo username di Keycloak è unico per realm: con l'email come username due aziende possono avere un
+# «mario.rossi» ciascuna. Gli utenti già creati restano com'erano (si accede anche con la loro email).
+printf '{"registrationEmailAsUsername": true}' |
+  "$KC" update realms/civil-beefy --config "$CFG" -f - > /dev/null
+if [ "${PIPESTATUS[1]}" -eq 0 ]; then
+  echo "Email come nome di accesso attiva nel realm civil-beefy."
+else
+  echo "ATTENZIONE: «email come username» non applicata al realm civil-beefy (aggiornamento rifiutato da Keycloak)." >&2
+fi
 
 # --- Passkey facoltativa (voce 5.14) ----------------------------------------------------------------
 # Solo nel realm dei dipendenti: la policy WebAuthn Passwordless con le passkey attive aggiunge alla

@@ -144,7 +144,7 @@ link configurabili con `LEGAL_PRIVACY_URL` e `LEGAL_TERMS_URL` nel `.env`).
    Poi crea il tuo amministratore della piattaforma e usa la console:
    [console-piattaforma.md](console-piattaforma.md).
 3. Passa al realm **civil-beefy** → *Users → Add user* per ogni persona:
-   - username, email, nome e cognome;
+   - email (è anche lo username, ADR 0045), nome e cognome;
    - **Attributes**: `tenant_id` = `00000000-0000-7000-8000-00000000de00` (l'azienda demo, attiva con
      `DEMO_ENABLED=true`);
    - nessun ruolo in Keycloak: i ruoli si assegnano poi dall'app o dalla console (database);

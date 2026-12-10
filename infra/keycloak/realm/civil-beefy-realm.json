@@ -8,6 +8,7 @@
   "registrationAllowed": false,
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
+  "registrationEmailAsUsername": true,
   "resetPasswordAllowed": true,
   "rememberMe": true,
   "editUsernameAllowed": false,
