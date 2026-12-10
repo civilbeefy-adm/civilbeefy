@@ -64,7 +64,7 @@ public class DdtController {
 
     /** Voci WBS di un cantiere, per le righe del DDT. */
     @GetMapping("/wbs")
-    @PreAuthorize("hasAuthority('materiali-ddt:view')")
+    @PreAuthorize("hasAnyAuthority('materiali-ddt:view', 'materiali-usato:view')")
     public List<DdtDto.VoceWbs> wbs(@AuthenticationPrincipal Jwt jwt, @RequestParam UUID siteId) {
         return service.wbs(siteId, jwt.getSubject());
     }

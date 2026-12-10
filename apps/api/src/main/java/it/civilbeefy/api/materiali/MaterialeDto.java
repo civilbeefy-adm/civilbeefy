@@ -10,11 +10,13 @@ import jakarta.validation.constraints.Size;
 /**
  * Materiale dell'elenco come lo vede il client. {@code unitCost} è null per chi non ha {@code materiali-elenco:view}
  * (chi controlla i DDT vede l'elenco per abbinare le righe, non i costi). {@code quantityIn} è la quantità caricata
- * nei cantieri visibili (o nel cantiere richiesto).
+ * nei cantieri visibili (o nel cantiere richiesto), {@code quantityUsed} quella usata (voce 1.14c) e
+ * {@code quantityStock} la giacenza (caricato meno usato).
  */
 public record MaterialeDto(UUID id, String name, String unit, String category, BigDecimal unitCost,
                            String supplierName, BigDecimal minStock, String notes, boolean active,
-                           BigDecimal quantityIn, long version) {
+                           BigDecimal quantityIn, BigDecimal quantityUsed, BigDecimal quantityStock,
+                           long version) {
 
     /** Corpo di {@code PUT /api/materials/{id}}. */
     public record Input(
@@ -28,9 +30,11 @@ public record MaterialeDto(UUID id, String name, String unit, String category, B
             Boolean active) {
     }
 
-    static MaterialeDto from(Materiale m, boolean costi, BigDecimal caricato) {
+    static MaterialeDto from(Materiale m, boolean costi, MaterialeRepository.Quantita q) {
+        BigDecimal caricato = q == null || q.getQuantity() == null ? BigDecimal.ZERO : q.getQuantity();
+        BigDecimal usato = q == null || q.getUsed() == null ? BigDecimal.ZERO : q.getUsed();
         return new MaterialeDto(m.getId(), m.getName(), m.getUnit(), m.getCategory(), costi ? m.getUnitCost() : null,
-                m.getSupplierName(), m.getMinStock(), m.getNotes(), m.isActive(),
-                caricato == null ? BigDecimal.ZERO : caricato, m.getVersion());
+                m.getSupplierName(), m.getMinStock(), m.getNotes(), m.isActive(), caricato, usato,
+                caricato.subtract(usato), m.getVersion());
     }
 }

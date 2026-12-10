@@ -64,6 +64,22 @@ class ModelliRuoloTest {
     }
 
     @Test
+    void attrezzatureComeDecisoDaAlex() {
+        // Il parco lo modificano solo Manager e Proprietà; il capocantiere lo consulta e carica sui cantieri.
+        assertThat(permessi("capocantiere")).contains("attrezzature-parco:view", "attrezzature-inventario:edit",
+                "attrezzature-noleggi:edit", "attrezzature-segnalazioni:edit").doesNotContain("attrezzature-parco:edit");
+        assertThat(permessi("manager")).contains("attrezzature-parco:edit", "attrezzature-segnalazioni:edit");
+        assertThat(permessi("amministrativo")).contains("attrezzature-parco:view", "attrezzature-noleggi:view")
+                .doesNotContain("attrezzature-parco:edit", "attrezzature-noleggi:edit");
+        // Operaio e caposquadra segnalano i problemi, senza vedere parco e noleggi (quindi nemmeno i costi).
+        for (String r : new String[] { "operaio", "caposquadra" }) {
+            assertThat(permessi(r)).contains("attrezzature-segnalazioni:view")
+                    .doesNotContain("attrezzature-segnalazioni:edit", "attrezzature-parco:view",
+                            "attrezzature-noleggi:view");
+        }
+    }
+
+    @Test
     void laProprietaHaTutteLeVociInModificaMaNonGestisceIRuoli() {
         assertThat(permessi("proprieta")).containsAll(VociMenu.tutti()).contains("users:manage", "company:manage")
                 .doesNotContain("roles:manage");

@@ -250,7 +250,7 @@ class RiconciliatoreModelliTest extends TestIntegrazioneBase {
                         .content("{\"action\":\"apply\",\"templateVersion\":1}"))
                 .andExpect(status().isConflict());
         mvc.perform(put("/api/roles/operaio/template-update").with(ada(acme)).contentType(JSON)
-                        .content("{\"action\":\"apply\",\"templateVersion\":4}"))
+                        .content("{\"action\":\"apply\",\"templateVersion\":5}"))
                 .andExpect(status().isOk()); // già alla versione del modello: nessuna decisione, nessuna modifica
         mvc.perform(put("/api/roles/admin/template-update").with(ada(acme)).contentType(JSON)
                         .content("{\"action\":\"apply\",\"templateVersion\":1}"))

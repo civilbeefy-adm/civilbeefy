@@ -20,6 +20,7 @@ import jakarta.persistence.Version;
 public class Movimento {
 
     static final String CARICO = "in";
+    static final String SCARICO = "out";
 
     @Id
     private UUID id;
@@ -96,6 +97,29 @@ public class Movimento {
         return m;
     }
 
+    /** Materiale usato (voce 1.14c): scarico scritto da chi lavora in cantiere, id dal client. */
+    static Movimento scarico(UUID id, UUID tenantId, String utente, Instant at) {
+        Movimento m = new Movimento();
+        m.id = id;
+        m.tenantId = tenantId;
+        m.kind = SCARICO;
+        m.createdBy = utente;
+        m.createdAt = at;
+        return m;
+    }
+
+    void scriviScarico(MovimentoDto.Input d, String utente, Instant at) {
+        this.siteId = d.siteId();
+        this.materialId = d.materialId();
+        this.quantity = d.quantity();
+        this.wbsTaskId = d.wbsTaskId();
+        this.movementDate = d.movementDate();
+        this.note = d.note() == null || d.note().isBlank() ? null : d.note().strip();
+        this.deletedAt = null;
+        this.updatedBy = utente;
+        this.updatedAt = at;
+    }
+
     void cancella(String utente, Instant at) {
         this.deletedAt = at;
         this.updatedBy = utente;
@@ -111,4 +135,8 @@ public class Movimento {
     public UUID getWbsTaskId() { return wbsTaskId; }
     public UUID getDeliveryNoteId() { return deliveryNoteId; }
     public LocalDate getMovementDate() { return movementDate; }
+    public String getNote() { return note; }
+    public String getCreatedBy() { return createdBy; }
+    public long getVersion() { return version; }
+    boolean isDeleted() { return deletedAt != null; }
 }

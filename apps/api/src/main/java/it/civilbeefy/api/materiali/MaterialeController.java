@@ -34,7 +34,7 @@ public class MaterialeController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('materiali-elenco:view', 'materiali-ddt:view')")
+    @PreAuthorize("hasAnyAuthority('materiali-elenco:view', 'materiali-ddt:view', 'materiali-usato:view')")
     public List<MaterialeDto> list(@AuthenticationPrincipal Jwt jwt, Authentication auth,
                                    @RequestParam(required = false) UUID siteId) {
         return service.elenco(siteId, jwt.getSubject(), permessi(auth));
