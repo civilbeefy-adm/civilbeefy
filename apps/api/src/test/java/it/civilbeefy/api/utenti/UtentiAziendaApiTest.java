@@ -133,6 +133,34 @@ class UtentiAziendaApiTest extends TestIntegrazioneBase {
                 .andExpect(jsonPath("$.length()").value(1));
     }
 
+    static final String SUGGERIMENTO = """
+            {"headers":["Cognome","Nome","Email"],"sample":[["Rossi","Mario","m@x.it"]],"roleValues":[]}""";
+
+    @Test
+    void theMappingSuggestionNeedsUserManagementAndTheAssistantInThePlan() throws Exception {
+        mvc.perform(post("/api/users/import/suggest-mapping").contentType(MediaType.APPLICATION_JSON)
+                .content(SUGGERIMENTO)).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/users/import/suggest-mapping").with(as(acme, "u1", "operator"))
+                .contentType(MediaType.APPLICATION_JSON).content(SUGGERIMENTO)).andExpect(status().isForbidden());
+        // Il piano di acme non include l'assistente.
+        mvc.perform(post("/api/users/import/suggest-mapping").with(as(acme, adminAcme, "admin"))
+                .contentType(MediaType.APPLICATION_JSON).content(SUGGERIMENTO)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void theMappingSuggestionIsUnavailableWithoutAConfiguredProviderAndRejectsTooManyRows() throws Exception {
+        UUID pro = DatiDiTest.createTenant(tx, tenants, licenses, "pro", Set.of("aiAssistant"), 100);
+        String admin = identity.add(pro, "pia", List.of("admin")).id();
+        ContestoTenant.runAs(pro, () -> provisioning.assicuraRuoli(pro));
+        daiRuoli(pro, admin, "admin");
+        mvc.perform(post("/api/users/import/suggest-mapping").with(as(pro, admin, "admin"))
+                .contentType(MediaType.APPLICATION_JSON).content(SUGGERIMENTO)).andExpect(status().isServiceUnavailable());
+        mvc.perform(post("/api/users/import/suggest-mapping").with(as(pro, admin, "admin"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"headers\":[\"A\"],\"sample\":[[\"1\"],[\"2\"],[\"3\"],[\"4\"]]}"))
+                .andExpect(status().isBadRequest());
+    }
+
     @Test
     void inviteCreatesTheUserWithoutPasswordSendsTheLinkAndLeavesAnAuditTrail() throws Exception {
         mvc.perform(post("/api/users").with(as(acme, adminAcme, "admin")).contentType(MediaType.APPLICATION_JSON)
