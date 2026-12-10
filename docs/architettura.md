@@ -71,6 +71,12 @@ Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md), con un file
   l'IA in background quando arriva la prima foto (evento `AllegatoConfermato` di `allegati/`) o il DDT, e riempie solo
   i campi vuoti; la scheda mostra lo stato della lettura e «Leggi con IA». Il modulo `ia/` accetta immagini e PDF
   (`MessaggioIa.attachments`) e risposte solo JSON (`RichiestaIa.jsonOutput`).
+  Il materiale usato (1.14c, ADR 0046) sta in `materiale-usato.page.ts` e scrive movimenti `out` con
+  `MaterialeUsatoService`; la giacenza è calcolata nella query dell'elenco.
+- **Attrezzature** (voce 1.16, [modulo](moduli/attrezzature.md), ADR 0046): `attrezzature.page.ts` serve parco,
+  inventario e noleggi (modo dalla rotta), `segnalazioni.page.ts` le segnalazioni; tabelle Dexie `equipment`,
+  `equipment_reports`, `material_movements`. Nel backend il pacchetto `attrezzature/` tiene le quantità caricate
+  coerenti (blocco di riga) e manda le notifiche delle segnalazioni con `NotificaService`.
 - **Menu di navigazione**: un'unica definizione tipizzata (`core/layout/menu.config.ts`: voce, icona,
   rotta, permesso, funzionalità di piano, figli) da cui `filtraMenu` ricava le voci consentite (i gruppi
   rimasti vuoti spariscono) e `rotteSegnaposto` le rotte «In arrivo» dei moduli non ancora esistenti, con

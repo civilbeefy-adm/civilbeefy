@@ -112,7 +112,7 @@ risponde, il DDT resta «da controllare» e si compila a mano: nessun blocco. **
 9. **Anche PDF**, non solo foto.
 
 ## Fuori scopo (per ora)
-Materiale usato (scarico) e giacenza (1.14c, dopo le prove), magazzino centrale (rimandato anche nella Beta), ordini
+Magazzino centrale (rimandato anche nella Beta), ordini
 dell'ufficio APV (con Fornitori), abbinamento alle fatture e ai SAL di «fornitura e posa» (arriva con Contabilità, Jorge.md §15.3 punto 2),
 collegamento con le richieste di offerta e con l'Indagine di mercato dei fornitori (Jorge.md §15.4), costi
 nella WBS del Gantt (pagina «WBS» con costi, dopo le prove).
@@ -128,3 +128,13 @@ pagina privacy e in `docs/privacy-gdpr.md`.
 movimenti, modifica che li sostituisce e non li somma, priorità della WBS, ambito «assegnati», permessi), pagine
 con Dexie e outbox, foto offline, schermate su PC e telefono in tema chiaro e scuro, documentazione.
 1.14b: immagini e PDF nel modulo `ia/`, lettura in coda sul server, test con provider finto, registro dei costi.
+
+## 1.14c Materiale usato e giacenza (fatto)
+
+- Pagina «Materiale usato» (`/materiali/usato`, permesso `materiali-usato:view/edit`): cantiere, materiale
+  (ricerca), quantità, giorno, voce WBS facoltativa (attività del Gantt del cantiere), nota. Ogni registrazione è
+  un movimento `out` in `material_movements` (API `/api/material-movements`, offline con outbox).
+- Chi registra corregge e cancella solo i propri scarichi; chi ha `materiali-ddt:edit` corregge quelli dei
+  cantieri del suo ambito. I movimenti di carico (`in`) restano dei DDT: dall'API dello scarico → 409.
+- Giacenza = caricato − usato, per materiale (colonna «Giacenza» dell'elenco e nell'esportazione CSV). Può andare
+  sotto zero: segnala un DDT non ancora caricato, non è un errore. Nessun magazzino centrale (non c'è nella Beta).
