@@ -121,7 +121,7 @@ class GestioneRuoliApiTest extends TestIntegrazioneBase {
 
     @Test
     void laGerarchiaSiSalvaEUnRuoloNuovoNasceAlLivelloBase() throws Exception {
-        mvc.perform(post("/api/roles").with(ada(acme)).contentType(JSON).content(creaBody("posatore")))
+        mvc.perform(post("/api/roles").with(ada(acme)).contentType(JSON).content("{\"code\":\"posatore\",\"label\":\"Posatore\",\"permissions\":[]}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.hierarchyLevel").value(5));
         mvc.perform(post("/api/roles").with(ada(acme)).contentType(JSON)
