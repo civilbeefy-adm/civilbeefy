@@ -1,0 +1,72 @@
+# Modulo Attrezzature
+
+> Stato: **bozza** da confermare con Alex e Jorge (scritta da Alex con Claude). Voce **1.16** di
+> [roadmap.md](../roadmap.md), divisa in parti: **1.16a** parco di proprietà, inventario di cantiere, noleggi e
+> acquisti; **1.16b** segnalazioni, manutenzioni e interventi con notifiche; poi 1.16c ore attrezzature, 1.16d
+> registro gasolio, 1.16e import da Excel e fatture di manutenzione (con Fornitori). Fonte: Beta di Alex (modulo
+> `att`) e il suo documento di specifica (`Jorge.md`, §5.5, §8, regole 3 e 4).
+
+**Scopo.** L'impresa tiene in un solo elenco tutte le attrezzature e i mezzi: quelli di proprietà (il «parco»),
+quelli a noleggio e quelli comprati per un cantiere. Ogni cantiere vede cosa ha in carico; il capocantiere carica e
+rilascia i mezzi del parco, registra noleggi e acquisti, e riceve le segnalazioni di guasti e manutenzioni dagli
+operai, che chiude con l'esito dell'intervento. Tutto funziona anche senza rete.
+
+## Entità e campi
+Tabella `equipment` (**V21**, RLS, colonne di sincronizzazione): `name`, `category` (testo libero, la tendina propone
+quelle già usate), `origin` (`owned` proprietà / `rented` noleggio / `purchased` acquisto per un cantiere),
+`detailed` (attrezzatura «importante» con scheda completa; altrimenti riga semplice a quantità), `serial` (targa o
+matricola), `brand_model`, `quantity` (≥ 1; le righe con scheda hanno quantità 1), `hourly_cost` (servirà alle ore
+1.16c), `condition` (`ok` / `fault` guasto / `maintenance` in manutenzione), scadenze `inspection_due` (revisione),
+`insurance_due`, `maintenance_due`; per noleggio: `supplier`, `rental_from`, `rental_to` (scadenza), `rental_rate`,
+`rental_rate_unit` (`day` / `month`), `returned_on`; per acquisto: `supplier`, `purchase_date`, `purchase_price`;
+vendita: `sold_on`, `sale_price`, `sale_note`; `site_id` (cantiere del noleggio o dell'acquisto), `notes`.
+
+Tabella `equipment_assignments` (**V21**): quanto di un'attrezzatura **di proprietà** sta su ogni cantiere
+(`equipment_id`, `site_id`, `quantity`, unica per attrezzatura e cantiere). La somma non supera `quantity`: una
+quantità caricata su un cantiere non è disponibile per gli altri (es. 25 puntelli qui, 15 altrove). Un mezzo con
+scheda sta su un solo cantiere alla volta.
+
+Tabella `equipment_reports` (**V22**, segnalazioni): `equipment_id`, `site_id`, `kind` (`fault` guasto /
+`maintenance` manutenzione da fare / `request` intervento da richiedere), `description`, foto (allegati,
+`entityType = equipment_reports`), `status` (`open` / `taken` presa in carico / `closed`), `reported_by`,
+`taken_by`, `closed_by`, `closed_at`, `outcome` (esito), `cost`, `condition_after`. Aprire una segnalazione di
+guasto mette il mezzo in `fault`; chiuderla registra l'intervento nella storia del mezzo e ne aggiorna lo stato.
+
+## Ruoli e permessi
+Nessun permesso nuovo: le voci esistono già in `VociMenu` (`attrezzature-parco`, `-inventario`, `-noleggi`,
+`-segnalazioni`, più `-ore` e `-gasolio` per le voci successive).
+- **Parco di proprietà**: lo modifica solo chi ha `attrezzature-parco:edit` (modelli Manager e Proprietà).
+- **Inventario di cantiere**: carica e rilascia dal parco (`attrezzature-inventario:edit`, Capocantiere e superiori),
+  ambito «assegnati» come per i cantieri.
+- **Noleggi e acquisti**: registra, prolunga, restituisce (`attrezzature-noleggi:edit`). I **costi** (tariffa,
+  prezzo, costo orario) li vede solo chi ha `attrezzature-parco:view` o `attrezzature-noleggi:edit`.
+- **Segnalazioni**: chi ha `attrezzature-segnalazioni:edit` le prende in carico e le chiude. Operaio e Caposquadra
+  possono **aprirle** dal telefono: nuova versione dei loro modelli di ruolo con `attrezzature-segnalazioni:view`
+  e un endpoint di sola apertura (da confermare).
+
+## Schermate
+- **Parco di proprietà** (PC): filtri Tutte / Disponibili / In questo cantiere / In altri cantieri / Con scadenze /
+  Guaste, ricerca, categorie; scheda del mezzo con scadenze, dove si trova, storia degli interventi; «Aggiungi»,
+  «Carica su un cantiere» con quantità, «Rilascia», «Segna come venduta», «Togli dall'inventario».
+- **Inventario di cantiere** (PC e telefono): cosa c'è sul cantiere scelto, di proprietà, a noleggio e acquistato.
+- **Noleggi e acquisti**: date, fornitore, scadenza con etichetta «Scade tra N giorni» / «Scaduto», «Prolunga»,
+  «Segna come restituita».
+- **Segnalazioni**: «Da gestire» / «Chiuse»; sul telefono «Segnala un problema» con foto; «Prendi in carico»,
+  «Chiudi con intervento» (esito, costo, stato del mezzo).
+
+## Offline
+Tabelle Dexie `equipment`, `equipment_assignments`, `equipment_reports` (nuova `version()`, cancellate all'uscita);
+scritture dalla outbox con `PUT`/`DELETE` idempotenti. La regola «non oltre la quantità» la ricontrolla il server:
+se due cantieri caricano offline lo stesso mezzo, il secondo invio è rifiutato e compare tra i conflitti.
+
+## Domande aperte (con la scelta fatta in attesa di risposta)
+Vedi il messaggio ad Alex del 10/12/2026; le risposte si riportano qui prima del codice.
+
+## Fuori scopo (per ora)
+Ore attrezzature e costo nei rapportini (1.16c), registro gasolio (1.16d), import da Excel e fatture di manutenzione
+lette con IA (1.16e, con Fornitori), avvisi di scadenza via email.
+
+## Fatto quando
+1.16a: migrazione V21 con RLS, test (isolamento tra aziende, `DELETE` ripetuto, quantità non superata, cantiere
+della stessa azienda, costi nascosti a chi non li vede), pagine con Dexie e outbox, schermate PC e telefono.
+1.16b: migrazione V22, test (chi apre e chi chiude, stato del mezzo, notifiche), pagine, schermate.
