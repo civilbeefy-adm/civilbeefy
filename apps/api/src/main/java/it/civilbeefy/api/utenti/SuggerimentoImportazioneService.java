@@ -53,9 +53,13 @@ public class SuggerimentoImportazioneService {
             "XXXXX Xxxxx" un cognome in maiuscolo e un nome. Rispondi SOLO con un oggetto JSON con questa forma:
             {"email": int|null, "nome": int|null, "cognome": int|null, "nomeCompleto": int|null, \
             "cognomePrima": boolean, "username": int|null, "ruolo": int|null, "ruoli": {"valore del file": "codice ruolo"}}
-            Regole: ogni numero è l'indice di una colonna, mai usato due volte. "nomeCompleto" solo se nome e cognome \
-            sono nella stessa colonna (allora "nome" e "cognome" sono null) e "cognomePrima" dice se il cognome viene \
-            prima del nome. "username" è un nome utente o login, non il nome della persona. "ruolo" è la colonna con \
+            Regole: ogni numero è l'indice di una colonna, mai usato due volte. Decidi le colonne dai TITOLI e da ciò che \
+            vale per la maggior parte delle righe, non da una riga sola. Se esiste una colonna per il nome e una per il \
+            cognome (titoli come "Nome" e "Cognome"), usale separate ("nome" e "cognome") anche se in qualche riga il \
+            nome contiene due parole: le singole righe le sistema chi usa il file. "nomeCompleto" solo se non c'è una \
+            colonna del cognome e nome e cognome stanno insieme nella stessa colonna (titoli come "Nominativo" o "Nome \
+            e cognome"): allora "nome" e "cognome" sono null e "cognomePrima" dice se il cognome viene prima del nome. \
+            Ignora le colonne che non servono (per esempio la ditta). "username" è un nome utente o login, non il nome della persona. "ruolo" è la colonna con \
             mansione, qualifica o ruolo. In "ruoli" associa un valore del file a un ruolo dell'azienda, usando il suo \
             "codice", solo se il significato è chiaramente lo stesso; altrimenti omettilo. Non inventare: se non c'è una colonna adatta, metti null.""";
 

@@ -80,7 +80,10 @@ dalla pagina **Utenti** dell'app, senza passare dalla console di piattaforma:
   la **forma** di tre righe di esempio (maiuscole `X`, minuscole `x`, cifre `9`: «Mario Rossi» diventa «Xxxxx
   Xxxxx», nessun dato vero, la riduzione avviene già nel browser), i valori della colonna del ruolo solo se sono
   mansioni ripetute (mai una colonna di nomi) e i nomi dei ruoli dell'azienda; mai l'intero file. La chiamata conta
-  nella quota mensile e nel registro dei consumi.
+  nella quota mensile e nel registro dei consumi. Se l'assistente riesce, si va dritti al passo «Controlla»
+  («Cambia le colonne» permette di correggere l'associazione); il passo delle colonne si vede subito solo se
+  l'assistente non c'è o non risponde. Le righe in cui il nome ha più parole e il cognome manca («Mario Rossi»
+  nella colonna del nome) le divide il codice, riga per riga, sui dati veri.
 
   Nel passo «Controlla» ogni cella si può correggere e **il ruolo si sceglie, si cambia o si assegna riga per
   riga** (c'è anche «Assegna un ruolo alle righe senza ruolo»); una riga senza ruolo non viene creata. Il nome

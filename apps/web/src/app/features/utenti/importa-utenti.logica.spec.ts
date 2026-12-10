@@ -133,6 +133,35 @@ describe('righe e controlli', () => {
   });
 });
 
+describe('file di prova con righe incomplete', () => {
+  // Nome, Cognome, Ruolo, Mail, Ditta: una riga con «Mario Rossi» tutto nella colonna del nome, email e ruoli mancanti.
+  const csv = 'Nome;Cognome;Ruolo;Mail;Ditta\nPippo;Pluto;Manager;g@mail.it;aria\nCiccio ;pasticcio;Operaio;;fuoco\nMario Rossi;;Giocoliere;;\nPierino;Frassica;;;';
+  const mappatura = { ...MAPPATURA_VUOTA, nome: 0, cognome: 1, ruolo: 2, email: 3 };
+  const [, ...corpo] = leggiCsv(csv);
+  const righe = costruisciRighe(corpo, mappatura, [], { Manager: 'capo', Operaio: 'operator' });
+  const problemi = controllaRighe(righe, { esistenti: [], ruoli: RUOLI });
+
+  it('divide «Mario Rossi» della colonna del nome riga per riga e ripulisce gli spazi', () => {
+    expect(righe.map((r) => [r.nome, r.cognome, r.username])).toEqual([
+      ['Pippo', 'Pluto', 'pippo.pluto'],
+      ['Ciccio', 'pasticcio', 'ciccio.pasticcio'],
+      ['Mario', 'Rossi', 'mario.rossi'],
+      ['Pierino', 'Frassica', 'pierino.frassica'],
+    ]);
+  });
+
+  it('assegna i ruoli associati e lascia da scegliere gli altri', () => {
+    expect(righe.map((r) => r.ruolo)).toEqual(['capo', 'operator', null, null]);
+  });
+
+  it('segnala solo ciò che manca davvero: email e ruolo', () => {
+    expect(problemi[0]).toEqual([]);
+    expect(problemi[1]).toEqual(['manca l’email']);
+    expect(problemi[2]).toEqual(['manca l’email', 'scegli il ruolo («Giocoliere» non è associato)']);
+    expect(problemi[3]).toEqual(['manca l’email', 'scegli il ruolo']);
+  });
+});
+
 describe('dati inviati all’assistente', () => {
   it('le celle diventano solo forma: nessun nome, email o codice vero', () => {
     expect(formaCella('Mario Rossi')).toBe('Xxxxx Xxxxx');
