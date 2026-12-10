@@ -136,7 +136,9 @@ describe('ImportaUtentiDialog', () => {
     expect(dialog.mappatura()).toMatchObject({ email: 2, nome: 1, cognome: 0, ruolo: 3 });
     expect(dialog.associazione()).toEqual({ 'Capo squadra': 'capo' });
     expect(dialog.suggerimentoApplicato()).toBe(true);
-    expect(dialog.puoProseguire()).toBe(true);
+    // Associazione riuscita: si va dritti all'anteprima, senza passare dal passo delle colonne.
+    expect(dialog.passo()).toBe('anteprima');
+    expect(dialog.righe()).toHaveLength(3);
   });
 
   it('una colonna del ruolo con valori tutti diversi (come una colonna di nomi) non parte verso l’assistente', async () => {
@@ -166,5 +168,26 @@ describe('ImportaUtentiDialog', () => {
     expect(dialog.mappatura()).toEqual(MAPPATURA_VUOTA);
     expect(dialog.esitoAssistente()).toContain('Associa le colonne a mano');
     expect(dialog.suggerimentoApplicato()).toBe(false);
+    expect(dialog.passo()).toBe('colonne');
+  });
+  it('il file di prova: l’assistente associa le colonne e il codice divide «Mario Rossi» riga per riga', async () => {
+    const fixture = conAssistente();
+    const dialog = fixture.componentInstance;
+    suggestMapping.mockResolvedValueOnce({ email: 3, firstName: 0, lastName: 1, fullName: null, surnameFirst: true, username: null, role: 2, roles: {} });
+    suggestMapping.mockResolvedValueOnce({
+      email: 3, firstName: 0, lastName: 1, fullName: null, surnameFirst: true, username: null, role: 2,
+      roles: { Operaio: 'operator' },
+    });
+    await carica(dialog, 'Nome;Cognome;Ruolo;Mail;Ditta\nPippo;Pluto;Manager;g@mail.it;aria\nCiccio ;pasticcio;Operaio;;fuoco\nMario Rossi;;Giocoliere;;\nPierino;Frassica;;;');
+    await attendi(dialog);
+    fixture.detectChanges();
+
+    expect(dialog.passo()).toBe('anteprima');
+    expect(dialog.righe().map((r) => `${r.nome} ${r.cognome}`)).toEqual(['Pippo Pluto', 'Ciccio pasticcio', 'Mario Rossi', 'Pierino Frassica']);
+    // Ruoli: «Manager» e «Giocoliere» non esistono nell'azienda, gli altri senza ruolo: da scegliere nell'anteprima.
+    expect(dialog.senzaRuolo()).toBe(3);
+    dialog.assegnaASenzaRuolo('operator');
+    expect(dialog.senzaRuolo()).toBe(0);
+    expect(dialog.righe().map((r) => r.ruolo)).toEqual(['operator', 'operator', 'operator', 'operator']);
   });
 });
