@@ -24,4 +24,9 @@ autorizzando per questa parte l'uso di un framework diverso da Angular Material,
 
 ## Conseguenze
 - L'eccezione a «solo componenti Material» vale per `menu-comandi.component.ts` e la sua finestra di ricerca.
-- Se D viene scelta, A, B e C e il selettore provvisorio si tolgono in una PR successiva.
+- **Decisione finale**: restano due disposizioni, D (barra laterale chiara) e B (barra orizzontale con
+  tendine); A e C e la pulsantiera provvisoria sono stati tolti. L'utente sceglie dal selettore «Layout»
+  nella testata (controllo segmentato con icone), la scelta resta sul dispositivo (`civil-beefy.layout`,
+  elencata in /privacy). La barra D è riducibile alle sole icone (come la vecchia A): in quella forma un
+  clic su un gruppo la riespande aprendolo. Il blocco utente è stato tolto dalla barra: profilo e uscita
+  stanno solo nel menu in alto a destra.

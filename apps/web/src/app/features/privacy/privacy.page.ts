@@ -173,6 +173,11 @@ export class PrivacyPage {
       duration: 'fino a quando non la cambi',
     },
     {
+      name: 'Disposizione del menu (localStorage, chiave civil-beefy.layout)',
+      purpose: 'Ricorda se il menu è laterale o superiore e se la barra laterale è ridotta alle icone.',
+      duration: 'fino a quando non la cambi',
+    },
+    {
       name: 'Indirizzo del server (localStorage, solo app desktop)',
       purpose: 'Server della tua azienda scelto al primo avvio.',
       duration: 'fino a «Cambia server»',
