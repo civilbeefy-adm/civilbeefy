@@ -27,7 +27,7 @@ import {
   suggerisciMappatura,
   valoriDistinti,
 } from './importa-utenti.logica';
-import { RuoloDisponibile, UtenteAzienda, UtentiService } from './utenti.service';
+import { RuoloDisponibile, SuggerimentoMappatura, UtenteAzienda, UtentiService } from './utenti.service';
 
 type Passo = 'file' | 'colonne' | 'anteprima' | 'esito';
 
@@ -125,6 +125,27 @@ function lettera(i: number): string {
               La prima riga contiene i titoli delle colonne
             </mat-slide-toggle>
           </div>
+
+          @if (assistenteDisponibile()) {
+            <div class="assistente">
+              <button mat-stroked-button type="button" (click)="suggerisci()" [disabled]="suggerendo()" data-testid="suggerisci">
+                <mat-icon>auto_awesome</mat-icon>Suggerisci con l'assistente
+              </button>
+              <span class="muted">
+                All'assistente vanno solo i titoli delle colonne e tre righe di esempio, con le email nascoste. Controlla sempre
+                il risultato.
+              </span>
+            </div>
+            @if (suggerendo()) {
+              <mat-progress-bar mode="indeterminate" aria-label="L'assistente sta leggendo il file" />
+            }
+            @if (esitoAssistente()) {
+              <div class="banner error" role="alert"><mat-icon>error</mat-icon>{{ esitoAssistente() }}</div>
+            }
+            @if (suggerimentoApplicato()) {
+              <div class="banner info" role="status"><mat-icon>auto_awesome</mat-icon>Associazione proposta dall'assistente: controlla le colonne e correggi dove serve.</div>
+            }
+          }
 
           <div class="griglia">
             <mat-form-field>
@@ -550,6 +571,17 @@ function lettera(i: number): string {
       padding: 8px 12px;
       border-radius: var(--mat-sys-corner-small);
     }
+    .assistente {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 16px;
+      margin: 8px 0;
+    }
+    .banner.info {
+      background: var(--mat-sys-secondary-container);
+      color: var(--mat-sys-on-secondary-container);
+    }
     .banner.error {
       background: var(--mat-sys-error-container);
       color: var(--mat-sys-on-error-container);
@@ -560,6 +592,7 @@ export class ImportaUtentiDialog {
   readonly data = inject<{ roles: RuoloDisponibile[]; users: UtenteAzienda[] }>(MAT_DIALOG_DATA);
   private readonly service = inject(UtentiService);
   private readonly abilitazioni = inject(AbilitazioniService);
+  readonly assistenteDisponibile = computed(() => this.abilitazioni.hasFeature('aiAssistant'));
   private readonly ref = inject(MatDialogRef<ImportaUtentiDialog, boolean>);
 
   readonly passi = PASSI;
@@ -590,6 +623,7 @@ export class ImportaUtentiDialog {
     const larghezza = this.tutteLeRighe()[0]?.length ?? 0;
     return Array.from({ length: larghezza }, (_, i) => ({
       i,
+      titolo: titoli[i] || `Colonna ${lettera(i)}`,
       etichetta: titoli[i] ? `${titoli[i]} (colonna ${lettera(i)})` : `Colonna ${lettera(i)}`,
     }));
   });
@@ -604,6 +638,10 @@ export class ImportaUtentiDialog {
       this.corpo().length <= RIGHE_MASSIME &&
       (this.mappatura().ruolo !== null || this.associazione().predefinito !== null),
   );
+
+  readonly suggerendo = signal(false);
+  readonly esitoAssistente = signal<string | null>(null);
+  readonly suggerimentoApplicato = signal(false);
 
   // passo 3: anteprima. Le righe sono oggetti stabili modificati sul posto (le celle restano a fuoco mentre si scrive);
   // `modifiche` fa ricalcolare i controlli.
@@ -749,6 +787,55 @@ export class ImportaUtentiDialog {
     }
     const valore = this.corpo().find((r) => (r[colonna] ?? '') !== '')?.[colonna];
     return valore ? `Esempio: ${valore}` : '';
+  }
+
+  /**
+   * «Suggerisci con l'assistente»: titoli, tre righe di esempio e i valori della colonna del ruolo. La colonna del ruolo
+   * si sa solo dopo la prima risposta, quindi i valori si mandano con una seconda richiesta; il risultato riempie gli
+   * stessi menu e l'utente lo corregge. Se l'assistente non risponde, resta l'associazione dai titoli.
+   */
+  async suggerisci(): Promise<void> {
+    this.suggerendo.set(true);
+    this.esitoAssistente.set(null);
+    this.suggerimentoApplicato.set(false);
+    const taglia = (t: string) => t.slice(0, 100);
+    const headers = this.colonne().map((c) => taglia(c.titolo));
+    const sample = this.corpo()
+      .slice(0, 3)
+      .map((r) => r.map(taglia));
+    const valoriDi = (colonna: number | null) =>
+      colonna === null ? [] : valoriDistinti(this.corpo(), colonna).slice(0, 60).map(taglia);
+    try {
+      let inviati = valoriDi(this.mappatura().ruolo);
+      let suggerimento = await this.service.suggestMapping({ headers, sample, roleValues: inviati });
+      if (suggerimento.role !== null && inviati.length === 0) {
+        inviati = valoriDi(suggerimento.role);
+        if (inviati.length > 0) {
+          suggerimento = await this.service.suggestMapping({ headers, sample, roleValues: inviati });
+        }
+      }
+      this.applicaSuggerimento(suggerimento);
+      this.suggerimentoApplicato.set(true);
+    } catch (e) {
+      this.esitoAssistente.set(`${(e as Error).message}. Associa le colonne a mano.`);
+    } finally {
+      this.suggerendo.set(false);
+    }
+  }
+
+  private applicaSuggerimento(s: SuggerimentoMappatura): void {
+    this.mappatura.set({
+      email: s.email,
+      nome: s.firstName,
+      cognome: s.lastName,
+      nomeCompleto: s.fullName,
+      cognomePrima: s.surnameFirst,
+      username: s.username,
+      ruolo: s.role,
+    });
+    const colonna = s.role;
+    const automatici = colonna === null ? {} : associaRuoliAutomatica(valoriDistinti(this.corpo(), colonna), this.data.roles);
+    this.associazione.update((a) => ({ ...a, perValore: { ...automatici, ...s.roles } }));
   }
 
   aAnteprima(): void {
