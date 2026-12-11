@@ -12,7 +12,7 @@ voce non completata. In più il «prossimo numero Flyway libero» è lo stesso p
 ## Decisione
 
 - **Una issue GitHub per ogni voce aperta della roadmap**, titolo `[<id>] …`, etichetta `task`. Lo stato operativo sta
-  nelle etichette: `in-corso`, `in-revisione`, `claude-N` (chi), `flyway-V<n>` (numero prenotato). Libero = nessuna delle prime due; fatto = issue chiusa.
+  nelle etichette: `in-corso`, `in-revisione`, `claude-jorge`, `claude-toro` (chi), `flyway-V<n>` (numero prenotato). Libero = nessuna delle prime due; fatto = issue chiusa.
 - **La roadmap resta la fonte di verità** per pianificazione e stato finale (⬜/🟨/✅), aggiornato nella PR che completa la voce. `in-corso` non si scrive nella
   roadmap: eviterebbe i conflitti di merge ma sarebbe visibile solo dopo il merge su `main`.
 - **Blocco atomico**: chi prende un task scrive un commento `<!-- claim -->`; vince il commento con l'id più basso dopo l'ultimo `<!-- rilascio -->`. Non si usa il
