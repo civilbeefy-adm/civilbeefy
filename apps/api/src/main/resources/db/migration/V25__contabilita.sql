@@ -64,6 +64,7 @@ CREATE INDEX subcontract_sals_site_idx ON subcontract_sals (tenant_id, site_id, 
 CREATE INDEX subcontract_sals_tenant_id_idx ON subcontract_sals (tenant_id);
 
 -- Ripartizione dell'importo del SAL sulle attività della WBS. Righe figlie: si riscrivono con il SAL.
+-- regole: senza-sync (le righe figlie dei SAL si riscrivono insieme al SAL, che ha le colonne di sincronizzazione).
 CREATE TABLE subcontract_sal_splits (
     id           UUID PRIMARY KEY,
     tenant_id    UUID           NOT NULL REFERENCES tenants (id) ON DELETE CASCADE,
