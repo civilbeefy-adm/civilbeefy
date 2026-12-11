@@ -57,4 +57,4 @@ Nel prototipo «Vista come»: operaio, caposquadra, capocantiere, amministrativo
 ## Corrispondenza con la roadmap (all'11/12/2026)
 Maestranze 1.12, Rapportini 1.13 (con la Lista da fare), Materiali 1.14, Gantt e WBS 1.10-1.10d ✅. Attrezzature 1.16 (restano ore, gasolio, import e fatture di manutenzione).
 Contabilità 1.17, Cantieri 1.9, Home 1.8, Utenti e ruoli 2.x in corso. **Senza riga di roadmap: Fornitori** (indagine di mercato, richieste d'offerta, Gmail) e **Archivio** (foto, contrattualistica, stazione appaltante):
-la riga si aggiunge quando una sessione sta per prenderli. Da verificare in `docs/moduli/maestranze.md` se HR, corsi, ferie e richieste di personale sono già coperti.
+la riga si aggiunge quando una sessione sta per prenderli. HR, corsi, ferie e richieste di personale **non sono coperti** da `docs/moduli/maestranze.md` (sono in «Fuori scopo (per ora)», senza riga di roadmap né tabelle); in `VociMenu` esistono già le voci `maestranze-ferie` e `maestranze-richieste`, senza pagina né endpoint. Serve decidere se aggiungere righe di roadmap.
