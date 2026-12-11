@@ -87,6 +87,7 @@ cd apps/web && npm run build -- --configuration production
   quando la PR **introduce ex novo** RLS su una tabella nuova, allegati, fatturazione o pagamenti
   — non quando li estende o li collega a qualcosa già esistente. `/security-review` sulle voci
   marcate 🔐 nella roadmap.
+- **Documentazione a fine sviluppo**: prima della revisione, se la PR cambia il comportamento di un modulo, tabelle, variabili di produzione o la struttura dei pacchetti, lancia `doc-allineatore` (aggiorna solo `docs/`); per una modifica piccola basta fare tu la riga giusta e `controlla-doc.sh`. Ordine di chiusura: test mirati → `controlla-regole.sh` → documentazione → revisione → PR.
 - **Una sessione, una storia**: non incatenare più storie nella stessa sessione — ogni storia
   nuova in una sessione già lunga eredita tutta la cronologia precedente, anche quando non serve
   più. Chiudi la sessione a PR aperta (o mersa) e aprine una nuova per la prossima voce.

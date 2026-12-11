@@ -26,6 +26,7 @@ Richiede la variabile d'ambiente `CLAUDE_UTENTE` (`claude-jorge`, `claude-toro`�
 
 ## Alla fine
 
+- Prima della PR: documentazione allineata (`doc-allineatore` se la voce cambia moduli, tabelle o produzione; altrimenti la riga giusta a mano) e `controlla-doc.sh` senza errori; poi la revisione.
 - PR aperta (solo se l'utente la chiede): `task.sh revisione <id> <numero PR>`. Nella descrizione della PR scrivi `Closes #<n>` (il numero della issue, lo stampa `prendi`): il merge la chiude.
 - Stato ✅ della voce in `docs/roadmap.md` nella stessa PR.
 - Task lasciato a metà o abbandonato: `task.sh rilascia <id>`, con una nota nella issue su cosa resta.
