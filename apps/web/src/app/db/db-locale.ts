@@ -128,6 +128,8 @@ export class DbLocale extends Dexie {
   todo_task_outcomes!: Table<EsitoCompitoLocale, string>;
   todo_task_views!: Table<VistaCompitiLocale, string>;
   daily_report_dictations!: Table<RaccontoLocale, string>;
+  dashboard_views!: Table<VistaDashboardLocale, string>;
+  dashboard_preferences!: Table<PreferenzeDashboardLocale, string>;
   site_costs!: Table<RigaLocale, string>;
   subcontract_sals!: Table<RigaLocale, string>;
   accounting_views!: Table<VistaLocale, string>;
@@ -202,6 +204,12 @@ export class DbLocale extends Dexie {
       todo_task_views: 'key',
       daily_report_dictations: 'id, tenantId, reportId',
     });
+    // Dashboard (voci 1.8b e 1.8d): l'ultima risposta di ogni blocco, per mostrarla senza rete con «aggiornato alle»,
+    // e la disposizione dei blocchi scelta dall'utente (scritta sul server solo dalla outbox).
+    this.version(12).stores({
+      dashboard_views: 'key',
+      dashboard_preferences: 'id',
+    });
     // Contabilità (voci 1.17a-b): costi scritti a mano, SAL dei subappaltatori, e l'ultima risposta dei calcoli del
     // server (costi industriali per cantiere e periodo, dati del contratto) per vederli anche senza rete.
     // Versione 13 (non 12): la 12 è della Dashboard (PR 111); Dexie accetta i numeri non consecutivi.
@@ -211,6 +219,26 @@ export class DbLocale extends Dexie {
       accounting_views: 'key',
     });
   }
+}
+
+/** Ultima risposta di un blocco della Dashboard: `key` è l'indirizzo letto (con i parametri). */
+export interface VistaDashboardLocale {
+  key: string;
+  data: unknown;
+  /** Ora ISO 8601 in cui il dato è arrivato dal server. */
+  savedAt: string;
+}
+
+/** Disposizione dei blocchi della Dashboard (stessi campi di `GET /api/dashboard/preferences`). */
+export interface PreferenzeDashboardLocale {
+  id: string;
+  layout: LayoutDashboard;
+  version?: number;
+}
+
+export interface LayoutDashboard {
+  versione: number;
+  blocchi: { id: string; visibile: boolean; ordine: number; dimensione: string }[];
 }
 
 /** Cantiere nella copia locale: stessi campi di `GET /api/sites` (vedi `features/cantieri/cantieri.service.ts`). */

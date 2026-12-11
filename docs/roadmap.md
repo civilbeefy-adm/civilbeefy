@@ -9,6 +9,8 @@ Se una voce non sta in una sessione di lavoro, va spezzata qui prima di comincia
 
 ## Come avviare una sessione di lavoro
 
+0. **Lavagna**: all'inizio `/coordina` (o `.github/scripts/task.sh stato`) mostra i task in corso e quelli liberi che non
+   confliggono; `task.sh prendi <id>` lo prende ([ADR 0048](decisioni/0048-lavagna-dei-task.md)). `CLAUDE_UTENTE` identifica l'utente.
 1. Una **sessione nuova per ogni pull request**.
 2. Prompt di partenza con il numero della voce, ad esempio: «Voce 1.2 della roadmap, modulo
    `docs/moduli/clienti.md`. Segui il ricettario in CLAUDE.md.»
@@ -19,7 +21,7 @@ Se una voce non sta in una sessione di lavoro, va spezzata qui prima di comincia
 
 ## Legenda
 
-Stato: ⬜ da fare · 🟨 in corso · ✅ fatto · ⏸️ in attesa di una decisione esterna.
+Stato: ⬜ da fare · 🟨 iniziata o parziale (chi la sta lavorando adesso lo dice la lavagna, non questa colonna) · ✅ fatto · ⏸️ in attesa di una decisione esterna.
 
 🔐 = passa da `/security-review`. La colonna *Migr.* è il numero Flyway **previsto**, un promemoria:
 il numero reale è il prossimo libero segnalato dall'hook `SessionStart`
@@ -51,7 +53,7 @@ le funzionalità si definiscono qui, una alla volta. Per ognuna si scrive prima 
 | 1.5 | [Condizioni economiche](moduli/condizioni-economiche.md) 🔐 (console: prezzo, quota mensile e pagamenti per azienda, solo per i due amministratori). In tre PR: **1.5a** dati e API, 1.5b processo giornaliero/sospensione/email, 1.5c schermate | V5 | 🟨 |
 | 1.6 | [Errori](moduli/errori.md) 🔐 (console: avvisi ed errori dell'API raccolti da Logback, raggruppati per impronta, conservati 30 giorni) | V6 | ✅ |
 | 1.7 | Navigazione a menu e sottomenu (frontend): definizione unica `core/layout/menu.config.ts`, due disposizioni a scelta (laterale chiara riducibile con ricerca rapida Ctrl+K, e barra superiore con tendine, ADR 0039), voci senza modulo come pagina «In arrivo», permessi per voce `<voce>:view`/`<voce>:edit` (sostituiscono `management:view` e `site:*`) e `roles:manage`. Scelte B e D, le altre tolte; selettore «Layout» nella testata | — | 🟨 |
-| 1.8 | [Dashboard](moduli/dashboard.md): pagina iniziale per permessi al posto di «Home». **1.8a** struttura, blocchi, indicatori e semaforo, ricerca ✅; **1.8b** personalizzazione sul server per utente (backend ✅, resta il frontend); **1.8c** barra «Chiedi» con l'assistente 🔐; 1.8d… un blocco per ogni modulo di dominio | V9 (1.8b) | 🟨 |
+| 1.8 | [Dashboard](moduli/dashboard.md): pagina iniziale per permessi al posto di «Home». **1.8a** struttura, blocchi, indicatori e semaforo, ricerca ✅; **1.8b** personalizzazione sul server per utente ✅; **1.8c** barra «Chiedi» con l'assistente 🔐; **1.8d** numeri veri dai moduli fatti (Operativa di oggi, rapportino, ore e presenze, semaforo, scadenze, segnalazioni, Numeri, Costi operativi) ✅; dopo: fatturato e incassi dalla Contabilità 1.17c, costi industriali 1.17a nel semaforo | V9 (1.8b) | 🟨 |
 | 1.9 | [Cantieri e nomine](moduli/cantieri.md) 🔐: elenco con semaforo costi/tempi, scheda (dati, nomine, contatti esterni), ambito «assegnati» per i responsabili, offline con outbox. Resta: pull da `sync/changes`, allegati, blocco semaforo della Dashboard | V10 | 🟨 |
 | 1.10 | [Gantt](moduli/gantt.md) ✅ (base): attività del cronoprogramma per cantiere, diagramma con `@worktile/gantt`, aggiunta/modifica/spostamento/eliminazione, offline con outbox | V11 | ✅ |
 | 1.10b | Gantt, struttura: sottoattività e raggruppamenti (WBS) con date e avanzamento calcolati dai figli, milestone, collegamenti trascinando tra le barre con i quattro tipi (FS, SS, FF, SF) e il ritardo, linea di oggi, colore e responsabile | V12 | ✅ |

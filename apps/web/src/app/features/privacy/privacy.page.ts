@@ -158,7 +158,7 @@ export class PrivacyPage {
       purpose:
         'Copia dei dati che consulti (es. le notifiche) e modifiche fatte senza connessione, in attesa di invio. ' +
         'Comprende le foto e gli allegati scattati senza connessione e quelli aperti di recente (fino a 100 MB), ' +
-        'i racconti a voce del rapportino non ancora inviati e la lista da fare. ' +
+        'i racconti a voce del rapportino non ancora inviati, la lista da fare e l’ultima versione dei numeri della Dashboard. ' +
         'Appartengono solo al tuo utente: vengono cancellati quando esci o se sullo stesso browser accede un altro utente.',
       duration: 'fino all’uscita',
     },
