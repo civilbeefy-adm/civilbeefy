@@ -80,6 +80,11 @@ font (Inter e Archivo) e icone (Material Symbols) sono inclusi nell'app. Eccezio
 cliente su un altro dominio** (`BRAND_LOGO_URL`) fa arrivare a quel dominio l'IP di chi apre l'app:
 meglio ospitarlo sullo stesso sito.
 
+**Dashboard (voci 1.8b e 1.8d, [ADR 0048](decisioni/0048-numeri-della-dashboard.md))**: nessun archivio nuovo oltre a
+IndexedDB (tabelle `dashboard_views`, l'ultima risposta di ogni blocco per mostrarla senza rete, e
+`dashboard_preferences`, la disposizione dei blocchi; svuotate all'uscita come le altre). I numeri economici
+(importi, fatturato, costi) arrivano e si salvano solo per chi ha i permessi «Numeri» e «Costi operativi».
+
 **Microfono e posizione (voci 1.13b e 1.13c, [ADR 0047](decisioni/0047-lista-da-fare-e-racconti-a-voce.md))**:
 nessun archivio nuovo oltre a IndexedDB (tabelle `todo_tasks`, `todo_task_outcomes`, `todo_task_views`,
 `daily_report_dictations`, svuotate all'uscita come le altre). Il microfono si usa solo durante la registrazione

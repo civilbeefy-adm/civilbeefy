@@ -1,6 +1,6 @@
 # Modulo Dashboard
 
-> Stato: confermato; passo **1.8a** implementato ([ADR 0040](../decisioni/0040-dashboard-a-blocchi-per-permessi.md)). Voce **1.8** di [roadmap.md](../roadmap.md).
+> Stato: confermato; passi **1.8a**, **1.8b** e **1.8d** implementati ([ADR 0040](../decisioni/0040-dashboard-a-blocchi-per-permessi.md), [ADR 0048](../decisioni/0048-numeri-della-dashboard.md)). Voce **1.8** di [roadmap.md](../roadmap.md).
 > Da non confondere con [Dashboard clienti](dashboard-clienti.md), che è della console di piattaforma.
 
 **Scopo.** La pagina che si vede all'accesso: mostra a ciascun utente, in base ai suoi permessi, ciò che gli serve
@@ -37,9 +37,9 @@ solo dal proprietario. I blocchi richiedono i permessi `<voce>:view` già defini
 
 ## Schermate
 - **Dashboard** (`/`): barra «Chiedi o cerca» (Ctrl+K), saluto con data, griglia di blocchi responsive.
-- Blocchi di oggi (con dati veri): «Da fare» (comunicazioni da confermare, notifiche non lette), «Accessi rapidi»
+- Blocchi con dati veri (1.8a): «Operativa di oggi» (prima «Da fare»), «Accessi rapidi»
   filtrati per permesso, «Utenti e piano», «Stato sincronizzazione».
-- Blocchi segnaposto: costi e margine, semaforo cantieri, scadenze, rapportino di oggi, ore squadra, segnalazioni.
+- Blocchi dei moduli (1.8d): vedi «Numeri veri» sotto. I segnaposto restano per i moduli futuri.
 - Indicatori: numeri che si aggiornano in modo fluido (rispetta `prefers-reduced-motion`); semaforo verde/giallo/rosso
   con etichetta di testo, non solo colore.
 - Passo 1.8b: modalità «Personalizza» (trascina, nascondi, ridimensiona con `@angular/cdk`) e «Ripristina».
@@ -65,11 +65,49 @@ preset modificabili dall'amministratore azienda.
 ## Passi (una PR ciascuno)
 - **1.8a** Struttura: voce «Dashboard» al posto di «Home», registro dei blocchi per permesso, blocchi con dati veri
   e segnaposto, indicatori animati e semaforo (componenti pronti, in stato segnaposto), barra di ricerca.
-- **1.8b** Personalizzazione sul server (V9, RLS, offline, test di isolamento tra tenant e `DELETE` ripetuto). **Backend fatto** (pacchetto `preferenzedashboard/`, `GET /api/dashboard/preferences`, `PUT`/`DELETE …/{id}`; `204` se non ci sono preferenze; id di un altro utente → `404` al `PUT`); **resta il frontend** (Dexie, outbox, modalità «Personalizza»).
+- **1.8b** Personalizzazione sul server (V9, RLS, offline, test di isolamento tra tenant e `DELETE` ripetuto). Backend nel pacchetto `preferenzedashboard/` (`GET /api/dashboard/preferences`, `PUT`/`DELETE …/{id}`); frontend ✅: «Personalizza» con trascinamento e frecce (alternativa da tastiera), «Stretto / Medio / Largo», «Mostrato / Nascosto», «Ripristina» con «Annulla»; tabella Dexie `dashboard_preferences`, scritture solo dalla outbox.
 - **1.8c** Barra «Chiedi» con l'assistente (🔐).
-- **1.8d…** Un blocco vero per ogni modulo di dominio, nella PR del modulo.
+- **1.8d** Numeri veri dai moduli fatti (sezione «Numeri veri» sotto) ✅. Poi, nella PR del modulo: fatturato e incassi dalla Contabilità attiva (1.17c), costi industriali nel semaforo e nei costi operativi (1.17a), gasolio e ore dei mezzi (1.16c-d).
 
 ## Fatto quando
 Per 1.8a: pagina e blocchi con test, segnaposto verificati, menu e permessi aggiornati, README e
 `docs/architettura.md`; per 1.8b: migrazione con RLS, backend con test (isolamento tra tenant, `DELETE` ripetuto),
 Dexie, `DatiLocaliService.clear()`, pagina `/privacy` se serve un nuovo archivio nel browser.
+
+## Numeri veri (voce 1.8d)
+
+> Confermata da Alex l'11/12/2026 (risposte proposte D1–D8 accettate). Fonte: Beta (modulo `home`: «Operativa di oggi»,
+> «Numeri», «Costi operativi»), Jorge.md §5.1 e §15.2.
+
+### Blocchi
+| Blocco | Chi lo vede (permesso) | Cosa mostra | Da dove |
+|---|---|---|---|
+| **Operativa di oggi** (al posto di «Da fare») | tutti, ogni riga solo con il permesso della sua pagina | conteggi con link: ore inviate da confermare (ultimi 7 giorni), DDT da controllare, segnalazioni aperte, compiti aperti di oggi o in ritardo, rapportini dei giorni scorsi non chiusi, comunicazioni da confermare, notifiche non lette; per chi lavora: i suoi compiti e «le ore di oggi non sono ancora inviate» (giorni feriali) | ore, DDT, segnalazioni, compiti, rapportini, notifiche |
+| **Rapportino di oggi** | `rapportini-giorno:view` | per ogni cantiere in corso: presenti, ore, stato (da scrivere, aperto, chiuso), «Apri» | rapportini, ore |
+| **Ore e presenze** | `maestranze-personale:view` | presenti e ore di oggi, ore delle ultime 8 settimane | ore |
+| **Semaforo cantieri** | `cantieri-elenco:view` e `home-oggi:view` | ogni cantiere con livello (parola e icona), avanzamento, ritardo; scostamento dei costi solo con `home-costi:view` | cantieri; costo a mano della scheda finché non c'è 1.17a |
+| **Scadenze dei mezzi** | `attrezzature-inventario:view` | revisioni, assicurazioni, manutenzioni e fine noleggio entro 30 giorni, scadute in evidenza; contratti e documenti «in arrivo con l'Archivio» | attrezzature |
+| **Segnalazioni aperte** | `attrezzature-segnalazioni:edit` | quante aperte e quanti guasti, le ultime cinque | attrezzature |
+| **Numeri** | `home-numeri:view` | importo lavori, fatturato ad oggi, portafoglio, avanzamento pesato sugli importi, personale impegnato oggi e per settimana, tabella per cantiere | cantieri; fatturato a mano finché non c'è 1.17c |
+| **Costi operativi** | `home-costi:view` | anno in corso o mese scelto: personale, subappalto e cottimo (da ore), materiali dai DDT, noleggi e acquisti; mezzi di proprietà e costi vari «in arrivo»; ultimi 12 mesi; cantieri che costano di più | ore × costo orario, carichi dei DDT, noleggi maturati, acquisti |
+
+Composizione per ruolo (D5), con i modelli standard: Proprietà e Manager vedono tutti i blocchi; capocantiere
+Operativa, Rapportino, Ore e presenze, Segnalazioni e Scadenze; operaio e caposquadra solo l'Operativa (i loro compiti
+e le ore da inviare). Il semaforo chiede anche `home-oggi:view` (area direzione) perché `cantieri-elenco:view` lo hanno
+in consultazione anche operai e caposquadra.
+
+### Backend
+Pacchetto `cruscotto/` (orchestrazione, [ADR 0048](../decisioni/0048-numeri-della-dashboard.md)): un endpoint di sola
+lettura per blocco (`GET /api/dashboard/today`, `/daily-reports-today`, `/attendance`, `/deadlines`,
+`/equipment-reports`, `/sites-status`, `/numbers`, `/operating-costs?from=&to=`), con il permesso del blocco e
+l'ambito dei cantieri (D4: Proprietà tutta l'azienda; Manager e capocantiere i propri cantieri **se il loro ruolo ha
+ambito «assegnati»**: i modelli standard partono da «tutti»). Nessuna tabella nuova. Periodo dei costi (D3): anno in
+corso o un mese, al massimo un anno; andamento degli ultimi 12 mesi.
+
+### Offline
+Ogni blocco tiene l'ultima risposta (Dexie `dashboard_views`, `version(12)`, svuotata all'uscita) e senza rete mostra
+«Senza rete: dati delle …».
+
+### Fuori scopo
+Barra «Chiedi» con l'assistente IA (1.8c), procedura guidata di primo accesso della Beta, avvisi cisterne gasolio,
+piano pagamenti e piano finanziario (dopo 1.17b-c).
