@@ -43,7 +43,7 @@ Nessun permesso nuovo: le voci di menu esistono già in `VociMenu` (`maestranze-
 - **Operaio** (1.12b): `maestranze-ore` → vede e scrive solo le righe della persona collegata al suo utente, sul
   cantiere su cui è impegnata, non nel futuro e non dopo la conferma.
 - **Caposquadra** (1.12b): in più `maestranze-squadra` → scrive le ore della sua squadra (sempre da confermare).
-- **Capocantiere, Responsabile, Manager, Proprietà** (1.12b): `maestranze-personale` / `-subappalto` → confermano e
+- **Capocantiere, Manager, Proprietà** (1.12b): `maestranze-personale` / `-subappalto` → confermano e
   correggono le ore; ambito «assegnati» o «tutti» come per i cantieri. Le pagine delle ore usano i loro endpoint
   `/api/work-hours`, senza costo orario.
 - **Amministrativo**: secondo la specifica di Alex gestisce l'elenco personale e i costi, ma il modello di ruolo
@@ -79,7 +79,7 @@ campo vince l'ultima modifica. Indicatore «Sei offline – N elementi in attesa
 2. Dopo la conferma del capocantiere, l'operaio può ancora cambiare le sue ore? → **No** (409); il capocantiere può
    riaprire la riga.
 3. Le ore di cassa integrazione hanno un costo per l'impresa? → **No, solo conteggiate**.
-4. Per le foto, Operaio, Caposquadra, Capocantiere, Responsabile e Manager ricevono `attachments:read/write`
+4. Per le foto, Operaio, Caposquadra, Capocantiere e Manager ricevono `attachments:read/write`
    (nuove versioni dei modelli di ruolo, ADR 0042).
 
 ## Fuori scopo (per ora)

@@ -9,7 +9,7 @@
 
 **Scopo.** A fine giornata il capocantiere apre il rapportino del cantiere: trova già i presenti con le ore (presi
 da Maestranze), sceglie il meteo, scrive (o detta) le lavorazioni per ogni ditta o squadra e lo chiude. L'ufficio,
-il responsabile e il Manager lo leggono dal PC, anche nell'archivio per settimana e per mese. Funziona senza rete.
+il Manager e la Proprietà lo leggono dal PC, anche nell'archivio per settimana e per mese. Funziona senza rete.
 
 ## Entità e campi
 Tabella `daily_reports` (**V17**, un rapportino per **cantiere e giorno**; RLS, colonne di sincronizzazione):
@@ -48,8 +48,8 @@ Nessun permesso nuovo: le voci di menu esistono già in `VociMenu` (`rapportini-
   `PUT /api/daily-report-works/{id}` con `rapportini-giorno:edit`, upsert idempotenti dalla outbox (che sa fare solo
   `PUT` e `DELETE`); `DELETE /api/daily-report-works/{id}` (togli questa ditta) → `204`, ripetibile. Un rapportino
   chiuso non si modifica: risponde 409 finché non si riapre.
-- Ambito come per i cantieri: il capocantiere e il responsabile solo sui cantieri assegnati, Manager e Proprietà su
-  tutti (`AmbitiDati`).
+- Ambito come per i cantieri (`AmbitiDati`): i modelli standard lo hanno su tutti i cantieri; con un ruolo personalizzato
+  dell'azienda con ambito «assegnati» si vedono solo i cantieri di cui si è `manager_id`.
 - Chi ce l'ha oggi nei modelli di ruolo: **Capocantiere, Manager, Proprietà** in modifica.
   L'**Amministrativo** non vede il modulo (come nella Beta). **Operaio e Caposquadra** non lo vedono: la voce sta
   nell'area «Coordinamento» (modelli «operaio» e «caposquadra» dalla versione 4).
