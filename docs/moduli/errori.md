@@ -7,7 +7,7 @@
 azienda, momento e identificativo della richiesta, senza collegarsi al server.
 
 ## Entità e campi
-Una tabella tecnica, `platform_errors` (migrazione prevista `V6`), una riga per occorrenza:
+Una tabella tecnica, `platform_errors` (migrazione `V6__errori.sql`), una riga per occorrenza:
 
 | Colonna | Contenuto |
 |---------|-----------|
@@ -17,19 +17,19 @@ Una tabella tecnica, `platform_errors` (migrazione prevista `V6`), una riga per 
 | `logger` | classe che ha scritto il log |
 | `message_template` | testo del log **senza i valori** (il modello con `{}`), massimo 500 caratteri |
 | `exception_class` | tipo dell'eccezione, se c'è |
-| `stack_trace` | solo classi, metodi e righe, causa compresa, **senza i messaggi delle eccezioni**; troncato |
+| `stack_trace` | solo classi, metodi e righe, causa compresa, **senza i messaggi delle eccezioni**; al massimo 10 cause, 25 righe per causa e 8000 caratteri |
 | `fingerprint` | impronta per raggruppare errori uguali (logger, modello, eccezione, primo punto nel nostro codice) |
 | `tenant_id` | facoltativo, **senza chiave esterna** (come in ADR 0033) |
 | `request_id` | facoltativo, massimo 64 caratteri |
 
 - RLS attiva: nessuna policy per le aziende. Lettura solo con `app.worker = 'platform-admin'`;
-  inserimento e pulizia con un worker dedicato (`error-log`). Va documentato in un ADR.
+  inserimento e pulizia con un worker dedicato (`error-log`, che può anche leggere), come da ADR 0034.
 - Indici su `occurred_at`, `(fingerprint, occurred_at)`, `(tenant_id, occurred_at)` e `request_id`.
 
 ## Raccolta
-- Un appender Logback in `osservabilita/` prende `WARN` ed `ERROR` e li scrive in modo asincrono.
+- Un appender Logback (`RegistroErroriAppender` in `osservabilita/`) prende `WARN` ed `ERROR` e `ScrittoreErrori` li scrive nel database in modo asincrono (ogni 2 secondi di default).
 - Coda limitata: se è piena l'evento si scarta (e si conta), la richiesta non si blocca mai.
-- Tetto di righe al minuto per la stessa impronta, per non riempire il disco durante un guasto.
+- Tetto di 20 righe al minuto per la stessa impronta, per non riempire il disco durante un guasto.
 - Gli errori della raccolta stessa non vengono raccolti (nessun ciclo).
 - Le eccezioni non gestite vanno registrate **prima** che `ContestoLogRichiestaFilter` tolga
   `request_id` e `tenant_id` dal contesto, e una volta sola.
@@ -44,7 +44,7 @@ Email e token eventualmente scritti nel testo del log vengono mascherati. Il det
 solo nei log del server, da cercare con `request_id`.
 
 ## Conservazione
-30 giorni, poi cancellazione automatica con un processo giornaliero. Le righe di un'azienda eliminata
+30 giorni, poi cancellazione automatica con un processo giornaliero (`ScrittoreErrori.pulisci`, ogni notte alle 03:20 di default). Le righe di un'azienda eliminata
 definitivamente scadono allo stesso modo.
 
 ## Ruoli e permessi
@@ -53,6 +53,7 @@ funzionalità di piano. Un token di un dipendente verso `/api/platform/**` è ri
 La pagina è di sola lettura: nessuna scrittura in `platform_audit`.
 
 ## Schermate
+Rotte `/console/errori` e `/console/errori/:fingerprint`; API di sola lettura `GET /api/platform/errors` e `GET /api/platform/errors/{fingerprint}` (filtri `from`, `to`, `level`, `tenantId`, `requestId`).
 - **Errori** (voce di menu della console): errori raggruppati per impronta, con livello, testo,
   conteggio, aziende coinvolte, prima e ultima occorrenza. Filtri per periodo, livello, azienda e
   `request_id`; paginazione secondo ADR 0014.
