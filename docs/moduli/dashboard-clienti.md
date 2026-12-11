@@ -1,6 +1,6 @@
 # Modulo Dashboard clienti (console di piattaforma)
 
-> Stato: confermato dal titolare; implementazione in corso (prima consegna: vedi «Consegna a fasi»). Voce **1.4** di [roadmap.md](../roadmap.md).
+> Stato: confermato dal titolare; prima consegna fatta (clienti, costi, CSV), ricavi e margine ancora da fare (vedi «Consegna a fasi»). Voce **1.4** di [roadmap.md](../roadmap.md).
 > Riguarda solo la console `/console` (ADR 0010): le aziende clienti **non la vedono mai**.
 
 **Scopo.** I due amministratori della piattaforma monitorano in una pagina sola clienti, ricavi,
@@ -19,7 +19,7 @@ costi e margine dell'attività, per decidere e per accorgersi in tempo di scaden
 
 ## Entità e campi (proposta)
 - **Voce di costo** (`platform_costs`): `id` (UUID v7), `incurred_on` (data), `amount_eur`
-  (importo, NUMERIC(12,2), positivo), `category` (server, servizi, AI, altro…), `description`,
+  (importo, NUMERIC(12,2), maggiore di zero), `category` (testo libero, al più 60 caratteri; la pagina suggerisce server, servizi, AI, altro), `description` (al più 500 caratteri),
   `tenant_id` (facoltativo: vuoto = costo generale, altrimenti attribuito a quell'azienda; chiave
   esterna solo verso `tenants`), `created_at`, `created_by`, `updated_at`, `updated_by`.
   RLS solo per la piattaforma, nessuna policy per le aziende.
@@ -57,22 +57,27 @@ Excel, separatore `;`). Nessun PDF per ora: nessuna dipendenza nuova (ADR 0015 r
 documenti del verticale). L'esportazione scrive in `platform_audit` (chi, quando, periodo; mai i dati).
 
 ## Consegna a fasi
-Il codice dei moduli Contratto e Condizioni economiche non è ancora su `main`: la **prima consegna**
-(questa PR) copre ciò che non dipende da loro: costi a mano, clienti per stato, nuovi e persi (da
-`tenant.archive` in `platform_audit`), utenti usati e acquistati, licenze in scadenza, tabella per cliente,
-CSV. **Seconda consegna**, quando i due moduli esistono: ricavi attesi e incassati, entrate ricorrenti,
-margine, pagamenti in ritardo, contratti in scadenza. La riga di roadmap resta 🟨 fino ad allora.
+**Prima consegna, nel codice** (pacchetto `dashboard/`, `V4`): costi a mano, clienti per stato (solo aziende
+clienti, non il demo), nuovi e persi (da `tenant.archive` in `platform_audit`), utenti usati e acquistati (dei
+clienti attivi; «usati» = -1 se il provider di identità non risponde), licenze in scadenza entro 90 giorni,
+tabella per cliente (stato, utenti, scadenza licenza, costi attribuiti; esclusi gli archiviati), CSV.
+**Seconda consegna, non ancora fatta:** ricavi attesi e incassati, entrate ricorrenti, margine, pagamenti in
+ritardo, contratti in scadenza e, nella tabella per cliente, quota mensile, incassato, in ritardo, margine e
+scadenza del contratto. Ora i moduli da cui dipendono esistono solo in parte: Contratto (`tenant_contracts`, voce
+1.3) è su `main`; Condizioni economiche ha la voce 1.5a (dati e `GET /api/platform/economics/summary`, nessuna
+schermata), mentre 1.5b e 1.5c no. Il servizio della dashboard non legge ancora né le scadenze/incassi né i
+contratti: la pagina lo dice in una nota. La riga di roadmap resta 🟨 fino ad allora.
 
 ## Ruoli e permessi
 Tutte le operazioni richiedono `platform:admin` (ruolo `platform-admin`, OTP obbligatoria). Nessun
 permesso nuovo, nessuna funzionalità di piano. Un token di un dipendente verso `/api/platform/**`
-è rifiutato (401). Ogni modifica di una voce di costo scrive in `platform_audit` (mai password).
+è rifiutato (401 senza token, 403 con il token di un'azienda). Ogni modifica di una voce di costo scrive in `platform_audit` (mai password).
 
 ## Schermate (proposta)
 - **Dashboard** (voce di menu della console): selettore di periodo, indicatori con confronto
   sull'anno prima, elenchi «da tenere d'occhio», pochi grafici SVG/CSS semplici (ricavi e costi per
   mese, andamento dei clienti), tabella per cliente, pulsante *Esporta CSV*.
-- **Costi**: elenco paginato (ADR 0014) con filtri per periodo, categoria e azienda; modulo di
+- **Costi**: elenco paginato (ADR 0014; 50 voci per pagina se non indicato, al più 200) con filtri per periodo, categoria, azienda e testo libero; modulo di
   inserimento e modifica. Voci **singole** (nessuna voce ricorrente per ora).
 - Interfaccia solo con componenti Angular Material e `var(--mat-sys-…)`. **Nessuna libreria di
   grafici** (decisione del titolare): grafici in SVG/CSS semplici, colori solo dalle variabili.
@@ -86,8 +91,8 @@ modulo a parte. Costi ricorrenti. Soglie configurabili, email e notifiche di avv
 (possibile evoluzione). Fatturazione e fatture elettroniche. Dati visibili alle aziende.
 
 ## Note e dipendenze
-Dipende da 1.2 (anagrafica), 1.3 (contratto) e dal modulo condizioni economiche (prezzi e
-pagamenti): senza quest'ultimo ricavi e ritardi non si calcolano. Dati economici riservati: voce 🔐,
+Dipende da 1.2 (anagrafica), 1.3 (contratto) e 1.5 (prezzi e pagamenti): ricavi e ritardi non
+si calcolano finché la dashboard non legge i dati di 1.5a. Dati economici riservati: voce 🔐,
 `/security-review`.
 
 ## Fatto quando
