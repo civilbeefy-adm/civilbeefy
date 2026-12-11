@@ -26,7 +26,7 @@ import org.springframework.web.server.ResponseStatusException;
 /**
  * Contabilità passiva: SAL dei subappaltatori (voce 1.17b), sui cantieri nell'ambito dell'utente.
  *
- * <p>Lucchetto (regola 8 della scheda, ADR 0048): confermare, sbloccare e segnare o annullare il pagamento richiedono
+ * <p>Lucchetto (regola 8 della scheda, ADR 0049): confermare, sbloccare e segnare o annullare il pagamento richiedono
  * {@code accounting:approve}. Un SAL confermato risponde 409 a ogni modifica dei dati e alla cancellazione finché non
  * lo si sblocca; il reinvio identico dalla outbox risponde 200 senza cambiare nulla.
  *

@@ -204,7 +204,8 @@ export class DbLocale extends Dexie {
     });
     // Contabilità (voci 1.17a-b): costi scritti a mano, SAL dei subappaltatori, e l'ultima risposta dei calcoli del
     // server (costi industriali per cantiere e periodo, dati del contratto) per vederli anche senza rete.
-    this.version(12).stores({
+    // Versione 13 (non 12): la 12 è della Dashboard (PR 111); Dexie accetta i numeri non consecutivi.
+    this.version(13).stores({
       site_costs: 'id, tenantId, siteId',
       subcontract_sals: 'id, tenantId, siteId',
       accounting_views: 'key',

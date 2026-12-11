@@ -181,7 +181,7 @@ Le operazioni sul database si fanno sulla macchina, con l'utente amministratore 
 - **Backup fuori dalla macchina** (oggi la guida li salva sulla stessa macchina).
 - Esportazione dei dati di un'azienda dalla console (oggi: backup o SQL).
 
-**Contabilità (voci 1.17a-b, [ADR 0048](decisioni/0048-contabilita-costi-industriali-e-sal-subappaltatori.md))**:
+**Contabilità (voci 1.17a-b, [ADR 0049](decisioni/0049-contabilita-costi-industriali-e-sal-subappaltatori.md))**:
 nessun archivio nuovo oltre a IndexedDB (tabelle `site_costs`, `subcontract_sals`, `accounting_views`, svuotate
 all'uscita come le altre) e alla chiave `contabilita.cantiere` (ultimo cantiere scelto). I costi industriali
 contengono il costo orario delle persone moltiplicato per le ore: li vede solo chi ha la voce «Costi industriali»

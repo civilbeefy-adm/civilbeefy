@@ -22,7 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Calcolo dei costi industriali di un cantiere (voce 1.17a, scheda {@code docs/moduli/contabilita.md}, ADR 0048).
+ * Calcolo dei costi industriali di un cantiere (voce 1.17a, scheda {@code docs/moduli/contabilita.md}, ADR 0049).
  * Legge ore, persone, DDT, materiali, attrezzature e SAL con query proprie (stesso livello dominio: nessuna dipendenza
  * Java verso gli altri moduli, ADR 0023). Regole contro il doppio conteggio (§15.3 di Jorge.md):
  * <ol>

@@ -8,7 +8,7 @@ import it.civilbeefy.api.accesso.LivelloPermesso;
 import org.springframework.stereotype.Component;
 
 /**
- * Permessi della Contabilità oltre alle voci di menu (ADR 0035, ADR 0048): {@code accounting:approve} conferma e
+ * Permessi della Contabilità oltre alle voci di menu (ADR 0035, ADR 0049): {@code accounting:approve} conferma e
  * sblocca i documenti sotto lucchetto (SAL dei subappaltatori, poi situazioni) e segna pagamenti e incassi.
  */
 @Component

@@ -1,6 +1,6 @@
 -- ---------------------------------------------------------------------
 -- Contabilità: costi industriali (voce 1.17a) e contabilità passiva, SAL dei subappaltatori (voce 1.17b).
--- Scheda: docs/moduli/contabilita.md. Scelte: ADR 0048.
+-- Scheda: docs/moduli/contabilita.md. Scelte: ADR 0049.
 -- ---------------------------------------------------------------------
 
 -- Dati del contratto usati dalla Contabilità, per cantiere (committente, importo e costo da gara restano quelli già

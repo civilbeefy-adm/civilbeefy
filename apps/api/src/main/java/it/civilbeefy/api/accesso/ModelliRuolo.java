@@ -40,7 +40,7 @@ public final class ModelliRuolo {
         return codiceModelloOSistema == null ? LIVELLO_BASE : LIVELLI.getOrDefault(codiceModelloOSistema, LIVELLO_BASE);
     }
 
-    /** Confermare e sbloccare i documenti della Contabilità, segnare pagamenti e incassi (voce 1.17b, ADR 0048). */
+    /** Confermare e sbloccare i documenti della Contabilità, segnare pagamenti e incassi (voce 1.17b, ADR 0049). */
     private static final String APPROVA_CONTABILITA = "accounting:approve";
 
     /** Aprire e vedere le proprie segnalazioni sulle attrezzature (voce 1.16b). */
