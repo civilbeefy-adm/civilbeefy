@@ -89,6 +89,9 @@ export interface DatiContratto {
   code: string;
   name: string;
   status: string;
+  /** Committente e importo del contratto dalla scheda cantiere (sola lettura). */
+  client: string | null;
+  amount: number | null;
   overheadPct: number | null;
   profitPct: number | null;
   paymentDays: number | null;

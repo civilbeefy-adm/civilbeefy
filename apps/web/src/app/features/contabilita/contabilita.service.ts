@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Table } from 'dexie';
 import { firstValueFrom } from 'rxjs';
@@ -16,10 +16,19 @@ import {
   Periodo,
   SalSubappalto,
 } from './contabilita.model';
+import { DatiDocumento, DocumentoAttivo } from './attiva.model';
+import { DatiSituazione, FigureSituazione, Situazione } from './situazione.model';
 
 const COSTI = 'site-costs';
 const SAL = 'subcontract-sals';
 const CONTRATTO = 'site-contract-data';
+const ATTIVA = 'active-documents';
+const SITUAZIONI = 'site-statements';
+
+/** Tipo di allegato dei documenti della contabilità attiva. */
+export const ENTITA_ALLEGATI_ATTIVA = 'active_documents';
+/** Tipo di allegato della situazione: una riga scritta a mano o una voce intera (id in `itemIds`). */
+export const ENTITA_ALLEGATI_SITUAZIONE = 'site_statement_items';
 
 /** Tipo di allegato dei SAL dei subappaltatori (lo stesso nome della tabella sul server). */
 export const ENTITA_ALLEGATI_SAL = 'subcontract_sals';
@@ -204,6 +213,149 @@ export class ContabilitaService {
   async eliminaSal(s: Pick<SalSubappalto, 'id'>): Promise<void> {
     await this.db.subcontract_sals.delete(s.id);
     await this.sync.enqueue(SAL, 'delete', { id: s.id });
+    void this.sync.flush();
+  }
+
+  // ---- Contabilità attiva --------------------------------------------------------------------------------------
+
+  async documenti(): Promise<{ documenti: DocumentoAttivo[]; offline: boolean }> {
+    const pending = await this.sync.pendingByEntity(ATTIVA);
+    let offline = false;
+    try {
+      const remote = await firstValueFrom(this.http.get<DocumentoAttivo[]>(`${this.api}/${ATTIVA}`));
+      await this.inLocale(this.db.active_documents, remote, pending);
+    } catch {
+      offline = true;
+    }
+    const righe = (await this.db.active_documents.toArray()) as unknown as DocumentoAttivo[];
+    return {
+      documenti: righe.sort(
+        (a, b) => b.docDate.localeCompare(a.docDate) || b.number.localeCompare(a.number, 'it'),
+      ),
+      offline,
+    };
+  }
+
+  /**
+   * Nuovo documento o modifica. L'incasso è una modifica come le altre (campo `collectedOn`): il server lo accetta solo
+   * da chi ha `accounting:approve`.
+   */
+  async salvaDocumento(
+    esistente: DocumentoAttivo | null,
+    dati: DatiDocumento,
+    id: string = uuidv7(),
+  ): Promise<DocumentoAttivo> {
+    const d: DocumentoAttivo = {
+      ...(esistente ?? { id, version: 0, settledAmount: null }),
+      ...dati,
+      collected: !!dati.collectedOn,
+    };
+    await this.db.active_documents.put({ ...d });
+    await this.sync.enqueue(
+      ATTIVA,
+      esistente ? 'update' : 'create',
+      { id: d.id, ...dati },
+      esistente ? { baseVersion: esistente.version } : undefined,
+    );
+    void this.sync.flush();
+    return d;
+  }
+
+  async eliminaDocumento(d: Pick<DocumentoAttivo, 'id'>): Promise<void> {
+    await this.db.active_documents.delete(d.id);
+    await this.sync.enqueue(ATTIVA, 'delete', { id: d.id });
+    void this.sync.flush();
+  }
+
+  // ---- Situazione del cantiere ---------------------------------------------------------------------------------
+
+  async situazioni(siteId: string): Promise<{ situazioni: Situazione[]; offline: boolean }> {
+    const pending = await this.sync.pendingByEntity(SITUAZIONI);
+    let offline = false;
+    try {
+      const remote = await firstValueFrom(
+        this.http.get<Situazione[]>(`${this.api}/${SITUAZIONI}`, { params: { siteId } }),
+      );
+      await this.inLocale(this.db.site_statements, remote, pending, siteId);
+    } catch {
+      offline = true;
+    }
+    const righe = (await this.db.site_statements
+      .where('siteId')
+      .equals(siteId)
+      .toArray()) as unknown as Situazione[];
+    return { situazioni: righe.sort((a, b) => b.asOf.localeCompare(a.asOf)), offline };
+  }
+
+  /**
+   * Numeri automatici della situazione in bozza (A1, A4, P1 fino alla data), dal server; offline l'ultimo calcolo
+   * scaricato per quel cantiere, data e periodi, con la sua ora (`computedAt`).
+   */
+  async figure(
+    siteId: string,
+    asOf: string,
+    anni: readonly number[],
+  ): Promise<{ figure: FigureSituazione | null; offline: boolean }> {
+    const key = `situazione:${siteId}:${asOf}:${anni.join(',')}`;
+    let params = new HttpParams().set('siteId', siteId).set('asOf', asOf);
+    for (const a of anni) params = params.append('years', String(a));
+    try {
+      const figure = await firstValueFrom(
+        this.http.get<FigureSituazione>(`${this.api}/accounting/statement-figures`, { params }),
+      );
+      await this.db.accounting_views.put({ key, figure });
+      return { figure, offline: false };
+    } catch {
+      const vista = await this.db.accounting_views.get(key);
+      return {
+        figure: (vista?.['figure'] as FigureSituazione | undefined) ?? null,
+        offline: true,
+      };
+    }
+  }
+
+  /**
+   * Nuova situazione o modifica. Conferma e sblocco sono modifiche come le altre (campo `status`): il server le accetta
+   * solo da chi ha `accounting:approve`, fotografa i numeri alla conferma e risponde 409 a una modifica di una
+   * situazione già confermata. In locale la fotografia arriva con il prossimo caricamento.
+   */
+  async salvaSituazione(
+    esistente: Situazione | null,
+    dati: DatiSituazione,
+    id: string = uuidv7(),
+  ): Promise<Situazione> {
+    const profilo = await this.profile.load();
+    const adesso = new Date().toISOString();
+    const base: Situazione = esistente ?? {
+      ...dati,
+      id,
+      confirmedBy: null,
+      confirmedAt: null,
+      snapshot: null,
+      log: [
+        { action: 'created', by: profilo?.userId ?? '', byName: profilo?.name ?? null, at: adesso },
+      ],
+      version: 0,
+    };
+    const s: Situazione = {
+      ...base,
+      ...dati,
+      snapshot: dati.status === 'confirmed' ? base.snapshot : null,
+    };
+    await this.db.site_statements.put({ ...s });
+    await this.sync.enqueue(
+      SITUAZIONI,
+      esistente ? 'update' : 'create',
+      { id: s.id, ...dati },
+      esistente ? { baseVersion: esistente.version } : undefined,
+    );
+    void this.sync.flush();
+    return s;
+  }
+
+  async eliminaSituazione(s: Pick<Situazione, 'id'>): Promise<void> {
+    await this.db.site_statements.delete(s.id);
+    await this.sync.enqueue(SITUAZIONI, 'delete', { id: s.id });
     void this.sync.flush();
   }
 

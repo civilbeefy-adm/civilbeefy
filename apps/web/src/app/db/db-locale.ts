@@ -131,6 +131,8 @@ export class DbLocale extends Dexie {
   site_costs!: Table<RigaLocale, string>;
   subcontract_sals!: Table<RigaLocale, string>;
   accounting_views!: Table<VistaLocale, string>;
+  active_documents!: Table<RigaLocale, string>;
+  site_statements!: Table<RigaLocale, string>;
 
   // Nota: in Dexie si dichiarano solo chiave primaria e indici; i campi non indicizzati
   // (es. OutboxEntry.lastError) si aggiungono senza nuova versione.
@@ -209,6 +211,12 @@ export class DbLocale extends Dexie {
       site_costs: 'id, tenantId, siteId',
       subcontract_sals: 'id, tenantId, siteId',
       accounting_views: 'key',
+    });
+    // Contabilità (voci 1.17c-d): documenti della contabilità attiva e situazioni del cantiere (con le righe scritte a
+    // mano dentro la situazione). I numeri automatici della situazione stanno in accounting_views.
+    this.version(14).stores({
+      active_documents: 'id, tenantId, siteId',
+      site_statements: 'id, tenantId, siteId',
     });
   }
 }
