@@ -130,6 +130,9 @@ export class DbLocale extends Dexie {
   daily_report_dictations!: Table<RaccontoLocale, string>;
   dashboard_views!: Table<VistaDashboardLocale, string>;
   dashboard_preferences!: Table<PreferenzeDashboardLocale, string>;
+  site_costs!: Table<RigaLocale, string>;
+  subcontract_sals!: Table<RigaLocale, string>;
+  accounting_views!: Table<VistaLocale, string>;
 
   // Nota: in Dexie si dichiarano solo chiave primaria e indici; i campi non indicizzati
   // (es. OutboxEntry.lastError) si aggiungono senza nuova versione.
@@ -206,6 +209,14 @@ export class DbLocale extends Dexie {
     this.version(12).stores({
       dashboard_views: 'key',
       dashboard_preferences: 'id',
+    });
+    // Contabilità (voci 1.17a-b): costi scritti a mano, SAL dei subappaltatori, e l'ultima risposta dei calcoli del
+    // server (costi industriali per cantiere e periodo, dati del contratto) per vederli anche senza rete.
+    // Versione 13 (non 12): la 12 è della Dashboard (PR 111); Dexie accetta i numeri non consecutivi.
+    this.version(13).stores({
+      site_costs: 'id, tenantId, siteId',
+      subcontract_sals: 'id, tenantId, siteId',
+      accounting_views: 'key',
     });
   }
 }
@@ -391,5 +402,19 @@ export interface RaccontoLocale {
   id: string;
   tenantId?: string;
   reportId: string;
+  [campo: string]: unknown;
+}
+
+/** Riga generica di una tabella di dominio nella copia locale: stessi campi della sua API. */
+export interface RigaLocale {
+  id: string;
+  tenantId?: string;
+  siteId?: string;
+  [campo: string]: unknown;
+}
+
+/** Ultima risposta di una lettura calcolata dal server, per chiave (es. `costi:<cantiere>:<dal>:<al>`). */
+export interface VistaLocale {
+  key: string;
   [campo: string]: unknown;
 }

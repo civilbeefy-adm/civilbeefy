@@ -11,7 +11,8 @@ import org.junit.jupiter.api.Test;
 /** Coerenza dei modelli dei ruoli standard con il catalogo e con i ruoli esistenti (ADR 0035, voce 2.2). */
 class ModelliRuoloTest {
 
-    private final CatalogoPermessi catalogo = new CatalogoPermessi(List.of(new PermessiNucleo(), new PermessiMenu()));
+    private final CatalogoPermessi catalogo = new CatalogoPermessi(List.of(new PermessiNucleo(), new PermessiMenu(),
+            new it.civilbeefy.api.contabilita.PermessiContabilita()));
 
     @Test
     void ogniPermessoDeiModelliEsisteNelCatalogo() {
@@ -57,7 +58,7 @@ class ModelliRuoloTest {
                 "users:manage").doesNotContain("home-numeri:view", "contabilita-costi:view");
         assertThat(permessi("amministrativo")).containsAll(VociMenu.modifica(VociMenu.Area.DIREZIONE))
                 .contains("materiali-ddt:view", "materiali-elenco:view", "attachments:read")
-                .doesNotContain("materiali-ddt:edit", "materiali-elenco:edit", "attachments:write");
+                .doesNotContain("materiali-ddt:edit", "materiali-elenco:edit");
         assertThat(permessi("manager")).containsAll(VociMenu.modifica(VociMenu.Area.DIREZIONE,
                 VociMenu.Area.COORDINAMENTO, VociMenu.Area.CANTIERE));
         assertThat(permessi("subappaltatore")).isEmpty();
@@ -94,6 +95,23 @@ class ModelliRuoloTest {
     void soloIlRuoloDiSistemaHaRolesManagePerImpostazione() {
         assertThat(ModelliRuolo.STANDARD).noneMatch(m -> m.permessi().contains("roles:manage"));
         assertThat(ModelliRuolo.STANDARD.stream().filter(m -> m.codice().equals("manager")).findFirst().orElseThrow()
-                .versione()).isEqualTo(4);
+                .versione()).isEqualTo(5);
+    }
+
+    @Test
+    void contabilitaComeDecisoDaAlex() {
+        // Domanda C2 della voce 1.17: direzione e amministrazione confermano e sbloccano; il capocantiere prepara i SAL
+        // dei subappaltatori senza lucchetto né pagamenti, e non vede i costi industriali.
+        for (String r : new String[] { "proprieta", "manager", "amministrativo" }) {
+            assertThat(permessi(r)).as(r).contains("accounting:approve", "contabilita-costi:edit",
+                    "contabilita-passiva:edit");
+        }
+        assertThat(permessi("amministrativo")).contains("attachments:write");
+        assertThat(permessi("capocantiere")).contains("contabilita-passiva:view", "contabilita-passiva:edit")
+                .doesNotContain("accounting:approve", "contabilita-costi:view", "contabilita-attiva:view");
+        for (String r : new String[] { "caposquadra", "operaio", "subappaltatore" }) {
+            assertThat(permessi(r)).as(r).doesNotContain("accounting:approve", "contabilita-passiva:view",
+                    "contabilita-costi:view");
+        }
     }
 }

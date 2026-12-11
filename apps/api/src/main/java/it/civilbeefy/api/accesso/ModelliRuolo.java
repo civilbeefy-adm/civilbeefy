@@ -40,6 +40,9 @@ public final class ModelliRuolo {
         return codiceModelloOSistema == null ? LIVELLO_BASE : LIVELLI.getOrDefault(codiceModelloOSistema, LIVELLO_BASE);
     }
 
+    /** Confermare e sbloccare i documenti della Contabilità, segnare pagamenti e incassi (voce 1.17b, ADR 0049). */
+    private static final String APPROVA_CONTABILITA = "accounting:approve";
+
     /** Aprire e vedere le proprie segnalazioni sulle attrezzature (voce 1.16b). */
     private static final Set<String> SEGNALA = Set.of("attrezzature-segnalazioni:view");
 
@@ -47,9 +50,10 @@ public final class ModelliRuolo {
             // Proprietà: tutte le voci di menu in modifica e le funzioni operative. Non ha roles:manage, che per
             // impostazione ha solo il ruolo di sistema (ADR 0035, sezione 9).
             // Versione 2: aggiunto company:manage (dati anagrafici dell'azienda).
-            new ModelloRuolo("proprieta", 2, "Proprietà", unisci(VociMenu.tutti(), Set.of(
+            // Versione 3: aggiunto accounting:approve (lucchetto della Contabilità, voce 1.17b).
+            new ModelloRuolo("proprieta", 3, "Proprietà", unisci(VociMenu.tutti(), Set.of(
                     Permesso.USERS_MANAGE.code(), Permesso.NOTIFICATIONS_SEND.code(), Permesso.ASSISTANT_USE.code(),
-                    Permesso.ATTACHMENTS_WRITE.code(), Permesso.COMPANY_MANAGE.code())), "all"),
+                    Permesso.ATTACHMENTS_WRITE.code(), Permesso.COMPANY_MANAGE.code(), APPROVA_CONTABILITA)), "all"),
             // Versione 3: le voci di menu sostituiscono i permessi site:* e management:view (modifica dove prima
             // c'era la voce). Versione 2: tolto roles:manage (era una bozza); un'azienda può concederlo al Manager
             // personalizzando il ruolo.
@@ -57,20 +61,27 @@ public final class ModelliRuolo {
             // delle attività sulle ore (voce 1.12d). Versione 3 del manager: le voci di menu sostituiscono i permessi
             // site:* e management:view (modifica dove prima c'era la voce). Versione 2: tolto roles:manage (era una
             // bozza); un'azienda può concederlo al Manager personalizzando il ruolo.
-            new ModelloRuolo("manager", 4, "Manager", conAllegati(VociMenu.modifica(Area.DIREZIONE, Area.COORDINAMENTO,
-                    Area.CANTIERE)), "all"),
+            // Versione 5 (manager): accounting:approve, conferma e sblocca i SAL e segna i pagamenti (voce 1.17b).
+            new ModelloRuolo("manager", 5, "Manager", unisci(conAllegati(VociMenu.modifica(Area.DIREZIONE,
+                    Area.COORDINAMENTO, Area.CANTIERE)), Set.of(APPROVA_CONTABILITA)), "all"),
             // Versione 3 (amministrativo): DDT ed elenco materiali in sola lettura, con le foto dei DDT, per
             // controllare le fatture (decisione di Alex, voce 1.14a); un'azienda può dargli la modifica dai Ruoli.
             // Versione 4 (amministrativo): parco, inventario e noleggi delle attrezzature in sola lettura, con i costi
             // (decisione di Alex, voce 1.16a).
-            new ModelloRuolo("amministrativo", 4, "Amministrativo", unisci(VociMenu.modifica(Area.DIREZIONE),
+            // Versione 5 (amministrativo): accounting:approve e caricamento degli allegati (registri e fatture dei SAL),
+            // tutta la Contabilità in modifica (decisione di Alex, domanda C2 della voce 1.17).
+            new ModelloRuolo("amministrativo", 5, "Amministrativo", unisci(VociMenu.modifica(Area.DIREZIONE),
                     Set.of("materiali-ddt:view", "materiali-elenco:view", Permesso.ATTACHMENTS_READ.code(),
-                            "attrezzature-parco:view", "attrezzature-inventario:view", "attrezzature-noleggi:view")),
+                            Permesso.ATTACHMENTS_WRITE.code(), "attrezzature-parco:view",
+                            "attrezzature-inventario:view", "attrezzature-noleggi:view", APPROVA_CONTABILITA)),
                     "all"),
             // Versione 4 (capocantiere): il parco di proprietà lo modificano solo Manager e Proprietà; il capocantiere
             // lo consulta e carica o rilascia i mezzi sui suoi cantieri dall'inventario (decisione di Alex, voce 1.16a).
-            new ModelloRuolo("capocantiere", 4, "Capocantiere", conAllegati(senza(unisci(
-                    VociMenu.modifica(Area.COORDINAMENTO, Area.CANTIERE), Set.of(Permesso.USERS_MANAGE.code())),
+            // Versione 5 (capocantiere): prepara i SAL dei subappaltatori dei suoi cantieri (contabilità passiva), senza
+            // confermarli né segnare i pagamenti (domanda C2 della voce 1.17).
+            new ModelloRuolo("capocantiere", 5, "Capocantiere", conAllegati(senza(unisci(
+                    VociMenu.modifica(Area.COORDINAMENTO, Area.CANTIERE), Set.of(Permesso.USERS_MANAGE.code(),
+                            "contabilita-passiva:view", "contabilita-passiva:edit")),
                     "attrezzature-parco:edit")), "all"),
             // Versione 4 (caposquadra e operaio): il rapportino del giorno passa all'area COORDINAMENTO, quindi non lo
             // vedono più (come nella Beta: le lavorazioni le scrivono nelle ore, voce 1.13a).

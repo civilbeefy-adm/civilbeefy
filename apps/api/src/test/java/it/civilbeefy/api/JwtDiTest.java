@@ -25,6 +25,9 @@ import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequ
  */
 public final class JwtDiTest {
 
+    /** Permessi dichiarati dai moduli con un proprio {@code ContributoCatalogo} (oltre a {@code Permesso} e menu). */
+    private static final Set<String> PERMESSI_DEI_MODULI = Set.of("accounting:approve");
+
     private static final Converter<Jwt, Collection<GrantedAuthority>> CONVERTER = jwt -> {
         Set<GrantedAuthority> autorita = new LinkedHashSet<>();
         for (String codice : jwt.getClaimAsStringList("roles")) {
@@ -34,6 +37,7 @@ public final class JwtDiTest {
                     for (Permesso p : Permesso.values()) {
                         tutti.add(p.code());
                     }
+                    tutti.addAll(PERMESSI_DEI_MODULI);
                     yield tutti;
                 }
                 case "operator" -> {
@@ -45,6 +49,7 @@ public final class JwtDiTest {
                 }
                 case "viewer" -> Set.of(Permesso.ATTACHMENTS_READ.code());
                 default -> Permesso.fromCode(codice).isPresent() || VociMenu.tutti().contains(codice)
+                        || PERMESSI_DEI_MODULI.contains(codice)
                         ? Set.of(codice) : Set.of();
             };
             concessi.forEach(c -> autorita.add(new SimpleGrantedAuthority(c)));

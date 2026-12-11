@@ -87,6 +87,13 @@ Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md), con un file
   inventario e noleggi (modo dalla rotta), `segnalazioni.page.ts` le segnalazioni; tabelle Dexie `equipment`,
   `equipment_reports`, `material_movements`. Nel backend il pacchetto `attrezzature/` tiene le quantità caricate
   coerenti (blocco di riga) e manda le notifiche delle segnalazioni con `NotificaService`.
+- **Contabilità** (voci 1.17a-b, [modulo](moduli/contabilita.md), ADR 0049): `costi-industriali.page.ts` mostra il
+  calcolo del server per cantiere e periodo (mese o «dal…») con riepilogo SG %, utile % e totale generale, costi a
+  mano, esportazione e modello Excel; `passiva.page.ts` e `sal.dialog.ts` i SAL dei subappaltatori per ditta, con
+  importo proposto dal progressivo, ripartizione WBS, fornitura e posa, allegati e lucchetto. Tabelle Dexie
+  `site_costs`, `subcontract_sals`, `accounting_views` (ultimi calcoli e dati del contratto). Nel backend il
+  pacchetto `contabilita/` legge ore, DDT e attrezzature con query proprie e applica le regole contro il doppio
+  conteggio; conferma, sblocco e pagamento dei SAL richiedono `accounting:approve`.
 - **Menu di navigazione**: un'unica definizione tipizzata (`core/layout/menu.config.ts`: voce, icona,
   rotta, permesso, funzionalità di piano, figli) da cui `filtraMenu` ricava le voci consentite (i gruppi
   rimasti vuoti spariscono) e `rotteSegnaposto` le rotte «In arrivo» dei moduli non ancora esistenti, con

@@ -188,8 +188,9 @@ export class PrivacyPage {
       duration: 'fino a quando non la cambi',
     },
     {
-      name: 'Ultimo cantiere scelto (localStorage, chiavi attrezzature.cantiere e materiali.usato.cantiere)',
-      purpose: 'Riapre Attrezzature e Materiale usato sul cantiere che stavi guardando.',
+      name: 'Ultimo cantiere scelto (localStorage, chiavi attrezzature.cantiere, materiali.usato.cantiere e contabilita.cantiere)',
+      purpose:
+        'Riapre Attrezzature, Materiale usato e Contabilità sul cantiere che stavi guardando.',
       duration: 'fino a quando non lo cambi',
     },
     {

@@ -31,7 +31,8 @@ export const PERMISSION_LABELS: Record<string, string> = {
   'attachments:read': 'Consultare gli allegati e le foto',
   'attachments:write': 'Aggiungere e rimuovere allegati e foto',
   'company:manage': "Modificare i dati anagrafici dell'azienda",
-  'roles:manage': 'Gestire i ruoli e le assegnazioni dell\'azienda',
+  'roles:manage': "Gestire i ruoli e le assegnazioni dell'azienda",
+  'accounting:approve': 'Confermare e sbloccare i SAL, segnare i pagamenti',
 };
 
 /**
