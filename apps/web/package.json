@@ -31,7 +31,8 @@
     "oidc-client-ts": "^3.5.0",
     "read-excel-file": "^9.3.25",
     "rxjs": "~7.8.0",
-    "tslib": "^2.3.0"
+    "tslib": "^2.3.0",
+    "write-excel-file": "^4.1.12"
   },
   "devDependencies": {
     "@angular/build": "^22.3.0",

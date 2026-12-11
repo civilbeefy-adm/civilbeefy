@@ -1,7 +1,7 @@
 # Modulo Contabilità
 
 > Stato: **confermata da Alex** l'11/12/2026 («ok a tutto» alle domande C1–C12 in fondo, risposte proposte
-> accettate); da rivedere con Jorge. **1.17a e 1.17b fatte** ([ADR 0049](../decisioni/0049-contabilita-costi-industriali-e-sal-subappaltatori.md)).
+> accettate); da rivedere con Jorge. **1.17a e 1.17b fatte** ([ADR 0049](../decisioni/0049-contabilita-costi-industriali-e-sal-subappaltatori.md)), **1.17c e 1.17d fatte** ([ADR 0050](../decisioni/0050-contabilita-attiva-e-situazione-cantiere.md)).
 > Voce **1.17** di [roadmap.md](../roadmap.md), divisa in quattro parti, una PR ciascuna: **1.17a** costi industriali,
 > **1.17b** contabilità passiva (SAL dei subappaltatori), **1.17c** contabilità attiva (SAL, fatture, liste in
 > economia, riserve, accordi bonari), **1.17d** situazione cantiere «a tutto il…»; dopo, **1.17e** lettura con IA dei

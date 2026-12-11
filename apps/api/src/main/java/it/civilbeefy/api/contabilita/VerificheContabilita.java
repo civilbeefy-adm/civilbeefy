@@ -24,6 +24,10 @@ class VerificheContabilita {
     static final String COSTI_EDIT = "contabilita-costi:edit";
     static final String PASSIVA_VIEW = "contabilita-passiva:view";
     static final String PASSIVA_EDIT = "contabilita-passiva:edit";
+    static final String ATTIVA_VIEW = "contabilita-attiva:view";
+    static final String ATTIVA_EDIT = "contabilita-attiva:edit";
+    static final String SITUAZIONE_VIEW = "contabilita-situazione:view";
+    static final String SITUAZIONE_EDIT = "contabilita-situazione:edit";
     static final String APPROVE = "accounting:approve";
     static final String TIPO_CANTIERE = "cantiere";
 

@@ -51,7 +51,8 @@ public final class ModelliRuolo {
             // impostazione ha solo il ruolo di sistema (ADR 0035, sezione 9).
             // Versione 2: aggiunto company:manage (dati anagrafici dell'azienda).
             // Versione 3: aggiunto accounting:approve (lucchetto della Contabilità, voce 1.17b).
-            new ModelloRuolo("proprieta", 3, "Proprietà", unisci(VociMenu.tutti(), Set.of(
+            // Versione 4: voce «Situazione cantiere» (voce 1.17d).
+            new ModelloRuolo("proprieta", 4, "Proprietà", unisci(VociMenu.tutti(), Set.of(
                     Permesso.USERS_MANAGE.code(), Permesso.NOTIFICATIONS_SEND.code(), Permesso.ASSISTANT_USE.code(),
                     Permesso.ATTACHMENTS_WRITE.code(), Permesso.COMPANY_MANAGE.code(), APPROVA_CONTABILITA)), "all"),
             // Versione 3: le voci di menu sostituiscono i permessi site:* e management:view (modifica dove prima
@@ -62,7 +63,8 @@ public final class ModelliRuolo {
             // site:* e management:view (modifica dove prima c'era la voce). Versione 2: tolto roles:manage (era una
             // bozza); un'azienda può concederlo al Manager personalizzando il ruolo.
             // Versione 5 (manager): accounting:approve, conferma e sblocca i SAL e segna i pagamenti (voce 1.17b).
-            new ModelloRuolo("manager", 5, "Manager", unisci(conAllegati(VociMenu.modifica(Area.DIREZIONE,
+            // Versione 6 (manager): voce «Situazione cantiere» (voce 1.17d).
+            new ModelloRuolo("manager", 6, "Manager", unisci(conAllegati(VociMenu.modifica(Area.DIREZIONE,
                     Area.COORDINAMENTO, Area.CANTIERE)), Set.of(APPROVA_CONTABILITA)), "all"),
             // Versione 3 (amministrativo): DDT ed elenco materiali in sola lettura, con le foto dei DDT, per
             // controllare le fatture (decisione di Alex, voce 1.14a); un'azienda può dargli la modifica dai Ruoli.
@@ -70,7 +72,8 @@ public final class ModelliRuolo {
             // (decisione di Alex, voce 1.16a).
             // Versione 5 (amministrativo): accounting:approve e caricamento degli allegati (registri e fatture dei SAL),
             // tutta la Contabilità in modifica (decisione di Alex, domanda C2 della voce 1.17).
-            new ModelloRuolo("amministrativo", 5, "Amministrativo", unisci(VociMenu.modifica(Area.DIREZIONE),
+            // Versione 6 (amministrativo): voce «Situazione cantiere» (voce 1.17d).
+            new ModelloRuolo("amministrativo", 6, "Amministrativo", unisci(VociMenu.modifica(Area.DIREZIONE),
                     Set.of("materiali-ddt:view", "materiali-elenco:view", Permesso.ATTACHMENTS_READ.code(),
                             Permesso.ATTACHMENTS_WRITE.code(), "attrezzature-parco:view",
                             "attrezzature-inventario:view", "attrezzature-noleggi:view", APPROVA_CONTABILITA)),
@@ -79,9 +82,12 @@ public final class ModelliRuolo {
             // lo consulta e carica o rilascia i mezzi sui suoi cantieri dall'inventario (decisione di Alex, voce 1.16a).
             // Versione 5 (capocantiere): prepara i SAL dei subappaltatori dei suoi cantieri (contabilità passiva), senza
             // confermarli né segnare i pagamenti (domanda C2 della voce 1.17).
-            new ModelloRuolo("capocantiere", 5, "Capocantiere", conAllegati(senza(unisci(
+            // Versione 6 (capocantiere): prepara SAL e liste in economia della contabilità attiva dei suoi cantieri (le
+            // fatture, le riserve, gli accordi e gli incassi restano alla direzione: domanda C2, voce 1.17c).
+            new ModelloRuolo("capocantiere", 6, "Capocantiere", conAllegati(senza(unisci(
                     VociMenu.modifica(Area.COORDINAMENTO, Area.CANTIERE), Set.of(Permesso.USERS_MANAGE.code(),
-                            "contabilita-passiva:view", "contabilita-passiva:edit")),
+                            "contabilita-passiva:view", "contabilita-passiva:edit", "contabilita-attiva:view",
+                            "contabilita-attiva:edit")),
                     "attrezzature-parco:edit")), "all"),
             // Versione 4 (caposquadra e operaio): il rapportino del giorno passa all'area COORDINAMENTO, quindi non lo
             // vedono più (come nella Beta: le lavorazioni le scrivono nelle ore, voce 1.13a).

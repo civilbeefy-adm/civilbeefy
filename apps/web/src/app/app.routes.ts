@@ -222,6 +222,17 @@ export const routes: Routes = [
           import('./features/contabilita/passiva.page').then((m) => m.PassivaPage),
       },
       {
+        path: 'contabilita/attiva',
+        canActivate: [permissionGuard('contabilita-attiva:view')],
+        loadComponent: () => import('./features/contabilita/attiva.page').then((m) => m.AttivaPage),
+      },
+      {
+        path: 'contabilita/situazione',
+        canActivate: [permissionGuard('contabilita-situazione:view')],
+        loadComponent: () =>
+          import('./features/contabilita/situazione.page').then((m) => m.SituazionePage),
+      },
+      {
         path: 'attrezzature/parco',
         canActivate: [permissionGuard('attrezzature-parco:view')],
         data: { modo: 'parco' },
