@@ -34,7 +34,7 @@ for f in "${toccati[@]}"; do
   [ -f "$f" ] || continue
   case "$f" in
     # --- file .env e segreti ------------------------------------------------------------------------
-    *.env | */.env | *.env.local) err "$f: file .env tracciato (mai nel repository)" ;;
+    *.env | *.env.local) err "$f: file .env tracciato (mai nel repository)" ;;
   esac
   if [[ "$f" != *.png && "$f" != *.jpg && "$f" != *.ico && "$f" != *.woff* && "$f" != *.lock && "$f" != */package-lock.json ]]; then
     if r="$(trova "$f" '(ghp_|github_pat_)[A-Za-z0-9_]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|AKIA[0-9A-Z]{16}')" && [ -n "$r" ]; then

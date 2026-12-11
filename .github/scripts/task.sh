@@ -80,7 +80,7 @@ massimo_flyway() { # massimo tra cartella locale, origin/main e numeri prenotati
 
 # --- stato ------------------------------------------------------------------------------------------
 cmd_stato() {
-  local json occupati liberi compat id riga n=0 altri=0 prenotati
+  local json occupati compat id riga n=0 altri=0 prenotati
   json="$(carica)" || { [ "$breve" = 1 ] && exit 0; die "GitHub non raggiungibile"; }
   [ "$(jq length <<< "$json")" = 0 ] && {
     [ "$breve" = 1 ] && exit 0
@@ -113,7 +113,8 @@ numero_di() { # <json> <id>
 
 togli_etichette() { # <n> <json>: toglie stato, utente e prenotazione Flyway di quella issue
   local e
-  # shellcheck disable=SC2046  (i nomi delle etichette non hanno spazi)
+  # i nomi delle etichette non hanno spazi
+  # shellcheck disable=SC2046
   for e in in-corso in-revisione $(jq -r --argjson n "$1" '.[] | select(.n == $n)
       | [.utente, (if .flyway != "" then "flyway-" + .flyway else "" end)] | .[] | select(. != "")' <<< "$2"); do
     gh api -X DELETE "$api/issues/$1/labels/$e" > /dev/null 2>&1
