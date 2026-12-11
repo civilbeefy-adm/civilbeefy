@@ -33,7 +33,7 @@ quando Flyway gira. Per questo `db-init` deve completarsi prima dell'avvio dell'
 | `tenants` | le aziende clienti (e il tenant demo) | ogni azienda vede solo la propria riga; la console di piattaforma le vede tutte |
 | `licenses` | piano, numero massimo di utenti, scadenza, funzioni incluse, quota mensile AI, firma delle licenze offline | come `tenants` |
 | `platform_audit` | registro delle operazioni della console di piattaforma (chi, quando, su quale azienda, se riguarda un'azienda; mai password) | solo console di piattaforma |
-| `tenant_profiles` | anagrafica fiscale dell'azienda: P.IVA (univoca), codice fiscale, email, SDI o PEC, indirizzo, note | solo console di piattaforma (`app.worker = 'platform-admin'`), nessuna policy per le aziende |
+| `tenant_profiles` | anagrafica fiscale dell'azienda: P.IVA (univoca), codice fiscale, email, SDI o PEC, indirizzo, note | console di piattaforma (`app.worker = 'platform-admin'`); dalla V20 ogni azienda legge e aggiorna (non inserisce né cancella) solo la propria riga, per il permesso `company:manage` |
 | `tenant_contacts` | referenti dell'azienda (persone fisiche), uno solo principale | come `tenant_profiles` |
 | `tenant_contracts` | contratti delle aziende: titolo, date informative (firma, decorrenza, scadenza), note | come `tenant_profiles` |
 | `tenant_contract_files` | versioni del file di un contratto (chiave S3, nome, dimensione, SHA-256, autore); il file sta nel bucket dell'amministrazione, mai nel database | come `tenant_profiles` |
@@ -53,7 +53,7 @@ quando Flyway gira. Per questo `db-init` deve completarsi prima dell'avvio dell'
 | `ai_usage` | chiamate all'assistente AI: tenant, utente, modello, token, costo stimato; serve per la quota mensile | il proprio tenant |
 | `tenant_roles`, `tenant_role_permissions`, `user_roles` | ruoli dell'azienda, permessi di ciascun ruolo e ruoli assegnati agli utenti (ADR 0035); il livello nella gerarchia è in `tenant_roles` (V19); `V8` aggiunge le versioni del modello per il riconciliatore | il proprio tenant |
 | `audit_ruoli` | registro delle modifiche ai ruoli dell'azienda | il proprio tenant |
-| `platform_notifications` | avvisi per la console, scritti quando un utente dell'azienda cambia i propri dati | solo console di piattaforma |
+| `platform_notifications` | avvisi per la console, scritti quando un utente dell'azienda cambia i propri dati | console di piattaforma (legge e marca come lette); l'azienda può solo inserire l'avviso che la riguarda |
 | `dashboard_preferences` | disposizione dei blocchi della Dashboard per utente (ordine, visibilità, dimensione) | il proprio tenant |
 | `attachments` | metadati degli allegati (entità e record collegati, chiave di archiviazione, impronta SHA-256). I file stanno nel bucket S3, non qui | il proprio tenant |
 

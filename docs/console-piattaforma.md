@@ -46,7 +46,7 @@ L'utente `admin` di Keycloak (realm *master*) **non va eliminato**: lo usa il se
 fiscali (P.IVA con cifra di controllo, codice fiscale, email, **almeno uno tra codice SDI e PEC**),
 indirizzo, referente principale, piano, utenti acquistati, scadenza (vuota = senza scadenza), funzioni
 incluse (es. assistente AI con la quota mensile). Con i dati del referente principale la console crea
-l'account `<sigla>.admin` (ruolo Amministratore) e mostra **una sola volta** la password provvisoria;
+l'account amministratore (nome di accesso = email del referente, ruolo di sistema «Amministratore di Sistema») e mostra **una sola volta** la password provvisoria;
 l'account conta come uno degli utenti acquistati. Se il provider di identità non risponde l'azienda
 non viene creata.
 
@@ -81,7 +81,7 @@ generale). Ricavi, incassi, ritardi e contratti in scadenza arriveranno con i mo
 | Password dimenticata | icona della chiave: nuova password provvisoria, sessioni chiuse |
 | Cambiare piano, utenti acquistati, scadenza, funzioni | scheda *Licenza* → *Salva licenza* (gli utenti acquistati non possono scendere sotto gli utenti esistenti: disattivane prima) |
 | Dati fiscali, indirizzo, note | scheda *Anagrafica* |
-| Referenti (uno solo principale, mai l'ultimo da eliminare) | scheda *Referenti*: per cambiare principale modifica un altro referente e spunta *Referente principale* |
+| Referenti (uno solo principale, mai l'ultimo da eliminare) | scheda *Anagrafica*, riquadro *Referenti*: per cambiare principale modifica un altro referente e spunta *Referente principale* |
 | Contratto firmato (anche più versioni, addendum, rinnovi) | scheda *Contratti*: *Nuovo contratto* (titolo, date informative, note), poi *Carica file* (qualunque tipo, fino a 50 MB); *Nuova versione* sostituisce il file e conserva le precedenti; *Scarica* apre un link valido 10 minuti. Contratti e versioni non si cancellano dalla console ([ADR 0032](decisioni/0032-contratti-bucket-amministrazione.md)) |
 | Elenco | filtro *Attive e sospese / Archiviate / Tutte*, ricerca per ragione sociale, sigla o P.IVA, utenti usati / acquistati |
 | Fine rapporto: archiviare | *Archivia*: utenti bloccati come per la sospensione, dati conservati, l'azienda esce dall'elenco predefinito; *Riattiva* la riapre |
