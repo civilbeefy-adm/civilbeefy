@@ -389,7 +389,7 @@ amministratore ── realm "piattaforma" (password + OTP) ──▶ /console �
 
 ## Installazione e rilasci
 
-Dettagli: [ADR 0002](decisioni/0002-deploy-target.md), [guida VPS](deploy-vps.md) e [guida cloud](deploy-cloud.md).
+Dettagli: [ADR 0002](decisioni/0002-deploy-target.md), [guida VPS](deploy-cloud.md) e [guida cloud](deploy-cloud.md).
 
 - Produzione su un server Linux con Docker Compose, raggiunto via SSH: un VPS o una
   macchina cloud (amd64 o arm64). Stessi file e stesso workflow:

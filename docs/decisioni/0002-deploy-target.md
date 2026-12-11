@@ -50,7 +50,7 @@ rilasci ripetibili da GitHub. Le domande aperte erano: provider, metodo, segreti
 Le macchine A1 gratuite di Oracle nella regione di casa (Torino) risultavano spesso esaurite.
 La produzione può quindi stare anche su un **VPS a pagamento** (es. Aruba VPS H.4-8: 4 vCPU, 8 GB,
 data center in Italia, circa 5–11 € al mese), con **gli stessi file e lo stesso workflow Deploy**:
-servono solo SSH, Docker e il `.env` sulla macchina. Guida: [deploy-vps.md](../deploy-vps.md).
+servono solo SSH, Docker e il `.env` sulla macchina. Guida: [deploy-cloud.md](../deploy-cloud.md).
 
 - L'utente della macchina è sempre `ubuntu` (creato a mano dove il fornitore dà solo `root`);
   accesso solo con chiave, firewall `ufw` con 22, 80 e 443.

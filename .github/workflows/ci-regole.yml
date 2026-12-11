@@ -23,3 +23,7 @@ jobs:
         run: .github/scripts/controlla-regole.sh
       - name: Indice degli ADR aggiornato
         run: .github/scripts/indice-adr.sh --controlla
+      - name: Link e tabelle della documentazione
+        env:
+          BASE_REF: origin/${{ github.base_ref }}
+        run: .github/scripts/controlla-doc.sh

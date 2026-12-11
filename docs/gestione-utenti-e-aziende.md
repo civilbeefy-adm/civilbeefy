@@ -70,7 +70,7 @@ dalla pagina **Utenti** dell'app, senza passare dalla console di piattaforma:
 - **Invita utente**: nome, cognome, email (è il nome con cui accede: unica in tutta la piattaforma, non solo nell'azienda) e ruoli (anche più d'uno: i permessi sono l'unione; il
   selettore elenca i ruoli dell'azienda dal database: di sistema, standard e personalizzati). L'utente riceve un'email con un link, valido 72 ore, per
   scegliere la password; *Reinvia invito* ne manda uno nuovo. Serve l'SMTP del server (`SMTP_*` nel
-  `.env`, vedi [deploy](deploy-cloud.md#9-email-delle-notifiche-facoltativo)): senza, l'invito dà
+  `.env`, vedi [deploy](deploy-cloud.md#12-email-delle-notifiche-facoltativo)): senza, l'invito dà
   errore e l'utente va invitato dalla console con una password provvisoria.
 - **Importa da file** (roadmap 2.11): carica un Excel (`.xlsx`) o un CSV con le persone da invitare. Il file si
   legge nel browser e non viene caricato. L'associazione delle colonne (email, nome e cognome separati o in una

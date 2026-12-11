@@ -12,7 +12,7 @@ name: Deploy
 # Dopo un deploy riuscito (quindi già approvato) il job "pubblica-app" avvia Pubblica APK e Pubblica
 # desktop per lo stesso commit (ADR 0024): l'app nello storage S3 resta allineata al server installato,
 # anche in un ritorno indietro. Sono esecuzioni separate: una build lenta o fallita non rende rosso il deploy.
-# Guide: docs/deploy-vps.md (VPS), docs/deploy-cloud.md (cloud)
+# Guide: docs/deploy-cloud.md (VPS), docs/deploy-cloud.md (cloud)
 #
 # Configurazione nell'environment GitHub "production" (Settings → Environments):
 #   secrets:   CLOUD_SSH_HOST, CLOUD_SSH_USER, CLOUD_SSH_PRIVATE_KEY, CLOUD_SSH_KNOWN_HOSTS
@@ -110,10 +110,10 @@ jobs:
           ssh server bash -s "$APP_DIR" "$DOMAIN" <<'EOF'
           set -e
           dir="$1"; domain="$2"
-          command -v docker > /dev/null || { echo "::error::Docker non è installato sulla macchina: lancia il workflow Prepara server (docs/deploy-vps.md)."; exit 1; }
+          command -v docker > /dev/null || { echo "::error::Docker non è installato sulla macchina: lancia il workflow Prepara server (docs/deploy-cloud.md)."; exit 1; }
           docker info > /dev/null 2>&1 || { echo "::error::L'utente $(whoami) non può usare Docker: lancia il workflow Prepara server, oppure sudo usermod -aG docker $(whoami)."; exit 1; }
           docker compose version > /dev/null 2>&1 || { echo "::error::Manca il plugin Docker Compose sulla macchina."; exit 1; }
-          [ -f "$dir/.env" ] || { echo "::error::Manca $dir/.env sulla macchina: lancia il workflow Prepara server (docs/deploy-vps.md)."; exit 1; }
+          [ -f "$dir/.env" ] || { echo "::error::Manca $dir/.env sulla macchina: lancia il workflow Prepara server (docs/deploy-cloud.md)."; exit 1; }
           grep -qx "APP_DOMAIN=$domain" "$dir/.env" || { echo "::error::APP_DOMAIN nel .env della macchina non è $domain (variabile APP_DOMAIN dell'environment)."; exit 1; }
           grep -Eq '^ACME_EMAIL=[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' "$dir/.env" || { echo "::error::ACME_EMAIL nel .env non è un indirizzo email valido: serve a Let's Encrypt per il certificato."; exit 1; }
           grep -Eq '^PLATFORM_KEYCLOAK_CLIENT_SECRET=.{32,}$' "$dir/.env" || { echo "::error::Manca PLATFORM_KEYCLOAK_CLIENT_SECRET nel .env (console di piattaforma): lancia il workflow Prepara server, che lo aggiunge."; exit 1; }

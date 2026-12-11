@@ -108,7 +108,7 @@ cd apps/web && npm run build -- --configuration production
 - Le feature flag tecniche e gli entitlement commerciali sono concetti distinti: non usare un flag per decidere cosa include un piano.
 - Le licenze offline sono token firmati. La chiave privata non sta mai nel repository né nell'app distribuita.
 - Gli ID delle entità sono UUID generati dal client (preferibilmente v7).
-- Prima di concludere un task: build e test del modulo toccato devono passare, e `.github/scripts/controlla-regole.sh` senza errori (controlli meccanici a costo zero, ADR 0052).
+- Prima di concludere un task: build e test del modulo toccato devono passare, e `.github/scripts/controlla-regole.sh` e `.github/scripts/controlla-doc.sh` senza errori (controlli meccanici a costo zero, ADR 0052: regole di codice; link e tabelle della documentazione).
 - Aggiorna sempre la documentazione nello stesso branch del codice: README (avvio e comandi), docs/architettura.md, un ADR in docs/decisioni/ per le scelte nuove, i README dei moduli in infra/ e apps/.
 - Commit con Conventional Commits in italiano o inglese, coerente con lo storico.
 - Creare repository e fare `push` è consentito solo se il task lo chiede. Non fare push diretti su `main`: usa un branch e una pull request.
