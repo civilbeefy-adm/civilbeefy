@@ -1,6 +1,6 @@
 # ADR 0044 — Materiali e DDT: righe nel DDT, movimenti sostituiti alla conferma, foto prima del DDT
 
-- **Stato**: proposta (voce 1.14a della roadmap, da confermare con Jorge)
+- **Stato**: accettata l'11/12/2026, voce costruita (voce 1.14a della roadmap; la conferma di Jorge non risulta nel repository)
 - **Data**: 2026-12-09
 
 ## Contesto

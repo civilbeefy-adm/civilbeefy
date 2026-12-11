@@ -15,7 +15,8 @@ Pochi agenti, solo dove pagano (`.claude/agents/`):
 - `ricercatore-ci` (modello leggero): isola il rumore dei log di CI e restituisce la causa in poche righe;
 - `revisore` (sola lettura): sguardo indipendente sulla diff, con modalità sicurezza per le voci 🔐; ciò che un grep trova lo trova
   `controlla-regole.sh` (ADR 0052);
-- `analista-progettista`: scheda modulo e domande aperte da validare, poi piano con i contratti per area. Scrive solo `docs/moduli/`.
+- `analista-progettista`: scheda modulo e domande aperte da validare, poi piano con i contratti per area. Scrive solo `docs/moduli/`;
+- `doc-allineatore` (voce 0.7): a fine sviluppo legge la diff e aggiorna solo `docs/` (scheda modulo, `database.md`, mappa, deploy, privacy, stato in roadmap), dopo aver verificato ogni affermazione nel codice; ciò che un grep trova lo trova `controlla-doc.sh`. Non tocca codice, `CLAUDE.md` né ADR accettati.
 
 Lo sviluppo non ha agenti fissi: lo fa la sessione principale con le regole per area; solo sulle voci grandi si lancia un agente generico
 per area (api ∥ web) con il piano come prompt. I test si lanciano dalla sessione principale con output su file. Il coordinamento tra

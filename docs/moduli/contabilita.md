@@ -82,7 +82,7 @@ Tabella `site_statements` (RLS, sincronizzazione): `site_id`, `as_of` (situazion
 (quota impresa in ATI), `variations` (perizie e varianti), `advance` (anticipazione), `overhead_periods` (JSONB: % di
 spese generali per periodo, es. anni precedenti 13 %, anno in corso 6,5 %), `bid_profit` (utile di gara, scritto a
 mano), `status` (`draft` / `confirmed`, lucchetto), `confirmed_by`, `confirmed_at`, `snapshot` (JSONB scritto alla
-conferma: tutti i numeri automatici di quel momento, così la situazione bloccata non cambia più).
+conferma: tutti i numeri automatici di quel momento, così la situazione bloccata non cambia più), `item_ids` (JSONB: mappa voce → UUID, per gli allegati delle voci) e `log` (JSONB: registro degli eventi della situazione, chi e quando).
 Tabella `site_statement_rows`: `statement_id`, `section` (`a2`, `a3`, `a4`, `a5`, `p1e1`, `p1e2`, `p2`, `p3`, `p4`),
 `description`, `amount`, `supplier`, `invoice_number`, `invoice_date`, `cost_type`, `competence`, `estimate_state`
 (`estimate` / `provisional` / `final`), per le stime `quantity_a` × `quantity_b` × `days` × `daily_rate`, `note`.
@@ -111,7 +111,7 @@ Nuove versioni dei modelli di ruolo dove cambiano.
 
 ## Offline
 Tabelle Dexie delle righe scritte a mano (`site_costs`, `subcontract_sals` e figlie, `active_documents`,
-`site_statements` e righe), nuova `version()`, in `DatiLocaliService.clear()`, scritture dalla outbox. I totali
+`site_statements`, con le righe dentro la situazione), nuova `version()`, in `DatiLocaliService.clear()`, scritture dalla outbox. I totali
 calcolati (costi industriali, A1/P1 della situazione) arrivano dal server: offline si vede l'ultimo calcolo scaricato,
 con la data. Conferma, sblocco, pagato e incassato si accodano come le altre scritture; un documento confermato
 risponde 409 a una modifica arrivata dopo.

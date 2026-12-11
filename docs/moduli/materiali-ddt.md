@@ -1,7 +1,7 @@
 # Modulo Materiali e DDT
 
 > Stato: **confermato da Alex** l'8/12/2026 (risposte alle 9 domande in fondo), da rivedere con Jorge.
-> 1.14a fatta (ADR 0044). Voce **1.14** di [roadmap.md](../roadmap.md), divisa in tre parti: **1.14a** elenco materiali e
+> 1.14a, 1.14b (ADR 0044) e 1.14c (ADR 0046) fatte. Voce **1.14** di [roadmap.md](../roadmap.md), divisa in tre parti: **1.14a** elenco materiali e
 > DDT (caricamento, controllo e conferma, voce WBS per riga con Duplica, Apri e Modifica), **1.14b** lettura della
 > foto con IA, **1.14c** materiale usato e giacenza. 1.14a e 1.14b sono il minimo per le prove di fine dicembre 2026.
 > Fonte: Beta di Alex (modulo `mat`) e `Jorge.md` §5.7, §6 (`materiali`, `movmat`, `ddt`), §7 riga 1, §8 punto 7,
@@ -23,16 +23,16 @@ sacchi, bancali, altro), `category`, `unit_cost` (NUMERIC, facoltativo: vuoto = 
 
 `delivery_notes` (DDT): `site_id`, `supplier_name`, `number`, `note_date`, `wbs_task_id` (voce WBS del DDT intero,
 facoltativa), `status` (`to_review` da controllare, `confirmed` confermato), `ai_status` (`none`, `pending`,
-`done`, `failed`), `uploaded_by`, `confirmed_by`, `confirmed_at`, `modified_by`, `modified_at`, `notes`.
+`done`, `failed`), `ai_error`, `uploaded_by`, `confirmed_by`, `confirmed_at`, `modified_by`, `modified_at`, `notes`.
 Le foto (o il PDF) sono **allegati** già esistenti (modulo `allegati/`, controllo di riga dell'ADR 0042) legati
 al DDT, fino a 5 per DDT (DDT di più pagine). Stesso fornitore + numero già presente: **avviso**, non blocco.
 
-`delivery_note_lines` (righe): `delivery_note_id`, `position`, `description` (come scritta sul DDT), `quantity`,
-`unit`, `material_id` (abbinamento all'elenco, vuoto = materiale nuovo), `uncertain` (la IA non è sicura: riga in
-giallo), `unit_price` (facoltativo, dalla bolla), `wbs_task_id`, `split_group` e `original_quantity` per **Duplica** (la quantità che «il DDT dice»).
+Righe del DDT: non c'è una tabella a parte, stanno nella colonna JSONB `delivery_notes.lines` (una voce per riga, con `id`): `description` (come scritta sul DDT), `quantity`,
+`unit`, `materialId` (abbinamento all'elenco, vuoto = materiale nuovo), `uncertain` (la IA non è sicura: riga in
+giallo), `unitPrice` (facoltativo, dalla bolla), `wbsTaskId`, `splitGroup` e `originalQuantity` per **Duplica** (la quantità che «il DDT dice»).
 
 `material_movements` (movimenti): `site_id`, `material_id`, `kind` (`in` carico, `out` scarico dalla 1.14c),
-`quantity`, `wbs_task_id`, `delivery_note_id` (vuoto per i movimenti a mano), `movement_date`, `note`.
+`quantity`, `unit_price`, `wbs_task_id`, `delivery_note_id` (vuoto per i movimenti a mano), `movement_date`, `note`.
 Li scrive **solo il server** alla conferma del DDT: modificare un DDT confermato li **cancella e ricrea**, non li
 somma (regola di Alex, Jorge.md §8 punto 7).
 
@@ -49,7 +49,7 @@ Nessuna voce di menu nuova: esistono già in `VociMenu` (`materiali-elenco`, `ma
 `materiali-carica-ddt`, `materiali-usato`).
 - **Carica DDT** (`materiali-carica-ddt`, area Lavoro): Operaio e Caposquadra fotografano, scelgono il cantiere e
   inviano; vedono i DDT che hanno caricato (**Apri** in sola lettura).
-- **DDT** (`materiali-ddt`, area Coordinamento): Capocantiere, Responsabile, Manager e Proprietà controllano,
+- **DDT** (`materiali-ddt`, area Coordinamento): Capocantiere, Manager e Proprietà controllano,
   confermano, aprono e modificano; «Tocca di nuovo per scartare» cancella un DDT (e i suoi movimenti).
   L'Amministrativo li vede in sola lettura (decisione 4; nuova versione del suo modello di ruolo).
 - **Elenco materiali** (`materiali-elenco`): consultazione per chi ha i DDT, modifica per Capocantiere, Manager,
@@ -57,7 +57,7 @@ Nessuna voce di menu nuova: esistono già in `VociMenu` (`materiali-elenco`, `ma
 - API: `PUT/DELETE /api/materials/{id}`, `PUT/DELETE /api/delivery-notes/{id}` (DDT con le sue righe in un'unica
   scrittura idempotente dalla outbox; `status: confirmed` conferma e scrive i movimenti), `POST
   /api/delivery-notes/{id}/read` (1.14b, avvia la lettura con IA), `GET` con filtri per cantiere, stato, fornitore,
-  periodo. Ambito come per i cantieri (`AmbitiDati`): ognuno vede solo i DDT dei cantieri dove lavora.
+  periodo, più `GET /api/delivery-notes/mine` (i DDT caricati da me) e `/wbs?siteId=` (voci WBS del cantiere). Ambito come per i cantieri (`AmbitiDati`): ognuno vede solo i DDT dei cantieri dove lavora.
 
 ## Schermate
 - **Carica DDT** (telefono prima di tutto): pulsante grande «Fotografa il DDT» (fotocamera del telefono, si possono
@@ -74,12 +74,11 @@ Nessuna voce di menu nuova: esistono già in `VociMenu` (`materiali-elenco`, `ma
   - «Controlla e conferma» (stato → confermato, scrive i movimenti), «Salva le modifiche» su un DDT già confermato
     (sostituisce i movimenti), con «confermato da… il…» e «modificato da… il…» in vista.
 - **Elenco materiali**: tabella con ricerca e filtri (categoria, fornitore, «costo da completare»), quantità
-  caricata per cantiere, scheda con «Modifica dati», «Nuovo a mano», «Esporta in Excel».
+  caricata per cantiere, scheda con «Modifica dati», «Nuovo a mano», «Esporta in Excel» (scarica `materiali.csv`, non un file `.xlsx`: separatore «;», numeri con la virgola, si apre in Excel; le colonne dei costi ci sono solo con `materiali-elenco:view`).
 - Stati vuoti e di caricamento con testo, tema chiaro e scuro, marchio del cliente (regole di CLAUDE.md).
 
 ## Offline
-Tabelle Dexie `materials`, `delivery_notes`, `delivery_note_lines` in una **nuova** `version()` e in
-`DatiLocaliService.clear()`. La foto resta sul dispositivo e parte con la coda degli allegati quando torna la rete;
+Tabelle Dexie `materials`, `delivery_notes` (con le righe dentro), `delivery_note_views` (cantiere proposto e ultime voci WBS) in una **nuova** `version()` (la 9; la 10 aggiunge `material_movements` per la 1.14c); `DatiLocaliService.clear()` svuota tutte le tabelle. La foto resta sul dispositivo e parte con la coda degli allegati quando torna la rete;
 il DDT si crea subito sul telefono con un codice generato lì (niente doppioni se l'invio si ripete). La lettura con
 IA parte **sul server** appena la foto è arrivata: il capocantiere trova il DDT già letto. Il capocantiere può
 controllare e confermare anche offline: la conferma si accoda e i movimenti li scrive il server quando arriva.

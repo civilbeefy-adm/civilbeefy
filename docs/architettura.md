@@ -2,8 +2,27 @@
 
 ## Obiettivo
 
-La **base** di Civil Beefy: un'applicazione aziendale multi-tenant, senza entità di dominio, su cui si
-costruisce il verticale scelto (le entità si aggiungono col ricettario di [CLAUDE.md](../CLAUDE.md)).
+Civil Beefy è un'applicazione aziendale multi-tenant per le imprese edili. Ha una **base** (tenant,
+identità, piattaforma, sincronizzazione, notifiche, allegati, assistente) e i **moduli di dominio**
+costruiti sopra (cantieri, Gantt, maestranze, rapportini, materiali, attrezzature, contabilità, Dashboard):
+stato di ciascuno in [roadmap.md](roadmap.md). Le nuove entità si aggiungono col ricettario di
+[CLAUDE.md](../CLAUDE.md).
+
+### In una pagina
+
+| Domanda | Risposta in breve | Dettaglio |
+|---------|-------------------|-----------|
+| Cosa gira? | Client Angular (web/PWA, desktop e Android con Tauri) → API Spring Boot → PostgreSQL; identità in Keycloak | [Panoramica](#panoramica) |
+| Come si separano le aziende? | `tenant_id` dal token, Row Level Security su ogni tabella, utente del database senza superuser | [Multi-tenant](#multi-tenant) |
+| Chi può fare cosa? | Ruoli per azienda → permessi controllati nel backend; il piano (entitlement) decide le funzioni | [Identità e profilazione](#identità-e-profilazione), [Licenze ed entitlement](#licenze-ed-entitlement) |
+| E senza rete? | Dati locali in Dexie e coda di scritture (outbox) inviata alla sincronizzazione | [Offline e sincronizzazione](#offline-e-sincronizzazione) |
+| Come è organizzato il codice? | Monolite modulare, un pacchetto per modulo, dipendenze solo verso il basso | [Backend](#backend) |
+| Chi gestisce il servizio? | La console di piattaforma, con realm Keycloak separato | [Console di piattaforma](#console-di-piattaforma) |
+| Database e tabelle? | [database.md](database.md) |  |
+| Come si installa e si aggiorna? | [deploy-cloud.md](deploy-cloud.md), [Installazione e rilasci](#installazione-e-rilasci) |  |
+
+Le scelte e i loro motivi stanno negli ADR ([indice](decisioni/README.md)); questa pagina descrive il
+risultato, non la storia.
 
 Pensata per circa **50 utenti** per installazione, dove **ogni utente modifica principalmente la
 propria parte** dei dati. Deve funzionare su web, mobile e desktop, anche **senza connessione** — una
@@ -221,7 +240,7 @@ Dettagli: [ADR 0004](decisioni/0004-app-desktop.md) e `apps/desktop/README.md`.
   ```
   orchestrazione   sincronizzazione · piattaforma · utenti · demo · preferenzedashboard · cruscotto · errori · configurazione · salute
         ↓
-  dominio          (vuoto nella base: i moduli di un verticale)
+  dominio          attrezzature · cantieri · maestranze · materiali · rapportini · contabilita · dashboard
         ↓
   trasversali      notifiche · allegati · ia · osservabilita
         ↓
@@ -270,7 +289,7 @@ Dettagli e motivazioni (anche per la rivendita): [ADR 0003](decisioni/0003-ident
   `civil-beefy-web`, nessun segreto nell'app); il token viaggia come `Authorization: Bearer`.
 - L'API valida firma, issuer e audience (`civil-beefy-api`) e legge solo claim neutri:
   `sub`, `preferred_username`, `name`, `email`, `tenant_id`.
-- **Dati dell'azienda dalla Proprietà** (ADR 0045): `company:manage` apre `GET/PUT /api/company/profile` (popup dal nome
+- **Dati dell'azienda dalla Proprietà** (ADR 0056): `company:manage` apre `GET/PUT /api/company/profile` (popup dal nome
   azienda). La RLS di `tenant_profiles` lascia al tenant solo `SELECT`/`UPDATE` della propria riga; ogni modifica scrive un
   avviso in `platform_notifications`, mostrato dalla campanella della console con i campi cambiati.
 - **Profilazione** (ADR 0035): Keycloak gestisce solo l'identità (utenti, password, `tenant_id`); ruoli e permessi
@@ -370,7 +389,7 @@ amministratore ── realm "piattaforma" (password + OTP) ──▶ /console �
 
 ## Installazione e rilasci
 
-Dettagli: [ADR 0002](decisioni/0002-deploy-target.md), [guida VPS](deploy-vps.md) e [guida cloud](deploy-cloud.md).
+Dettagli: [ADR 0002](decisioni/0002-deploy-target.md), [guida VPS](deploy-cloud.md) e [guida cloud](deploy-cloud.md).
 
 - Produzione su un server Linux con Docker Compose, raggiunto via SSH: un VPS o una
   macchina cloud (amd64 o arm64). Stessi file e stesso workflow:

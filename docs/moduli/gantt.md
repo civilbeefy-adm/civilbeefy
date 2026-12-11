@@ -1,6 +1,6 @@
 # Modulo Gantt (cronoprogramma del cantiere)
 
-> Stato: bozza. Voci **1.10** (base), **1.10b** (struttura), **1.10c** (pianificazione) e **1.10d** (controllo) di [roadmap.md](../roadmap.md).
+> Stato: implementato (voci ✅ in roadmap). Voci **1.10** (base), **1.10b** (struttura), **1.10c** (pianificazione) e **1.10d** (controllo) di [roadmap.md](../roadmap.md).
 
 **Scopo.** Chi pianifica un cantiere (direzione, ufficio tecnico, capocantiere) vede il diagramma di Gantt delle sue
 attività e le aggiunge, modifica, sposta ed elimina, anche offline.
@@ -70,7 +70,7 @@ configurazione di `gantt.locale.ts`.
 
 ## Offline
 Tabelle Dexie `site_tasks`, `site_calendars` e `site_baselines` (cancellate all'uscita). Letture dal server o dalla copia locale; scritture dalla outbox
-(`PUT`/`DELETE /api/site-tasks/{id}`), idempotenti. L'ultima scrittura vince.
+(`PUT`/`DELETE /api/site-tasks/{id}` e `/api/site-baselines/{id}`, `PUT /api/site-calendars/{siteId}`), idempotenti. L'ultima scrittura vince.
 
 ## Fuori scope (per ora)
 Confronto tra più baseline insieme, esportazione a più pagine (il PDF è una pagina sola, proporzionata al diagramma),

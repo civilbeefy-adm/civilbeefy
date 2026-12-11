@@ -9,7 +9,7 @@
 
 **Scopo.** A fine giornata il capocantiere apre il rapportino del cantiere: trova già i presenti con le ore (presi
 da Maestranze), sceglie il meteo, scrive (o detta) le lavorazioni per ogni ditta o squadra e lo chiude. L'ufficio,
-il responsabile e il Manager lo leggono dal PC, anche nell'archivio per settimana e per mese. Funziona senza rete.
+il Manager e la Proprietà lo leggono dal PC, anche nell'archivio per settimana e per mese. Funziona senza rete.
 
 ## Entità e campi
 Tabella `daily_reports` (**V17**, un rapportino per **cantiere e giorno**; RLS, colonne di sincronizzazione):
@@ -48,12 +48,11 @@ Nessun permesso nuovo: le voci di menu esistono già in `VociMenu` (`rapportini-
   `PUT /api/daily-report-works/{id}` con `rapportini-giorno:edit`, upsert idempotenti dalla outbox (che sa fare solo
   `PUT` e `DELETE`); `DELETE /api/daily-report-works/{id}` (togli questa ditta) → `204`, ripetibile. Un rapportino
   chiuso non si modifica: risponde 409 finché non si riapre.
-- Ambito come per i cantieri: il capocantiere e il responsabile solo sui cantieri assegnati, Manager e Proprietà su
-  tutti (`AmbitiDati`).
-- Chi ce l'ha oggi nei modelli di ruolo: **Capocantiere, Responsabile, Manager, Proprietà** in modifica.
-  L'**Amministrativo** non vede il modulo (come nella Beta). **Operaio e Caposquadra** oggi lo avrebbero in
-  consultazione (la voce era nell'area «Cantiere»): con la domanda 1 la voce passa all'area «Coordinamento» e i
-  modelli «operaio» e «caposquadra» salgono alla versione 4.
+- Ambito come per i cantieri (`AmbitiDati`): i modelli standard lo hanno su tutti i cantieri; con un ruolo personalizzato
+  dell'azienda con ambito «assegnati» si vedono solo i cantieri di cui si è `manager_id`.
+- Chi ce l'ha oggi nei modelli di ruolo: **Capocantiere, Manager, Proprietà** in modifica.
+  L'**Amministrativo** non vede il modulo (come nella Beta). **Operaio e Caposquadra** non lo vedono: la voce sta
+  nell'area «Coordinamento» (modelli «operaio» e «caposquadra» dalla versione 4).
 
 Le pagine scelgono il cantiere da `GET /api/sites`, quindi chi ha i rapportini deve avere anche
 `cantieri-elenco:view` (i modelli standard lo danno a tutti i ruoli che vedono i rapportini; un ruolo personalizzato
@@ -128,12 +127,12 @@ senza pensare a chi l'ha fatto; l'IA divide il racconto nelle schede delle squad
 capocantiere controlla e aggiunge. Il vocale si registra anche senza rete.
 
 ## Entità e campi
-Tabella `daily_report_dictations` (**prossima migrazione libera**, RLS, colonne di sincronizzazione), un racconto per
-riga: `report_id`, `attachment_id` (l'audio, nel modulo allegati già esistente; vuoto se il racconto è solo scritto),
+Tabella `daily_report_dictations` (**V24**, RLS, colonne di sincronizzazione), un racconto per
+riga: `report_id`, `site_id`, `report_date`, `has_audio` (l'audio è un allegato del modulo allegati con `entity_type = 'daily_report_dictations'` e lo stesso id del racconto; falso se è solo scritto),
 `duration_seconds`, `text` (scritto a mano oppure trascritto dall'IA, modificabile), `status` (`recorded` registrato
 in attesa di rete, `transcribing`, `ready` pronto da smistare, `sorted` smistato, `failed` non riuscito con il motivo in
 `error`), `proposal` (JSONB: la proposta dell'IA, un testo per ogni gruppo presente più le note del giorno),
-`created_by`. Più racconti nello stesso giorno sono righe diverse (mattina e sera, oppure due persone).
+`created_by_name`. Più racconti nello stesso giorno sono righe diverse (mattina e sera, oppure due persone).
 
 ## Come funziona
 1. Rapportino del giorno → «Detta o scrivi tutto»: finestra con un campo di testo grande e il pulsante del microfono.
@@ -156,7 +155,7 @@ Endpoint: `PUT /api/daily-report-dictations/{id}` (upsert dalla outbox), `DELETE
 la proposta, non scrive nelle lavorazioni).
 
 ## IA
-Modulo `ia/` (provider-agnostico): aggiungere l'audio come allegato (`audio/webm`, `audio/mp4` da iPhone) accanto alle
+Modulo `ia/` (provider-agnostico): aggiungere l'audio come allegato (audio WAV, registrato dal frontend con `registratore-wav.ts`) accanto alle
 immagini già gestite, e una risposta JSON per lo smistamento. Ogni chiamata registra tenant, utente, modello, token e
 costo (`QuotaIaService`). Dati personali: all'IA vanno la voce del capocantiere e i nomi dei presenti; si invia solo
 se il tenant ha la configurazione che lo consente (regola di CLAUDE.md), altrimenti il pulsante spiega perché non c'è.
@@ -189,13 +188,13 @@ da usare, una foto e la posizione; gli operai li trovano in cima a «Le mie ore�
 sono fatti. Il Manager può preparare un compito e mandarlo al capocantiere, che lo gira alle squadre uguale o cambiato.
 
 ## Entità e campi
-Tabella `todo_tasks` (**prossima migrazione libera**, RLS, sincronizzazione; nome diverso da `site_tasks`, che sono
+Tabella `todo_tasks` (**V23**, RLS, sincronizzazione; nome diverso da `site_tasks`, che sono
 le attività del Gantt): `site_id`, `title` (descrizione breve), `details` (estesa, facoltativa), `due_date` (giorno in
 cui va fatto), `latitude`/`longitude` (facoltative: il punto del cantiere dove lavorare, preso dal telefono con «Usa la
 mia posizione»), `assignee_workers` e `assignee_teams` (JSONB: persone e squadre, la squadra è l'id del caposquadra),
 `equipment_ids` (JSONB: attrezzature dell'inventario del cantiere, 1.16a), `stage` (`to_site_manager` mandato dal
 Manager e ancora da girare, `assigned` alle squadre), `status` (`open` / `done`), `done_by`, `done_at`, `forwarded_from`
-(il compito del Manager da cui è stato girato). Foto: allegati del compito (modulo allegati).
+(il compito del Manager da cui è stato girato), `created_by_name`. Foto: allegati del compito (modulo allegati).
 
 Tabella `todo_task_outcomes` (stessa migrazione): l'esito mandato da chi lavora, una riga per **compito e persona**
 (`task_id`, `worker_id`, `done` sì/no, `note`, foto come allegati): due operai offline non si sovrascrivono.

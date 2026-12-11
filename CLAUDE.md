@@ -28,8 +28,9 @@ sostituito, perché lo usano configurazioni, token e installazioni esistenti.
 
 ## Prodotto e lavoro da fare
 
-Questo repository è la **base** senza dominio: nessuna entità applicativa, solo tenant, identità,
-piattaforma, sincronizzazione, notifiche, allegati e assistente. Il lavoro da fare, diviso in pull request, è
+Questo repository ha la **base** (tenant, identità, piattaforma, sincronizzazione, notifiche, allegati,
+assistente) e i moduli di dominio già costruiti (stato di ciascuno in `docs/moduli/` e `docs/roadmap.md`).
+Indice di tutta la documentazione: `docs/README.md`. Il lavoro da fare, diviso in pull request, è
 in `docs/roadmap.md`: è la fonte di verità, va aggiornata nella stessa PR che completa una voce.
 Ogni modulo ha un file in `docs/moduli/` (modello: `_modello.md`): si conferma prima del codice.
 Il prototipo di Alex (comportamento di ogni modulo, ruoli, regole di calcolo) è riassunto in `docs/riferimenti/prototipo-beta-inventario.md`: è la fonte delle schede, non un requisito.
@@ -38,7 +39,7 @@ Il prototipo di Alex (comportamento di ogni modulo, ruoli, regole di calcolo) è
 
 | Dove | Cosa c'è |
 |------|----------|
-| `apps/api/src/main/java/it/civilbeefy/api/` | Monolite modulare, un pacchetto per modulo, in italiano (ADR 0023). Dall'alto in basso: orchestrazione `sincronizzazione/`, `piattaforma/` (console), `utenti/` (utenti dell'azienda, ADR 0027), `demo/`, `errori/` (gestore errori API), `configurazione/`, `salute/`, `registroerrori/` (errori dell'API nella console, ADR 0034); dominio (vuoto: i moduli delle entità si aggiungono qui, vedi il ricettario); trasversali `notifiche/`, `allegati/`, `ia/`, `osservabilita/`, `rilasci/` (download APK), `contratti/` (contratti delle aziende nella console: metadati e bucket S3 dedicato; l'orchestrazione sta in `piattaforma/`), `economia/` (condizioni economiche, scadenze e incassi nella console, storico senza chiavi esterne, ADR 0033); sicurezza `accesso/` (ruoli→permessi), `licenze/` (piani, licenze offline), `identita/` (unico accesso a Keycloak per utenti e ruoli); fondamenta `tenant/` (tenant dal JWT, RLS), `condiviso/` (`PaginaDto`) |
+| `apps/api/src/main/java/it/civilbeefy/api/` | Monolite modulare, un pacchetto per modulo, in italiano (ADR 0023). Dall'alto in basso: orchestrazione `sincronizzazione/`, `piattaforma/` (console), `utenti/` (utenti dell'azienda, ADR 0027), `demo/`, `errori/` (gestore errori API), `configurazione/`, `salute/`, `registroerrori/` (errori dell'API nella console, ADR 0034); dominio (un pacchetto per entità: `attrezzature/`, `cantieri/`, `maestranze/`, `materiali/`, `rapportini/`, `contabilita/`…; i nuovi si aggiungono qui, vedi il ricettario); trasversali `notifiche/`, `allegati/`, `ia/`, `osservabilita/`, `rilasci/` (download APK), `contratti/` (contratti delle aziende nella console: metadati e bucket S3 dedicato; l'orchestrazione sta in `piattaforma/`), `economia/` (condizioni economiche, scadenze e incassi nella console, storico senza chiavi esterne, ADR 0033); `dashboard/` (dashboard clienti e costi nella console, solo `platform:admin`, voce 1.4); sicurezza `accesso/` (ruoli→permessi), `licenze/` (piani, licenze offline), `identita/` (unico accesso a Keycloak per utenti e ruoli); fondamenta `tenant/` (tenant dal JWT, RLS), `condiviso/` (`PaginaDto`) |
 | `apps/api/src/main/resources/db/migration/` | migrazioni Flyway: `V1` è la baseline della base, le nuove partono da `V2` |
 | `apps/api/src/test/java/` | test di integrazione con Testcontainers; `TestIntegrazioneBase`, `DatiDiTest`, `JwtDiTest` sono la base da riusare |
 | `apps/web/src/app/core/` | `auth/`, `profile/` (permessi), `entitlements/` (piano), `sync/` (outbox), `notifications/`, `privacy/`, `branding/`, `config/`, `layout/` |
@@ -87,13 +88,14 @@ cd apps/web && npm run build -- --configuration production
   quando la PR **introduce ex novo** RLS su una tabella nuova, allegati, fatturazione o pagamenti
   — non quando li estende o li collega a qualcosa già esistente. `/security-review` sulle voci
   marcate 🔐 nella roadmap.
+- **Documentazione a fine sviluppo**: prima della revisione, se la PR cambia il comportamento di un modulo, tabelle, variabili di produzione o la struttura dei pacchetti, lancia `doc-allineatore` (aggiorna solo `docs/`); per una modifica piccola basta fare tu la riga giusta e `controlla-doc.sh`. Ordine di chiusura: test mirati → `controlla-regole.sh` → documentazione → revisione → PR.
 - **Una sessione, una storia**: non incatenare più storie nella stessa sessione — ogni storia
   nuova in una sessione già lunga eredita tutta la cronologia precedente, anche quando non serve
   più. Chiudi la sessione a PR aperta (o mersa) e aprine una nuova per la prossima voce.
 - **Log lunghi**: mai l'output intero in contesto. Scarica su file e usa `grep` per l'errore
   specifico (es. `Caused by:`, `\[ERROR\]`); per un log CI già troppo grande per un tool, salvalo
   su file e filtralo con `grep`/`sed`, non rileggerlo per intero.
-- **Agenti di progetto** (`.claude/agents/`, ADR 0053): `ricercatore-ci` (log di CI → causa in 15 righe, modello leggero), `revisore` (sola lettura, giudizio sulla diff; modalità sicurezza per le 🔐), `analista-progettista` (scheda modulo e piano, prima del codice). Un agente riparte da zero: usalo solo dove isola rumore o dà un parere indipendente, non per lavoro che puoi fare direttamente.
+- **Agenti di progetto** (`.claude/agents/`, ADR 0053): `ricercatore-ci` (log di CI → causa in 15 righe, modello leggero), `revisore` (sola lettura, giudizio sulla diff; modalità sicurezza per le 🔐), `analista-progettista` (scheda modulo e piano, prima del codice), `doc-allineatore` (a fine sviluppo aggiorna `docs/` secondo la diff). Un agente riparte da zero: usalo solo dove isola rumore o dà un parere indipendente, non per lavoro che puoi fare direttamente.
 - Dopo aver aperto la PR, **iscriviti alla sua attività** per correggere i fallimenti della CI
   quando arrivano, senza attendere né ricontrollare a vuoto.
 
@@ -108,7 +110,7 @@ cd apps/web && npm run build -- --configuration production
 - Le feature flag tecniche e gli entitlement commerciali sono concetti distinti: non usare un flag per decidere cosa include un piano.
 - Le licenze offline sono token firmati. La chiave privata non sta mai nel repository né nell'app distribuita.
 - Gli ID delle entità sono UUID generati dal client (preferibilmente v7).
-- Prima di concludere un task: build e test del modulo toccato devono passare, e `.github/scripts/controlla-regole.sh` senza errori (controlli meccanici a costo zero, ADR 0052).
+- Prima di concludere un task: build e test del modulo toccato devono passare, e `.github/scripts/controlla-regole.sh` e `.github/scripts/controlla-doc.sh` senza errori (controlli meccanici a costo zero, ADR 0052: regole di codice; link e tabelle della documentazione).
 - Aggiorna sempre la documentazione nello stesso branch del codice: README (avvio e comandi), docs/architettura.md, un ADR in docs/decisioni/ per le scelte nuove, i README dei moduli in infra/ e apps/.
 - Commit con Conventional Commits in italiano o inglese, coerente con lo storico.
 - Creare repository e fare `push` è consentito solo se il task lo chiede. Non fare push diretti su `main`: usa un branch e una pull request.

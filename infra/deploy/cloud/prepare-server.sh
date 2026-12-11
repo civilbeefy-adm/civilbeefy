@@ -7,7 +7,7 @@
 #                    <S3 endpoint> <S3 region> <S3 bucket> <S3 access key> <S3 secret key> <S3 path style>
 #                    <S3 bucket dei rilasci>
 #
-# Cosa fa (docs/deploy-vps.md, passi 4–7 e backup):
+# Cosa fa (docs/deploy-cloud.md, passi 4–7 e backup):
 #   1. aggiornamenti di sistema e aggiornamenti di sicurezza automatici;
 #   2. fuso orario Europe/Rome;
 #   3. firewall ufw: solo SSH, HTTP e HTTPS (anche HTTP/3);
@@ -195,7 +195,7 @@ cat > /etc/cron.d/civilbeefy-backup <<EOF
 0 3 * * * $app_user cd $app_dir && [ -f compose.yml ] && docker compose exec -T db sh -c 'pg_dumpall -U "\$POSTGRES_USER"' | gzip > backup/db-\$(date +\%F).sql.gz && find backup -name 'db-*.sql.gz' -mtime +14 -delete
 EOF
 chmod 644 /etc/cron.d/civilbeefy-backup
-echo "Backup in $app_dir/backup (copia anche fuori dalla macchina: docs/deploy-vps.md)."
+echo "Backup in $app_dir/backup (copia anche fuori dalla macchina: docs/deploy-cloud.md)."
 endgroup
 
 if [ -f /var/run/reboot-required ]; then

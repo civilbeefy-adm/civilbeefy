@@ -70,7 +70,7 @@ dalla pagina **Utenti** dell'app, senza passare dalla console di piattaforma:
 - **Invita utente**: nome, cognome, email (è il nome con cui accede: unica in tutta la piattaforma, non solo nell'azienda) e ruoli (anche più d'uno: i permessi sono l'unione; il
   selettore elenca i ruoli dell'azienda dal database: di sistema, standard e personalizzati). L'utente riceve un'email con un link, valido 72 ore, per
   scegliere la password; *Reinvia invito* ne manda uno nuovo. Serve l'SMTP del server (`SMTP_*` nel
-  `.env`, vedi [deploy](deploy-cloud.md#9-email-delle-notifiche-facoltativo)): senza, l'invito dà
+  `.env`, vedi [deploy](deploy-cloud.md#12-email-delle-notifiche-facoltativo)): senza, l'invito dà
   errore e l'utente va invitato dalla console con una password provvisoria.
 - **Importa da file** (roadmap 2.11): carica un Excel (`.xlsx`) o un CSV con le persone da invitare. Il file si
   legge nel browser e non viene caricato. L'associazione delle colonne (email, nome e cognome separati o in una
@@ -171,12 +171,12 @@ squadra»), **Cantiere** (cantieri e scheda, ore attrezzature, gasolio, rapporti
 
 | Ruolo (codice, modello) | Permessi del modello |
 |---|---|
-| Proprietà (`proprieta`, v1) | tutte le voci di menu in **Modifica**, `users:manage`, `notifications:send`, `assistant:use`, `attachments:write`; non `roles:manage` |
-| Manager (`manager`, v3) | Direzione, Coordinamento e Cantiere in Modifica |
-| Amministrativo (`amministrativo`, v2) | Direzione in Modifica |
-| Capocantiere (`capocantiere`, v2) | Coordinamento e Cantiere in Modifica, `users:manage` |
-| Caposquadra (`caposquadra`, v2) | Lavoro e Squadra in Modifica, Cantiere in Consultazione |
-| Operaio (`operaio`, v2) | Lavoro in Modifica, Cantiere in Consultazione |
+| Proprietà (`proprieta`, v4) | tutte le voci di menu in **Modifica**, `users:manage`, `notifications:send`, `assistant:use`, `attachments:write`; non `roles:manage` |
+| Manager (`manager`, v6) | Direzione, Coordinamento e Cantiere in Modifica |
+| Amministrativo (`amministrativo`, v6) | Direzione in Modifica |
+| Capocantiere (`capocantiere`, v6) | Coordinamento e Cantiere in Modifica, `users:manage` (gestisce gli utenti, ma può dare solo ruoli fatti di permessi che ha già), SAL e liste in economia dei suoi cantieri |
+| Caposquadra (`caposquadra`, v5) | Lavoro e Squadra in Modifica, Cantiere in Consultazione |
+| Operaio (`operaio`, v5) | Lavoro in Modifica, Cantiere in Consultazione |
 | Subappaltatore / Cottimista (`subappaltatore`, v2) | nessuno, finché non si decide cosa può fare |
 
 ## Ruoli e assegnazioni dell'azienda (voce 2.5)

@@ -35,9 +35,10 @@ Chiavi esterne solo verso `tenants`, mai verso tabelle di dominio.
   in qualsiasi momento dalla scheda azienda. Il limite è già applicato alla creazione degli utenti
   dell'azienda; non si può impostare un valore inferiore agli utenti già esistenti (da disattivare
   prima). Ogni modifica va nel registro.
-- **Account amministratore:** alla creazione dell'azienda si crea l'utente di ruolo `admin` nel
-  realm delle aziende con i dati del **referente principale** (nome, cognome, email), già collegato
-  al `tenant_id`. La console mostra **una sola volta** la password provvisoria (si cambia al primo
+- **Account amministratore:** alla creazione dell'azienda si crea l'utente nel realm delle
+  aziende con i dati del **referente principale** (nome, cognome, email; la email è anche il nome di
+  accesso), già collegato al `tenant_id`, titolare del ruolo di sistema `admin` («Amministratore di
+  Sistema») nel database. La console mostra **una sola volta** la password provvisoria (si cambia al primo
   accesso). Conta come uno degli utenti acquistati. Cambiare in seguito il referente principale
   non modifica l'account.
 - **Fine rapporto:**
@@ -48,15 +49,23 @@ Chiavi esterne solo verso `tenants`, mai verso tabelle di dominio.
     sociale. Cancella i dati dell'azienda, i suoi utenti in Keycloak e i suoi file in S3.
 
 ## Ruoli e permessi
-Tutte le operazioni richiedono `platform:admin` (ruolo `platform-admin`, OTP obbligatoria).
-Nessun permesso nuovo: i due amministratori hanno gli stessi poteri.
+Le operazioni della console (`/api/platform/**`) richiedono `platform:admin` (ruolo `platform-admin`, OTP
+obbligatoria): i due amministratori hanno gli stessi poteri.
+
+**Dall'app dell'azienda** (V20, [ADR 0056](../decisioni/0056-dati-azienda-dalla-proprieta.md), voce 1.15): il
+permesso `company:manage` (ruolo Proprietà dalla versione 2 e ruolo di sistema) dà `GET/PUT /api/company/profile`,
+cioè vedere e correggere il **solo profilo fiscale della propria azienda** (stessa validazione; P.IVA duplicata →
+409; nessun inserimento né cancellazione: la riga la crea la console). Referenti, licenza e stato restano della
+console. Ogni modifica effettiva scrive un avviso in `platform_notifications` (tipo `profile.updated-by-owner`,
+con autore e campi cambiati prima/dopo) che la console mostra con la campanella (interrogazione ogni 15 s;
+`GET /api/platform/notifications`, `POST …/{id}/read` e `…/read-all`).
 
 ## Schermate
 - Elenco aziende: ragione sociale, P.IVA, stato, utenti usati / acquistati, filtro per stato
   (attive, sospese, archiviate), ricerca (ADR 0014).
 - Nuova azienda: dati fiscali, utenti acquistati, referenti (almeno uno, uno principale).
-- Scheda azienda: dati, referenti, licenza, utenti, registro operazioni, azioni (sospendi,
-  archivia, elimina).
+- Scheda azienda: schede *Azienda* (dati e licenza), *Anagrafica* (dati fiscali e referenti),
+  *Contratti*, *Utenti*, *Ruoli*, *Registro*; azioni (sospendi, archivia, elimina) nel menu *Azioni*.
 
 ## Offline
 Nessuno: la console lavora solo online (`ConsoleApiService`).

@@ -62,8 +62,8 @@ separato.
 
 ## Ruoli e permessi
 Tutte le operazioni richiedono `platform:admin` (ruolo `platform-admin`, OTP obbligatoria). Nessun
-permesso nuovo, nessuna funzionalità di piano. Un token di un dipendente verso `/api/platform/**` è
-rifiutato (401).
+permesso nuovo, nessuna funzionalità di piano. Senza token gli endpoint rispondono 401; un token di un dipendente verso `/api/platform/**` è
+rifiutato (403).
 
 ## Schermate
 - Scheda azienda, nuova scheda **Contratti**: elenco (titolo, firma, decorrenza, scadenza, ultima versione),

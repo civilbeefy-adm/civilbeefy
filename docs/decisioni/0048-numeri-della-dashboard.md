@@ -1,6 +1,6 @@
 # ADR 0048 — Numeri della Dashboard da query di sola lettura
 
-- **Stato**: proposta (voci 1.8d e frontend di 1.8b della roadmap, da confermare con Jorge)
+- **Stato**: accettata l'11/12/2026, voce costruita (voci 1.8d e frontend di 1.8b della roadmap; la conferma di Jorge non risulta nel repository)
 - **Data**: 2026-12-11
 
 ## Contesto

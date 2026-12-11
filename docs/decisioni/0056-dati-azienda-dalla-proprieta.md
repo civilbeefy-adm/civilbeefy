@@ -1,6 +1,7 @@
-# ADR 0045 — Dati dell'azienda modificabili dalla Proprietà, con avviso alla console
+# ADR 0056 — Dati dell'azienda modificabili dalla Proprietà, con avviso alla console
 
 - **Stato**: accettata (voce 1.15 della roadmap)
+- **Numero**: era 0045, doppio con l'ADR 0045 sull'email come nome di accesso; rinumerata l'11/12/2026 (nessun'altra modifica al testo).
 - **Data**: 2026-12-10
 
 ## Contesto

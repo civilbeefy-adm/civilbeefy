@@ -1,6 +1,6 @@
 # Modulo Cantieri e nomine
 
-> Stato: bozza (derivata dal prototipo «Cantieri e nomine»). Voce **1.9** di [roadmap.md](../roadmap.md).
+> Stato: implementato, restano pull incrementale e allegati (voce 1.9 🟨 in roadmap; scheda derivata dal prototipo «Cantieri e nomine»). Voce **1.9** di [roadmap.md](../roadmap.md).
 
 **Scopo.** Il direttore e i capocantiere vedono l'elenco dei cantieri con un semaforo costi/tempi, aprono la scheda
 di un cantiere e tengono aggiornati dati, nomine (RUP, direttore lavori, CSE…) e contatti esterni.
@@ -20,8 +20,10 @@ peggiore dei due; un cantiere chiuso resta «Chiuso». Le soglie si cambiano per
 ## Ruoli e permessi
 Nessun permesso nuovo: le voci di menu `cantieri-elenco`, `cantieri-dati`, `cantieri-nomine`, `cantieri-contatti`
 esistono già (`VociMenu`). `…:view` consulta, `…:edit` modifica la sezione; creare e cancellare un cantiere richiede
-`cantieri-elenco:edit`. L'**ambito dei dati** (`AmbitoCantieri`): i ruoli con ambito «tutti» vedono tutti i cantieri,
-quelli con ambito «assegnati» solo i cantieri di cui sono `manager_id`.
+`cantieri-elenco:edit`. Modelli di ruolo: Proprietà, Manager e Capocantiere modificano le quattro voci; Caposquadra e
+Operaio le consultano; l'Amministrativo non le ha. L'**ambito dei dati** (`AmbitoCantieri`): i ruoli con ambito «tutti» vedono tutti i cantieri,
+quelli con ambito «assegnati» solo i cantieri di cui sono `manager_id` (nessun modello standard lo usa: si imposta
+su un ruolo dai Ruoli dell'azienda).
 
 ## Schermate
 - **Elenco** (`/cantieri`): ricerca, filtro per stato, semaforo, ordine dai più critici.
@@ -34,8 +36,7 @@ scritture passano dalla outbox (`PUT`/`DELETE /api/sites/{id}`), idempotenti. L'
 
 ## Fuori scope (per ora)
 Pull incrementale da `GET /api/sync/changes` (una modifica fatta da un altro utente si vede al prossimo caricamento
-dell'elenco), allegati dei cantieri, Gantt/WBS, costi calcolati da altri moduli (oggi sono inseriti a mano), blocco
-«semaforo cantieri» della Dashboard, scelta del responsabile da elenco utenti (oggi è l'identificativo).
+dell'elenco), allegati dei cantieri, costi calcolati da altri moduli (oggi sono inseriti a mano; il blocco «semaforo cantieri» della Dashboard, voce 1.8d, li legge così), scelta del responsabile da elenco utenti (oggi è l'identificativo).
 
 ## Note e dipendenze
 Prima applicazione dell'ambito dei dati (voce 2.9). 🔐 introduce una tabella con RLS.

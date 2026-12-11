@@ -115,3 +115,36 @@ Keycloak non conserva dati: a ogni nuovo container reimporta realm, utenti demo 
 | `db-init` in `Exited (1)` | Il database non era ancora pronto o le password del `.env` non coincidono con quelle del volume: guarda `podman-compose logs db-init`, poi `podman-compose up -d`. Non dipende più dai fine riga di Windows: il comando è scritto in `compose.yml`. |
 | La pagina mostra ancora il vecchio logo o colori | Cache del browser: Ctrl+F5 o finestra anonima. |
 | Modalità A: `npm start` fallisce dopo un `git pull` | Esegui `npm ci` in `apps/web`. |
+
+## App desktop (MSI) e accesso al database
+
+### MSI dell'app desktop
+
+Con le dipendenze della web già installate (`npm ci` in `apps/web`), da un terminale:
+
+```bash
+cd apps/desktop
+npm ci
+npm run build -- --bundles msi
+```
+
+La prima build richiede 10–15 minuti (compilazione Rust e download di WiX). Il file è in
+`apps/desktop/src-tauri/target/release/bundle/msi/Civil Beefy_<versione>_x64_it-IT.msi`.
+Senza `--bundles msi` viene creato anche il setup `.exe`.
+
+All'installazione l'MSI non è ancora firmato: SmartScreen chiede *Ulteriori informazioni* →
+*Esegui comunque*. Al primo avvio indica il server (in locale `http://localhost:4200`). Dettagli,
+modalità sviluppo (`npm run dev`) e problemi frequenti: [apps/desktop/README.md](../apps/desktop/README.md).
+In alternativa l'installer già pronto si scarica dalla pagina `/app-desktop` di un server installato,
+oppure da GitHub → Actions → **Pubblica desktop** (o **CI Desktop** per una PR) → artifact
+`civil-beefy-desktop-windows`.
+
+### Accesso al database con un client SQL
+
+Host `127.0.0.1`, porta `5432`, database `civil_beefy`, utente `civil_beefy`, password `civil_beefy`.
+Con l'utente `civil_beefy_app` la Row Level Security nasconde tutto finché non imposti il tenant:
+`SET app.tenant_id = '00000000-0000-7000-8000-00000000de00';` (tenant demo).
+
+### Console di piattaforma in locale
+
+<http://localhost:4200/console>, utente `admin.piattaforma` / `piattaforma-demo-2026` (al primo accesso configura l'OTP). Guida: [console-piattaforma.md](console-piattaforma.md).

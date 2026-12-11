@@ -1,6 +1,6 @@
 # ADR 0042 — Ore del giorno: campi per chi scrive, id dal contenuto, controllo di riga degli allegati
 
-- **Stato**: proposta (voci 1.12b-d della roadmap, da confermare con Jorge)
+- **Stato**: accettata l'11/12/2026, voce costruita (voci 1.12b-d della roadmap; la conferma di Jorge non risulta nel repository)
 - **Data**: 2026-12-08
 
 ## Contesto

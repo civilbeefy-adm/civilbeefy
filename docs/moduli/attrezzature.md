@@ -1,6 +1,6 @@
 # Modulo Attrezzature
 
-> Stato: **bozza** da confermare con Alex e Jorge (scritta da Alex con Claude). Voce **1.16** di
+> Stato: **confermata da Alex** ([ADR 0046](../decisioni/0046-attrezzature-e-materiale-usato.md)); da rivedere con Jorge (scritta da Alex con Claude). Voce **1.16** di
 > [roadmap.md](../roadmap.md), divisa in parti: **1.16a** parco di proprietà, inventario di cantiere, noleggi e
 > acquisti; **1.16b** segnalazioni, manutenzioni e interventi con notifiche; poi 1.16c ore attrezzature, 1.16d
 > registro gasolio, 1.16e import da Excel e fatture di manutenzione (con Fornitori). Fonte: Beta di Alex (modulo
@@ -43,7 +43,8 @@ Nessun permesso nuovo: le voci esistono già in `VociMenu` (`attrezzature-parco`
   Capocantiere); Operaio e Caposquadra no.
 - **Segnalazioni**: chi ha `attrezzature-segnalazioni:edit` le prende in carico e le chiude. Operaio e Caposquadra
   possono **aprirle** dal telefono: nuova versione dei loro modelli di ruolo con `attrezzature-segnalazioni:view`
-  e un endpoint di sola apertura (da confermare).
+  (nel codice non c'è un endpoint separato: `PUT /api/equipment-reports/{id}` è aperto a chi ha `:view`, che può
+  aprire e correggere la propria segnalazione finché è aperta; presa in carico e chiusura solo con `:edit`).
 
 ## Schermate
 - **Parco di proprietà** (PC): filtri Tutte / Disponibili / In questo cantiere / In altri cantieri / Con scadenze /
@@ -56,8 +57,10 @@ Nessun permesso nuovo: le voci esistono già in `VociMenu` (`attrezzature-parco`
   «Chiudi con intervento» (esito, costo, stato del mezzo).
 
 ## Offline
-Tabelle Dexie `equipment`, `equipment_assignments`, `equipment_reports` (nuova `version()`, cancellate all'uscita);
-scritture dalla outbox con `PUT`/`DELETE` idempotenti. La regola «non oltre la quantità» la ricontrolla il server:
+Tabelle Dexie `equipment` (con i carichi sui cantieri dentro a ogni riga, `assignments`) e `equipment_reports`
+(`version(10)`, cancellate all'uscita con tutte le altre); non c'è una tabella locale `equipment_assignments`: il
+carico è una scrittura in outbox su `/api/equipment-assignments` (solo `PUT`, quantità 0 = rilascia). Le scritture
+passano dalla outbox con `PUT`/`DELETE` idempotenti su attrezzature e segnalazioni. La regola «non oltre la quantità» la ricontrolla il server:
 se due cantieri caricano offline lo stesso mezzo, il secondo invio è rifiutato e compare tra i conflitti.
 
 ## Domande aperte (con la scelta fatta in attesa di risposta)

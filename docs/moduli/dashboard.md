@@ -38,7 +38,7 @@ solo dal proprietario. I blocchi richiedono i permessi `<voce>:view` già defini
 ## Schermate
 - **Dashboard** (`/`): barra «Chiedi o cerca» (Ctrl+K), saluto con data, griglia di blocchi responsive.
 - Blocchi con dati veri (1.8a): «Operativa di oggi» (prima «Da fare»), «Accessi rapidi»
-  filtrati per permesso, «Utenti e piano», «Stato sincronizzazione».
+  filtrati per permesso, «Utenti e piano» (`users:manage`), «Sincronizzazione».
 - Blocchi dei moduli (1.8d): vedi «Numeri veri» sotto. I segnaposto restano per i moduli futuri.
 - Indicatori: numeri che si aggiornano in modo fluido (rispetta `prefers-reduced-motion`); semaforo verde/giallo/rosso
   con etichetta di testo, non solo colore.
@@ -86,15 +86,15 @@ Dexie, `DatiLocaliService.clear()`, pagina `/privacy` se serve un nuovo archivio
 | **Rapportino di oggi** | `rapportini-giorno:view` | per ogni cantiere in corso: presenti, ore, stato (da scrivere, aperto, chiuso), «Apri» | rapportini, ore |
 | **Ore e presenze** | `maestranze-personale:view` | presenti e ore di oggi, ore delle ultime 8 settimane | ore |
 | **Semaforo cantieri** | `cantieri-elenco:view` e `home-oggi:view` | ogni cantiere con livello (parola e icona), avanzamento, ritardo; scostamento dei costi solo con `home-costi:view` | cantieri; costo a mano della scheda finché non c'è 1.17a |
-| **Scadenze dei mezzi** | `attrezzature-inventario:view` | revisioni, assicurazioni, manutenzioni e fine noleggio entro 30 giorni, scadute in evidenza; contratti e documenti «in arrivo con l'Archivio» | attrezzature |
+| **Scadenze dei mezzi** | `attrezzature-inventario:view` (il blocco web; l'endpoint accetta anche `attrezzature-parco:view` o `attrezzature-noleggi:view`) | revisioni, assicurazioni, manutenzioni e fine noleggio entro 30 giorni, scadute in evidenza; contratti e documenti «in arrivo con l'Archivio» | attrezzature |
 | **Segnalazioni aperte** | `attrezzature-segnalazioni:edit` | quante aperte e quanti guasti, le ultime cinque | attrezzature |
 | **Numeri** | `home-numeri:view` | importo lavori, fatturato ad oggi, portafoglio, avanzamento pesato sugli importi, personale impegnato oggi e per settimana, tabella per cantiere | cantieri; fatturato a mano finché non c'è 1.17c |
 | **Costi operativi** | `home-costi:view` | anno in corso o mese scelto: personale, subappalto e cottimo (da ore), materiali dai DDT, noleggi e acquisti; mezzi di proprietà e costi vari «in arrivo»; ultimi 12 mesi; cantieri che costano di più | ore × costo orario, carichi dei DDT, noleggi maturati, acquisti |
 
 Composizione per ruolo (D5), con i modelli standard: Proprietà e Manager vedono tutti i blocchi; capocantiere
 Operativa, Rapportino, Ore e presenze, Segnalazioni e Scadenze; operaio e caposquadra solo l'Operativa (i loro compiti
-e le ore da inviare). Il semaforo chiede anche `home-oggi:view` (area direzione) perché `cantieri-elenco:view` lo hanno
-in consultazione anche operai e caposquadra.
+e le ore da inviare). L'Amministrativo (area direzione, più inventario in lettura) vede Numeri, Costi operativi e Scadenze ma non il semaforo, perché non ha `cantieri-elenco:view`. Il semaforo chiede anche `home-oggi:view` (area direzione) perché `cantieri-elenco:view` lo hanno
+in consultazione anche operai e caposquadra. Il capocantiere ha anche `users:manage`: vede «Utenti e piano» e gestisce gli utenti, ma solo con ruoli fatti di permessi che ha già (non può dare Manager, Amministrativo né il ruolo di sistema).
 
 ### Backend
 Pacchetto `cruscotto/` (orchestrazione, [ADR 0048](../decisioni/0048-numeri-della-dashboard.md)): un endpoint di sola
