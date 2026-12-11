@@ -1,6 +1,6 @@
 # ADR 0043 — Rapportino del giorno: presenti calcolati dalle ore, fotografia alla chiusura
 
-- **Stato**: proposta (voce 1.13a della roadmap, da confermare con Jorge)
+- **Stato**: accettata l'11/12/2026, voce costruita (voce 1.13a della roadmap; la conferma di Jorge non risulta nel repository)
 - **Data**: 2026-12-08
 
 ## Contesto

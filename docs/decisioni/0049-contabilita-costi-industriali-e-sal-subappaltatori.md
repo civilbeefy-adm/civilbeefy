@@ -1,6 +1,6 @@
 # ADR 0049 — Contabilità: costi industriali calcolati e SAL dei subappaltatori con lucchetto
 
-- **Stato**: proposta (voci 1.17a e 1.17b della roadmap, scheda confermata da Alex l'11/12/2026, da rivedere con Jorge)
+- **Stato**: accettata l'11/12/2026, voce costruita (voci 1.17a e 1.17b della roadmap, scheda confermata da Alex l'11/12/2026, da rivedere con Jorge)
 - **Data**: 2026-12-11
 
 ## Contesto

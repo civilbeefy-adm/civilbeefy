@@ -289,7 +289,7 @@ Dettagli e motivazioni (anche per la rivendita): [ADR 0003](decisioni/0003-ident
   `civil-beefy-web`, nessun segreto nell'app); il token viaggia come `Authorization: Bearer`.
 - L'API valida firma, issuer e audience (`civil-beefy-api`) e legge solo claim neutri:
   `sub`, `preferred_username`, `name`, `email`, `tenant_id`.
-- **Dati dell'azienda dalla Proprietà** (ADR 0045): `company:manage` apre `GET/PUT /api/company/profile` (popup dal nome
+- **Dati dell'azienda dalla Proprietà** (ADR 0056): `company:manage` apre `GET/PUT /api/company/profile` (popup dal nome
   azienda). La RLS di `tenant_profiles` lascia al tenant solo `SELECT`/`UPDATE` della propria riga; ogni modifica scrive un
   avviso in `platform_notifications`, mostrato dalla campanella della console con i campi cambiati.
 - **Profilazione** (ADR 0035): Keycloak gestisce solo l'identità (utenti, password, `tenant_id`); ruoli e permessi

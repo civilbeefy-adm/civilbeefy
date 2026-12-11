@@ -1,6 +1,7 @@
-# ADR 0028 — PowerSync come motore di sincronizzazione offline
+# ADR 0055 — PowerSync come motore di sincronizzazione offline
 
 - **Stato**: rifiutata (2026-11-30): si tiene Dexie + outbox e si rafforzano con i test offline
+- **Numero**: era 0028, doppio con l'ADR 0028 sull'app iOS; rinumerata l'11/12/2026 (nessun'altra modifica al testo).
 - **Data**: 2026-11-30
 
 ## Contesto
