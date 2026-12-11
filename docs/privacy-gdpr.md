@@ -186,3 +186,6 @@ nessun archivio nuovo oltre a IndexedDB (tabelle `site_costs`, `subcontract_sals
 all'uscita come le altre) e alla chiave `contabilita.cantiere` (ultimo cantiere scelto). I costi industriali
 contengono il costo orario delle persone moltiplicato per le ore: li vede solo chi ha la voce «Costi industriali»
 (Proprietà, Manager, Amministrativo), non il capocantiere. Nessun dato va a fornitori esterni.
+Le voci 1.17c-d ([ADR 0050](decisioni/0050-contabilita-attiva-e-situazione-cantiere.md)) aggiungono solo le
+tabelle IndexedDB `active_documents` e `site_statements` (documenti verso il committente e situazioni del cantiere,
+svuotate all'uscita); l'Excel si crea nel browser, senza servizi esterni.

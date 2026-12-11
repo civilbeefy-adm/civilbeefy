@@ -89,6 +89,11 @@ Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md), con un file
   `site_costs`, `subcontract_sals`, `accounting_views` (ultimi calcoli e dati del contratto). Nel backend il
   pacchetto `contabilita/` legge ore, DDT e attrezzature con query proprie e applica le regole contro il doppio
   conteggio; conferma, sblocco e pagamento dei SAL richiedono `accounting:approve`.
+  Voci 1.17c-d (ADR 0050): `attiva.page.ts` e `documento.dialog.ts` (SAL, fatture, liste in economia, riserve,
+  accordi bonari, incassi, Excel delle riserve); `situazione.page.ts` con `storico-situazioni.component.ts` e
+  `situazione.dialogs.ts` (situazione «a tutto il…», colonne contabile e rettificata calcolate da
+  `situazione.model.ts`, lucchetto con fotografia dei numeri del server, Excel con `write-excel-file` e PDF). Tabelle
+  Dexie `active_documents`, `site_statements` (version 14).
 - **Menu di navigazione**: un'unica definizione tipizzata (`core/layout/menu.config.ts`: voce, icona,
   rotta, permesso, funzionalità di piano, figli) da cui `filtraMenu` ricava le voci consentite (i gruppi
   rimasti vuoti spariscono) e `rotteSegnaposto` le rotte «In arrivo» dei moduli non ancora esistenti, con
