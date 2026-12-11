@@ -74,7 +74,7 @@ Nessuna voce di menu nuova: esistono già in `VociMenu` (`materiali-elenco`, `ma
   - «Controlla e conferma» (stato → confermato, scrive i movimenti), «Salva le modifiche» su un DDT già confermato
     (sostituisce i movimenti), con «confermato da… il…» e «modificato da… il…» in vista.
 - **Elenco materiali**: tabella con ricerca e filtri (categoria, fornitore, «costo da completare»), quantità
-  caricata per cantiere, scheda con «Modifica dati», «Nuovo a mano», «Esporta in Excel».
+  caricata per cantiere, scheda con «Modifica dati», «Nuovo a mano», «Esporta in Excel» (scarica `materiali.csv`, non un file `.xlsx`: separatore «;», numeri con la virgola, si apre in Excel; le colonne dei costi ci sono solo con `materiali-elenco:view`).
 - Stati vuoti e di caricamento con testo, tema chiaro e scuro, marchio del cliente (regole di CLAUDE.md).
 
 ## Offline
