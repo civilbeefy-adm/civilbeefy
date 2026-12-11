@@ -1,6 +1,7 @@
 # Modulo Contabilità
 
-> Stato: **bozza** del 10/12/2026, da confermare con Alex (domande C1–C12 in fondo) e da rivedere con Jorge.
+> Stato: **confermata da Alex** l'11/12/2026 («ok a tutto» alle domande C1–C12 in fondo, risposte proposte
+> accettate); da rivedere con Jorge.
 > Voce **1.17** di [roadmap.md](../roadmap.md), divisa in quattro parti, una PR ciascuna: **1.17a** costi industriali,
 > **1.17b** contabilità passiva (SAL dei subappaltatori), **1.17c** contabilità attiva (SAL, fatture, liste in
 > economia, riserve, accordi bonari), **1.17d** situazione cantiere «a tutto il…»; dopo, **1.17e** lettura con IA dei
