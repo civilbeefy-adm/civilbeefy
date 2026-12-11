@@ -92,6 +92,7 @@ public final class VociMenu {
             new Voce("contabilita-costi", "contabilità", "Costi industriali", Area.DIREZIONE),
             new Voce("contabilita-attiva", "contabilità", "Contabilità attiva", Area.DIREZIONE),
             new Voce("contabilita-passiva", "contabilità", "Contabilità passiva", Area.DIREZIONE),
+            new Voce("contabilita-situazione", "contabilità", "Situazione cantiere", Area.DIREZIONE),
 
             new Voce("gantt-diagramma", "gantt e WBS", "Gantt", Area.CANTIERE),
             new Voce("gantt-confronto", "gantt e WBS", "Confronto", Area.CANTIERE),

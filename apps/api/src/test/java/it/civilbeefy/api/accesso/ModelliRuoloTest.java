@@ -95,7 +95,7 @@ class ModelliRuoloTest {
     void soloIlRuoloDiSistemaHaRolesManagePerImpostazione() {
         assertThat(ModelliRuolo.STANDARD).noneMatch(m -> m.permessi().contains("roles:manage"));
         assertThat(ModelliRuolo.STANDARD.stream().filter(m -> m.codice().equals("manager")).findFirst().orElseThrow()
-                .versione()).isEqualTo(5);
+                .versione()).isEqualTo(6);
     }
 
     @Test
@@ -107,11 +107,16 @@ class ModelliRuoloTest {
                     "contabilita-passiva:edit");
         }
         assertThat(permessi("amministrativo")).contains("attachments:write");
-        assertThat(permessi("capocantiere")).contains("contabilita-passiva:view", "contabilita-passiva:edit")
-                .doesNotContain("accounting:approve", "contabilita-costi:view", "contabilita-attiva:view");
+        assertThat(permessi("capocantiere")).contains("contabilita-passiva:view", "contabilita-passiva:edit",
+                        "contabilita-attiva:view", "contabilita-attiva:edit")
+                .doesNotContain("accounting:approve", "contabilita-costi:view", "contabilita-situazione:view");
+        // Voce 1.17d: la situazione cantiere è della direzione e dell'amministrazione.
+        for (String r : new String[] { "proprieta", "manager", "amministrativo" }) {
+            assertThat(permessi(r)).as(r).contains("contabilita-attiva:edit", "contabilita-situazione:edit");
+        }
         for (String r : new String[] { "caposquadra", "operaio", "subappaltatore" }) {
             assertThat(permessi(r)).as(r).doesNotContain("accounting:approve", "contabilita-passiva:view",
-                    "contabilita-costi:view");
+                    "contabilita-costi:view", "contabilita-attiva:view", "contabilita-situazione:view");
         }
     }
 }

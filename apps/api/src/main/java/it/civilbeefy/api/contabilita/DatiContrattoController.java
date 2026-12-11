@@ -29,7 +29,8 @@ public class DatiContrattoController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('contabilita-costi:view', 'contabilita-passiva:view')")
+    @PreAuthorize("hasAnyAuthority('contabilita-costi:view', 'contabilita-passiva:view', 'contabilita-attiva:view', "
+            + "'contabilita-situazione:view')")
     public List<DatiContrattoDto> list(@AuthenticationPrincipal Jwt jwt) {
         return service.elenco(jwt.getSubject());
     }
