@@ -10,7 +10,7 @@ volume Docker `db-data`.
 | `keycloak` | Keycloak 26 | identità: realm, utenti, ruoli, client, sessioni. Non è uno schema di `civil_beefy` |
 
 Lo schema di `civil_beefy` è `public` ed è creato e aggiornato solo da Flyway
-(`apps/api/src/main/resources/db/migration/`, la baseline è `V1`). Lo storico delle migrazioni
+(`apps/api/src/main/resources/db/migration/`, la baseline è `V1`, oggi si arriva a `V26`: elenco in `apps/api/src/main/resources/db/migration/`). Lo storico delle migrazioni
 è nella tabella `flyway_schema_history`, che l'applicazione non può leggere.
 
 ## Utenti del database

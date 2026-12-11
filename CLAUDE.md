@@ -28,8 +28,9 @@ sostituito, perché lo usano configurazioni, token e installazioni esistenti.
 
 ## Prodotto e lavoro da fare
 
-Questo repository è la **base** senza dominio: nessuna entità applicativa, solo tenant, identità,
-piattaforma, sincronizzazione, notifiche, allegati e assistente. Il lavoro da fare, diviso in pull request, è
+Questo repository ha la **base** (tenant, identità, piattaforma, sincronizzazione, notifiche, allegati,
+assistente) e i moduli di dominio già costruiti (stato di ciascuno in `docs/moduli/` e `docs/roadmap.md`).
+Indice di tutta la documentazione: `docs/README.md`. Il lavoro da fare, diviso in pull request, è
 in `docs/roadmap.md`: è la fonte di verità, va aggiornata nella stessa PR che completa una voce.
 Ogni modulo ha un file in `docs/moduli/` (modello: `_modello.md`): si conferma prima del codice.
 Il prototipo di Alex (comportamento di ogni modulo, ruoli, regole di calcolo) è riassunto in `docs/riferimenti/prototipo-beta-inventario.md`: è la fonte delle schede, non un requisito.
@@ -38,7 +39,7 @@ Il prototipo di Alex (comportamento di ogni modulo, ruoli, regole di calcolo) è
 
 | Dove | Cosa c'è |
 |------|----------|
-| `apps/api/src/main/java/it/civilbeefy/api/` | Monolite modulare, un pacchetto per modulo, in italiano (ADR 0023). Dall'alto in basso: orchestrazione `sincronizzazione/`, `piattaforma/` (console), `utenti/` (utenti dell'azienda, ADR 0027), `demo/`, `errori/` (gestore errori API), `configurazione/`, `salute/`, `registroerrori/` (errori dell'API nella console, ADR 0034); dominio (vuoto: i moduli delle entità si aggiungono qui, vedi il ricettario); trasversali `notifiche/`, `allegati/`, `ia/`, `osservabilita/`, `rilasci/` (download APK), `contratti/` (contratti delle aziende nella console: metadati e bucket S3 dedicato; l'orchestrazione sta in `piattaforma/`), `economia/` (condizioni economiche, scadenze e incassi nella console, storico senza chiavi esterne, ADR 0033); sicurezza `accesso/` (ruoli→permessi), `licenze/` (piani, licenze offline), `identita/` (unico accesso a Keycloak per utenti e ruoli); fondamenta `tenant/` (tenant dal JWT, RLS), `condiviso/` (`PaginaDto`) |
+| `apps/api/src/main/java/it/civilbeefy/api/` | Monolite modulare, un pacchetto per modulo, in italiano (ADR 0023). Dall'alto in basso: orchestrazione `sincronizzazione/`, `piattaforma/` (console), `utenti/` (utenti dell'azienda, ADR 0027), `demo/`, `errori/` (gestore errori API), `configurazione/`, `salute/`, `registroerrori/` (errori dell'API nella console, ADR 0034); dominio (un pacchetto per entità: `attrezzature/`, `cantieri/`, `maestranze/`, `materiali/`, `rapportini/`, `contabilita/`, `dashboard/`…; i nuovi si aggiungono qui, vedi il ricettario); trasversali `notifiche/`, `allegati/`, `ia/`, `osservabilita/`, `rilasci/` (download APK), `contratti/` (contratti delle aziende nella console: metadati e bucket S3 dedicato; l'orchestrazione sta in `piattaforma/`), `economia/` (condizioni economiche, scadenze e incassi nella console, storico senza chiavi esterne, ADR 0033); sicurezza `accesso/` (ruoli→permessi), `licenze/` (piani, licenze offline), `identita/` (unico accesso a Keycloak per utenti e ruoli); fondamenta `tenant/` (tenant dal JWT, RLS), `condiviso/` (`PaginaDto`) |
 | `apps/api/src/main/resources/db/migration/` | migrazioni Flyway: `V1` è la baseline della base, le nuove partono da `V2` |
 | `apps/api/src/test/java/` | test di integrazione con Testcontainers; `TestIntegrazioneBase`, `DatiDiTest`, `JwtDiTest` sono la base da riusare |
 | `apps/web/src/app/core/` | `auth/`, `profile/` (permessi), `entitlements/` (piano), `sync/` (outbox), `notifications/`, `privacy/`, `branding/`, `config/`, `layout/` |
