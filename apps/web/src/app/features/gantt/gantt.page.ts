@@ -107,7 +107,9 @@ const TIPO_DA_LIBRERIA = new Map<GanttLinkType, TipoCollegamento>([
       <div class="page-header">
         <h1>{{ titolo() }}</h1>
         @if (cantiere(); as c) {
-          <span class="subtitle">{{ attivita().length }} attività · {{ c.code }}</span>
+          <span class="subtitle"
+            >{{ attivita().length }} attività{{ c.code ? ' · ' + c.code : '' }}</span
+          >
         }
         <span class="spacer"></span>
         @if (puoModificare() && cantiere() && modo !== 'confronto') {
@@ -127,7 +129,9 @@ const TIPO_DA_LIBRERIA = new Map<GanttLinkType, TipoCollegamento>([
               data-testid="gantt-site"
             >
               @for (c of cantieri(); track c.id) {
-                <mat-option [value]="c.id">{{ c.code }} · {{ c.name }}</mat-option>
+                <mat-option [value]="c.id"
+                  >{{ c.code ? c.code + ' · ' : '' }}{{ c.name }}</mat-option
+                >
               }
             </mat-select>
           </mat-form-field>
@@ -861,7 +865,7 @@ export class GanttPage implements OnInit {
   /** Esporta il Gantt come immagine o PDF (catturato dalla pagina, nessun invio al server) o lo stampa. */
   protected async esporta(formato: 'png' | 'pdf' | 'stampa'): Promise<void> {
     const c = this.cantiere();
-    const titolo = `${this.titolo()}${c ? ` · ${c.code} ${c.name}` : ''}`;
+    const titolo = `${this.titolo()}${c ? ` · ${c.code ? c.code + ' ' : ''}${c.name}` : ''}`;
     const nome = nomeFile(this.titolo(), c?.code ?? '');
     if (this.modo === 'wbs') {
       stampaHtml(htmlWbs(titolo, this.righe()));

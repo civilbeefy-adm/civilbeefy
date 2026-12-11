@@ -94,7 +94,9 @@ function datiDi(c: Compito): DatiCompito {
             <mat-label>Cantiere</mat-label>
             <mat-select [ngModel]="siteId()" (ngModelChange)="siteId.set($event)">
               @for (c of cantieri(); track c.id) {
-                <mat-option [value]="c.id">{{ c.code }} · {{ c.name }}</mat-option>
+                <mat-option [value]="c.id"
+                  >{{ c.code ? c.code + ' · ' : '' }}{{ c.name }}</mat-option
+                >
               }
             </mat-select>
           </mat-form-field>

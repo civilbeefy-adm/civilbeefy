@@ -112,7 +112,7 @@ public class Cantiere {
 
     /** Sezione «Dati e semaforo»: anagrafica, importi, soglie e andamento. */
     public void aggiornaDati(CantiereDto.Dati d) {
-        this.code = d.code().strip();
+        this.code = d.code() == null ? "" : d.code().strip();
         this.name = d.name().strip();
         this.client = d.client();
         this.cig = d.cig();

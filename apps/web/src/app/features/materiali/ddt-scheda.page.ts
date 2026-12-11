@@ -264,7 +264,9 @@ const FORMATO_ORA = new Intl.DateTimeFormat('it-IT', {
                     [disabled]="solaLettura() || d.status === 'confirmed'"
                   >
                     @for (c of cantieri(); track c.id) {
-                      <mat-option [value]="c.id">{{ c.code }} · {{ c.name }}</mat-option>
+                      <mat-option [value]="c.id"
+                        >{{ c.code ? c.code + ' · ' : '' }}{{ c.name }}</mat-option
+                      >
                     }
                   </mat-select>
                 </mat-form-field>

@@ -92,7 +92,7 @@ interface GruppoDitta {
           data-testid="site-select"
         >
           @for (c of cantieri(); track c.id) {
-            <mat-option [value]="c.id">{{ c.code }} · {{ c.name }}</mat-option>
+            <mat-option [value]="c.id">{{ c.code ? c.code + ' · ' : '' }}{{ c.name }}</mat-option>
           }
         </mat-select>
       </mat-form-field>
@@ -638,7 +638,7 @@ export class PassivaPage implements OnInit {
 
   private nomeCantiere(): string {
     const c = this.cantieri().find((x) => x.id === this.cantiere());
-    return c ? `${c.code} · ${c.name}` : '';
+    return c ? `${c.code ? c.code + ' · ' : ''}${c.name}` : '';
   }
 
   /** Ditte dell'elenco «Subappalto e cottimo» più quelle già usate nei SAL, senza doppioni. */

@@ -1,53 +1,42 @@
+import { firstValueFrom } from 'rxjs';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatPaginatorIntl, MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { euro } from '../../shared/euro';
+import { paginatoreItaliano } from '../../shared/paginator-it';
+import { datiMancanti, datiNuovoCantiere } from './cantieri.completezza';
 import { testoScostamento, testoTempi } from './cantieri.format';
-import {
-  Cantiere,
-  CantieriService,
-  DatiCantiere,
-  ETICHETTE_STATO,
-  StatoCantiere,
-} from './cantieri.service';
+import { Cantiere, CantieriService, ETICHETTE_STATO, StatoCantiere } from './cantieri.service';
+import { NuovoCantiereDialog } from './nuovo-cantiere.dialog';
+import { ChiaveOrdine, Direzione, ETICHETTE_ORDINE, ordina } from './cantieri.ordine';
 import { SemaforoBadge } from './semaforo-badge.component';
-import { Livello, calcolaSemaforo } from './semaforo';
+import { calcolaSemaforo } from './semaforo';
 
-type Gravita = Livello | 'chiuso';
-
-const ORDINE_GRAVITA: Record<Gravita, number> = { critico: 0, attenzione: 1, ok: 2, chiuso: 3 };
-
-/** Filtri della barra di sintesi: ogni voce conta i cantieri del suo semaforo e li seleziona. */
-const SINTESI: readonly { chiave: Gravita; etichetta: string; icona: string }[] = [
-  { chiave: 'critico', etichetta: 'Critici', icona: 'error' },
-  { chiave: 'attenzione', etichetta: 'Attenzione', icona: 'warning' },
-  { chiave: 'ok', etichetta: 'In regola', icona: 'check_circle' },
-  { chiave: 'chiuso', etichetta: 'Chiusi', icona: 'lock' },
-];
-
-/** Elenco dei cantieri: sintesi per semaforo, ricerca e righe che aprono la scheda (voce 1.9). */
+/** Elenco dei cantieri: ricerca, filtro per stato e righe che aprono la scheda (voce 1.9). */
 @Component({
   selector: 'app-cantieri',
   imports: [
     FormsModule,
     RouterLink,
     MatButtonModule,
-    MatButtonToggleModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    MatPaginatorModule,
     MatProgressBarModule,
     MatSelectModule,
     SemaforoBadge,
   ],
+  providers: [{ provide: MatPaginatorIntl, useFactory: paginatoreItaliano }],
   template: `
     <div class="page">
       <div class="page-header">
@@ -62,44 +51,56 @@ const SINTESI: readonly { chiave: Gravita; etichetta: string; icona: string }[] 
       </div>
 
       @if (righe().length > 0) {
-        <mat-button-toggle-group
-          class="sintesi"
-          aria-label="Filtra per semaforo"
-          hideSingleSelectionIndicator
-          [value]="semaforo()"
-          (change)="semaforo.set($event.value ?? '')"
-        >
-          <mat-button-toggle value="">
-            <span class="conta">{{ righe().length }}</span> Tutti
-          </mat-button-toggle>
-          @for (s of sintesi; track s.chiave) {
-            <mat-button-toggle [value]="s.chiave" [disabled]="conteggi()[s.chiave] === 0">
-              <mat-icon [class]="'ico ' + s.chiave" aria-hidden="true">{{ s.icona }}</mat-icon>
-              <span class="conta">{{ conteggi()[s.chiave] }}</span> {{ s.etichetta }}
-            </mat-button-toggle>
-          }
-        </mat-button-toggle-group>
-
         <div class="filtri">
           <mat-form-field subscriptSizing="dynamic" class="cerca">
             <mat-label>Cerca per codice, nome o committente</mat-label>
             <input
               matInput
               [ngModel]="ricerca()"
-              (ngModelChange)="ricerca.set($event)"
+              (ngModelChange)="filtra(ricerca, $event)"
               data-testid="site-search"
             />
             <mat-icon matSuffix aria-hidden="true">search</mat-icon>
           </mat-form-field>
           <mat-form-field subscriptSizing="dynamic" class="stato">
             <mat-label>Stato</mat-label>
-            <mat-select [ngModel]="stato()" (ngModelChange)="stato.set($event)">
+            <mat-select [ngModel]="stato()" (ngModelChange)="filtra(stato, $event)">
               <mat-option value="">Tutti</mat-option>
               @for (s of stati; track s.chiave) {
                 <mat-option [value]="s.chiave">{{ s.etichetta }}</mat-option>
               }
             </mat-select>
           </mat-form-field>
+          <mat-form-field subscriptSizing="dynamic" class="stato">
+            <mat-label>Semaforo</mat-label>
+            <mat-select [ngModel]="semaforo()" (ngModelChange)="filtra(semaforo, $event)">
+              <mat-option value="">Tutti</mat-option>
+              @for (g of livelli; track g.chiave) {
+                <mat-option [value]="g.chiave">{{ g.etichetta }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field subscriptSizing="dynamic" class="stato">
+            <mat-label>Ordina per</mat-label>
+            <mat-select
+              [ngModel]="ordine()"
+              (ngModelChange)="ordina($event)"
+              data-testid="site-sort"
+            >
+              @for (o of chiaviOrdine; track o.chiave) {
+                <mat-option [value]="o.chiave">{{ o.etichetta }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <button
+            mat-icon-button
+            type="button"
+            (click)="invertiOrdine()"
+            [attr.aria-label]="direzione() === 'asc' ? 'Ordine crescente' : 'Ordine decrescente'"
+            data-testid="site-sort-direction"
+          >
+            <mat-icon>{{ direzione() === 'asc' ? 'arrow_upward' : 'arrow_downward' }}</mat-icon>
+          </button>
         </div>
       }
 
@@ -117,8 +118,8 @@ const SINTESI: readonly { chiave: Gravita; etichetta: string; icona: string }[] 
           <h2>Nessun cantiere visibile</h2>
           @if (puoCreare()) {
             <p>
-              Crea il primo cantiere: potrai aggiungere importi, scadenze, nomine e contatti dalla
-              sua scheda.
+              Crea il primo cantiere con il solo nome: importi, scadenze, nomine e contatti si
+              aggiungono dopo, dalla sua scheda.
             </p>
             <button mat-flat-button (click)="nuovo()" [disabled]="creando()">
               <mat-icon>add</mat-icon>Crea il primo cantiere
@@ -135,19 +136,52 @@ const SINTESI: readonly { chiave: Gravita; etichetta: string; icona: string }[] 
         </section>
       } @else {
         <div class="elenco" role="list">
-          <div class="intestazione" aria-hidden="true">
-            <span>Semaforo</span><span>Cantiere</span><span>Avanzamento</span><span>Costi</span
-            ><span class="dx">Importo</span>
+          <div class="intestazione">
+            <button
+              type="button"
+              class="ordina"
+              [attr.aria-sort]="ariaSort('gravita')"
+              (click)="ordina('gravita')"
+            >
+              Semaforo<mat-icon aria-hidden="true">{{ freccia('gravita') }}</mat-icon>
+            </button>
+            <button
+              type="button"
+              class="ordina"
+              [attr.aria-sort]="ariaSort('nome')"
+              (click)="ordina('nome')"
+            >
+              Cantiere<mat-icon aria-hidden="true">{{ freccia('nome') }}</mat-icon>
+            </button>
+            <button
+              type="button"
+              class="ordina"
+              [attr.aria-sort]="ariaSort('avanzamento')"
+              (click)="ordina('avanzamento')"
+            >
+              Avanzamento<mat-icon aria-hidden="true">{{ freccia('avanzamento') }}</mat-icon>
+            </button>
+            <span>Costi</span>
+            <button
+              type="button"
+              class="ordina dx"
+              [attr.aria-sort]="ariaSort('importo')"
+              (click)="ordina('importo')"
+            >
+              Importo<mat-icon aria-hidden="true">{{ freccia('importo') }}</mat-icon>
+            </button>
           </div>
-          @for (r of visibili(); track r.c.id) {
+          @for (r of pagina(); track r.c.id) {
             <a class="riga" role="listitem" [routerLink]="['/cantieri', r.c.id]">
               <span class="col-semaforo"
                 ><app-semaforo-badge [livello]="r.esito.complessivo"
               /></span>
               <span class="col-nome">
-                <span class="titolo"
-                  ><span class="codice">{{ r.c.code }}</span
-                  >{{ r.c.name }}</span
+                <span class="titolo">
+                  @if (r.c.code) {
+                    <span class="codice">{{ r.c.code }}</span>
+                  }
+                  {{ r.c.name }}</span
                 >
                 <span class="sotto">{{ r.c.client || 'Committente non indicato' }}</span>
               </span>
@@ -171,6 +205,11 @@ const SINTESI: readonly { chiave: Gravita; etichetta: string; icona: string }[] 
                 }
               </span>
               <span class="col-importo num">{{ euro(r.c.amount) }}</span>
+              @if (daCompletare(r.c)) {
+                <span class="nota da-completare"
+                  ><mat-icon aria-hidden="true">edit_note</mat-icon>Da completare</span
+                >
+              }
               @if (r.c.status === 'suspended') {
                 <span class="nota"
                   ><mat-icon aria-hidden="true">pause_circle</mat-icon>Sospeso</span
@@ -179,41 +218,19 @@ const SINTESI: readonly { chiave: Gravita; etichetta: string; icona: string }[] 
             </a>
           }
         </div>
+        <mat-paginator
+          [length]="visibili().length"
+          [pageIndex]="indicePagina()"
+          [pageSize]="dimensione()"
+          [pageSizeOptions]="[10, 25, 50, 100]"
+          (page)="cambiaPagina($event)"
+          showFirstLastButtons
+          aria-label="Pagina dei cantieri"
+        />
       }
     </div>
   `,
   styles: `
-    .sintesi {
-      display: flex;
-      flex-wrap: wrap;
-      width: fit-content;
-      max-width: 100%;
-      margin-bottom: 16px;
-    }
-    .sintesi mat-button-toggle {
-      flex: 0 0 auto;
-    }
-    .conta {
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
-      margin-right: 4px;
-    }
-    .ico {
-      font-size: 18px;
-      width: 18px;
-      height: 18px;
-      margin-right: 6px;
-      vertical-align: -4px;
-    }
-    .ico.critico {
-      color: var(--mat-sys-error);
-    }
-    .ico.attenzione {
-      color: var(--mat-sys-on-tertiary-container);
-    }
-    .ico.ok {
-      color: var(--mat-sys-primary);
-    }
     .filtri {
       display: flex;
       flex-wrap: wrap;
@@ -255,6 +272,34 @@ const SINTESI: readonly { chiave: Gravita; etichetta: string; icona: string }[] 
     }
     .dx {
       text-align: right;
+      justify-content: flex-end;
+    }
+    .ordina {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 0;
+      border: 0;
+      background: none;
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+    }
+    .ordina:hover,
+    .ordina[aria-sort='ascending'],
+    .ordina[aria-sort='descending'] {
+      color: var(--mat-sys-on-surface);
+    }
+    .ordina mat-icon {
+      font-size: 16px;
+      width: 16px;
+      height: 16px;
+    }
+    .ordina:not([aria-sort]) mat-icon {
+      opacity: 0;
+    }
+    .ordina:hover mat-icon {
+      opacity: 0.6;
     }
     .riga {
       position: relative;
@@ -404,11 +449,6 @@ const SINTESI: readonly { chiave: Gravita; etichetta: string; icona: string }[] 
       .intestazione {
         display: none;
       }
-      .sintesi {
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        scrollbar-width: none;
-      }
       .titolo {
         white-space: normal;
         display: -webkit-box;
@@ -454,9 +494,9 @@ export class CantieriPage implements OnInit {
   private readonly service = inject(CantieriService);
   private readonly profile = inject(ProfiloService);
   private readonly router = inject(Router);
+  private readonly dialog = inject(MatDialog);
 
   readonly euro = euro;
-  readonly sintesi = SINTESI;
   readonly stati = (Object.keys(ETICHETTE_STATO) as StatoCantiere[]).map((chiave) => ({
     chiave,
     etichetta: ETICHETTE_STATO[chiave],
@@ -464,40 +504,45 @@ export class CantieriPage implements OnInit {
 
   readonly ricerca = signal('');
   readonly stato = signal('');
-  readonly semaforo = signal<string>('');
+  readonly semaforo = signal('');
+  readonly ordine = signal<ChiaveOrdine>('gravita');
+  readonly direzione = signal<Direzione>('asc');
+  readonly indicePagina = signal(0);
+  readonly dimensione = signal(25);
+  readonly livelli = [
+    { chiave: 'critico', etichetta: 'Critico' },
+    { chiave: 'attenzione', etichetta: 'Attenzione' },
+    { chiave: 'ok', etichetta: 'In regola' },
+    { chiave: 'chiuso', etichetta: 'Chiuso' },
+  ];
+  readonly chiaviOrdine = (Object.keys(ETICHETTE_ORDINE) as ChiaveOrdine[]).map((chiave) => ({
+    chiave,
+    etichetta: ETICHETTE_ORDINE[chiave],
+  }));
   readonly caricamento = signal(true);
   readonly creando = signal(false);
   private readonly cantieri = signal<Cantiere[]>([]);
 
-  /** Ogni cantiere con il suo semaforo, dai più critici ai più sereni, poi per codice. */
-  readonly righe = computed(() =>
-    this.cantieri()
-      .map((c) => ({ c, esito: calcolaSemaforo(c) }))
-      .sort(
-        (a, b) =>
-          ORDINE_GRAVITA[a.esito.complessivo] - ORDINE_GRAVITA[b.esito.complessivo] ||
-          a.c.code.localeCompare(b.c.code),
-      ),
-  );
-
-  readonly conteggi = computed(() => {
-    const n: Record<Gravita, number> = { critico: 0, attenzione: 0, ok: 0, chiuso: 0 };
-    for (const r of this.righe()) {
-      n[r.esito.complessivo]++;
-    }
-    return n;
-  });
+  /** Ogni cantiere con il suo semaforo. */
+  readonly righe = computed(() => this.cantieri().map((c) => ({ c, esito: calcolaSemaforo(c) })));
 
   readonly visibili = computed(() => {
     const q = this.ricerca().trim().toLowerCase();
     const s = this.stato();
     const g = this.semaforo();
-    return this.righe().filter(
+    const filtrate = this.righe().filter(
       ({ c, esito }) =>
-        (!g || esito.complessivo === g) &&
         (!s || c.status === s) &&
+        (!g || esito.complessivo === g) &&
         (!q || [c.code, c.name, c.client ?? ''].some((v) => v.toLowerCase().includes(q))),
     );
+    return ordina(filtrate, this.ordine(), this.direzione());
+  });
+
+  /** La pagina corrente dei cantieri filtrati e ordinati. */
+  readonly pagina = computed(() => {
+    const da = this.indicePagina() * this.dimensione();
+    return this.visibili().slice(da, da + this.dimensione());
   });
 
   puoCreare(): boolean {
@@ -512,10 +557,49 @@ export class CantieriPage implements OnInit {
     return testoScostamento(r.esito);
   }
 
+  /** Cambia un filtro e torna alla prima pagina. */
+  filtra(filtro: { set(v: string): void }, valore: string): void {
+    filtro.set(valore);
+    this.indicePagina.set(0);
+  }
+
+  /** Stessa colonna: inverte la direzione; altra colonna: la sceglie in ordine crescente. */
+  ordina(chiave: ChiaveOrdine): void {
+    if (this.ordine() === chiave) {
+      this.invertiOrdine();
+      return;
+    }
+    this.ordine.set(chiave);
+    this.direzione.set('asc');
+    this.indicePagina.set(0);
+  }
+
+  invertiOrdine(): void {
+    this.direzione.set(this.direzione() === 'asc' ? 'desc' : 'asc');
+    this.indicePagina.set(0);
+  }
+
+  ariaSort(chiave: ChiaveOrdine): 'ascending' | 'descending' | null {
+    if (this.ordine() !== chiave) return null;
+    return this.direzione() === 'asc' ? 'ascending' : 'descending';
+  }
+
+  freccia(chiave: ChiaveOrdine): string {
+    return this.ordine() === chiave && this.direzione() === 'desc'
+      ? 'arrow_downward'
+      : 'arrow_upward';
+  }
+
+  cambiaPagina(e: PageEvent): void {
+    this.indicePagina.set(e.pageIndex);
+    this.dimensione.set(e.pageSize);
+  }
+
   azzera(): void {
     this.ricerca.set('');
     this.stato.set('');
     this.semaforo.set('');
+    this.indicePagina.set(0);
   }
 
   async ngOnInit(): Promise<void> {
@@ -526,34 +610,22 @@ export class CantieriPage implements OnInit {
     }
   }
 
-  /** Crea una bozza con un codice provvisorio e apre la scheda per completarla. */
+  /** Chiede il solo nome; il cantiere si crea quando l'utente conferma, poi si apre la scheda per completarlo. */
   async nuovo(): Promise<void> {
+    const nome = await firstValueFrom(
+      this.dialog.open(NuovoCantiereDialog, { autoFocus: 'first-tabbable' }).afterClosed(),
+    );
+    if (!nome) return;
     this.creando.set(true);
     try {
-      const n = this.cantieri().length + 1;
-      const dati: DatiCantiere = {
-        code: `C-${String(n).padStart(3, '0')}`,
-        name: 'Nuovo cantiere',
-        client: null,
-        cig: null,
-        cup: null,
-        address: null,
-        amount: 0,
-        bidCost: 0,
-        deliveryDate: null,
-        endDate: null,
-        status: 'running',
-        progress: 0,
-        managerId: null,
-        costsManual: 0,
-        invoicedManual: 0,
-        collectedManual: 0,
-        thresholds: {},
-      };
-      const creato = await this.service.create(dati);
+      const creato = await this.service.create(datiNuovoCantiere(nome));
       await this.router.navigate(['/cantieri', creato.id]);
     } finally {
       this.creando.set(false);
     }
+  }
+
+  daCompletare(c: Cantiere): boolean {
+    return datiMancanti(c).length > 0;
   }
 }

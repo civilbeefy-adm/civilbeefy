@@ -121,7 +121,7 @@ export async function esportaSituazione(
   c: CalcoloSituazione,
   nomeFile: string,
 ): Promise<void> {
-  const cod = f.site.code;
+  const cod = f.site.code || f.site.name;
   const auto = { backgroundColor: GRIGIO };
   const grassetto = { fontWeight: 'bold' as const };
   const righe: Row[] = [

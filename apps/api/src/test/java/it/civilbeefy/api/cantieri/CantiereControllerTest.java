@@ -121,6 +121,16 @@ class CantiereControllerTest extends TestIntegrazioneBase {
     }
 
     @Test
+    void siteWithoutCodeIsAllowedAndEmptyCodesDoNotClash() throws Exception {
+        salva(tenantA, UUID.randomUUID(), corpo("", null));
+        salva(tenantA, UUID.randomUUID(), corpo("", null));
+        mvc.perform(get("/api/sites").with(admin(tenantA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].code").value(""));
+    }
+
+    @Test
     void duplicateCodeIsRejected() throws Exception {
         salva(tenantA, UUID.randomUUID(), corpo("C-01", null));
         mvc.perform(put("/api/sites/" + UUID.randomUUID()).with(admin(tenantA))

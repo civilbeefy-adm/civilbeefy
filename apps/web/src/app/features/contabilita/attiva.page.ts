@@ -87,7 +87,7 @@ import { DatiDialogoDocumento, DocumentoDialog, EsitoDialogoDocumento } from './
           data-testid="site-select"
         >
           @for (c of cantieri(); track c.id) {
-            <mat-option [value]="c.id">{{ c.code }} · {{ c.name }}</mat-option>
+            <mat-option [value]="c.id">{{ c.code ? c.code + ' · ' : '' }}{{ c.name }}</mat-option>
           }
         </mat-select>
       </mat-form-field>
@@ -694,7 +694,7 @@ export class AttivaPage implements OnInit {
 
   private nomeCantiere(): string {
     const c = this.contratto();
-    return c ? `${c.code} · ${c.name}` : '';
+    return c ? `${c.code ? c.code + ' · ' : ''}${c.name}` : '';
   }
 
   protected async esportaRiserve(): Promise<void> {

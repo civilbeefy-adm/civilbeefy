@@ -103,7 +103,7 @@ const VOCI = ['a1', 'a2', 'a3', 'a4', 'a5', 'p1', 'p1e1', 'p1e2', 'p2', 'p3', 'p
           data-testid="site-select"
         >
           @for (c of cantieri(); track c.id) {
-            <mat-option [value]="c.id">{{ c.code }} · {{ c.name }}</mat-option>
+            <mat-option [value]="c.id">{{ c.code ? c.code + ' · ' : '' }}{{ c.name }}</mat-option>
           }
         </mat-select>
       </mat-form-field>
@@ -1216,8 +1216,8 @@ export class SituazionePage implements OnInit {
 
   protected codice(): string {
     return (
-      this.figure()?.site.code ??
-      this.cantieri().find((c) => c.id === this.cantiere())?.code ??
+      this.figure()?.site.code ||
+      this.cantieri().find((c) => c.id === this.cantiere())?.code ||
       'cantiere'
     );
   }
@@ -1409,7 +1409,7 @@ export class SituazionePage implements OnInit {
     const c = this.calcolo();
     if (!s || !f || !c) return;
     const { esportaSituazione } = await import('./excel-contabilita');
-    await esportaSituazione(s, f, c, `situazione-${f.site.code}-${s.asOf}.xlsx`);
+    await esportaSituazione(s, f, c, `situazione-${f.site.code || 'cantiere'}-${s.asOf}.xlsx`);
   }
 
   protected stampa(): void {

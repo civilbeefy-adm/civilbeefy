@@ -196,7 +196,7 @@ export class MaterialeDialog {
           <mat-select [ngModel]="siteId()" (ngModelChange)="siteId.set($event); carica()">
             <mat-option [value]="null">Tutti i miei cantieri</mat-option>
             @for (c of cantieri(); track c.id) {
-              <mat-option [value]="c.id">{{ c.code }} · {{ c.name }}</mat-option>
+              <mat-option [value]="c.id">{{ c.code ? c.code + ' · ' : '' }}{{ c.name }}</mat-option>
             }
           </mat-select>
         </mat-form-field>

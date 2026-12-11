@@ -6,7 +6,7 @@
 di un cantiere e tengono aggiornati dati, nomine (RUP, direttore lavori, CSE…) e contatti esterni.
 
 ## Entità e campi
-Tabella `sites` (RLS, colonne di sincronizzazione, codice unico tra i cantieri attivi): `code`, `name`, `client`,
+Tabella `sites` (RLS, colonne di sincronizzazione, codice facoltativo e unico tra i cantieri attivi quando indicato): `code`, `name`, `client`,
 `cig`, `cup`, `address`, `amount` (importo contrattuale), `bid_cost` (costo di gara), `delivery_date`, `end_date`,
 `status` (`running`/`suspended`/`closed`), `progress` (0–100), `manager_id` (claim `sub` del responsabile),
 `costs_manual`, `invoiced_manual`, `collected_manual` (importi inseriti a mano), `thresholds` (JSONB: soglie del
@@ -26,9 +26,9 @@ quelli con ambito «assegnati» solo i cantieri di cui sono `manager_id` (nessun
 su un ruolo dai Ruoli dell'azienda).
 
 ## Schermate
-- **Elenco** (`/cantieri`): ricerca, filtro per stato, semaforo, ordine dai più critici.
+- **Elenco** (`/cantieri`): ricerca, filtri per stato e per semaforo, **ordinamento** per semaforo (predefinito, dai più critici), nome, codice (senza codice in fondo), avanzamento e importo — dal menu «Ordina per» con freccia di direzione o cliccando l'intestazione di colonna — e **paginazione** (10/25/50/100 per pagina, predefinito 25); tutto sul client, perché l'elenco è offline e il semaforo si calcola sul client; senza barra di sintesi. «Nuovo cantiere» apre un dialogo con il solo **nome** (obbligatorio): il cantiere si crea solo alla conferma, senza codice (il **codice è facoltativo**, vuoto = non indicato; l'unicità vale solo tra i codici indicati, migrazione `V27`); le righe con dati mancanti mostrano «Da completare».
 - **Scheda** (`/cantieri/:id`): tre schede, *Dati e semaforo*, *Nomine*, *Contatti esterni*, ciascuna visibile e
-  modificabile secondo il suo permesso. Il semaforo si ricalcola mentre si modificano i dati.
+  modificabile secondo il suo permesso. Il semaforo si ricalcola mentre si modificano i dati. Finché mancano committente, indirizzo, importo, data di consegna o fine prevista, la scheda mostra un richiamo «Cantiere da completare» (scompare dopo «Salva dati»).
 
 ## Offline
 Tabella Dexie `sites` (cancellata all'uscita). L'elenco si legge dal server e, senza rete, dalla copia locale; le

@@ -119,7 +119,9 @@ interface Pagina {
               data-testid="ddt-site"
             >
               @for (c of cantieri(); track c.id) {
-                <mat-option [value]="c.id">{{ c.code }} · {{ c.name }}</mat-option>
+                <mat-option [value]="c.id"
+                  >{{ c.code ? c.code + ' · ' : '' }}{{ c.name }}</mat-option
+                >
               }
             </mat-select>
           </mat-form-field>
@@ -437,7 +439,7 @@ export class CaricaDdtPage implements OnInit, OnDestroy {
   protected nota = '';
 
   private readonly nomi = computed(
-    () => new Map(this.cantieri().map((c) => [c.id, `${c.code} · ${c.name}`])),
+    () => new Map(this.cantieri().map((c) => [c.id, `${c.code ? c.code + ' · ' : ''}${c.name}`])),
   );
 
   async ngOnInit(): Promise<void> {
