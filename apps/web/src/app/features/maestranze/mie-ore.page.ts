@@ -525,7 +525,7 @@ export class MieOrePage implements OnInit {
   );
   protected readonly cantiere = computed(() => {
     const c = this.vista()?.sites.find((s) => s.id === this.siteId());
-    return c ? `${c.code} · ${c.name}` : '';
+    return c ? `${c.code ? c.code + ' · ' : ''}${c.name}` : '';
   });
   protected readonly riga = computed<RigaOre | undefined>(() =>
     this.vista()?.rows.find((r) => r.workDate === this.giorno()),

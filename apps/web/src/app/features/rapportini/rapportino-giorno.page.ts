@@ -81,7 +81,9 @@ const FORMATO_CHIUSURA = new Intl.DateTimeFormat('it-IT', {
               data-testid="report-site"
             >
               @for (c of cantieri(); track c.id) {
-                <mat-option [value]="c.id">{{ c.code }} · {{ c.name }}</mat-option>
+                <mat-option [value]="c.id"
+                  >{{ c.code ? c.code + ' · ' : '' }}{{ c.name }}</mat-option
+                >
               }
             </mat-select>
           </mat-form-field>

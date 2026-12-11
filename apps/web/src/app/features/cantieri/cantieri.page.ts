@@ -11,7 +11,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { euro } from '../../shared/euro';
-import { datiMancanti, datiNuovoCantiere, prossimoCodice } from './cantieri.completezza';
+import { datiMancanti, datiNuovoCantiere } from './cantieri.completezza';
 import { testoScostamento, testoTempi } from './cantieri.format';
 import { Cantiere, CantieriService, ETICHETTE_STATO, StatoCantiere } from './cantieri.service';
 import { NuovoCantiereDialog } from './nuovo-cantiere.dialog';
@@ -115,9 +115,11 @@ const ORDINE_GRAVITA: Record<Gravita, number> = { critico: 0, attenzione: 1, ok:
                 ><app-semaforo-badge [livello]="r.esito.complessivo"
               /></span>
               <span class="col-nome">
-                <span class="titolo"
-                  ><span class="codice">{{ r.c.code }}</span
-                  >{{ r.c.name }}</span
+                <span class="titolo">
+                  @if (r.c.code) {
+                    <span class="codice">{{ r.c.code }}</span>
+                  }
+                  {{ r.c.name }}</span
                 >
                 <span class="sotto">{{ r.c.client || 'Committente non indicato' }}</span>
               </span>
@@ -461,8 +463,7 @@ export class CantieriPage implements OnInit {
     if (!nome) return;
     this.creando.set(true);
     try {
-      const codice = prossimoCodice(this.cantieri().map((c) => c.code));
-      const creato = await this.service.create(datiNuovoCantiere(nome, codice));
+      const creato = await this.service.create(datiNuovoCantiere(nome));
       await this.router.navigate(['/cantieri', creato.id]);
     } finally {
       this.creando.set(false);

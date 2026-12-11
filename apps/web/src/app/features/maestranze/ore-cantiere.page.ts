@@ -85,7 +85,9 @@ interface Riga {
               data-testid="hours-site"
             >
               @for (c of cantieri(); track c.id) {
-                <mat-option [value]="c.id">{{ c.code }} · {{ c.name }}</mat-option>
+                <mat-option [value]="c.id"
+                  >{{ c.code ? c.code + ' · ' : '' }}{{ c.name }}</mat-option
+                >
               }
             </mat-select>
           </mat-form-field>

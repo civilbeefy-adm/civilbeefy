@@ -73,7 +73,8 @@ public class CantiereService {
         }
         if (input.dati() != null) {
             richiedi(permessi, nuovo ? CREA : MODIFICA_DATI);
-            if (repository.existsByTenantIdAndCodeAndDeletedAtIsNullAndIdNot(tenantId, input.dati().code().strip(), id)) {
+            String codice = input.dati().code() == null ? "" : input.dati().code().strip();
+            if (!codice.isEmpty() && repository.existsByTenantIdAndCodeAndDeletedAtIsNullAndIdNot(tenantId, codice, id)) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Esiste già un cantiere con questo codice");
             }
             c.aggiornaDati(input.dati());

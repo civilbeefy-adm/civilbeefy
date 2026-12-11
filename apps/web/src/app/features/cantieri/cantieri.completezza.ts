@@ -1,9 +1,9 @@
 import { Cantiere, DatiCantiere } from './cantieri.service';
 
 /** Dati con cui si apre un cantiere: il nome basta, il resto si completa dalla scheda. */
-export function datiNuovoCantiere(nome: string, codice: string): DatiCantiere {
+export function datiNuovoCantiere(nome: string): DatiCantiere {
   return {
-    code: codice,
+    code: '',
     name: nome.trim(),
     client: null,
     cig: null,
@@ -21,15 +21,6 @@ export function datiNuovoCantiere(nome: string, codice: string): DatiCantiere {
     collectedManual: 0,
     thresholds: {},
   };
-}
-
-/** Primo codice provvisorio libero (`C-001`, `C-002`…), sopra il più alto già in uso. */
-export function prossimoCodice(esistenti: readonly string[]): string {
-  const massimo = esistenti.reduce((m, c) => {
-    const n = /^C-(\d+)$/.exec(c);
-    return n ? Math.max(m, Number(n[1])) : m;
-  }, 0);
-  return `C-${String(massimo + 1).padStart(3, '0')}`;
 }
 
 type Parziale = Pick<Cantiere, 'client' | 'address' | 'amount' | 'deliveryDate' | 'endDate'>;

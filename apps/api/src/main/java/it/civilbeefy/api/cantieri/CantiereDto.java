@@ -28,7 +28,8 @@ public record CantiereDto(UUID id, String code, String name, String client, Stri
 
     /** Anagrafica, importi, soglie e andamento. */
     public record Dati(
-            @NotBlank @Size(max = 40) String code,
+            /** Facoltativo: assente o vuoto = nessun codice. */
+            @Size(max = 40) String code,
             @NotBlank @Size(max = 200) String name,
             @Size(max = 200) String client,
             @Size(max = 20) String cig,

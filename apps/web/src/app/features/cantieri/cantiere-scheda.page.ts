@@ -62,7 +62,9 @@ function quota(valore: number, massimo: number): number {
           <div class="titoli">
             <h1>{{ dati.name || 'Cantiere senza nome' }}</h1>
             <p class="meta">
-              <span class="codice">{{ dati.code }}</span>
+              @if (dati.code) {
+                <span class="codice">{{ dati.code }}</span>
+              }
               @if (dati.client) {
                 <span>{{ dati.client }}</span>
               }
@@ -176,8 +178,8 @@ function quota(valore: number, massimo: number): number {
                   <legend>Anagrafica</legend>
                   <div class="griglia">
                     <mat-form-field class="s3"
-                      ><mat-label>Codice</mat-label>
-                      <input matInput name="code" [(ngModel)]="dati.code" required maxlength="40"
+                      ><mat-label>Codice (facoltativo)</mat-label>
+                      <input matInput name="code" [(ngModel)]="dati.code" maxlength="40"
                     /></mat-form-field>
                     <mat-form-field class="s9"
                       ><mat-label>Nome</mat-label>
@@ -952,7 +954,7 @@ export class CantiereSchedaPage implements OnInit {
     if (!c) return;
     const ok = await openConfirm(this.dialog, {
       title: 'Eliminare il cantiere?',
-      message: `${c.code} · ${c.name} sparisce dall'elenco per tutta l'azienda.`,
+      message: `${c.code ? c.code + ' · ' : ''}${c.name} sparisce dall'elenco per tutta l'azienda.`,
       confirm: 'Elimina',
     });
     if (ok) {

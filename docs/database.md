@@ -10,7 +10,7 @@ volume Docker `db-data`.
 | `keycloak` | Keycloak 26 | identità: realm, utenti, ruoli, client, sessioni. Non è uno schema di `civil_beefy` |
 
 Lo schema di `civil_beefy` è `public` ed è creato e aggiornato solo da Flyway
-(`apps/api/src/main/resources/db/migration/`; la baseline è `V1`, oggi si arriva a `V26`). Lo storico delle migrazioni
+(`apps/api/src/main/resources/db/migration/`; la baseline è `V1`, oggi si arriva a `V27`). Lo storico delle migrazioni
 è nella tabella `flyway_schema_history`, che l'applicazione non può leggere.
 
 ## Utenti del database
@@ -65,7 +65,7 @@ Le tabelle sincronizzabili hanno anche `deleted_at` (cancellazione logica), `ver
 
 ## Tabelle di dominio (cantieri e moduli)
 
-Create dalle migrazioni `V10`–`V26`; tutte con `tenant_id`, RLS forzata e colonne di sincronizzazione.
+Create dalle migrazioni `V10`–`V26` (`V27` rende facoltativo il codice dei cantieri); tutte con `tenant_id`, RLS forzata e colonne di sincronizzazione.
 Le schede dei moduli in [moduli/](moduli/) spiegano le regole; qui solo cosa contiene ogni tabella.
 
 | Modulo | Tabelle | Contenuto |

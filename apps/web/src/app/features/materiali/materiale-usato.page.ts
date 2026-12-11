@@ -420,7 +420,7 @@ export class MaterialeUsatoPage implements OnInit {
     try {
       return (await this.cantieriService.load())
         .filter((c) => c.status !== 'closed')
-        .map((c) => ({ id: c.id, etichetta: `${c.code} · ${c.name}` }));
+        .map((c) => ({ id: c.id, etichetta: `${c.code ? c.code + ' · ' : ''}${c.name}` }));
     } catch {
       return [];
     }
