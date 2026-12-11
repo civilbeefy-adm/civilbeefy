@@ -1,0 +1,23 @@
+name: CI Regole
+
+# Controlli meccanici delle regole di CLAUDE.md sulle righe aggiunte dalla PR (ADR 0049):
+# tabelle senza RLS, colori fissi, <input type="date">, version() Dexie modificate, segreti.
+# Costo zero: è uno script di shell, nessun modello.
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  regole:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Controlla le regole
+        env:
+          BASE_REF: origin/${{ github.base_ref }}
+        run: .github/scripts/controlla-regole.sh
