@@ -1,6 +1,6 @@
 # ADR 0050 — Contabilità attiva e situazione cantiere «a tutto il…» con fotografia dei numeri
 
-- **Stato**: proposta (voci 1.17c e 1.17d della roadmap, scheda confermata da Alex l'11/12/2026, da rivedere con Jorge)
+- **Stato**: accettata l'11/12/2026, voce costruita (voci 1.17c e 1.17d della roadmap, scheda confermata da Alex l'11/12/2026, da rivedere con Jorge)
 - **Data**: 2026-12-11
 
 ## Contesto

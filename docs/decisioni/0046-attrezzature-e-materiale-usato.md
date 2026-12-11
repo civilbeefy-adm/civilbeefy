@@ -1,6 +1,6 @@
 # ADR 0046 — Attrezzature (parco, cantiere, noleggi, segnalazioni) e materiale usato
 
-- **Stato**: proposta (voci 1.16a, 1.16b e 1.14c della roadmap, da confermare con Jorge)
+- **Stato**: accettata l'11/12/2026, voce costruita (voci 1.16a, 1.16b e 1.14c della roadmap; la conferma di Jorge non risulta nel repository)
 - **Data**: 2026-12-10
 
 ## Contesto

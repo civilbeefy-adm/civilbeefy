@@ -1,6 +1,6 @@
 # ADR 0047 — Lista da fare e racconti a voce del rapportino
 
-- **Stato**: proposta (voci 1.13b e 1.13c della roadmap, da confermare con Jorge)
+- **Stato**: accettata l'11/12/2026, voce costruita (voci 1.13b e 1.13c della roadmap; la conferma di Jorge non risulta nel repository)
 - **Data**: 2026-12-11
 
 ## Contesto

@@ -1,5 +1,7 @@
 # ADR 0030 — Verticale: imprese edili e di cantiere
 
+- **Stato**: accettata (verticale in uso: le voci di Fase 1 della roadmap sono costruite su questa scelta)
+
 ## Contesto
 Il repository è una base multi-tenant senza dominio (tenant, identità, console, sincronizzazione,
 notifiche, allegati, assistente). Serve scegliere il verticale su cui costruire le funzionalità.

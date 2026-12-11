@@ -52,7 +52,7 @@ Chiavi esterne solo verso `tenants`, mai verso tabelle di dominio.
 Le operazioni della console (`/api/platform/**`) richiedono `platform:admin` (ruolo `platform-admin`, OTP
 obbligatoria): i due amministratori hanno gli stessi poteri.
 
-**Dall'app dell'azienda** (V20, [ADR 0045](../decisioni/0045-dati-azienda-dalla-proprieta.md), voce 1.15): il
+**Dall'app dell'azienda** (V20, [ADR 0056](../decisioni/0056-dati-azienda-dalla-proprieta.md), voce 1.15): il
 permesso `company:manage` (ruolo Proprietà dalla versione 2 e ruolo di sistema) dà `GET/PUT /api/company/profile`,
 cioè vedere e correggere il **solo profilo fiscale della propria azienda** (stessa validazione; P.IVA duplicata →
 409; nessun inserimento né cancellazione: la riga la crea la console). Referenti, licenza e stato restano della

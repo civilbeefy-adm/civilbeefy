@@ -28,9 +28,8 @@ Il numero si prenota con `.github/scripts/task.sh prendi <id> --adr`. L'indice s
 | 0026 | [Passkey facoltativa per i dipendenti delle aziende](0026-passkey-facoltativa.md) | accettata |
 | 0027 | [Gestione degli utenti da parte dell'azienda cliente](0027-gestione-utenti-da-parte-dell-azienda.md) | accettata |
 | 0028 | [App iOS con Tauri, distribuita con TestFlight](0028-app-ios-testflight.md) | accettata |
-| 0028 | [PowerSync come motore di sincronizzazione offline](0028-powersync.md) | rifiutata |
 | 0029 | [Conflitti di versione: `If-Match`, 409 e scelta dell'utente](0029-conflitti-di-versione.md) | accettata |
-| 0030 | [Verticale: imprese edili e di cantiere](0030-verticale-edilizia.md) | — |
+| 0030 | [Verticale: imprese edili e di cantiere](0030-verticale-edilizia.md) | accettata |
 | 0031 | [Eliminazione definitiva di un'azienda](0031-eliminazione-definitiva-azienda.md) | accettata |
 | 0032 | [Contratti: bucket S3 dell'amministrazione](0032-contratti-bucket-amministrazione.md) | accettata |
 | 0033 | [Storico economico delle aziende: senza chiavi esterne, conservato dopo l'eliminazione](0033-storico-economico-senza-chiavi-esterne.md) | accettata |
@@ -43,17 +42,18 @@ Il numero si prenota con `.github/scripts/task.sh prendi <id> --adr`. L'indice s
 | 0039 | [Menu D: barra chiara con ricerca rapida (eccezione a «solo Material»)](0039-menu-d-chiaro-con-ricerca-rapida.md) | accettata |
 | 0040 | [Dashboard a blocchi composta per permessi](0040-dashboard-a-blocchi-per-permessi.md) | accettata |
 | 0041 | [Preventivo dei costi di esercizio nella console](0041-preventivo-costi-console.md) | accettata |
-| 0042 | [Ore del giorno: campi per chi scrive, id dal contenuto, controllo di riga degli allegati](0042-ore-del-giorno-e-controllo-di-riga-allegati.md) | proposta |
-| 0043 | [Rapportino del giorno: presenti calcolati dalle ore, fotografia alla chiusura](0043-rapportino-del-giorno.md) | proposta |
-| 0044 | [Materiali e DDT: righe nel DDT, movimenti sostituiti alla conferma, foto prima del DDT](0044-materiali-e-ddt.md) | proposta |
-| 0045 | [Dati dell'azienda modificabili dalla Proprietà, con avviso alla console](0045-dati-azienda-dalla-proprieta.md) | accettata |
+| 0042 | [Ore del giorno: campi per chi scrive, id dal contenuto, controllo di riga degli allegati](0042-ore-del-giorno-e-controllo-di-riga-allegati.md) | accettata l'11/12/2026, voce c |
+| 0043 | [Rapportino del giorno: presenti calcolati dalle ore, fotografia alla chiusura](0043-rapportino-del-giorno.md) | accettata l'11/12/2026, voce c |
+| 0044 | [Materiali e DDT: righe nel DDT, movimenti sostituiti alla conferma, foto prima del DDT](0044-materiali-e-ddt.md) | accettata l'11/12/2026, voce c |
 | 0045 | [L'email è il nome di accesso: nessun conflitto di username tra aziende](0045-email-come-nome-di-accesso.md) | accettata |
-| 0046 | [Attrezzature (parco, cantiere, noleggi, segnalazioni) e materiale usato](0046-attrezzature-e-materiale-usato.md) | proposta |
-| 0047 | [Lista da fare e racconti a voce del rapportino](0047-lista-da-fare-e-racconti-a-voce.md) | proposta |
-| 0048 | [Numeri della Dashboard da query di sola lettura](0048-numeri-della-dashboard.md) | proposta |
-| 0049 | [Contabilità: costi industriali calcolati e SAL dei subappaltatori con lucchetto](0049-contabilita-costi-industriali-e-sal-subappaltatori.md) | proposta |
-| 0050 | [Contabilità attiva e situazione cantiere «a tutto il…» con fotografia dei numeri](0050-contabilita-attiva-e-situazione-cantiere.md) | proposta |
+| 0046 | [Attrezzature (parco, cantiere, noleggi, segnalazioni) e materiale usato](0046-attrezzature-e-materiale-usato.md) | accettata l'11/12/2026, voce c |
+| 0047 | [Lista da fare e racconti a voce del rapportino](0047-lista-da-fare-e-racconti-a-voce.md) | accettata l'11/12/2026, voce c |
+| 0048 | [Numeri della Dashboard da query di sola lettura](0048-numeri-della-dashboard.md) | accettata l'11/12/2026, voce c |
+| 0049 | [Contabilità: costi industriali calcolati e SAL dei subappaltatori con lucchetto](0049-contabilita-costi-industriali-e-sal-subappaltatori.md) | accettata l'11/12/2026, voce c |
+| 0050 | [Contabilità attiva e situazione cantiere «a tutto il…» con fotografia dei numeri](0050-contabilita-attiva-e-situazione-cantiere.md) | accettata l'11/12/2026, voce c |
 | 0051 | [Lavagna dei task per sessioni parallele](0051-lavagna-dei-task.md) | accettata |
 | 0052 | [Regole per area e controlli meccanici](0052-regole-per-area-e-controlli-meccanici.md) | accettata |
 | 0053 | [Agenti di progetto](0053-agenti-di-progetto.md) | accettata |
 | 0054 | [Documentazione: ripartenza pulita](0054-documentazione-ripartenza-pulita.md) | accettata |
+| 0055 | [PowerSync come motore di sincronizzazione offline](0055-powersync.md) | rifiutata |
+| 0056 | [Dati dell'azienda modificabili dalla Proprietà, con avviso alla console](0056-dati-azienda-dalla-proprieta.md) | accettata |
