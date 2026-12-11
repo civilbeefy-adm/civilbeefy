@@ -33,7 +33,7 @@ dell'operaio restano visibili **in giallo**. Costo = ore effettive × `hourly_co
 ## Ruoli e permessi
 Nessun permesso nuovo: le voci di menu esistono già in `VociMenu` (`maestranze-ore`, `maestranze-squadra`,
 `maestranze-personale`, `maestranze-subappalto`, `maestranze-elenco`).
-- **Elenco personale (1.12a)**: `GET /api/workers` con `maestranze-elenco:view`, `PUT`/`DELETE /api/workers/{id}` con
+- **Elenco personale (1.12a)**: `GET /api/workers` e `GET /api/workers/{id}` con `maestranze-elenco:view`, `PUT`/`DELETE /api/workers/{id}` con
   `maestranze-elenco:edit`. L'elenco è di tutta l'azienda (nessun ambito «assegnati»): serve per spostare le persone
   tra i cantieri. Contiene il costo orario, quindi l'operaio e il caposquadra non lo leggono.
 - **Ore** (1.12b-c): `GET /api/work-hours/mine` (`maestranze-ore:view`), `GET /api/work-hours/team`
@@ -44,8 +44,8 @@ Nessun permesso nuovo: le voci di menu esistono già in `VociMenu` (`maestranze-
   cantiere su cui è impegnata, non nel futuro e non dopo la conferma.
 - **Caposquadra** (1.12b): in più `maestranze-squadra` → scrive le ore della sua squadra (sempre da confermare).
 - **Capocantiere, Responsabile, Manager, Proprietà** (1.12b): `maestranze-personale` / `-subappalto` → confermano e
-  correggono le ore; ambito «assegnati» o «tutti» come per i cantieri. Le pagine delle ore avranno un loro endpoint
-  senza costo orario.
+  correggono le ore; ambito «assegnati» o «tutti» come per i cantieri. Le pagine delle ore usano i loro endpoint
+  `/api/work-hours`, senza costo orario.
 - **Amministrativo**: secondo la specifica di Alex gestisce l'elenco personale e i costi, ma il modello di ruolo
   attuale gli dà solo l'area DIREZIONE (`maestranze-elenco` è in COORDINAMENTO). **Da decidere con Jorge**: aggiungere
   `maestranze-elenco:edit` al modello «amministrativo» (nuova versione in `ModelliRuolo`). Per ora non cambiato.
