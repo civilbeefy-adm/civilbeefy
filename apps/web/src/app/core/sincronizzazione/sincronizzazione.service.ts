@@ -37,7 +37,14 @@ const PULL_CURSOR_KEY = 'pull';
 const PULL_INTERVAL_MS = 120_000;
 
 /** Tabelle tecniche del database locale: non sono entità sincronizzate. */
-const TABELLE_TECNICHE = new Set(['outbox', 'syncState', 'meta', 'notifications', 'pendingUploads', 'fileCache']);
+const TABELLE_TECNICHE = new Set([
+  'outbox',
+  'syncState',
+  'meta',
+  'notifications',
+  'pendingUploads',
+  'fileCache',
+]);
 
 /**
  * Tabella locale di un'entità della outbox, il cui nome è quello dell'URL (`order-lines`), non di
@@ -185,7 +192,10 @@ export class SincronizzazioneService {
       let page: SyncChangesResponse;
       try {
         page = await firstValueFrom(
-          this.http.get<SyncChangesResponse>(`${this.apiUrl}/sync/changes`, cursor ? { params: { cursor } } : {}),
+          this.http.get<SyncChangesResponse>(
+            `${this.apiUrl}/sync/changes`,
+            cursor ? { params: { cursor } } : {},
+          ),
         );
       } catch {
         break; // Offline o server irraggiungibile: si riprova al prossimo pull.
@@ -215,7 +225,10 @@ export class SincronizzazioneService {
     }, PULL_INTERVAL_MS);
   }
 
-  private async applyChanges(entities: Record<string, SyncChangeApiDto[]>, tenantId: string): Promise<number> {
+  private async applyChanges(
+    entities: Record<string, SyncChangeApiDto[]>,
+    tenantId: string,
+  ): Promise<number> {
     let applied = 0;
     for (const [entity, changes] of Object.entries(entities)) {
       if (changes.length === 0) {
@@ -223,7 +236,9 @@ export class SincronizzazioneService {
       }
       const table = localTable(this.db, entity);
       if (!table) {
-        console.warn(`pullChanges: nessuna tabella locale per l'entità "${entity}", modifiche ignorate.`);
+        console.warn(
+          `pullChanges: nessuna tabella locale per l'entità "${entity}", modifiche ignorate.`,
+        );
         continue;
       }
       // Lettura della outbox e scrittura nella stessa transazione: una modifica accodata nel
@@ -252,12 +267,15 @@ export class SincronizzazioneService {
 
   async refreshPending(): Promise<void> {
     this.pending.set(await this.db.outbox.count());
-    this.conflicts.set((await this.db.outbox.filter((e) => !!e.conflict).count()));
+    this.conflicts.set(await this.db.outbox.filter((e) => !!e.conflict).count());
   }
 
   /** Modifiche rifiutate per conflitto di versione, in ordine di creazione. */
   conflitti(): Promise<OutboxEntry[]> {
-    return this.db.outbox.orderBy('createdAt').filter((e) => !!e.conflict).toArray();
+    return this.db.outbox
+      .orderBy('createdAt')
+      .filter((e) => !!e.conflict)
+      .toArray();
   }
 
   /**
@@ -280,9 +298,9 @@ export class SincronizzazioneService {
       const id = (entry.payload as OutboxPayload).id;
       const table = outboxTable(this.db, entry.entity);
       const tenantId = (await this.profile.load())?.tenant?.id ?? '';
-      const sameRecord = (await this.db.outbox.where('entity').equals(entry.entity).toArray()).filter(
-        (e) => (e.payload as OutboxPayload).id === id,
-      );
+      const sameRecord = (
+        await this.db.outbox.where('entity').equals(entry.entity).toArray()
+      ).filter((e) => (e.payload as OutboxPayload).id === id);
       await this.db.outbox.bulkDelete(sameRecord.map((e) => e.id));
       await table?.put({ ...server, id, tenantId });
     }
@@ -396,7 +414,9 @@ function conflictServerState(error: unknown): Record<string, unknown> | null {
     return null;
   }
   const problem = error.error as { type?: string; current?: Record<string, unknown> } | null;
-  return problem?.type === 'urn:civil-beefy:conflitto-versione' && problem.current ? problem.current : null;
+  return problem?.type === 'urn:civil-beefy:conflitto-versione' && problem.current
+    ? problem.current
+    : null;
 }
 
 function isTransient(error: unknown): boolean {

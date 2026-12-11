@@ -1,4 +1,10 @@
-import { GANTT_GLOBAL_CONFIG, GANTT_I18N_LOCALE_TOKEN, GanttGlobalConfig, GanttViewType, enUsLocale } from '@worktile/gantt';
+import {
+  GANTT_GLOBAL_CONFIG,
+  GANTT_I18N_LOCALE_TOKEN,
+  GanttGlobalConfig,
+  GanttViewType,
+  enUsLocale,
+} from '@worktile/gantt';
 import { it } from 'date-fns/locale';
 import { Provider } from '@angular/core';
 

@@ -15,7 +15,10 @@ export interface Visibilita {
 export function filtraMenu(voci: readonly VoceMenu[], vis: Visibilita): VoceMenu[] {
   const risultato: VoceMenu[] = [];
   for (const v of voci) {
-    if ((v.permesso && !vis.permessi.has(v.permesso)) || (v.funzionalita && !vis.funzionalita.has(v.funzionalita))) {
+    if (
+      (v.permesso && !vis.permessi.has(v.permesso)) ||
+      (v.funzionalita && !vis.funzionalita.has(v.funzionalita))
+    ) {
       continue;
     }
     if (!v.figli) {
@@ -38,7 +41,9 @@ export type RigaMenu = { tipo: 'titolo'; etichetta: string } | { tipo: 'voce'; v
 /** Appiattisce i figli di un gruppo (i sottogruppi diventano un titolo seguito dalle loro voci). */
 export function righeGruppo(gruppo: VoceMenu): RigaMenu[] {
   return (gruppo.figli ?? []).flatMap((f): RigaMenu[] =>
-    f.figli ? [{ tipo: 'titolo', etichetta: f.etichetta }, ...righeGruppo(f)] : [{ tipo: 'voce', voce: f }],
+    f.figli
+      ? [{ tipo: 'titolo', etichetta: f.etichetta }, ...righeGruppo(f)]
+      : [{ tipo: 'voce', voce: f }],
   );
 }
 
@@ -46,7 +51,9 @@ export function righeGruppo(gruppo: VoceMenu): RigaMenu[] {
 export function contieneRotta(v: VoceMenu, url: string): boolean {
   const percorso = url.split(/[?#]/)[0];
   if (v.rotta) {
-    return v.prefisso ? percorso === v.rotta || percorso.startsWith(v.rotta + '/') : percorso === v.rotta;
+    return v.prefisso
+      ? percorso === v.rotta || percorso.startsWith(v.rotta + '/')
+      : percorso === v.rotta;
   }
   return (v.figli ?? []).some((f) => contieneRotta(f, url));
 }
@@ -60,11 +67,19 @@ export interface VocePercorso {
 /** Tutte le voci con una rotta, in ordine di menu, ciascuna con il percorso dei suoi gruppi. */
 export function vociNavigabili(voci: readonly VoceMenu[], percorso: string[] = []): VocePercorso[] {
   return voci.flatMap((v): VocePercorso[] =>
-    v.figli ? vociNavigabili(v.figli, [...percorso, v.etichetta]) : v.rotta ? [{ voce: v, percorso }] : [],
+    v.figli
+      ? vociNavigabili(v.figli, [...percorso, v.etichetta])
+      : v.rotta
+        ? [{ voce: v, percorso }]
+        : [],
   );
 }
 
 /** Confronto di ricerca: minuscolo e senza accenti. */
 export function normalizzaRicerca(testo: string): string {
-  return testo.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
+  return testo
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .trim();
 }

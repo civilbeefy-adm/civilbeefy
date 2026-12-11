@@ -59,18 +59,28 @@ function dataIt(iso: string): string {
 
       @if (offline()) {
         <p class="offline" role="status">
-          <mat-icon aria-hidden="true">cloud_off</mat-icon>Sei offline: quello che registri parte quando
-          torna la rete.
+          <mat-icon aria-hidden="true">cloud_off</mat-icon>Sei offline: quello che registri parte
+          quando torna la rete.
         </p>
       }
 
-      <section class="modulo" [class.in-modifica]="inModifica()" aria-label="Registra il materiale usato">
+      <section
+        class="modulo"
+        [class.in-modifica]="inModifica()"
+        aria-label="Registra il materiale usato"
+      >
         @if (inModifica()) {
-          <p class="avviso-modifica"><mat-icon aria-hidden="true">edit</mat-icon>Stai correggendo una riga</p>
+          <p class="avviso-modifica">
+            <mat-icon aria-hidden="true">edit</mat-icon>Stai correggendo una riga
+          </p>
         }
         <mat-form-field>
           <mat-label>Cantiere</mat-label>
-          <mat-select [ngModel]="cantiere()" (ngModelChange)="scegliCantiere($event)" data-testid="used-site">
+          <mat-select
+            [ngModel]="cantiere()"
+            (ngModelChange)="scegliCantiere($event)"
+            data-testid="used-site"
+          >
             @for (c of cantieri(); track c.id) {
               <mat-option [value]="c.id">{{ c.etichetta }}</mat-option>
             }
@@ -90,7 +100,9 @@ function dataIt(iso: string): string {
             @for (m of materialiFiltrati(); track m.id) {
               <mat-option [value]="m">
                 {{ m.name }}
-                <span class="giacenza"> · in cantiere {{ numero(m.quantityStock) }} {{ m.unit }}</span>
+                <span class="giacenza">
+                  · in cantiere {{ numero(m.quantityStock) }} {{ m.unit }}</span
+                >
               </mat-option>
             }
           </mat-autocomplete>
@@ -125,15 +137,27 @@ function dataIt(iso: string): string {
         </mat-form-field>
         <mat-form-field>
           <mat-label>Nota</mat-label>
-          <input matInput [(ngModel)]="nota" maxlength="1000" placeholder="Es. getto solaio piano primo" />
+          <input
+            matInput
+            [(ngModel)]="nota"
+            maxlength="1000"
+            placeholder="Es. getto solaio piano primo"
+          />
         </mat-form-field>
         <div class="azioni">
           @if (inModifica()) {
             <button mat-button (click)="annulla()">Annulla</button>
           }
-          <button mat-flat-button class="registra" [disabled]="!valido()" (click)="registra()" data-testid="used-save">
-            <mat-icon>{{ inModifica() ? 'save' : 'remove_circle_outline' }}</mat-icon
-            >{{ inModifica() ? 'Salva la correzione' : 'Registra' }}
+          <button
+            mat-flat-button
+            class="registra"
+            [disabled]="!valido()"
+            (click)="registra()"
+            data-testid="used-save"
+          >
+            <mat-icon>{{ inModifica() ? 'save' : 'remove_circle_outline' }}</mat-icon>{{
+              inModifica() ? 'Salva la correzione' : 'Registra'
+            }}
           </button>
         </div>
       </section>
@@ -162,10 +186,18 @@ function dataIt(iso: string): string {
                 <span class="qta num">{{ numero(r.quantity) }} {{ unita(r.materialId) }}</span>
                 @if (puoCorreggere(r)) {
                   <span class="comandi">
-                    <button mat-icon-button (click)="modifica(r)" [attr.aria-label]="'Correggi ' + nomeMateriale(r.materialId)">
+                    <button
+                      mat-icon-button
+                      (click)="modifica(r)"
+                      [attr.aria-label]="'Correggi ' + nomeMateriale(r.materialId)"
+                    >
                       <mat-icon>edit</mat-icon>
                     </button>
-                    <button mat-icon-button (click)="elimina(r)" [attr.aria-label]="'Elimina ' + nomeMateriale(r.materialId)">
+                    <button
+                      mat-icon-button
+                      (click)="elimina(r)"
+                      [attr.aria-label]="'Elimina ' + nomeMateriale(r.materialId)"
+                    >
                       <mat-icon>delete_outline</mat-icon>
                     </button>
                   </span>
@@ -458,9 +490,13 @@ export class MaterialeUsatoPage implements OnInit {
     } else {
       await this.service.registra(dati);
       const m = this.materiale();
-      this.snack.open(`Registrato: ${this.numero(dati.quantity)} ${m?.unit ?? ''} di ${m?.name ?? ''}`, undefined, {
-        duration: 3000,
-      });
+      this.snack.open(
+        `Registrato: ${this.numero(dati.quantity)} ${m?.unit ?? ''} di ${m?.name ?? ''}`,
+        undefined,
+        {
+          duration: 3000,
+        },
+      );
     }
     this.annulla();
     await this.ricarica();

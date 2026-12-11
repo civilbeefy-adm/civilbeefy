@@ -86,7 +86,8 @@ import { CONSOLE_BASE } from './console-base';
                     <mat-label>Partita IVA</mat-label>
                     <input
                       matInput
-                      inputmode="numeric" autocomplete="off"
+                      inputmode="numeric"
+                      autocomplete="off"
                       name="vat"
                       [(ngModel)]="vatNumber"
                       required
@@ -102,7 +103,8 @@ import { CONSOLE_BASE } from './console-base';
                     <mat-label>Email dell'azienda</mat-label>
                     <input
                       matInput
-                      autocomplete="off" spellcheck="false"
+                      autocomplete="off"
+                      spellcheck="false"
                       type="email"
                       name="email"
                       [(ngModel)]="email"
@@ -116,7 +118,15 @@ import { CONSOLE_BASE } from './console-base';
                   </mat-form-field>
                   <mat-form-field class="c4">
                     <mat-label>PEC</mat-label>
-                    <input matInput autocomplete="off" spellcheck="false" type="email" name="pec" [(ngModel)]="pec" maxlength="255" />
+                    <input
+                      matInput
+                      autocomplete="off"
+                      spellcheck="false"
+                      type="email"
+                      name="pec"
+                      [(ngModel)]="pec"
+                      maxlength="255"
+                    />
                     <mat-hint>Almeno uno tra codice SDI e PEC</mat-hint>
                   </mat-form-field>
                 </mat-card-content>
@@ -204,7 +214,8 @@ import { CONSOLE_BASE } from './console-base';
                     <mat-label>Email</mat-label>
                     <input
                       matInput
-                      autocomplete="off" spellcheck="false"
+                      autocomplete="off"
+                      spellcheck="false"
                       type="email"
                       name="contactEmail"
                       [(ngModel)]="contactEmail"
@@ -214,7 +225,14 @@ import { CONSOLE_BASE } from './console-base';
                   </mat-form-field>
                   <mat-form-field class="c3">
                     <mat-label>Telefono</mat-label>
-                    <input matInput type="tel" autocomplete="off" name="phone" [(ngModel)]="phone" maxlength="40" />
+                    <input
+                      matInput
+                      type="tel"
+                      autocomplete="off"
+                      name="phone"
+                      [(ngModel)]="phone"
+                      maxlength="40"
+                    />
                   </mat-form-field>
                   <mat-form-field class="c3">
                     <mat-label>Ruolo in azienda</mat-label>

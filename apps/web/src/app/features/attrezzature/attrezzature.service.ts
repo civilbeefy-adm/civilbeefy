@@ -48,7 +48,13 @@ export class AttrezzatureService {
   }
 
   async create(dati: DatiAttrezzatura): Promise<Attrezzatura> {
-    const a: Attrezzatura = { ...dati, id: uuidv7(), version: 0, assignments: [], costsVisible: true };
+    const a: Attrezzatura = {
+      ...dati,
+      id: uuidv7(),
+      version: 0,
+      assignments: [],
+      costsVisible: true,
+    };
     await this.db.equipment.put({ ...a });
     await this.sync.enqueue(ATTREZZATURE, 'create', { id: a.id, ...dati });
     void this.sync.flush();
@@ -58,7 +64,12 @@ export class AttrezzatureService {
   async save(a: Attrezzatura, dati: DatiAttrezzatura): Promise<void> {
     // Chi non vede i costi non li rimanda: il server tiene quelli salvati.
     await this.db.equipment.update(a.id, { ...dati });
-    await this.sync.enqueue(ATTREZZATURE, 'update', { id: a.id, ...dati }, { baseVersion: a.version });
+    await this.sync.enqueue(
+      ATTREZZATURE,
+      'update',
+      { id: a.id, ...dati },
+      { baseVersion: a.version },
+    );
     void this.sync.flush();
   }
 
@@ -134,7 +145,12 @@ export class AttrezzatureService {
 
   async aggiornaSegnalazione(s: Segnalazione, dati: DatiSegnalazione): Promise<void> {
     await this.db.equipment_reports.update(s.id, { ...dati });
-    await this.sync.enqueue(SEGNALAZIONI, 'update', { id: s.id, ...dati }, { baseVersion: s.version });
+    await this.sync.enqueue(
+      SEGNALAZIONI,
+      'update',
+      { id: s.id, ...dati },
+      { baseVersion: s.version },
+    );
     void this.sync.flush();
   }
 

@@ -18,7 +18,12 @@ const STATI: Record<RapportinoOggi['status'], { testo: string; icona: string }> 
   selector: 'app-blocco-rapportino-oggi',
   imports: [MatButtonModule, MatIconModule, RouterLink, StatoBloccoComponent],
   template: `
-    <app-stato-blocco [stato]="l.stato()" [offline]="l.offline()" [aggiornatoAlle]="l.aggiornatoAlle()" (riprova)="l.carica()" />
+    <app-stato-blocco
+      [stato]="l.stato()"
+      [offline]="l.offline()"
+      [aggiornatoAlle]="l.aggiornatoAlle()"
+      (riprova)="l.carica()"
+    />
     @if (l.dati(); as cantieri) {
       @if (cantieri.length === 0) {
         <p class="vuoto">Nessun cantiere in corso tra i tuoi.</p>
@@ -28,12 +33,22 @@ const STATI: Record<RapportinoOggi['status'], { testo: string; icona: string }> 
           @for (c of cantieri; track c.siteId) {
             <li>
               <span class="stato" [class]="c.status">
-                <mat-icon aria-hidden="true">{{ stati[c.status].icona }}</mat-icon>{{ stati[c.status].testo }}
+                <mat-icon aria-hidden="true">{{ stati[c.status].icona }}</mat-icon>{{
+                  stati[c.status].testo
+                }}
               </span>
               <span class="nome">{{ c.siteName }}</span>
-              <span class="numeri">{{ c.people }} {{ c.people === 1 ? 'presente' : 'presenti' }}, {{ ore(c.hours) }}</span>
-              <a mat-button [routerLink]="'/rapportini/giorno'" [queryParams]="{ site: c.siteId, date: oggi }"
-                 [attr.aria-label]="'Apri il rapportino di ' + c.siteName">Apri</a>
+              <span class="numeri"
+                >{{ c.people }} {{ c.people === 1 ? 'presente' : 'presenti' }},
+                {{ ore(c.hours) }}</span
+              >
+              <a
+                mat-button
+                [routerLink]="'/rapportini/giorno'"
+                [queryParams]="{ site: c.siteId, date: oggi }"
+                [attr.aria-label]="'Apri il rapportino di ' + c.siteName"
+                >Apri</a
+              >
             </li>
           }
         </ul>
@@ -121,7 +136,9 @@ export class RapportinoOggiBlocco {
   protected readonly stati = STATI;
   protected readonly oggi = oggiIso();
   protected readonly ore = ore;
-  protected readonly chiusi = computed(() => (this.l.dati() ?? []).filter((c) => c.status === 'closed').length);
+  protected readonly chiusi = computed(
+    () => (this.l.dati() ?? []).filter((c) => c.status === 'closed').length,
+  );
 
   constructor() {
     void this.l.carica();

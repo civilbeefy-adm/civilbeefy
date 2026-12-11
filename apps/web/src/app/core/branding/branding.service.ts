@@ -47,7 +47,10 @@ export class BrandingService {
         '--mat-sys-on-primary-container',
         ld(`color-mix(in srgb, ${color} 70%, black)`, `color-mix(in srgb, ${color} 25%, white)`),
       );
-      style.setProperty('--mat-sys-inverse-primary', ld(`color-mix(in srgb, ${color} 45%, white)`, color));
+      style.setProperty(
+        '--mat-sys-inverse-primary',
+        ld(`color-mix(in srgb, ${color} 45%, white)`, color),
+      );
       style.setProperty('--mat-sys-surface-tint', ld(color, lighter));
       // Voce attiva del menu e chip selezionati (Material 3 usa il secondary container).
       style.setProperty(

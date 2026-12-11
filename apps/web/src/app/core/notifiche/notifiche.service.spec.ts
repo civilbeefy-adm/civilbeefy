@@ -72,7 +72,9 @@ describe('NotificationsService', () => {
     expect(enqueued).toEqual([['notifications', 'update', { id: 'n1', acknowledged: true }]]);
     expect(stored.get('n1')?.acknowledgedAt).toBe(updated.acknowledgedAt);
     expect(service.counts()).toEqual({ unread: 0, toAcknowledge: 0 });
-    http.match('/api/notifications/counts').forEach((r) => r.flush({ unread: 0, toAcknowledge: 0 }));
+    http
+      .match('/api/notifications/counts')
+      .forEach((r) => r.flush({ unread: 0, toAcknowledge: 0 }));
   });
 
   it('non rimanda letture o conferme già fatte', async () => {

@@ -89,9 +89,16 @@ export class RuoliService {
   }
 
   /** Applica (il ruolo torna al modello) o ignora la nuova versione del modello per un ruolo personalizzato. */
-  decideTemplateUpdate(code: string, action: 'apply' | 'ignore', templateVersion: number): Promise<Ruolo> {
+  decideTemplateUpdate(
+    code: string,
+    action: 'apply' | 'ignore',
+    templateVersion: number,
+  ): Promise<Ruolo> {
     return this.call(
-      this.http.put<Ruolo>(`${this.apiUrl}/${encodeURIComponent(code)}/template-update`, { action, templateVersion }),
+      this.http.put<Ruolo>(`${this.apiUrl}/${encodeURIComponent(code)}/template-update`, {
+        action,
+        templateVersion,
+      }),
     );
   }
 
@@ -103,7 +110,7 @@ export class RuoliService {
     try {
       return await firstValueFrom(request);
     } catch (error) {
-      throw new Error(descriviErroreRuoli(error));
+      throw new Error(descriviErroreRuoli(error), { cause: error });
     }
   }
 }
@@ -113,7 +120,10 @@ export class RuoliService {
  * modifica concorrente, ultimo titolare): si mostra quello, non il generico «Operazione non consentita».
  */
 export function descriviErroreRuoli(error: unknown): string {
-  if (error instanceof HttpErrorResponse && (error.status === 403 || error.status === 409 || error.status === 400)) {
+  if (
+    error instanceof HttpErrorResponse &&
+    (error.status === 403 || error.status === 409 || error.status === 400)
+  ) {
     const detail = (error.error as { detail?: string } | null)?.detail;
     if (detail) {
       return detail;

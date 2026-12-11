@@ -75,7 +75,7 @@ function testoCella(valore: unknown): string {
 
 /** Legge un CSV (separatore `;`, `,` o tabulazione rilevato dalla prima riga; virgolette e BOM gestiti). */
 export function leggiCsv(testo: string): Tabella {
-  const contenuto = testo.replace(/^﻿/, '');
+  const contenuto = testo.replace(/^\uFEFF/, '');
   const primaRiga = contenuto.split(/\r?\n/, 1)[0] ?? '';
   const separatore = [';', '\t', ','].reduce((migliore, s) =>
     primaRiga.split(s).length > primaRiga.split(migliore).length ? s : migliore,
@@ -164,7 +164,9 @@ export function formaCella(testo: string): string {
  */
 export function valoriRuoloInviabili(valori: readonly string[], righe: number): string[] {
   const ripetuti = valori.length < righe;
-  return ripetuti && valori.length <= 30 && !valori.some((v) => v.includes('@')) ? valori.map((v) => v.slice(0, 100)) : [];
+  return ripetuti && valori.length <= 30 && !valori.some((v) => v.includes('@'))
+    ? valori.map((v) => v.slice(0, 100))
+    : [];
 }
 
 /** Valori distinti (non vuoti) di una colonna, nell'ordine di apparizione. */
@@ -174,7 +176,10 @@ export function valoriDistinti(dati: Tabella, colonna: number): string[] {
 
 // ---------------------------------------------------------------- righe e controlli
 
-function dividiNomeCompleto(testo: string, cognomePrima: boolean): { nome: string; cognome: string } {
+function dividiNomeCompleto(
+  testo: string,
+  cognomePrima: boolean,
+): { nome: string; cognome: string } {
   const parti = testo.split(/\s+/).filter(Boolean);
   if (parti.length < 2) {
     return cognomePrima ? { nome: '', cognome: testo } : { nome: testo, cognome: '' };
@@ -192,7 +197,9 @@ function dividiNomeCompleto(testo: string, cognomePrima: boolean): { nome: strin
  */
 function nomeECognome(nome: string, cognome: string): { nome: string; cognome: string } {
   const parti = nome.split(/\s+/).filter(Boolean);
-  return cognome === '' && parti.length >= 2 ? { nome: parti[0], cognome: parti.slice(1).join(' ') } : { nome, cognome };
+  return cognome === '' && parti.length >= 2
+    ? { nome: parti[0], cognome: parti.slice(1).join(' ') }
+    : { nome, cognome };
 }
 
 /** Costruisce le righe dell'anteprima. Il nome di accesso è l'email (ADR 0045): nessun nome utente da generare. */
@@ -224,7 +231,9 @@ export function costruisciRighe(
  * come duplicato e non ha errori da mostrare. Restituisce, per ogni riga, i problemi in italiano (vuoto = pronta).
  */
 export function controllaRighe(righe: readonly RigaImport[], ctx: ContestoControllo): string[][] {
-  const emailEsistenti = new Set(ctx.esistenti.map((u) => (u.email ?? '').toLowerCase()).filter(Boolean));
+  const emailEsistenti = new Set(
+    ctx.esistenti.map((u) => (u.email ?? '').toLowerCase()).filter(Boolean),
+  );
   const codici = new Set(ctx.ruoli.map((r) => r.code));
   const emailNelFile = new Set<string>();
   return righe.map((r) => {
@@ -237,7 +246,12 @@ export function controllaRighe(righe: readonly RigaImport[], ctx: ContestoContro
     if (r.cognome.trim() === '') problemi.push('manca il cognome');
     if (email === '') problemi.push('manca l’email');
     else if (!EMAIL.test(email) || email.length > 255) problemi.push('email non valida');
-    if (r.ruolo === null) problemi.push(r.ruoloGrezzo !== '' ? `scegli il ruolo («${r.ruoloGrezzo}» non è associato)` : 'scegli il ruolo');
+    if (r.ruolo === null)
+      problemi.push(
+        r.ruoloGrezzo !== ''
+          ? `scegli il ruolo («${r.ruoloGrezzo}» non è associato)`
+          : 'scegli il ruolo',
+      );
     else if (!codici.has(r.ruolo)) problemi.push('ruolo non più disponibile');
     if (email !== '' && emailEsistenti.has(email)) problemi.push('email già presente nell’azienda');
     else if (email !== '' && emailNelFile.has(email)) problemi.push('email ripetuta nel file');

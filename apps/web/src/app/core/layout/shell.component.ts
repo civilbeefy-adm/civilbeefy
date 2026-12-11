@@ -62,7 +62,9 @@ import { SincronizzazioneService } from '../sincronizzazione/sincronizzazione.se
     <a class="skip-link" href="#contenuto" (click)="vaiAlContenuto($event)">Vai al contenuto</a>
     <mat-toolbar class="topbar">
       @if (handset()) {
-        <button mat-icon-button (click)="sidenav()?.toggle()" aria-label="Menu"><mat-icon>menu</mat-icon></button>
+        <button mat-icon-button (click)="sidenav()?.toggle()" aria-label="Menu">
+          <mat-icon>menu</mat-icon>
+        </button>
       }
       <a routerLink="/" class="brand">
         <app-logo />
@@ -104,7 +106,9 @@ import { SincronizzazioneService } from '../sincronizzazione/sincronizzazione.se
           type="button"
           class="pending-changes"
           matTooltip="Modifiche non ancora inviate al server: tocca per riprovare"
-          [attr.aria-label]="sync.pending() + ' modifiche non ancora inviate al server, tocca per riprovare'"
+          [attr.aria-label]="
+            sync.pending() + ' modifiche non ancora inviate al server, tocca per riprovare'
+          "
           data-testid="pending-changes"
           (click)="riprovaInvio()"
         >
@@ -132,10 +136,14 @@ import { SincronizzazioneService } from '../sincronizzazione/sincronizzazione.se
           <mat-icon>manage_accounts</mat-icon>Account e password
         </a>
         @if (!desktop) {
-          <a mat-menu-item routerLink="/app-desktop"><mat-icon>devices</mat-icon>App per Windows e Android</a>
+          <a mat-menu-item routerLink="/app-desktop"
+            ><mat-icon>devices</mat-icon>App per Windows e Android</a
+          >
         }
         <a mat-menu-item routerLink="/privacy"><mat-icon>policy</mat-icon>Privacy e cookie</a>
-        <button mat-menu-item (click)="logout.logout()" data-testid="logout"><mat-icon>logout</mat-icon>Esci</button>
+        <button mat-menu-item (click)="logout.logout()" data-testid="logout">
+          <mat-icon>logout</mat-icon>Esci
+        </button>
       </mat-menu>
     </mat-toolbar>
 
@@ -326,15 +334,24 @@ export class ShellComponent {
   }
   readonly layout = inject(LayoutService);
   /** Sul telefono il menu è sempre a scomparsa: la disposizione superiore vale solo su schermi larghi. */
-  readonly barraSuperiore = computed(() => !this.handset() && this.layout.disposizione() === 'superiore');
+  readonly barraSuperiore = computed(
+    () => !this.handset() && this.layout.disposizione() === 'superiore',
+  );
   readonly ridotto = computed(() => !this.handset() && this.layout.ridotto());
 
   readonly nav = computed(() =>
-    filtraMenu(MENU, { permessi: this.profile.permissions(), funzionalita: this.entitlements.features() }),
+    filtraMenu(MENU, {
+      permessi: this.profile.permissions(),
+      funzionalita: this.entitlements.features(),
+    }),
   );
 
-  readonly displayName = computed(() => this.profile.me()?.name ?? this.profile.me()?.username ?? '');
-  readonly roles = computed(() => (this.profile.me()?.roles ?? []).map((r) => ROLE_LABELS[r] ?? r).join(', '));
+  readonly displayName = computed(
+    () => this.profile.me()?.name ?? this.profile.me()?.username ?? '',
+  );
+  readonly roles = computed(() =>
+    (this.profile.me()?.roles ?? []).map((r) => ROLE_LABELS[r] ?? r).join(', '),
+  );
 
   /** Riprova subito l'invio e dice com'è andata: sui telefoni non c'è un tooltip da leggere. */
   async riprovaInvio(): Promise<void> {
@@ -342,7 +359,9 @@ export class ShellComponent {
     await this.sync.pullChanges();
     const messaggio =
       this.sync.esitoInvio() ??
-      (this.sync.pending() === 0 ? 'Tutto sincronizzato' : `Inviate ${inviate} modifiche, altre sono in attesa`);
+      (this.sync.pending() === 0
+        ? 'Tutto sincronizzato'
+        : `Inviate ${inviate} modifiche, altre sono in attesa`);
     this.snackBar.open(messaggio, 'OK', { duration: 8000 });
   }
 

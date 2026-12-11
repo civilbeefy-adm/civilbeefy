@@ -16,7 +16,14 @@ const ENTITY = 'attachments';
  * resta del server, che li valida di nuovo (ADR 0016 punto 7).
  */
 export const DIMENSIONE_MASSIMA_BYTE = 25 * 1024 * 1024;
-export const TIPI_AMMESSI = ['image/jpeg', 'image/png', 'image/heic', 'image/webp', 'application/pdf', 'audio/wav'];
+export const TIPI_AMMESSI = [
+  'image/jpeg',
+  'image/png',
+  'image/heic',
+  'image/webp',
+  'application/pdf',
+  'audio/wav',
+];
 
 /** Spazio massimo per i file scaricati o già caricati tenuti sul dispositivo (cache selettiva). */
 export const CACHE_MASSIMA_BYTE = 100 * 1024 * 1024;
@@ -100,13 +107,17 @@ export class AllegatiService {
   validate(file: File): string {
     const mimeType = tipoDelFile(file);
     if (!TIPI_AMMESSI.includes(mimeType)) {
-      throw new AllegatoNonAmmessoError('Tipo di file non ammesso: sono accettate foto (JPEG, PNG, HEIC, WebP) e PDF.');
+      throw new AllegatoNonAmmessoError(
+        'Tipo di file non ammesso: sono accettate foto (JPEG, PNG, HEIC, WebP) e PDF.',
+      );
     }
     if (file.size <= 0) {
       throw new AllegatoNonAmmessoError('Il file è vuoto.');
     }
     if (file.size > DIMENSIONE_MASSIMA_BYTE) {
-      throw new AllegatoNonAmmessoError(`File troppo grande: il massimo è ${DIMENSIONE_MASSIMA_BYTE / 1024 / 1024} MB.`);
+      throw new AllegatoNonAmmessoError(
+        `File troppo grande: il massimo è ${DIMENSIONE_MASSIMA_BYTE / 1024 / 1024} MB.`,
+      );
     }
     return mimeType;
   }
@@ -118,11 +129,16 @@ export class AllegatiService {
     void this.uploadPending();
     try {
       const remote = await firstValueFrom(
-        this.http.get<RemoteAllegato[]>(`${this.apiUrl}/${ENTITY}`, { params: { entityType, entityId } }),
+        this.http.get<RemoteAllegato[]>(`${this.apiUrl}/${ENTITY}`, {
+          params: { entityType, entityId },
+        }),
       );
       const [pending, uploads, local] = await Promise.all([
         this.sync.pendingByEntity(ENTITY),
-        this.db.pendingUploads.where('[entityType+entityId]').equals([entityType, entityId]).toArray(),
+        this.db.pendingUploads
+          .where('[entityType+entityId]')
+          .equals([entityType, entityId])
+          .toArray(),
         this.db.attachments.where('[entityType+entityId]').equals([entityType, entityId]).toArray(),
       ]);
       // Un allegato cancellato in locale ma non ancora inviato non deve tornare dal server.
@@ -143,7 +159,9 @@ export class AllegatiService {
       // Toglie dalla copia locale gli allegati spariti dal server, salvo quelli ancora da inviare.
       const remoteIds = new Set(arrived.map((a) => a.id));
       const waiting = new Set(uploads.map((u) => u.id));
-      const stale = local.filter((a) => !remoteIds.has(a.id) && !waiting.has(a.id) && !pending.has(a.id));
+      const stale = local.filter(
+        (a) => !remoteIds.has(a.id) && !waiting.has(a.id) && !pending.has(a.id),
+      );
       await this.db.attachments.bulkDelete(stale.map((a) => a.id));
       await Promise.all(stale.map((a) => this.db.fileCache.delete(a.id)));
       this.offline.set(false);
@@ -220,7 +238,9 @@ export class AllegatiService {
     }
     try {
       const { downloadUrl } = await firstValueFrom(
-        this.http.get<{ downloadUrl: string }>(`${this.apiUrl}/${ENTITY}/${attachment.id}/download-url`),
+        this.http.get<{ downloadUrl: string }>(
+          `${this.apiUrl}/${ENTITY}/${attachment.id}/download-url`,
+        ),
       );
       const response = await fetch(downloadUrl);
       if (!response.ok) {
@@ -231,7 +251,9 @@ export class AllegatiService {
       await this.refresh();
       return blob;
     } catch {
-      throw new Error('File non disponibile: non è sul dispositivo e il server non è raggiungibile.');
+      throw new Error(
+        'File non disponibile: non è sul dispositivo e il server non è raggiungibile.',
+      );
     }
   }
 
@@ -356,7 +378,8 @@ function isTransient(error: HttpErrorResponse): boolean {
 }
 
 function messaggioErrore(error: HttpErrorResponse): string {
-  const detail = (error.error as { detail?: string; message?: string } | null)?.detail
-    ?? (error.error as { message?: string } | null)?.message;
+  const detail =
+    (error.error as { detail?: string; message?: string } | null)?.detail ??
+    (error.error as { message?: string } | null)?.message;
   return detail ?? `Il server ha rifiutato il file (HTTP ${error.status}).`;
 }

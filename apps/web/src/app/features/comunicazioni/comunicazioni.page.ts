@@ -11,7 +11,12 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
 import { Router } from '@angular/router';
 import { ROLE_LABELS } from '../../core/profilo/profilo.service';
-import { RiepilogoComunicazione, ComunicazioniService, TipoPubblico, UtenteRubrica } from './comunicazioni.service';
+import {
+  RiepilogoComunicazione,
+  ComunicazioniService,
+  TipoPubblico,
+  UtenteRubrica,
+} from './comunicazioni.service';
 
 /** Comunicazioni ai dipendenti: nuova comunicazione ed elenco con lo stato di lettura. */
 @Component({
@@ -69,15 +74,28 @@ import { RiepilogoComunicazione, ComunicazioniService, TipoPubblico, UtenteRubri
                   <mat-label>Persona</mat-label>
                   <mat-select name="user" [(ngModel)]="userId" data-testid="person">
                     @for (u of users(); track u.userId) {
-                      <mat-option [value]="u.userId">{{ u.name || u.username || u.userId }}</mat-option>
+                      <mat-option [value]="u.userId">{{
+                        u.name || u.username || u.userId
+                      }}</mat-option>
                     }
                   </mat-select>
-                  <mat-hint>Compaiono le persone che hanno già effettuato almeno un accesso.</mat-hint>
+                  <mat-hint
+                    >Compaiono le persone che hanno già effettuato almeno un accesso.</mat-hint
+                  >
                 </mat-form-field>
               }
-              <mat-checkbox name="requiresAck" [(ngModel)]="requiresAck" data-testid="requires-ack">Richiedi la presa visione</mat-checkbox>
-              <mat-checkbox name="sendEmail" [(ngModel)]="sendEmail" data-testid="send-email">Invia anche per email</mat-checkbox>
-              <button mat-flat-button type="submit" [disabled]="!canSend() || busy()" data-testid="send">
+              <mat-checkbox name="requiresAck" [(ngModel)]="requiresAck" data-testid="requires-ack"
+                >Richiedi la presa visione</mat-checkbox
+              >
+              <mat-checkbox name="sendEmail" [(ngModel)]="sendEmail" data-testid="send-email"
+                >Invia anche per email</mat-checkbox
+              >
+              <button
+                mat-flat-button
+                type="submit"
+                [disabled]="!canSend() || busy()"
+                data-testid="send"
+              >
                 <mat-icon>send</mat-icon>Invia
               </button>
               @if (message()) {
@@ -103,12 +121,16 @@ import { RiepilogoComunicazione, ComunicazioniService, TipoPubblico, UtenteRubri
                 <th mat-header-cell *matHeaderCellDef>Comunicazione</th>
                 <td mat-cell *matCellDef="let a">
                   <strong>{{ a.title }}</strong>
-                  <div class="muted">{{ audienceLabel(a) }} · {{ a.createdAt | date: 'd MMM y, HH:mm' }}</div>
+                  <div class="muted">
+                    {{ audienceLabel(a) }} · {{ a.createdAt | date: 'd MMM y, HH:mm' }}
+                  </div>
                 </td>
               </ng-container>
               <ng-container matColumnDef="read">
                 <th mat-header-cell *matHeaderCellDef>Lette</th>
-                <td mat-cell *matCellDef="let a">{{ a.recipients ? a.read + '/' + a.recipients : '—' }}</td>
+                <td mat-cell *matCellDef="let a">
+                  {{ a.recipients ? a.read + '/' + a.recipients : '—' }}
+                </td>
               </ng-container>
               <ng-container matColumnDef="ack">
                 <th mat-header-cell *matHeaderCellDef>Presa visione</th>
@@ -118,7 +140,11 @@ import { RiepilogoComunicazione, ComunicazioniService, TipoPubblico, UtenteRubri
                   } @else if (a.recipients === 0) {
                     <span class="muted">al primo accesso</span>
                   } @else {
-                    <span class="status" [class.ok]="a.acknowledged === a.recipients" [class.todo]="a.acknowledged < a.recipients">
+                    <span
+                      class="status"
+                      [class.ok]="a.acknowledged === a.recipients"
+                      [class.todo]="a.acknowledged < a.recipients"
+                    >
                       {{ a.acknowledged }}/{{ a.recipients }}
                     </span>
                   }
@@ -134,13 +160,16 @@ import { RiepilogoComunicazione, ComunicazioniService, TipoPubblico, UtenteRubri
                 (keydown.enter)="open(row)"
               ></tr>
               <tr class="mat-row" *matNoDataRow>
-                <td class="mat-cell empty" [attr.colspan]="columns.length">Nessuna comunicazione inviata. Quelle che invii compariranno qui, con lo stato di presa visione.</td>
+                <td class="mat-cell empty" [attr.colspan]="columns.length">
+                  Nessuna comunicazione inviata. Quelle che invii compariranno qui, con lo stato di
+                  presa visione.
+                </td>
               </tr>
             </table>
             @if (hasEmptyAudience()) {
               <p class="muted note">
-                «Al primo accesso»: nessun destinatario è ancora entrato in Civil Beefy; chi accede dopo l'invio riceve
-                comunque le comunicazioni con presa visione.
+                «Al primo accesso»: nessun destinatario è ancora entrato in Civil Beefy; chi accede
+                dopo l'invio riceve comunque le comunicazioni con presa visione.
               </p>
             }
           </mat-card-content>
@@ -193,7 +222,10 @@ export class ComunicazioniPage {
 
   constructor() {
     void this.reload();
-    this.service.directory().then((u) => this.users.set(u), () => this.users.set([]));
+    this.service.directory().then(
+      (u) => this.users.set(u),
+      () => this.users.set([]),
+    );
   }
 
   canSend(): boolean {
@@ -204,7 +236,12 @@ export class ComunicazioniPage {
     this.busy.set(true);
     this.message.set(null);
     try {
-      const value = this.audienceType === 'tenant' ? null : this.audienceType === 'role' ? this.role : this.userId;
+      const value =
+        this.audienceType === 'tenant'
+          ? null
+          : this.audienceType === 'role'
+            ? this.role
+            : this.userId;
       const result = await this.service.send({
         title: this.title.trim(),
         body: this.body.trim(),
@@ -215,12 +252,16 @@ export class ComunicazioniPage {
       });
       if (result.status === 'rejected') {
         this.messageColor.set('danger');
-        this.message.set(`Comunicazione rifiutata dal server (${result.error}). Controlla i destinatari.`);
+        this.message.set(
+          `Comunicazione rifiutata dal server (${result.error}). Controlla i destinatari.`,
+        );
         return;
       }
       this.messageColor.set(result.status === 'sent' ? 'success' : 'warning');
       this.message.set(
-        result.status === 'sent' ? 'Comunicazione inviata.' : 'Sei offline: la comunicazione partirà al ritorno della connessione.',
+        result.status === 'sent'
+          ? 'Comunicazione inviata.'
+          : 'Sei offline: la comunicazione partirà al ritorno della connessione.',
       );
       this.title = '';
       this.body = '';

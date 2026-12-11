@@ -15,7 +15,10 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
       <section class="contenuto" data-testid="in-arrivo">
         <span class="icona" aria-hidden="true"><mat-icon>construction</mat-icon></span>
         <h2>Questa sezione non è ancora disponibile</h2>
-        <p>Stiamo lavorando a «{{ titolo }}». Quando sarà pronta comparirà nel menu, senza bisogno di fare nulla.</p>
+        <p>
+          Stiamo lavorando a «{{ titolo }}». Quando sarà pronta comparirà nel menu, senza bisogno di
+          fare nulla.
+        </p>
         <a mat-flat-button routerLink="/">Torna alla home</a>
       </section>
     </div>

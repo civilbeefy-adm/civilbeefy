@@ -34,19 +34,39 @@ import { Referente, ReferenteInput } from './console-api.service';
         </div>
         <mat-form-field>
           <mat-label>Email</mat-label>
-          <input matInput autocomplete="off" spellcheck="false" type="email" name="email" [(ngModel)]="email" required maxlength="255" />
+          <input
+            matInput
+            autocomplete="off"
+            spellcheck="false"
+            type="email"
+            name="email"
+            [(ngModel)]="email"
+            required
+            maxlength="255"
+          />
         </mat-form-field>
         <div class="row">
           <mat-form-field>
             <mat-label>Telefono</mat-label>
-            <input matInput type="tel" autocomplete="off" name="phone" [(ngModel)]="phone" maxlength="40" />
+            <input
+              matInput
+              type="tel"
+              autocomplete="off"
+              name="phone"
+              [(ngModel)]="phone"
+              maxlength="40"
+            />
           </mat-form-field>
           <mat-form-field>
             <mat-label>Ruolo in azienda</mat-label>
             <input matInput name="jobRole" [(ngModel)]="jobRole" maxlength="100" />
           </mat-form-field>
         </div>
-        <mat-checkbox name="primary" [(ngModel)]="primary" [disabled]="data.referente?.primary ?? false">
+        <mat-checkbox
+          name="primary"
+          [(ngModel)]="primary"
+          [disabled]="data.referente?.primary ?? false"
+        >
           Referente principale
         </mat-checkbox>
         <p class="muted">
@@ -109,9 +129,9 @@ export class ReferenteDialog {
     <h2 mat-dialog-title>Eliminare definitivamente l'azienda?</h2>
     <mat-dialog-content>
       <p>
-        Vengono cancellati <strong>per sempre</strong> i dati di <strong>{{ data.name }}</strong
-        >, i suoi utenti nel provider di identità e i suoi file. Resta solo una voce minima nel
-        registro (ragione sociale, data e autore). Non si può annullare.
+        Vengono cancellati <strong>per sempre</strong> i dati di <strong>{{ data.name }}</strong>, i
+        suoi utenti nel provider di identità e i suoi file. Resta solo una voce minima nel registro
+        (ragione sociale, data e autore). Non si può annullare.
       </p>
       <mat-form-field class="full">
         <mat-label>Digita la ragione sociale per confermare</mat-label>

@@ -17,12 +17,18 @@ import { NotificheService } from '../../core/notifiche/notifiche.service';
         <span class="subtitle">{{ service.counts().unread }} da leggere</span>
       </div>
       @if (service.offline()) {
-        <div class="banner warn"><mat-icon>cloud_off</mat-icon>Server non raggiungibile: stai vedendo le notifiche salvate sul dispositivo.</div>
+        <div class="banner warn">
+          <mat-icon>cloud_off</mat-icon>Server non raggiungibile: stai vedendo le notifiche salvate
+          sul dispositivo.
+        </div>
       }
       @if (service.counts().toAcknowledge > 0) {
         <div class="banner warn" data-testid="to-ack">
           <mat-icon>assignment_late</mat-icon>
-          Hai {{ service.counts().toAcknowledge }} comunicazion{{ service.counts().toAcknowledge === 1 ? 'e' : 'i' }} da confermare.
+          Hai {{ service.counts().toAcknowledge }} comunicazion{{
+            service.counts().toAcknowledge === 1 ? 'e' : 'i'
+          }}
+          da confermare.
         </div>
       }
       <mat-card appearance="outlined">
@@ -31,15 +37,25 @@ import { NotificheService } from '../../core/notifiche/notifiche.service';
             <a mat-list-item [routerLink]="['/notifiche', n.id]" [class.unread]="!n.readAt">
               <mat-icon matListItemIcon>{{ n.kind === 'system' ? 'info' : 'campaign' }}</mat-icon>
               <span matListItemTitle class="title">{{ n.title }}</span>
-              <span matListItemLine>{{ n.senderName ?? 'Civil Beefy' }} · {{ n.createdAt | date: 'd MMM y, HH:mm' }}</span>
+              <span matListItemLine
+                >{{ n.senderName ?? 'Civil Beefy' }} ·
+                {{ n.createdAt | date: 'd MMM y, HH:mm' }}</span
+              >
               @if (n.requiresAck) {
-                <span matListItemMeta class="status" [class.ok]="n.acknowledgedAt" [class.todo]="!n.acknowledgedAt">
+                <span
+                  matListItemMeta
+                  class="status"
+                  [class.ok]="n.acknowledgedAt"
+                  [class.todo]="!n.acknowledgedAt"
+                >
                   {{ n.acknowledgedAt ? 'Confermata' : 'Da confermare' }}
                 </span>
               }
             </a>
           } @empty {
-            <div class="empty muted">Nessuna notifica. Gli avvisi dell'azienda compariranno qui.</div>
+            <div class="empty muted">
+              Nessuna notifica. Gli avvisi dell'azienda compariranno qui.
+            </div>
           }
         </mat-nav-list>
       </mat-card>

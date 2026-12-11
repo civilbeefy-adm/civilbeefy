@@ -41,7 +41,11 @@ export interface EsitoDialogoCarica {
       @if (!data.scelta) {
         <mat-form-field class="pieno">
           <mat-label>Attrezzatura</mat-label>
-          <mat-select [ngModel]="id()" (ngModelChange)="scegli($event)" data-testid="load-equipment">
+          <mat-select
+            [ngModel]="id()"
+            (ngModelChange)="scegli($event)"
+            data-testid="load-equipment"
+          >
             @for (a of disponibili(); track a.id) {
               <mat-option [value]="a.id">
                 {{ a.name }}{{ a.serial ? ' · ' + a.serial : '' }}
@@ -81,12 +85,19 @@ export interface EsitoDialogoCarica {
     </mat-dialog-content>
     <mat-dialog-actions>
       @if (data.scelta && quiOra() > 0) {
-        <button mat-button (click)="rilascia()"><mat-icon>logout</mat-icon>Rilascia dal cantiere</button>
+        <button mat-button (click)="rilascia()">
+          <mat-icon>logout</mat-icon>Rilascia dal cantiere
+        </button>
       }
       <span class="spacer"></span>
       <button mat-button mat-dialog-close>Annulla</button>
       @if (!attrezzatura()?.detailed || quiOra() === 0) {
-        <button mat-flat-button [disabled]="!valido()" (click)="conferma()" data-testid="load-confirm">
+        <button
+          mat-flat-button
+          [disabled]="!valido()"
+          (click)="conferma()"
+          data-testid="load-confirm"
+        >
           Carica su questo cantiere
         </button>
       }

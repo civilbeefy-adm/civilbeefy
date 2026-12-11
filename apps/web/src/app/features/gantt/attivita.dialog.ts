@@ -9,7 +9,13 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { CampoDataComponent } from '../../shared/campo-data.component';
 import { chiudeUnCiclo, padriPossibili } from './gantt.piano';
-import { Attivita, ColoreAttivita, Collegamento, DatiAttivita, TipoCollegamento } from './gantt.service';
+import {
+  Attivita,
+  ColoreAttivita,
+  Collegamento,
+  DatiAttivita,
+  TipoCollegamento,
+} from './gantt.service';
 
 export interface DatiDialogoAttivita {
   /** Attività da modificare; assente per una nuova. */
@@ -60,27 +66,61 @@ export const COLORI: readonly { valore: ColoreAttivita | null; etichetta: string
       <form class="modulo" id="attivita-form" (ngSubmit)="salva()">
         <mat-form-field>
           <mat-label>Nome</mat-label>
-          <input matInput name="name" required maxlength="200" [(ngModel)]="nome" [readonly]="!modificabile" data-testid="task-name" />
+          <input
+            matInput
+            name="name"
+            required
+            maxlength="200"
+            [(ngModel)]="nome"
+            [readonly]="!modificabile"
+            data-testid="task-name"
+          />
         </mat-form-field>
 
         @if (!eGruppo) {
-          <mat-checkbox name="milestone" [(ngModel)]="milestone" [disabled]="!modificabile" (ngModelChange)="allineaMilestone()">
+          <mat-checkbox
+            name="milestone"
+            [(ngModel)]="milestone"
+            [disabled]="!modificabile"
+            (ngModelChange)="allineaMilestone()"
+          >
             Milestone (scadenza di un solo giorno)
           </mat-checkbox>
         }
 
         @if (eGruppo) {
-          <p class="nota">Raggruppa le sue sottoattività: date e avanzamento si calcolano da loro.</p>
+          <p class="nota">
+            Raggruppa le sue sottoattività: date e avanzamento si calcolano da loro.
+          </p>
           <div class="coppia">
             <app-campo-data etichetta="Inizio" [valore]="inizio" [disabilitato]="true" />
             <app-campo-data etichetta="Fine" [valore]="fine" [disabilitato]="true" />
           </div>
         } @else if (milestone) {
-          <app-campo-data etichetta="Giorno" [(valore)]="inizio" (valoreChange)="fine = $event" [disabilitato]="!modificabile" [obbligatorio]="true" testid="task-start" />
+          <app-campo-data
+            etichetta="Giorno"
+            [(valore)]="inizio"
+            (valoreChange)="fine = $event"
+            [disabilitato]="!modificabile"
+            [obbligatorio]="true"
+            testid="task-start"
+          />
         } @else {
           <div class="coppia">
-            <app-campo-data etichetta="Inizio" [(valore)]="inizio" [disabilitato]="!modificabile" [obbligatorio]="true" testid="task-start" />
-            <app-campo-data etichetta="Fine" [(valore)]="fine" [disabilitato]="!modificabile" [obbligatorio]="true" testid="task-end" />
+            <app-campo-data
+              etichetta="Inizio"
+              [(valore)]="inizio"
+              [disabilitato]="!modificabile"
+              [obbligatorio]="true"
+              testid="task-start"
+            />
+            <app-campo-data
+              etichetta="Fine"
+              [(valore)]="fine"
+              [disabilitato]="!modificabile"
+              [obbligatorio]="true"
+              testid="task-end"
+            />
           </div>
         }
         @if (periodoNonValido()) {
@@ -90,7 +130,16 @@ export const COLORI: readonly { valore: ColoreAttivita | null; etichetta: string
         @if (!eGruppo && !milestone) {
           <mat-form-field>
             <mat-label>Avanzamento (%)</mat-label>
-            <input matInput type="number" name="progress" min="0" max="100" step="5" [(ngModel)]="avanzamento" [readonly]="!modificabile" />
+            <input
+              matInput
+              type="number"
+              name="progress"
+              min="0"
+              max="100"
+              step="5"
+              [(ngModel)]="avanzamento"
+              [readonly]="!modificabile"
+            />
           </mat-form-field>
         }
 
@@ -107,7 +156,13 @@ export const COLORI: readonly { valore: ColoreAttivita | null; etichetta: string
         <div class="coppia">
           <mat-form-field>
             <mat-label>Responsabile</mat-label>
-            <input matInput name="assignee" maxlength="100" [(ngModel)]="responsabile" [readonly]="!modificabile" />
+            <input
+              matInput
+              name="assignee"
+              maxlength="100"
+              [(ngModel)]="responsabile"
+              [readonly]="!modificabile"
+            />
           </mat-form-field>
           <mat-form-field>
             <mat-label>Colore</mat-label>
@@ -133,7 +188,11 @@ export const COLORI: readonly { valore: ColoreAttivita | null; etichetta: string
               </mat-form-field>
               <mat-form-field subscriptSizing="dynamic" class="c-tipo">
                 <mat-label>Tipo</mat-label>
-                <mat-select [name]="'l-tipo-' + $index" [(ngModel)]="c.type" [disabled]="!modificabile">
+                <mat-select
+                  [name]="'l-tipo-' + $index"
+                  [(ngModel)]="c.type"
+                  [disabled]="!modificabile"
+                >
                   @for (t of tipi; track t.valore) {
                     <mat-option [value]="t.valore">{{ t.etichetta }}</mat-option>
                   }
@@ -141,44 +200,90 @@ export const COLORI: readonly { valore: ColoreAttivita | null; etichetta: string
               </mat-form-field>
               <mat-form-field subscriptSizing="dynamic" class="c-ritardo">
                 <mat-label>Ritardo (giorni)</mat-label>
-                <input matInput type="number" [name]="'l-lag-' + $index" min="-365" max="365" [(ngModel)]="c.lag" [readonly]="!modificabile" />
+                <input
+                  matInput
+                  type="number"
+                  [name]="'l-lag-' + $index"
+                  min="-365"
+                  max="365"
+                  [(ngModel)]="c.lag"
+                  [readonly]="!modificabile"
+                />
               </mat-form-field>
               @if (modificabile) {
-                <button mat-icon-button type="button" aria-label="Rimuovi collegamento" (click)="rimuoviCollegamento($index)">
+                <button
+                  mat-icon-button
+                  type="button"
+                  aria-label="Rimuovi collegamento"
+                  (click)="rimuoviCollegamento($index)"
+                >
                   <mat-icon>close</mat-icon>
                 </button>
               }
             </div>
           }
           @if (collegamenti.length === 0) {
-            <p class="nota">Nessun collegamento. Si possono creare anche trascinando dal bordo di una barra a un'altra.</p>
+            <p class="nota">
+              Nessun collegamento. Si possono creare anche trascinando dal bordo di una barra a
+              un'altra.
+            </p>
           }
           @if (modificabile && possibiliPrecedenti(null).length > 0 && collegamenti.length < 50) {
-            <button mat-button type="button" (click)="aggiungiCollegamento()" data-testid="task-add-link">
+            <button
+              mat-button
+              type="button"
+              (click)="aggiungiCollegamento()"
+              data-testid="task-add-link"
+            >
               <mat-icon>add</mat-icon>Aggiungi collegamento
             </button>
           }
           @if (cicloRilevato()) {
-            <p class="errore" role="alert">Questi collegamenti creerebbero un giro chiuso tra le attività</p>
+            <p class="errore" role="alert">
+              Questi collegamenti creerebbero un giro chiuso tra le attività
+            </p>
           }
         </fieldset>
 
         <mat-form-field>
           <mat-label>Note</mat-label>
-          <textarea matInput name="notes" rows="3" maxlength="2000" [(ngModel)]="note" [readonly]="!modificabile"></textarea>
+          <textarea
+            matInput
+            name="notes"
+            rows="3"
+            maxlength="2000"
+            [(ngModel)]="note"
+            [readonly]="!modificabile"
+          ></textarea>
         </mat-form-field>
       </form>
     </mat-dialog-content>
     <mat-dialog-actions>
       @if (data.attivita && modificabile) {
-        <button mat-button class="elimina" type="button" (click)="ref.close('elimina')" data-testid="task-delete">
+        <button
+          mat-button
+          class="elimina"
+          type="button"
+          (click)="ref.close('elimina')"
+          data-testid="task-delete"
+        >
           <mat-icon>delete</mat-icon>Elimina
         </button>
       }
       <span class="spacer"></span>
-      <button mat-button type="button" mat-dialog-close>{{ modificabile ? 'Annulla' : 'Chiudi' }}</button>
+      <button mat-button type="button" mat-dialog-close>
+        {{ modificabile ? 'Annulla' : 'Chiudi' }}
+      </button>
       @if (modificabile) {
-        <button mat-flat-button type="submit" form="attivita-form" [disabled]="!valido()" data-testid="task-save">Salva</button>
+        <button
+          mat-flat-button
+          type="submit"
+          form="attivita-form"
+          [disabled]="!valido()"
+          data-testid="task-save"
+        >
+          Salva
+        </button>
       }
     </mat-dialog-actions>
   `,
@@ -251,7 +356,8 @@ export class AttivitaDialog {
 
   protected readonly modificabile = this.data.puoModificare;
   /** Ha sottoattività: date e avanzamento non si scelgono. */
-  protected readonly eGruppo = !!this.data.attivita && this.data.tutte.some((a) => a.parentId === this.data.attivita!.id);
+  protected readonly eGruppo =
+    !!this.data.attivita && this.data.tutte.some((a) => a.parentId === this.data.attivita!.id);
   protected readonly padri = padriPossibili(this.data.tutte, this.data.attivita?.id ?? null);
 
   nome = this.data.attivita?.name ?? '';
@@ -259,7 +365,9 @@ export class AttivitaDialog {
   inizio = this.data.attivita?.startDate ?? this.data.inizio;
   fine = this.data.attivita?.endDate ?? this.data.fine;
   avanzamento = this.data.attivita?.progress ?? 0;
-  padre: string | null = this.data.attivita ? this.data.attivita.parentId : (this.data.parentId ?? null);
+  padre: string | null = this.data.attivita
+    ? this.data.attivita.parentId
+    : (this.data.parentId ?? null);
   responsabile = this.data.attivita?.assignee ?? '';
   colore: ColoreAttivita | null = this.data.attivita?.color ?? null;
   collegamenti: Collegamento[] = (this.data.attivita?.links ?? []).map((l) => ({ ...l }));
@@ -306,7 +414,13 @@ export class AttivitaDialog {
   }
 
   protected valido(): boolean {
-    return this.nome.trim().length > 0 && !!this.inizio && !!this.fine && !this.periodoNonValido() && !this.cicloRilevato();
+    return (
+      this.nome.trim().length > 0 &&
+      !!this.inizio &&
+      !!this.fine &&
+      !this.periodoNonValido() &&
+      !this.cicloRilevato()
+    );
   }
 
   salva(): void {
@@ -327,7 +441,11 @@ export class AttivitaDialog {
       assignee: this.responsabile.trim() || null,
       links: this.collegamenti
         .filter((c) => !!c.id)
-        .map((c) => ({ id: c.id, type: c.type, lag: Math.min(365, Math.max(-365, Math.round(Number(c.lag) || 0))) })),
+        .map((c) => ({
+          id: c.id,
+          type: c.type,
+          lag: Math.min(365, Math.max(-365, Math.round(Number(c.lag) || 0))),
+        })),
       notes: this.note.trim() || null,
     });
   }

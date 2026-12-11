@@ -29,7 +29,7 @@ describe('authGuard', () => {
     expect(serialize(run(false, '/notifiche'))).toBe('/accesso?returnUrl=%2Fnotifiche');
   });
 
-  it('nell\'app desktop senza server porta alla scelta del server', () => {
+  it("nell'app desktop senza server porta alla scelta del server", () => {
     expect(serialize(run(false, '/notifiche', false))).toBe('/server');
   });
 });

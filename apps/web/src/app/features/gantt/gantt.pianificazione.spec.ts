@@ -4,25 +4,58 @@ import { Attivita, Collegamento } from './gantt.service';
 
 const cal = CALENDARIO_PREDEFINITO;
 
-function att(id: string, inizio: string, fine: string, links: Collegamento[] = [], extra: Partial<Attivita> = {}): Attivita {
-  return { id, siteId: 's', parentId: null, name: id, startDate: inizio, endDate: fine, progress: 0, milestone: false, color: null, assignee: null, links, notes: null, version: 0, sortOrder: 0, ...extra };
+function att(
+  id: string,
+  inizio: string,
+  fine: string,
+  links: Collegamento[] = [],
+  extra: Partial<Attivita> = {},
+): Attivita {
+  return {
+    id,
+    siteId: 's',
+    parentId: null,
+    name: id,
+    startDate: inizio,
+    endDate: fine,
+    progress: 0,
+    milestone: false,
+    color: null,
+    assignee: null,
+    links,
+    notes: null,
+    version: 0,
+    sortOrder: 0,
+    ...extra,
+  };
 }
 const fs = (id: string, lag = 0): Collegamento => ({ id, type: 'FS', lag });
 
 describe('gantt.pianificazione — ricalcolo', () => {
   it('sposta in avanti la successiva fine-inizio, saltando il weekend', () => {
     // A: lun 14 → ven 18 dic 2026, già spostata di una settimana; B (3 giorni) dipendeva da A.
-    const lista = [att('a', '2026-12-14', '2026-12-18'), att('b', '2026-12-15', '2026-12-17', [fs('a')])];
-    expect(ricalcolaSuccessive(lista, cal)).toEqual([{ id: 'b', startDate: '2026-12-21', endDate: '2026-12-23' }]);
+    const lista = [
+      att('a', '2026-12-14', '2026-12-18'),
+      att('b', '2026-12-15', '2026-12-17', [fs('a')]),
+    ];
+    expect(ricalcolaSuccessive(lista, cal)).toEqual([
+      { id: 'b', startDate: '2026-12-21', endDate: '2026-12-23' },
+    ]);
   });
 
   it('non anticipa mai e non cambia ciò che già rispetta i vincoli', () => {
-    const lista = [att('a', '2026-12-14', '2026-12-15'), att('b', '2027-01-11', '2027-01-12', [fs('a')])];
+    const lista = [
+      att('a', '2026-12-14', '2026-12-15'),
+      att('b', '2027-01-11', '2027-01-12', [fs('a')]),
+    ];
     expect(ricalcolaSuccessive(lista, cal)).toEqual([]);
   });
 
   it('applica il ritardo in giorni lavorativi', () => {
-    const lista = [att('a', '2026-12-14', '2026-12-14'), att('b', '2026-12-14', '2026-12-14', [fs('a', 2)])];
+    const lista = [
+      att('a', '2026-12-14', '2026-12-14'),
+      att('b', '2026-12-14', '2026-12-14', [fs('a', 2)]),
+    ];
     // a finisce lunedì 14; +1 per il giorno dopo, +2 di ritardo → giovedì 17.
     expect(ricalcolaSuccessive(lista, cal)[0]).toMatchObject({ id: 'b', startDate: '2026-12-17' });
   });
@@ -34,9 +67,15 @@ describe('gantt.pianificazione — ricalcolo', () => {
       att('ff', '2026-12-14', '2026-12-15', [{ id: 'a', type: 'FF', lag: 0 }]),
     ];
     const r = ricalcolaSuccessive(lista, cal);
-    expect(r.find((x) => x.id === 'ss')).toMatchObject({ startDate: '2026-12-16', endDate: '2026-12-17' });
+    expect(r.find((x) => x.id === 'ss')).toMatchObject({
+      startDate: '2026-12-16',
+      endDate: '2026-12-17',
+    });
     // FF: finisce venerdì 18 come A, durata 2 giorni → inizia giovedì 17.
-    expect(r.find((x) => x.id === 'ff')).toMatchObject({ startDate: '2026-12-17', endDate: '2026-12-18' });
+    expect(r.find((x) => x.id === 'ff')).toMatchObject({
+      startDate: '2026-12-17',
+      endDate: '2026-12-18',
+    });
   });
 
   it('propaga la catena e tiene ferma una milestone sul giorno', () => {
@@ -51,9 +90,15 @@ describe('gantt.pianificazione — ricalcolo', () => {
   });
 
   it('ignora i collegamenti circolari e i raggruppamenti', () => {
-    const ciclo = [att('a', '2026-12-14', '2026-12-15', [fs('b')]), att('b', '2026-12-16', '2026-12-17', [fs('a')])];
+    const ciclo = [
+      att('a', '2026-12-14', '2026-12-15', [fs('b')]),
+      att('b', '2026-12-16', '2026-12-17', [fs('a')]),
+    ];
     expect(ricalcolaSuccessive(ciclo, cal)).toEqual([]);
-    const gruppo = [att('g', '2026-12-14', '2026-12-18'), att('f', '2026-12-14', '2026-12-15', [], { parentId: 'g' })];
+    const gruppo = [
+      att('g', '2026-12-14', '2026-12-18'),
+      att('f', '2026-12-14', '2026-12-15', [], { parentId: 'g' }),
+    ];
     expect(ricalcolaSuccessive(gruppo, cal)).toEqual([]);
   });
 });
@@ -71,7 +116,11 @@ describe('gantt.pianificazione — percorso critico', () => {
   });
 
   it('non segna le attività isolate né i raggruppamenti', () => {
-    const lista = [att('x', '2026-12-14', '2026-12-18'), att('g', '2026-12-14', '2026-12-18'), att('f', '2026-12-14', '2026-12-15', [], { parentId: 'g' })];
+    const lista = [
+      att('x', '2026-12-14', '2026-12-18'),
+      att('g', '2026-12-14', '2026-12-18'),
+      att('f', '2026-12-14', '2026-12-15', [], { parentId: 'g' }),
+    ];
     expect(percorsoCritico(lista, cal).size).toBe(0);
   });
 

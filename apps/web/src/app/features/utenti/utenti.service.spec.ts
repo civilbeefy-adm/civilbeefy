@@ -10,7 +10,11 @@ describe('UtentiService', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: API_URL, useValue: '/api' }],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: API_URL, useValue: '/api' },
+      ],
     });
     http = TestBed.inject(HttpTestingController);
     service = TestBed.inject(UtentiService);
@@ -48,10 +52,18 @@ describe('UtentiService', () => {
   });
 
   it("riporta il dettaglio dell'errore dell'API (es. limite di utenti)", async () => {
-    const pending = service.invite({ email: 'x@e.it', firstName: 'x', lastName: 'x', roles: ['viewer'] });
+    const pending = service.invite({
+      email: 'x@e.it',
+      firstName: 'x',
+      lastName: 'x',
+      roles: ['viewer'],
+    });
     http
       .expectOne('/api/users')
-      .flush({ detail: 'Raggiunto il numero massimo di utenti del piano (10)' }, { status: 409, statusText: 'Conflict' });
+      .flush(
+        { detail: 'Raggiunto il numero massimo di utenti del piano (10)' },
+        { status: 409, statusText: 'Conflict' },
+      );
     await expect(pending).rejects.toThrow('Raggiunto il numero massimo');
   });
 
@@ -64,8 +76,18 @@ describe('UtentiService', () => {
   });
 
   it('mostra il messaggio dell’API quando un invito è rifiutato (nessuna escalation)', async () => {
-    const pending = service.invite({ email: 'x@e.it', firstName: 'x', lastName: 'x', roles: ['admin'] });
-    http.expectOne('/api/users').flush({ detail: 'Non puoi concedere permessi che non hai: users:manage' }, { status: 403, statusText: 'Forbidden' });
+    const pending = service.invite({
+      email: 'x@e.it',
+      firstName: 'x',
+      lastName: 'x',
+      roles: ['admin'],
+    });
+    http
+      .expectOne('/api/users')
+      .flush(
+        { detail: 'Non puoi concedere permessi che non hai: users:manage' },
+        { status: 403, statusText: 'Forbidden' },
+      );
     await expect(pending).rejects.toThrow('Non puoi concedere permessi che non hai');
   });
 });

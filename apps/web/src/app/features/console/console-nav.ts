@@ -17,7 +17,12 @@ const VOCI: readonly Omit<VoceConsole, 'percorso'>[] = [
   { etichetta: 'Aziende', icona: 'business', testid: 'nav-aziende', prefissi: ['', 'aziende'] },
   { etichetta: 'Dashboard', icona: 'monitoring', testid: 'nav-dashboard', prefissi: ['dashboard'] },
   { etichetta: 'Costi', icona: 'payments', testid: 'nav-costi', prefissi: ['costi'] },
-  { etichetta: 'Preventivo', icona: 'request_quote', testid: 'nav-preventivo', prefissi: ['preventivo'] },
+  {
+    etichetta: 'Preventivo',
+    icona: 'request_quote',
+    testid: 'nav-preventivo',
+    prefissi: ['preventivo'],
+  },
   { etichetta: 'Errori', icona: 'bug_report', testid: 'nav-errori', prefissi: ['errori'] },
 ];
 

@@ -57,9 +57,9 @@ const PREZZO = new Intl.NumberFormat('it-IT', {
         </button>
       </div>
       <p class="intro">
-        Stima dei costi mensili di esercizio, IVA esclusa. I prezzi sono indicativi e li abbiamo confrontati
-        con i listini pubblici il {{ verifica }}: correggili qui sotto con quelli del fornitore scelto.
-        Le modifiche non vengono salvate.
+        Stima dei costi mensili di esercizio, IVA esclusa. I prezzi sono indicativi e li abbiamo
+        confrontati con i listini pubblici il {{ verifica }}: correggili qui sotto con quelli del
+        fornitore scelto. Le modifiche non vengono salvate.
       </p>
 
       <div class="top">
@@ -74,8 +74,12 @@ const PREZZO = new Intl.NumberFormat('it-IT', {
                   (change)="imposta('hosting', $event.value)"
                   aria-labelledby="lbl-hosting"
                 >
-                  <mat-button-toggle value="vps" data-testid="hosting-vps">Server con Docker</mat-button-toggle>
-                  <mat-button-toggle value="kubernetes" data-testid="hosting-k8s">Kubernetes</mat-button-toggle>
+                  <mat-button-toggle value="vps" data-testid="hosting-vps"
+                    >Server con Docker</mat-button-toggle
+                  >
+                  <mat-button-toggle value="kubernetes" data-testid="hosting-k8s"
+                    >Kubernetes</mat-button-toggle
+                  >
                 </mat-button-toggle-group>
               </div>
               <div class="scelta">
@@ -85,8 +89,12 @@ const PREZZO = new Intl.NumberFormat('it-IT', {
                   (change)="imposta('database', $event.value)"
                   aria-labelledby="lbl-db"
                 >
-                  <mat-button-toggle value="docker" data-testid="db-docker">In Docker</mat-button-toggle>
-                  <mat-button-toggle value="gestito" data-testid="db-gestito">Gestito</mat-button-toggle>
+                  <mat-button-toggle value="docker" data-testid="db-docker"
+                    >In Docker</mat-button-toggle
+                  >
+                  <mat-button-toggle value="gestito" data-testid="db-gestito"
+                    >Gestito</mat-button-toggle
+                  >
                 </mat-button-toggle-group>
               </div>
             </div>
@@ -131,8 +139,8 @@ const PREZZO = new Intl.NumberFormat('it-IT', {
               </div>
             </dl>
             <p class="nota">
-              Il totale comprende il 10% di imprevisti ({{ euro(p().imprevisti) }} al mese). Per coprire i costi
-              la quota mensile per azienda deve superare la cifra qui sopra.
+              Il totale comprende il 10% di imprevisti ({{ euro(p().imprevisti) }} al mese). Per
+              coprire i costi la quota mensile per azienda deve superare la cifra qui sopra.
             </p>
             <h3>Dove va la spesa</h3>
             <ul class="ripartizione">
@@ -153,7 +161,12 @@ const PREZZO = new Intl.NumberFormat('it-IT', {
       <mat-card appearance="outlined" class="confronto">
         <mat-card-content>
           <h2>Confronto tra le quattro soluzioni</h2>
-          <table mat-table [dataSource]="confronto()" class="tabella-confronto" aria-label="Confronto tra soluzioni">
+          <table
+            mat-table
+            [dataSource]="confronto()"
+            class="tabella-confronto"
+            aria-label="Confronto tra soluzioni"
+          >
             <ng-container matColumnDef="nome">
               <th mat-header-cell *matHeaderCellDef>Soluzione</th>
               <td mat-cell *matCellDef="let r">
@@ -193,7 +206,11 @@ const PREZZO = new Intl.NumberFormat('it-IT', {
                   <div class="dettaglio">{{ r.voce.nota }}</div>
                 }
                 @if (r.voce.fonte) {
-                  <a class="dettaglio" [href]="r.voce.fonte" target="_blank" rel="noopener noreferrer"
+                  <a
+                    class="dettaglio"
+                    [href]="r.voce.fonte"
+                    target="_blank"
+                    rel="noopener noreferrer"
                     >Listino ufficiale</a
                   >
                 }
@@ -236,9 +253,18 @@ const PREZZO = new Intl.NumberFormat('it-IT', {
         <mat-card-content>
           <h2>Non ancora nel preventivo</h2>
           <ul>
-            <li>Imposte, commercialista e consulenza legale sul trattamento dei dati (GDPR, contratto di elaborazione con il provider AI).</li>
-            <li>Assistenza ai clienti e tempo di sviluppo: sono il costo più grande, ma non una spesa di esercizio.</li>
-            <li>Commissioni di incasso (carta, SEPA) e fatturazione elettronica, se si attivano i pagamenti dalla piattaforma.</li>
+            <li>
+              Imposte, commercialista e consulenza legale sul trattamento dei dati (GDPR, contratto
+              di elaborazione con il provider AI).
+            </li>
+            <li>
+              Assistenza ai clienti e tempo di sviluppo: sono il costo più grande, ma non una spesa
+              di esercizio.
+            </li>
+            <li>
+              Commissioni di incasso (carta, SEPA) e fatturazione elettronica, se si attivano i
+              pagamenti dalla piattaforma.
+            </li>
             <li>Secondo server in un’altra zona, per ripartire in caso di guasto del fornitore.</li>
           </ul>
         </mat-card-content>

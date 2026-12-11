@@ -26,7 +26,10 @@ export class LogoutService {
       await this.sync.flush().catch(() => 0);
       const pending = await this.localData.pendingChanges();
       if (pending > 0) {
-        const ref = this.dialog.open(ModificheNonInviateDialog, { data: pending, autoFocus: 'dialog' });
+        const ref = this.dialog.open(ModificheNonInviateDialog, {
+          data: pending,
+          autoFocus: 'dialog',
+        });
         if (!(await firstValueFrom(ref.afterClosed()))) {
           return false;
         }

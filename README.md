@@ -238,6 +238,9 @@ cd apps/web
 npm ci
 npm run build             # build di produzione in dist/web/browser
 npm test -- --watch=false # test unitari (Vitest)
+npm run lint                  # ESLint (angular-eslint), bloccante in CI
+npm run format:check          # Prettier: controllo; `npm run format` riformatta
+# Budget bundle: `angular.json` (iniziale 700 kB avviso, 900 kB errore) e stili per componente
 ```
 
 ### Desktop (Windows) e Android

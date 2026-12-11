@@ -1,7 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpRequest } from '@angular/common/http';
-import { TestRequest, HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  TestRequest,
+  HttpTestingController,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { API_URL } from '../api/api-url';
 import { AutenticazioneService } from '../autenticazione/autenticazione.service';
@@ -24,7 +28,6 @@ class DbDiProva extends DbLocale {
   }
 }
 const nuovoDb = (name = `test-${crypto.randomUUID()}`) => new DbDiProva(name);
-
 
 describe('SyncService', () => {
   let db: DbDiProva;
@@ -65,7 +68,9 @@ describe('SyncService', () => {
   });
 
   /** Attende che il servizio emetta la richiesta (le operazioni su IndexedDB sono asincrone). */
-  async function ottieni(match: string | ((r: HttpRequest<unknown>) => boolean)): Promise<TestRequest> {
+  async function ottieni(
+    match: string | ((r: HttpRequest<unknown>) => boolean),
+  ): Promise<TestRequest> {
     for (let i = 0; i < 200; i++) {
       const found = http.match(match as never);
       if (found.length) return found[0];
@@ -162,7 +167,7 @@ describe('SyncService', () => {
     expect(service.esitoInvio()).toBeNull();
   });
 
-  it('401 con rinnovo fallito: la voce resta in coda e l\'esito parla di sessione scaduta', async () => {
+  it("401 con rinnovo fallito: la voce resta in coda e l'esito parla di sessione scaduta", async () => {
     rinnovoRiesce = false;
     await service.enqueue('prove', 'create', { id: 'c1', name: 'Rossi' });
 
@@ -175,7 +180,7 @@ describe('SyncService', () => {
     expect(service.esitoInvio()).toContain('Sessione scaduta');
   });
 
-  it('un errore definitivo lascia nell\'esito il motivo del rifiuto', async () => {
+  it("un errore definitivo lascia nell'esito il motivo del rifiuto", async () => {
     await service.enqueue('prove', 'create', { id: 'c1', name: '' });
 
     const done = service.flush();
@@ -185,7 +190,7 @@ describe('SyncService', () => {
     expect(service.esitoInvio()).toBe('Modifica rifiutata dal server (prove): HTTP 403');
   });
 
-  it('un invio riuscito azzera l\'esito precedente', async () => {
+  it("un invio riuscito azzera l'esito precedente", async () => {
     await service.enqueue('prove', 'create', { id: 'c1', name: 'Rossi' });
     const fallito = service.flush();
     (await ottieni('/api/prove/c1')).error(new ProgressEvent('error'));
@@ -199,7 +204,7 @@ describe('SyncService', () => {
     expect(service.esitoInvio()).toBeNull();
   });
 
-  it('pendingByEntity restituisce l\'ultima operazione in coda per ogni id', async () => {
+  it("pendingByEntity restituisce l'ultima operazione in coda per ogni id", async () => {
     await service.enqueue('prove', 'create', { id: 'c1', name: 'Rossi' });
     await service.enqueue('notifications', 'update', { id: 'n1' });
     await service.enqueue('prove', 'delete', { id: 'c1' });
@@ -217,14 +222,29 @@ describe('SyncService', () => {
       hasMore: false,
       entities: {
         prove: [
-          { id: 'c1', updatedAt: '2026-01-01T00:00:00Z', version: 0, deleted: false, data: { name: 'Rossi', email: null, version: 0, updatedAt: '2026-01-01T00:00:00Z' } },
+          {
+            id: 'c1',
+            updatedAt: '2026-01-01T00:00:00Z',
+            version: 0,
+            deleted: false,
+            data: { name: 'Rossi', email: null, version: 0, updatedAt: '2026-01-01T00:00:00Z' },
+          },
           { id: 'c2', updatedAt: '2026-01-01T00:00:00Z', version: 1, deleted: true, data: null },
         ],
       },
     });
 
     expect(await done).toBe(2);
-    expect(await righe()).toEqual([{ id: 'c1', tenantId: TENANT, name: 'Rossi', email: null, version: 0, updatedAt: '2026-01-01T00:00:00Z' }]);
+    expect(await righe()).toEqual([
+      {
+        id: 'c1',
+        tenantId: TENANT,
+        name: 'Rossi',
+        email: null,
+        version: 0,
+        updatedAt: '2026-01-01T00:00:00Z',
+      },
+    ]);
     expect(await stato()).toEqual([{ key: 'pull', cursor: 'cursore-1' }]);
   });
 
@@ -233,12 +253,34 @@ describe('SyncService', () => {
     (await ottieni((r) => r.url === '/api/sync/changes' && r.params.get('cursor') === null)).flush({
       cursor: 'cursore-1',
       hasMore: true,
-      entities: { prove: [{ id: 'c1', updatedAt: '', version: 0, deleted: false, data: { name: 'Rossi', email: null } }] },
+      entities: {
+        prove: [
+          {
+            id: 'c1',
+            updatedAt: '',
+            version: 0,
+            deleted: false,
+            data: { name: 'Rossi', email: null },
+          },
+        ],
+      },
     });
-    (await ottieni((r) => r.url === '/api/sync/changes' && r.params.get('cursor') === 'cursore-1')).flush({
+    (
+      await ottieni((r) => r.url === '/api/sync/changes' && r.params.get('cursor') === 'cursore-1')
+    ).flush({
       cursor: 'cursore-2',
       hasMore: false,
-      entities: { prove: [{ id: 'c2', updatedAt: '', version: 0, deleted: false, data: { name: 'Bianchi', email: null } }] },
+      entities: {
+        prove: [
+          {
+            id: 'c2',
+            updatedAt: '',
+            version: 0,
+            deleted: false,
+            data: { name: 'Bianchi', email: null },
+          },
+        ],
+      },
     });
 
     expect(await done).toBe(2);
@@ -251,7 +293,17 @@ describe('SyncService', () => {
     (await ottieni((r) => r.url === '/api/sync/changes')).flush({
       cursor: 'cursore-1',
       hasMore: false,
-      entities: { prove: [{ id: 'c1', updatedAt: '', version: 0, deleted: false, data: { name: 'Dal server', email: null } }] },
+      entities: {
+        prove: [
+          {
+            id: 'c1',
+            updatedAt: '',
+            version: 0,
+            deleted: false,
+            data: { name: 'Dal server', email: null },
+          },
+        ],
+      },
     });
 
     expect(await done).toBe(0);
@@ -263,7 +315,9 @@ describe('SyncService', () => {
     (await ottieni((r) => r.url === '/api/sync/changes')).flush({
       cursor: 'cursore-1',
       hasMore: false,
-      entities: { entita_senza_tabella: [{ id: 'm1', updatedAt: '', version: 0, deleted: false, data: {} }] },
+      entities: {
+        entita_senza_tabella: [{ id: 'm1', updatedAt: '', version: 0, deleted: false, data: {} }],
+      },
     });
 
     expect(await done).toBe(0);
@@ -306,7 +360,17 @@ describe('SyncService', () => {
     (await ottieni((r) => r.url === '/api/sync/changes')).flush({
       cursor: 'k',
       hasMore: false,
-      entities: { prove: [{ id: 'c1', updatedAt: '', version: 1, deleted: false, data: { name: 'Locale', email: null } }] },
+      entities: {
+        prove: [
+          {
+            id: 'c1',
+            updatedAt: '',
+            version: 1,
+            deleted: false,
+            data: { name: 'Locale', email: null },
+          },
+        ],
+      },
     });
 
     for (let i = 0; i < 200 && (await righe()).length === 0; i++) {
@@ -337,8 +401,13 @@ describe('SyncService', () => {
       current: { id: 'r1', weather: 'Pioggia', notes: null, version: 5 },
     };
 
-    it("invia la versione di partenza come If-Match e non la mette nel corpo", async () => {
-      await service.enqueue('prove-secondarie', 'update', { id: 'r1', weather: 'Vento' }, { baseVersion: 4 });
+    it('invia la versione di partenza come If-Match e non la mette nel corpo', async () => {
+      await service.enqueue(
+        'prove-secondarie',
+        'update',
+        { id: 'r1', weather: 'Vento' },
+        { baseVersion: 4 },
+      );
 
       const done = service.flush();
       const req = await ottieni('/api/prove-secondarie/r1');
@@ -349,12 +418,25 @@ describe('SyncService', () => {
     });
 
     it('un 409 di conflitto tiene la voce con lo stato del server e blocca solo quel record', async () => {
-      await service.enqueue('prove-secondarie', 'update', { id: 'r1', weather: 'Vento' }, { baseVersion: 4 });
-      await service.enqueue('prove-secondarie', 'update', { id: 'r1', weather: 'Nebbia' }, { baseVersion: 4 });
+      await service.enqueue(
+        'prove-secondarie',
+        'update',
+        { id: 'r1', weather: 'Vento' },
+        { baseVersion: 4 },
+      );
+      await service.enqueue(
+        'prove-secondarie',
+        'update',
+        { id: 'r1', weather: 'Nebbia' },
+        { baseVersion: 4 },
+      );
       await service.enqueue('prove', 'create', { id: 'c1', name: 'Rossi' });
 
       const done = service.flush();
-      (await ottieni('/api/prove-secondarie/r1')).flush(CONFLITTO, { status: 409, statusText: 'Conflict' });
+      (await ottieni('/api/prove-secondarie/r1')).flush(CONFLITTO, {
+        status: 409,
+        statusText: 'Conflict',
+      });
       (await ottieni('/api/prove/c1')).flush({});
 
       expect(await done).toBe(1);
@@ -367,7 +449,12 @@ describe('SyncService', () => {
     });
 
     it('un 409 che non è di versione resta un errore definitivo, senza conflitto', async () => {
-      await service.enqueue('prove-secondarie', 'update', { id: 'r1', weather: 'Vento' }, { baseVersion: 4 });
+      await service.enqueue(
+        'prove-secondarie',
+        'update',
+        { id: 'r1', weather: 'Vento' },
+        { baseVersion: 4 },
+      );
 
       const done = service.flush();
       (await ottieni('/api/prove-secondarie/r1')).flush(
@@ -383,9 +470,17 @@ describe('SyncService', () => {
     });
 
     it('«tieni la mia» rimanda la modifica ripartendo dalla versione del server', async () => {
-      await service.enqueue('prove-secondarie', 'update', { id: 'r1', weather: 'Vento' }, { baseVersion: 4 });
+      await service.enqueue(
+        'prove-secondarie',
+        'update',
+        { id: 'r1', weather: 'Vento' },
+        { baseVersion: 4 },
+      );
       const first = service.flush();
-      (await ottieni('/api/prove-secondarie/r1')).flush(CONFLITTO, { status: 409, statusText: 'Conflict' });
+      (await ottieni('/api/prove-secondarie/r1')).flush(CONFLITTO, {
+        status: 409,
+        statusText: 'Conflict',
+      });
       await first;
       const [conflitto] = await outbox();
 
@@ -400,26 +495,55 @@ describe('SyncService', () => {
     });
 
     it('«usa quella del server» scarta le modifiche locali del record e ne tiene la copia del server', async () => {
-      await db.table('prove_secondarie').put({ id: 'r1', tenantId: TENANT, weather: 'Vento', version: 4 } as never);
-      await service.enqueue('prove-secondarie', 'update', { id: 'r1', weather: 'Vento' }, { baseVersion: 4 });
-      await service.enqueue('prove-secondarie', 'update', { id: 'r1', weather: 'Nebbia' }, { baseVersion: 4 });
+      await db
+        .table('prove_secondarie')
+        .put({ id: 'r1', tenantId: TENANT, weather: 'Vento', version: 4 } as never);
+      await service.enqueue(
+        'prove-secondarie',
+        'update',
+        { id: 'r1', weather: 'Vento' },
+        { baseVersion: 4 },
+      );
+      await service.enqueue(
+        'prove-secondarie',
+        'update',
+        { id: 'r1', weather: 'Nebbia' },
+        { baseVersion: 4 },
+      );
       const first = service.flush();
-      (await ottieni('/api/prove-secondarie/r1')).flush(CONFLITTO, { status: 409, statusText: 'Conflict' });
+      (await ottieni('/api/prove-secondarie/r1')).flush(CONFLITTO, {
+        status: 409,
+        statusText: 'Conflict',
+      });
       await first;
       const [conflitto] = await outbox();
 
       await service.risolviConflitto(conflitto.id, 'server');
 
       expect(await outbox()).toEqual([]);
-      expect(await db.table('prove_secondarie').get('r1')).toMatchObject({ weather: 'Pioggia', version: 5, tenantId: TENANT });
+      expect(await db.table('prove_secondarie').get('r1')).toMatchObject({
+        weather: 'Pioggia',
+        version: 5,
+        tenantId: TENANT,
+      });
       expect(service.pending()).toBe(0);
       expect(service.conflicts()).toBe(0);
     });
 
     it('due modifiche offline sullo stesso record: la seconda riparte dalla versione della prima', async () => {
       await db.table('prove_secondarie').put({ id: 'r1', tenantId: TENANT, version: 4 } as never);
-      await service.enqueue('prove-secondarie', 'update', { id: 'r1', weather: 'A' }, { baseVersion: 4 });
-      await service.enqueue('prove-secondarie', 'update', { id: 'r1', weather: 'B' }, { baseVersion: 4 });
+      await service.enqueue(
+        'prove-secondarie',
+        'update',
+        { id: 'r1', weather: 'A' },
+        { baseVersion: 4 },
+      );
+      await service.enqueue(
+        'prove-secondarie',
+        'update',
+        { id: 'r1', weather: 'B' },
+        { baseVersion: 4 },
+      );
 
       const done = service.flush();
       const first = await ottieni('/api/prove-secondarie/r1');

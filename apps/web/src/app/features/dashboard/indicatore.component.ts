@@ -56,7 +56,11 @@ export class IndicatoreComponent {
     }
     switch (this.formato()) {
       case 'euro':
-        return new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(v);
+        return new Intl.NumberFormat('it-IT', {
+          style: 'currency',
+          currency: 'EUR',
+          maximumFractionDigits: 0,
+        }).format(v);
       case 'percentuale':
         return `${new Intl.NumberFormat('it-IT', { maximumFractionDigits: 1 }).format(v)}%`;
       default:
@@ -73,7 +77,8 @@ export class IndicatoreComponent {
         this.mostrato.set(null);
         return;
       }
-      const ridotto = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const ridotto =
+        typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (ridotto) {
         this.mostrato.set(fine);
         return;

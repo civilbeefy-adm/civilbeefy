@@ -69,7 +69,7 @@ describe('Console di piattaforma', () => {
     await pending;
   });
 
-  it("eliminare un referente principale indica il nuovo principale", async () => {
+  it('eliminare un referente principale indica il nuovo principale', async () => {
     const pending = TestBed.inject(ConsoleApiService).deleteContact('t1', 'c1', 'c2');
     const req = http.expectOne((r) => r.url === '/api/platform/tenants/t1/contacts/c1');
     expect(req.request.params.get('newPrimary')).toBe('c2');
@@ -100,7 +100,10 @@ describe('Etichette della console', () => {
 
   it('i ruoli personalizzati si sommano a quelli base e mostrano solo il nome breve', () => {
     expect(
-      normalizeRoles(['operator', 'acme.contabile', 'acme.revisore'], ['operator', 'acme.contabile']),
+      normalizeRoles(
+        ['operator', 'acme.contabile', 'acme.revisore'],
+        ['operator', 'acme.contabile'],
+      ),
     ).toEqual(['operator', 'acme.contabile', 'acme.revisore']);
     // Scegliere un altro ruolo base non toglie i personalizzati.
     expect(normalizeRoles(['viewer', 'acme.contabile'], ['operator', 'acme.contabile'])).toEqual([

@@ -13,7 +13,12 @@ import { IndicatoreComponent } from '../indicatore.component';
   selector: 'app-blocco-presenze',
   imports: [BarreComponent, IndicatoreComponent, MatButtonModule, RouterLink, StatoBloccoComponent],
   template: `
-    <app-stato-blocco [stato]="l.stato()" [offline]="l.offline()" [aggiornatoAlle]="l.aggiornatoAlle()" (riprova)="l.carica()" />
+    <app-stato-blocco
+      [stato]="l.stato()"
+      [offline]="l.offline()"
+      [aggiornatoAlle]="l.aggiornatoAlle()"
+      (riprova)="l.carica()"
+    />
     @if (l.dati(); as p) {
       <div class="indicatori">
         <app-indicatore etichetta="Presenti oggi" [valore]="p.peopleToday" />

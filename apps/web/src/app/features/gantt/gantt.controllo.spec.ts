@@ -1,10 +1,40 @@
 import { describe, expect, it } from 'vitest';
 import { CALENDARIO_PREDEFINITO } from './gantt.calendario';
-import { Baseline, confrontaConBaseline, etichettaScostamento, fotografia, pdfDaJpeg, righeWbs, rimosseDallaBaseline } from './gantt.controllo';
+import {
+  Baseline,
+  confrontaConBaseline,
+  etichettaScostamento,
+  fotografia,
+  pdfDaJpeg,
+  righeWbs,
+  rimosseDallaBaseline,
+} from './gantt.controllo';
 import { Attivita } from './gantt.service';
 
-function att(id: string, parentId: string | null, inizio: string, fine: string, extra: Partial<Attivita> = {}): Attivita {
-  return { id, siteId: 's', parentId, name: id, startDate: inizio, endDate: fine, progress: 0, milestone: false, color: null, assignee: null, links: [], notes: null, version: 0, sortOrder: 0, ...extra };
+function att(
+  id: string,
+  parentId: string | null,
+  inizio: string,
+  fine: string,
+  extra: Partial<Attivita> = {},
+): Attivita {
+  return {
+    id,
+    siteId: 's',
+    parentId,
+    name: id,
+    startDate: inizio,
+    endDate: fine,
+    progress: 0,
+    milestone: false,
+    color: null,
+    assignee: null,
+    links: [],
+    notes: null,
+    version: 0,
+    sortOrder: 0,
+    ...extra,
+  };
 }
 
 describe('gantt.controllo — WBS', () => {
@@ -18,7 +48,13 @@ describe('gantt.controllo — WBS', () => {
 
   it('numera in ordine di albero con codici gerarchici', () => {
     const righe = righeWbs(lista, CALENDARIO_PREDEFINITO);
-    expect(righe.map((r) => `${r.codice}:${r.attivita.id}`)).toEqual(['1:a', '1.1:a1', '1.2:a2', '1.3:m', '2:b']);
+    expect(righe.map((r) => `${r.codice}:${r.attivita.id}`)).toEqual([
+      '1:a',
+      '1.1:a1',
+      '1.2:a2',
+      '1.3:m',
+      '2:b',
+    ]);
     expect(righe.map((r) => r.livello)).toEqual([0, 1, 1, 1, 0]);
     expect(righe[0].eGruppo).toBe(true);
     expect(righe[4].eGruppo).toBe(false);
@@ -32,9 +68,17 @@ describe('gantt.controllo — WBS', () => {
 });
 
 describe('gantt.controllo — baseline', () => {
-  const lista = [att('a', null, '2026-03-02', '2026-03-06'), att('b', null, '2026-03-09', '2026-03-13'), att('n', null, '2026-03-16', '2026-03-17')];
+  const lista = [
+    att('a', null, '2026-03-02', '2026-03-06'),
+    att('b', null, '2026-03-09', '2026-03-13'),
+    att('n', null, '2026-03-16', '2026-03-17'),
+  ];
   const baseline: Baseline = {
-    id: 'x', siteId: 's', name: 'Offerta', createdAt: '', version: 0,
+    id: 'x',
+    siteId: 's',
+    name: 'Offerta',
+    createdAt: '',
+    version: 0,
     tasks: [
       { id: 'a', name: 'a', startDate: '2026-03-02', endDate: '2026-03-06' },
       { id: 'b', name: 'b', startDate: '2026-03-02', endDate: '2026-03-11' },
@@ -53,7 +97,12 @@ describe('gantt.controllo — baseline', () => {
 
   it('segnala le attività sparite e fotografa il piano', () => {
     expect(rimosseDallaBaseline(lista, baseline).map((r) => r.id)).toEqual(['gone']);
-    expect(fotografia(lista)[0]).toEqual({ id: 'a', name: 'a', startDate: '2026-03-02', endDate: '2026-03-06' });
+    expect(fotografia(lista)[0]).toEqual({
+      id: 'a',
+      name: 'a',
+      startDate: '2026-03-02',
+      endDate: '2026-03-06',
+    });
   });
 
   it('formatta gli scostamenti', () => {
@@ -64,7 +113,7 @@ describe('gantt.controllo — baseline', () => {
 });
 
 describe('gantt.controllo — PDF', () => {
-  it('produce un PDF a una pagina con l\'immagine e una tabella xref coerente', () => {
+  it("produce un PDF a una pagina con l'immagine e una tabella xref coerente", () => {
     const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
     const pdf = pdfDaJpeg(jpeg, 800, 400);
     const testo = new TextDecoder('latin1').decode(pdf);

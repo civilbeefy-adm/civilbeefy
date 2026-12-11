@@ -50,8 +50,7 @@ export interface DatiDialogoAttrezzatura {
 }
 
 export type EsitoDialogoAttrezzatura =
-  | { azione: 'salva'; dati: DatiAttrezzatura }
-  | { azione: 'elimina' };
+  { azione: 'salva'; dati: DatiAttrezzatura } | { azione: 'elimina' };
 
 /** Scheda di un'attrezzatura: si apre in sola lettura, «Modifica» la rende modificabile (voce 1.16a). */
 @Component({
@@ -73,7 +72,9 @@ export type EsitoDialogoAttrezzatura =
     <h2 mat-dialog-title>
       {{ titolo() }}
       @if (a && !modifica()) {
-        <span class="sottotitolo">{{ origini[a.origin] }}{{ a.category ? ' · ' + a.category : '' }}</span>
+        <span class="sottotitolo"
+          >{{ origini[a.origin] }}{{ a.category ? ' · ' + a.category : '' }}</span
+        >
       }
     </h2>
     <mat-dialog-content>
@@ -82,7 +83,9 @@ export type EsitoDialogoAttrezzatura =
           <div class="avvisi" role="status">
             @if (a.condition !== 'ok') {
               <span class="chip errore"
-                ><mat-icon aria-hidden="true">{{ a.condition === 'fault' ? 'build_circle' : 'engineering' }}</mat-icon
+                ><mat-icon aria-hidden="true">{{
+                  a.condition === 'fault' ? 'build_circle' : 'engineering'
+                }}</mat-icon
                 >{{ stati[a.condition] }}</span
               >
             }
@@ -114,7 +117,9 @@ export type EsitoDialogoAttrezzatura =
               }
               @if (libereA() > 0) {
                 <div class="libero">
-                  {{ a.detailed ? 'In deposito, disponibile' : libereA() + ' disponibili in deposito' }}
+                  {{
+                    a.detailed ? 'In deposito, disponibile' : libereA() + ' disponibili in deposito'
+                  }}
                 </div>
               }
             </dd>
@@ -135,7 +140,8 @@ export type EsitoDialogoAttrezzatura =
             @if (a.costsVisible && a.rentalRate != null) {
               <dt>Tariffa</dt>
               <dd class="num">
-                {{ euro(a.rentalRate) }} {{ a.rentalRateUnit === 'month' ? 'al mese' : 'al giorno' }}
+                {{ euro(a.rentalRate) }}
+                {{ a.rentalRateUnit === 'month' ? 'al mese' : 'al giorno' }}
                 @if (costoMaturato() != null) {
                   <div class="sotto">Maturato finora: {{ euro(costoMaturato()!) }}</div>
                 }
@@ -210,7 +216,9 @@ export type EsitoDialogoAttrezzatura =
               }
             </ul>
             @if (spesaInterventi() > 0) {
-              <p class="totale">Spesa per interventi: <strong class="num">{{ euro(spesaInterventi()) }}</strong></p>
+              <p class="totale">
+                Spesa per interventi: <strong class="num">{{ euro(spesaInterventi()) }}</strong>
+              </p>
             }
           }
         </section>
@@ -420,7 +428,13 @@ export type EsitoDialogoAttrezzatura =
           }
           <mat-form-field>
             <mat-label>Note</mat-label>
-            <textarea matInput name="notes" [(ngModel)]="d.notes" maxlength="2000" rows="2"></textarea>
+            <textarea
+              matInput
+              name="notes"
+              [(ngModel)]="d.notes"
+              maxlength="2000"
+              rows="2"
+            ></textarea>
           </mat-form-field>
         </form>
       }
@@ -457,7 +471,8 @@ export type EsitoDialogoAttrezzatura =
         <button mat-button mat-dialog-close>Chiudi</button>
         @if (data_.puoModificare) {
           <button mat-flat-button (click)="modifica.set(true)" data-testid="equipment-edit">
-            <mat-icon>edit</mat-icon>{{ a?.origin === 'rented' ? 'Modifica o prolunga' : 'Modifica' }}
+            <mat-icon>edit</mat-icon
+            >{{ a?.origin === 'rented' ? 'Modifica o prolunga' : 'Modifica' }}
           </button>
         }
       }

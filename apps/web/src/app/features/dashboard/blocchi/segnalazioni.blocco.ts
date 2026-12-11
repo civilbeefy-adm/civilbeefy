@@ -15,23 +15,37 @@ const TIPI = { fault: 'Guasto', maintenance: 'Manutenzione', request: 'Richiesta
   selector: 'app-blocco-segnalazioni',
   imports: [DatePipe, MatButtonModule, MatIconModule, RouterLink, StatoBloccoComponent],
   template: `
-    <app-stato-blocco [stato]="l.stato()" [offline]="l.offline()" [aggiornatoAlle]="l.aggiornatoAlle()" (riprova)="l.carica()" />
+    <app-stato-blocco
+      [stato]="l.stato()"
+      [offline]="l.offline()"
+      [aggiornatoAlle]="l.aggiornatoAlle()"
+      (riprova)="l.carica()"
+    />
     @if (l.dati(); as s) {
       @if (s.open === 0) {
-        <p class="vuoto"><mat-icon aria-hidden="true">check_circle</mat-icon>Nessuna segnalazione aperta.</p>
+        <p class="vuoto">
+          <mat-icon aria-hidden="true">check_circle</mat-icon>Nessuna segnalazione aperta.
+        </p>
       } @else {
         <p class="conta">
-          <strong>{{ s.open }}</strong> {{ s.open === 1 ? 'aperta' : 'aperte' }}@if (s.faults > 0) {, <strong>{{ s.faults }}</strong> {{ s.faults === 1 ? 'guasto' : 'guasti' }}}
+          <strong>{{ s.open }}</strong> {{ s.open === 1 ? 'aperta' : 'aperte' }}
+          @if (s.faults > 0) {
+            , <strong>{{ s.faults }}</strong> {{ s.faults === 1 ? 'guasto' : 'guasti' }}
+          }
         </p>
         <ul>
           @for (r of s.latest; track r.id) {
             <li>
-              <mat-icon [class.grave]="r.kind === 'fault'" aria-hidden="true">{{ r.kind === 'fault' ? 'car_crash' : r.kind === 'maintenance' ? 'build' : 'help' }}</mat-icon>
+              <mat-icon [class.grave]="r.kind === 'fault'" aria-hidden="true">{{
+                r.kind === 'fault' ? 'car_crash' : r.kind === 'maintenance' ? 'build' : 'help'
+              }}</mat-icon>
               <span>
                 <span class="titolo">{{ tipi[r.kind] }}: {{ r.equipmentName }}</span>
                 <span class="sotto">{{ r.description }}</span>
               </span>
-              <span class="quando">{{ r.status === 'taken' ? 'In carico' : (r.createdAt | date: 'd MMM') }}</span>
+              <span class="quando">{{
+                r.status === 'taken' ? 'In carico' : (r.createdAt | date: 'd MMM')
+              }}</span>
             </li>
           }
         </ul>

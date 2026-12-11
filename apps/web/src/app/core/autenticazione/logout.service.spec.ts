@@ -17,8 +17,14 @@ describe('LogoutService', () => {
     dialogAnswer = undefined;
     TestBed.configureTestingModule({
       providers: [
-        { provide: AutenticazioneService, useValue: { logout: async () => void calls.push('logout') } },
-        { provide: SincronizzazioneService, useValue: { flush: async () => (calls.push('flush'), 0) } },
+        {
+          provide: AutenticazioneService,
+          useValue: { logout: async () => void calls.push('logout') },
+        },
+        {
+          provide: SincronizzazioneService,
+          useValue: { flush: async () => (calls.push('flush'), 0) },
+        },
         {
           provide: DatiLocaliService,
           useValue: {

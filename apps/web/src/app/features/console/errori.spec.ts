@@ -20,7 +20,16 @@ const dettaglio: DettaglioGruppoErrore = {
   group: gruppo,
   stackTrace: 'java.lang.IllegalStateException\n\tat a.B.c(B.java:1)',
   occurrences: {
-    content: [{ id: 'o1', occurredAt: '2026-12-02T10:00:00Z', level: 'ERROR', tenantId: 't1', tenantName: 'Rossi S.r.l.', requestId: 'req-1' }],
+    content: [
+      {
+        id: 'o1',
+        occurredAt: '2026-12-02T10:00:00Z',
+        level: 'ERROR',
+        tenantId: 't1',
+        tenantName: 'Rossi S.r.l.',
+        requestId: 'req-1',
+      },
+    ],
     page: 0,
     size: 20,
     totalElements: 1,
@@ -33,10 +42,17 @@ describe('Errori della console', () => {
   const api = {
     errorGroups: (f: unknown) => {
       filtri.push(f);
-      return Promise.resolve({ content: [gruppo], page: 0, size: 20, totalElements: 1, totalPages: 1 });
+      return Promise.resolve({
+        content: [gruppo],
+        page: 0,
+        size: 20,
+        totalElements: 1,
+        totalPages: 1,
+      });
     },
     errorGroup: () => Promise.resolve(dettaglio),
-    tenants: () => Promise.resolve({ content: [], page: 0, size: 100, totalElements: 0, totalPages: 0 }),
+    tenants: () =>
+      Promise.resolve({ content: [], page: 0, size: 100, totalElements: 0, totalPages: 0 }),
   };
 
   beforeEach(() => {
@@ -50,14 +66,16 @@ describe('Errori della console', () => {
     const fixture = TestBed.createComponent(ErroriPage);
     await fixture.whenStable();
     fixture.detectChanges();
-    const table = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="errors-table"]')?.textContent ?? '';
+    const table =
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="errors-table"]')
+        ?.textContent ?? '';
     expect(table).toContain('Eccezione non gestita nella richiesta');
     expect(table).toContain('Errore');
     expect(table).toContain('3');
     expect(table).toContain('2');
   });
 
-  it('i filtri tornano alla prima pagina e finiscono nella richiesta all\'API', async () => {
+  it("i filtri tornano alla prima pagina e finiscono nella richiesta all'API", async () => {
     const fixture = TestBed.createComponent(ErroriPage);
     await fixture.whenStable();
     const page = fixture.componentInstance;
@@ -76,8 +94,12 @@ describe('Errori della console', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('[data-testid="error-summary"]')?.textContent).toContain('3 occorrenze');
-    expect(el.querySelector('[data-testid="stack-trace"]')?.textContent).toContain('IllegalStateException');
+    expect(el.querySelector('[data-testid="error-summary"]')?.textContent).toContain(
+      '3 occorrenze',
+    );
+    expect(el.querySelector('[data-testid="stack-trace"]')?.textContent).toContain(
+      'IllegalStateException',
+    );
     expect(el.querySelector('[data-testid="occurrences-table"]')?.textContent).toContain('req-1');
   });
 });

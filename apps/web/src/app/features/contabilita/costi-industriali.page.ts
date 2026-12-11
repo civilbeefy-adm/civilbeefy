@@ -16,7 +16,6 @@ import { openConfirm } from '../../shared/dialogo-conferma';
 import { euro } from '../../shared/euro';
 import { DdtService, VoceWbs } from '../materiali/materiali.service';
 import {
-  CATEGORIE,
   Categoria,
   CategoriaCosti,
   CostiIndustriali,

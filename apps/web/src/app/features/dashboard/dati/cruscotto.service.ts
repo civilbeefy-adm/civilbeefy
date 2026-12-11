@@ -22,7 +22,10 @@ export class CruscottoService {
   private readonly db = inject(LOCAL_DB);
 
   /** `null` se il server non risponde e non c'è una copia locale; un 403 o un 400 si propagano. */
-  async leggi<T>(percorso: string, params: Record<string, string> = {}): Promise<Lettura<T> | null> {
+  async leggi<T>(
+    percorso: string,
+    params: Record<string, string> = {},
+  ): Promise<Lettura<T> | null> {
     const query = new URLSearchParams(params).toString();
     const key = query ? `${percorso}?${query}` : percorso;
     try {
@@ -35,7 +38,9 @@ export class CruscottoService {
         throw errore;
       }
       const copia = await this.db.dashboard_views.get(key);
-      return copia ? { dati: copia.data as T, aggiornatoAlle: new Date(copia.savedAt), offline: true } : null;
+      return copia
+        ? { dati: copia.data as T, aggiornatoAlle: new Date(copia.savedAt), offline: true }
+        : null;
     }
   }
 }

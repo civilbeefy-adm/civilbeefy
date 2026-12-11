@@ -16,24 +16,43 @@ import { IndicatoreComponent } from '../indicatore.component';
   selector: 'app-blocco-numeri',
   imports: [BarreComponent, IndicatoreComponent, MatIconModule, RouterLink, StatoBloccoComponent],
   template: `
-    <app-stato-blocco [stato]="l.stato()" [offline]="l.offline()" [aggiornatoAlle]="l.aggiornatoAlle()" (riprova)="l.carica()" />
+    <app-stato-blocco
+      [stato]="l.stato()"
+      [offline]="l.offline()"
+      [aggiornatoAlle]="l.aggiornatoAlle()"
+      (riprova)="l.carica()"
+    />
     @if (l.dati(); as n) {
       <div class="testa">
         <div class="indicatori">
           <app-indicatore etichetta="Importo lavori" formato="euro" [valore]="n.amount" />
           <app-indicatore etichetta="Fatturato ad oggi" formato="euro" [valore]="n.invoiced" />
-          <app-indicatore etichetta="Portafoglio da fatturare" formato="euro" [valore]="n.portfolio" />
-          <app-indicatore etichetta="Avanzamento medio" formato="percentuale" [valore]="n.progress" nota="pesato sugli importi" />
+          <app-indicatore
+            etichetta="Portafoglio da fatturare"
+            formato="euro"
+            [valore]="n.portfolio"
+          />
+          <app-indicatore
+            etichetta="Avanzamento medio"
+            formato="percentuale"
+            [valore]="n.progress"
+            nota="pesato sugli importi"
+          />
           <app-indicatore etichetta="Personale impegnato oggi" [valore]="n.peopleToday" />
         </div>
         <figure>
           <figcaption>Personale impegnato per settimana</figcaption>
-          <app-barre [barre]="persone()" titolo="Persone con ore segnate per settimana, ultime 8 settimane" />
+          <app-barre
+            [barre]="persone()"
+            titolo="Persone con ore segnate per settimana, ultime 8 settimane"
+          />
         </figure>
       </div>
       @if (n.sites.length > 0) {
         <table>
-          <caption class="solo-lettori">Numeri per cantiere</caption>
+          <caption class="solo-lettori">
+            Numeri per cantiere
+          </caption>
           <thead>
             <tr>
               <th scope="col">Cantiere</th>
@@ -46,13 +65,17 @@ import { IndicatoreComponent } from '../indicatore.component';
           <tbody>
             @for (c of n.sites.slice(0, 8); track c.id) {
               <tr>
-                <th scope="row"><a [routerLink]="['/cantieri', c.id]">{{ c.name }}</a></th>
+                <th scope="row">
+                  <a [routerLink]="['/cantieri', c.id]">{{ c.name }}</a>
+                </th>
                 <td class="num">{{ euro(c.amount) }}</td>
                 <td class="num">{{ euro(c.invoiced) }}</td>
                 <td class="num">{{ euro(c.portfolio) }}</td>
                 <td>
                   <span class="avanzamento">
-                    <span class="traccia" aria-hidden="true"><span class="pieno" [style.width.%]="c.progress"></span></span>
+                    <span class="traccia" aria-hidden="true"
+                      ><span class="pieno" [style.width.%]="c.progress"></span
+                    ></span>
                     {{ c.progress }}%
                   </span>
                 </td>
@@ -64,7 +87,8 @@ import { IndicatoreComponent } from '../indicatore.component';
       <p class="nota">
         <mat-icon aria-hidden="true">info</mat-icon>
         @if (n.invoicedSource === 'manual') {
-          Fatturato scritto a mano nelle schede cantiere: diventa automatico con la Contabilità attiva (1.17c).
+          Fatturato scritto a mano nelle schede cantiere: diventa automatico con la Contabilità
+          attiva (1.17c).
         } @else {
           Fatturato dalla Contabilità attiva.
         }

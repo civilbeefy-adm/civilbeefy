@@ -19,7 +19,9 @@ import { IndicatoreComponent } from '../indicatore.component';
         }
       </div>
     </div>
-    <a routerLink="/utenti" class="collegamento">Gestisci gli utenti<mat-icon aria-hidden="true">chevron_right</mat-icon></a>
+    <a routerLink="/utenti" class="collegamento"
+      >Gestisci gli utenti<mat-icon aria-hidden="true">chevron_right</mat-icon></a
+    >
   `,
   styles: `
     .indicatori {

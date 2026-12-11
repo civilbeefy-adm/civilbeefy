@@ -20,7 +20,14 @@ const INTERVALLO_MS = 15_000;
  */
 @Component({
   selector: 'app-notifiche-console',
-  imports: [DatePipe, MatBadgeModule, MatButtonModule, MatDividerModule, MatIconModule, MatMenuModule],
+  imports: [
+    DatePipe,
+    MatBadgeModule,
+    MatButtonModule,
+    MatDividerModule,
+    MatIconModule,
+    MatMenuModule,
+  ],
   template: `
     <button
       mat-icon-button
@@ -30,7 +37,10 @@ const INTERVALLO_MS = 15_000;
         nonLette() > 0 ? nonLette() + ' notifiche non lette' : 'Notifiche della console'
       "
     >
-      <mat-icon [matBadge]="nonLette() > 0 ? nonLette() : null" matBadgeColor="warn" matBadgeSize="small"
+      <mat-icon
+        [matBadge]="nonLette() > 0 ? nonLette() : null"
+        matBadgeColor="warn"
+        matBadgeSize="small"
         >notifications</mat-icon
       >
     </button>

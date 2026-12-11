@@ -11,7 +11,13 @@ import { MatSelectModule } from '@angular/material/select';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { euro } from '../../shared/euro';
 import { testoScostamento, testoTempi } from './cantieri.format';
-import { Cantiere, CantieriService, DatiCantiere, ETICHETTE_STATO, StatoCantiere } from './cantieri.service';
+import {
+  Cantiere,
+  CantieriService,
+  DatiCantiere,
+  ETICHETTE_STATO,
+  StatoCantiere,
+} from './cantieri.service';
 import { SemaforoBadge } from './semaforo-badge.component';
 import { Livello, calcolaSemaforo } from './semaforo';
 
@@ -77,7 +83,12 @@ const SINTESI: readonly { chiave: Gravita; etichetta: string; icona: string }[] 
         <div class="filtri">
           <mat-form-field subscriptSizing="dynamic" class="cerca">
             <mat-label>Cerca per codice, nome o committente</mat-label>
-            <input matInput [ngModel]="ricerca()" (ngModelChange)="ricerca.set($event)" data-testid="site-search" />
+            <input
+              matInput
+              [ngModel]="ricerca()"
+              (ngModelChange)="ricerca.set($event)"
+              data-testid="site-search"
+            />
             <mat-icon matSuffix aria-hidden="true">search</mat-icon>
           </mat-form-field>
           <mat-form-field subscriptSizing="dynamic" class="stato">
@@ -95,7 +106,9 @@ const SINTESI: readonly { chiave: Gravita; etichetta: string; icona: string }[] 
       @if (caricamento()) {
         <div class="elenco" aria-busy="true" aria-label="Caricamento dei cantieri">
           @for (n of [1, 2, 3, 4]; track n) {
-            <div class="riga scheletro" aria-hidden="true"><span></span><span></span><span></span></div>
+            <div class="riga scheletro" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </div>
           }
         </div>
       } @else if (righe().length === 0) {
@@ -103,7 +116,10 @@ const SINTESI: readonly { chiave: Gravita; etichetta: string; icona: string }[] 
           <mat-icon aria-hidden="true">construction</mat-icon>
           <h2>Nessun cantiere visibile</h2>
           @if (puoCreare()) {
-            <p>Crea il primo cantiere: potrai aggiungere importi, scadenze, nomine e contatti dalla sua scheda.</p>
+            <p>
+              Crea il primo cantiere: potrai aggiungere importi, scadenze, nomine e contatti dalla
+              sua scheda.
+            </p>
             <button mat-flat-button (click)="nuovo()" [disabled]="creando()">
               <mat-icon>add</mat-icon>Crea il primo cantiere
             </button>
@@ -120,18 +136,28 @@ const SINTESI: readonly { chiave: Gravita; etichetta: string; icona: string }[] 
       } @else {
         <div class="elenco" role="list">
           <div class="intestazione" aria-hidden="true">
-            <span>Semaforo</span><span>Cantiere</span><span>Avanzamento</span><span>Costi</span><span class="dx">Importo</span>
+            <span>Semaforo</span><span>Cantiere</span><span>Avanzamento</span><span>Costi</span
+            ><span class="dx">Importo</span>
           </div>
           @for (r of visibili(); track r.c.id) {
             <a class="riga" role="listitem" [routerLink]="['/cantieri', r.c.id]">
-              <span class="col-semaforo"><app-semaforo-badge [livello]="r.esito.complessivo" /></span>
+              <span class="col-semaforo"
+                ><app-semaforo-badge [livello]="r.esito.complessivo"
+              /></span>
               <span class="col-nome">
-                <span class="titolo"><span class="codice">{{ r.c.code }}</span>{{ r.c.name }}</span>
+                <span class="titolo"
+                  ><span class="codice">{{ r.c.code }}</span
+                  >{{ r.c.name }}</span
+                >
                 <span class="sotto">{{ r.c.client || 'Committente non indicato' }}</span>
               </span>
               <span class="col-avanz">
                 <span class="percentuale">
-                  <mat-progress-bar mode="determinate" [value]="r.c.progress" [attr.aria-label]="'Avanzamento ' + r.c.progress + '%'" />
+                  <mat-progress-bar
+                    mode="determinate"
+                    [value]="r.c.progress"
+                    [attr.aria-label]="'Avanzamento ' + r.c.progress + '%'"
+                  />
                   <span class="num">{{ r.c.progress }}%</span>
                 </span>
                 <span class="sotto" [class.alert]="r.esito.tempi !== 'ok'">{{ tempi(r) }}</span>
@@ -146,7 +172,9 @@ const SINTESI: readonly { chiave: Gravita; etichetta: string; icona: string }[] 
               </span>
               <span class="col-importo num">{{ euro(r.c.amount) }}</span>
               @if (r.c.status === 'suspended') {
-                <span class="nota"><mat-icon aria-hidden="true">pause_circle</mat-icon>Sospeso</span>
+                <span class="nota"
+                  ><mat-icon aria-hidden="true">pause_circle</mat-icon>Sospeso</span
+                >
               }
             </a>
           }
@@ -210,7 +238,9 @@ const SINTESI: readonly { chiave: Gravita; etichetta: string; icona: string }[] 
     .intestazione,
     .riga {
       display: grid;
-      grid-template-columns: 124px minmax(0, 2.4fr) minmax(180px, 1.6fr) minmax(110px, 0.9fr) minmax(120px, 0.9fr);
+      grid-template-columns:
+        124px minmax(0, 2.4fr) minmax(180px, 1.6fr) minmax(110px, 0.9fr)
+        minmax(120px, 0.9fr);
       align-items: center;
       column-gap: 20px;
       padding: 0 20px;
@@ -445,7 +475,8 @@ export class CantieriPage implements OnInit {
       .map((c) => ({ c, esito: calcolaSemaforo(c) }))
       .sort(
         (a, b) =>
-          ORDINE_GRAVITA[a.esito.complessivo] - ORDINE_GRAVITA[b.esito.complessivo] || a.c.code.localeCompare(b.c.code),
+          ORDINE_GRAVITA[a.esito.complessivo] - ORDINE_GRAVITA[b.esito.complessivo] ||
+          a.c.code.localeCompare(b.c.code),
       ),
   );
 

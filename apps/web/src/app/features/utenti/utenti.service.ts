@@ -79,7 +79,9 @@ export class UtentiService {
   }
 
   suggestMapping(input: RichiestaSuggerimento): Promise<SuggerimentoMappatura> {
-    return this.call(this.http.post<SuggerimentoMappatura>(`${this.apiUrl}/import/suggest-mapping`, input));
+    return this.call(
+      this.http.post<SuggerimentoMappatura>(`${this.apiUrl}/import/suggest-mapping`, input),
+    );
   }
 
   update(id: string, input: { enabled?: boolean; roles?: string[] }): Promise<UtenteAzienda> {
@@ -94,7 +96,7 @@ export class UtentiService {
     try {
       return await firstValueFrom(request);
     } catch (error) {
-      throw new Error(descriviErroreRuoli(error));
+      throw new Error(descriviErroreRuoli(error), { cause: error });
     }
   }
 }

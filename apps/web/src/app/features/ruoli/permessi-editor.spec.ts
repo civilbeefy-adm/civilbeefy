@@ -18,7 +18,9 @@ describe('logica dell’editor dei permessi', () => {
   it('togliere «vedere» toglie anche «modificare»; togliere «modificare» lascia «vedere»', () => {
     const entrambi = new Set(['attachments:read', 'attachments:write']);
     expect([...imposta(entrambi, 'attachments:read', false, CATALOGO)]).toEqual([]);
-    expect([...imposta(entrambi, 'attachments:write', false, CATALOGO)]).toEqual(['attachments:read']);
+    expect([...imposta(entrambi, 'attachments:write', false, CATALOGO)]).toEqual([
+      'attachments:read',
+    ]);
   });
 
   it('non modifica l’insieme ricevuto', () => {
@@ -47,7 +49,9 @@ describe('logica dell’editor dei permessi', () => {
 describe('visibilità dei permessi', () => {
   it('nasconde quelli esclusi dal piano se il ruolo non li ha, ma li mostra se già presenti (per poterli togliere)', () => {
     expect(visibili(CATALOGO, new Set()).map((x) => x.code)).not.toContain('assistant:use');
-    expect(visibili(CATALOGO, new Set(['assistant:use'])).map((x) => x.code)).toContain('assistant:use');
+    expect(visibili(CATALOGO, new Set(['assistant:use'])).map((x) => x.code)).toContain(
+      'assistant:use',
+    );
   });
 
   it('mostra i permessi «solo interfaccia» e quelli che chi agisce non ha (disattivati)', () => {
@@ -82,7 +86,9 @@ describe('raggruppamento', () => {
 
   it('un permesso senza coppia è una riga da solo', () => {
     const utenti = raggruppa(CATALOGO).find((g) => g.module === 'utenti')!;
-    expect(utenti.righe.map((r) => [r.principale.code, r.modificare])).toEqual([['users:manage', null]]);
+    expect(utenti.righe.map((r) => [r.principale.code, r.modificare])).toEqual([
+      ['users:manage', null],
+    ]);
   });
 
   it('segue l’ordine del menu, poi l’alfabetico', () => {
@@ -94,7 +100,12 @@ describe('raggruppamento', () => {
       label: code,
       implies: [],
     });
-    const catalogo = [voce('a:view', 'alfa'), voce('b:view', 'beta'), voce('c:view', 'beta'), voce('z:view', 'zeta')];
+    const catalogo = [
+      voce('a:view', 'alfa'),
+      voce('b:view', 'beta'),
+      voce('c:view', 'beta'),
+      voce('z:view', 'zeta'),
+    ];
     const gruppi = raggruppa(catalogo, ['z:view', 'c:view', 'b:view']);
     expect(gruppi.map((g) => g.module)).toEqual(['zeta', 'beta', 'alfa']);
     expect(gruppi[1].righe.map((r) => r.principale.code)).toEqual(['c:view', 'b:view']);

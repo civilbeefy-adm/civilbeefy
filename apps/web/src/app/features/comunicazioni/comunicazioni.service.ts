@@ -58,7 +58,8 @@ export interface UtenteRubrica {
 }
 
 /** Esito dell'invio. */
-export type SendResult = { status: 'sent' } | { status: 'queued' } | { status: 'rejected'; error: string };
+export type SendResult =
+  { status: 'sent' } | { status: 'queued' } | { status: 'rejected'; error: string };
 
 /** Comunicazioni ai dipendenti (permesso notifications:send). */
 @Injectable({ providedIn: 'root' })
@@ -73,7 +74,9 @@ export class ComunicazioniService {
     const id = uuidv7();
     await this.sync.enqueue('announcements', 'create', { id, ...input });
     await this.sync.flush();
-    const entry = (await this.db.outbox.toArray()).find((e) => (e.payload as { id: string }).id === id);
+    const entry = (await this.db.outbox.toArray()).find(
+      (e) => (e.payload as { id: string }).id === id,
+    );
     if (!entry) {
       return { status: 'sent' };
     }
@@ -91,11 +94,15 @@ export class ComunicazioniService {
   }
 
   get(id: string): Promise<RiepilogoComunicazione> {
-    return firstValueFrom(this.http.get<RiepilogoComunicazione>(`${this.apiUrl}/announcements/${id}`));
+    return firstValueFrom(
+      this.http.get<RiepilogoComunicazione>(`${this.apiUrl}/announcements/${id}`),
+    );
   }
 
   recipients(id: string): Promise<StatoDestinatario[]> {
-    return firstValueFrom(this.http.get<StatoDestinatario[]>(`${this.apiUrl}/announcements/${id}/recipients`));
+    return firstValueFrom(
+      this.http.get<StatoDestinatario[]>(`${this.apiUrl}/announcements/${id}/recipients`),
+    );
   }
 
   directory(): Promise<UtenteRubrica[]> {

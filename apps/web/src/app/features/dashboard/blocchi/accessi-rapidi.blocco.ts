@@ -21,7 +21,9 @@ interface Accesso {
     <nav aria-label="Accessi rapidi">
       @for (a of accessi(); track a.rotta) {
         <a [routerLink]="a.rotta" class="accesso">
-          <span class="icona esagono" aria-hidden="true"><mat-icon>{{ a.icona }}</mat-icon></span>
+          <span class="icona esagono" aria-hidden="true"
+            ><mat-icon>{{ a.icona }}</mat-icon></span
+          >
           <span class="testo">
             <span class="titolo">{{ a.titolo }}</span>
             <span class="descrizione">{{ a.descrizione }}</span>
@@ -122,8 +124,16 @@ export class AccessiRapidiBlocco {
         icona: 'campaign',
       });
     }
-    if (this.profilo.permissions().has('assistant:use') && this.abilitazioni.features().has('aiAssistant')) {
-      elenco.push({ rotta: '/assistente', titolo: 'Assistente', descrizione: "Chiedi aiuto all'assistente", icona: 'smart_toy' });
+    if (
+      this.profilo.permissions().has('assistant:use') &&
+      this.abilitazioni.features().has('aiAssistant')
+    ) {
+      elenco.push({
+        rotta: '/assistente',
+        titolo: 'Assistente',
+        descrizione: "Chiedi aiuto all'assistente",
+        icona: 'smart_toy',
+      });
     }
     return elenco;
   });

@@ -23,7 +23,13 @@ export function nomeFile(...parti: string[]): string {
   );
 }
 
-const ESCAPE: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const ESCAPE: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};
 export const escapaHtml = (s: string): string => s.replace(/[&<>"']/g, (c) => ESCAPE[c]);
 
 const data = (g: string) => g.split('-').reverse().join('/');

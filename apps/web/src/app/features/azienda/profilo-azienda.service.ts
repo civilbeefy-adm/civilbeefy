@@ -47,7 +47,7 @@ export class ProfiloAziendaService {
     try {
       return await firstValueFrom(request);
     } catch (error) {
-      throw new Error(descriviErroreRuoli(error));
+      throw new Error(descriviErroreRuoli(error), { cause: error });
     }
   }
 }

@@ -50,7 +50,14 @@ const VUOTO: ProfiloAzienda = {
           <div class="row">
             <mat-form-field>
               <mat-label>Partita IVA</mat-label>
-              <input matInput inputmode="numeric" autocomplete="off" name="vat" [(ngModel)]="p.vatNumber" maxlength="11" />
+              <input
+                matInput
+                inputmode="numeric"
+                autocomplete="off"
+                name="vat"
+                [(ngModel)]="p.vatNumber"
+                maxlength="11"
+              />
             </mat-form-field>
             <mat-form-field>
               <mat-label>Codice fiscale</mat-label>
@@ -59,7 +66,15 @@ const VUOTO: ProfiloAzienda = {
           </div>
           <mat-form-field>
             <mat-label>Email dell'azienda</mat-label>
-            <input matInput autocomplete="off" spellcheck="false" type="email" name="email" [(ngModel)]="p.email" maxlength="255" />
+            <input
+              matInput
+              autocomplete="off"
+              spellcheck="false"
+              type="email"
+              name="email"
+              [(ngModel)]="p.email"
+              maxlength="255"
+            />
           </mat-form-field>
           <div class="row">
             <mat-form-field>
@@ -68,7 +83,15 @@ const VUOTO: ProfiloAzienda = {
             </mat-form-field>
             <mat-form-field>
               <mat-label>PEC</mat-label>
-              <input matInput autocomplete="off" spellcheck="false" type="email" name="pec" [(ngModel)]="pecValue" maxlength="255" />
+              <input
+                matInput
+                autocomplete="off"
+                spellcheck="false"
+                type="email"
+                name="pec"
+                [(ngModel)]="pecValue"
+                maxlength="255"
+              />
             </mat-form-field>
           </div>
           <mat-form-field>
@@ -95,11 +118,22 @@ const VUOTO: ProfiloAzienda = {
           </div>
           <mat-form-field>
             <mat-label>Note</mat-label>
-            <textarea matInput name="notes" [(ngModel)]="notes" rows="2" maxlength="2000"></textarea>
+            <textarea
+              matInput
+              name="notes"
+              [(ngModel)]="notes"
+              rows="2"
+              maxlength="2000"
+            ></textarea>
           </mat-form-field>
         </mat-card-content>
         <mat-card-actions align="end">
-          <button mat-flat-button (click)="saveProfile()" [disabled]="!profileValid()" data-testid="save-profile">
+          <button
+            mat-flat-button
+            (click)="saveProfile()"
+            [disabled]="!profileValid()"
+            data-testid="save-profile"
+          >
             Salva anagrafica
           </button>
         </mat-card-actions>
@@ -130,13 +164,19 @@ const VUOTO: ProfiloAzienda = {
             <ng-container matColumnDef="contact">
               <th mat-header-cell *matHeaderCellDef>Contatti</th>
               <td mat-cell *matCellDef="let c">
-                {{ c.email }}<div class="muted">{{ c.phone ?? '' }}</div>
+                {{ c.email }}
+                <div class="muted">{{ c.phone ?? '' }}</div>
               </td>
             </ng-container>
             <ng-container matColumnDef="actions">
               <th mat-header-cell *matHeaderCellDef></th>
               <td mat-cell *matCellDef="let c">
-                <button mat-icon-button (click)="editContact(c)" matTooltip="Modifica" aria-label="Modifica referente">
+                <button
+                  mat-icon-button
+                  (click)="editContact(c)"
+                  matTooltip="Modifica"
+                  aria-label="Modifica referente"
+                >
                   <mat-icon>edit</mat-icon>
                 </button>
                 <span [matTooltip]="deleteHint(c)">
@@ -282,7 +322,10 @@ export class AnagraficaTenantComponent {
       confirm: 'Elimina',
     });
     if (ok) {
-      await this.run(() => this.api.deleteContact(this.tenant().id, contact.id), 'Referente eliminato');
+      await this.run(
+        () => this.api.deleteContact(this.tenant().id, contact.id),
+        'Referente eliminato',
+      );
     }
   }
 

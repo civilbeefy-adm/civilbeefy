@@ -27,7 +27,11 @@ const VOCI: { tema: Tema; label: string; icon: string }[] = [
     </button>
     <mat-menu #menu="matMenu" xPosition="before">
       @for (voce of voci; track voce.tema) {
-        <button mat-menu-item (click)="tema.set(voce.tema)" [attr.aria-pressed]="tema.tema() === voce.tema">
+        <button
+          mat-menu-item
+          (click)="tema.set(voce.tema)"
+          [attr.aria-pressed]="tema.tema() === voce.tema"
+        >
           <mat-icon>{{ voce.icon }}</mat-icon>
           <span>{{ voce.label }}</span>
           @if (tema.tema() === voce.tema) {
@@ -46,5 +50,7 @@ const VOCI: { tema: Tema; label: string; icon: string }[] = [
 export class SelettoreTemaComponent {
   readonly tema = inject(TemaService);
   readonly voci = VOCI;
-  readonly icona = computed(() => VOCI.find((v) => v.tema === this.tema.tema())?.icon ?? 'brightness_auto');
+  readonly icona = computed(
+    () => VOCI.find((v) => v.tema === this.tema.tema())?.icon ?? 'brightness_auto',
+  );
 }

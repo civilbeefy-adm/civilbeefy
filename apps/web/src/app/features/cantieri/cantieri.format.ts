@@ -1,7 +1,10 @@
 import { EsitoSemaforo } from './semaforo';
 
 const DATA = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', year: 'numeric' });
-const PERCENTUALE = new Intl.NumberFormat('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const PERCENTUALE = new Intl.NumberFormat('it-IT', {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
 const COMPATTO = new Intl.NumberFormat('it-IT', { notation: 'compact', maximumFractionDigits: 1 });
 
 /** Data `AAAA-MM-GG` in forma leggibile («12 mar 2026»), `null` se manca. */

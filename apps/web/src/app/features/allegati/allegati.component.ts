@@ -3,7 +3,12 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
 import { MatDialog } from '@angular/material/dialog';
-import { AllegatiService, AllegatoNonAmmessoError, AllegatoVista, TIPI_AMMESSI } from '../../core/allegati/allegati.service';
+import {
+  AllegatiService,
+  AllegatoNonAmmessoError,
+  AllegatoVista,
+  TIPI_AMMESSI,
+} from '../../core/allegati/allegati.service';
 import { HaPermessoDirective } from '../../core/profilo/ha-permesso.directive';
 import { openConfirm } from '../../shared/dialogo-conferma';
 
@@ -22,7 +27,14 @@ import { openConfirm } from '../../shared/dialogo-conferma';
       <h3>Foto e allegati</h3>
       <div class="actions" *appHasPermission="'attachments:write'">
         <!-- Fotocamera posteriore sul telefono; su PC apre la scelta del file. -->
-        <input #camera hidden type="file" accept="image/*" capture="environment" (change)="pick($event)" />
+        <input
+          #camera
+          hidden
+          type="file"
+          accept="image/*"
+          capture="environment"
+          (change)="pick($event)"
+        />
         <input #files hidden type="file" multiple [accept]="accept" (change)="pick($event)" />
         <button mat-stroked-button type="button" (click)="camera.click()">
           <mat-icon>photo_camera</mat-icon>Scatta
@@ -43,11 +55,19 @@ import { openConfirm } from '../../shared/dialogo-conferma';
     <mat-list data-testid="attachments">
       @for (a of service.items(); track a.id) {
         <mat-list-item>
-          <mat-icon matListItemIcon>{{ a.mimeType === 'application/pdf' ? 'picture_as_pdf' : 'image' }}</mat-icon>
+          <mat-icon matListItemIcon>{{
+            a.mimeType === 'application/pdf' ? 'picture_as_pdf' : 'image'
+          }}</mat-icon>
           <span matListItemTitle>{{ a.originalFilename }}</span>
           <span matListItemLine>{{ detail(a) }}</span>
           <span matListItemMeta class="row-actions">
-            <button mat-icon-button type="button" aria-label="Apri" [disabled]="opening() === a.id" (click)="open(a)">
+            <button
+              mat-icon-button
+              type="button"
+              aria-label="Apri"
+              [disabled]="opening() === a.id"
+              (click)="open(a)"
+            >
               <mat-icon>open_in_new</mat-icon>
             </button>
             <button
@@ -121,13 +141,20 @@ export class AllegatiComponent {
       try {
         await this.service.add(this.entityType(), this.entityId(), file);
       } catch (e) {
-        this.error.set(e instanceof AllegatoNonAmmessoError ? `${file.name}: ${e.message}` : `${file.name}: impossibile aggiungerlo.`);
+        this.error.set(
+          e instanceof AllegatoNonAmmessoError
+            ? `${file.name}: ${e.message}`
+            : `${file.name}: impossibile aggiungerlo.`,
+        );
       }
     }
   }
 
   detail(a: AllegatoVista): string {
-    const size = a.sizeBytes >= 1024 * 1024 ? `${(a.sizeBytes / 1024 / 1024).toFixed(1)} MB` : `${Math.ceil(a.sizeBytes / 1024)} KB`;
+    const size =
+      a.sizeBytes >= 1024 * 1024
+        ? `${(a.sizeBytes / 1024 / 1024).toFixed(1)} MB`
+        : `${Math.ceil(a.sizeBytes / 1024)} KB`;
     if (a.errore) {
       return `${size} · non caricato: ${a.errore}`;
     }

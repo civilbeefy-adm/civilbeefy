@@ -49,7 +49,7 @@ describe('Contratti', () => {
       return fixture;
     }
 
-    it('elenca i contratti dell\'azienda e non offre lo scarico senza file', async () => {
+    it("elenca i contratti dell'azienda e non offre lo scarico senza file", async () => {
       const fixture = create();
       await fixture.whenStable();
       fixture.detectChanges();
@@ -62,7 +62,7 @@ describe('Contratti', () => {
       expect(download.disabled).toBe(true);
     });
 
-    it('crea un contratto con un nuovo id scelto dal client e ricarica l\'elenco', async () => {
+    it("crea un contratto con un nuovo id scelto dal client e ricarica l'elenco", async () => {
       dialog.open.mockReturnValue({
         afterClosed: () =>
           of({ title: 'Addendum', signedOn: null, startsOn: null, endsOn: null, notes: null }),
@@ -71,7 +71,11 @@ describe('Contratti', () => {
       await fixture.whenStable();
       await fixture.componentInstance.edit(null);
       expect(api.saveContract).toHaveBeenCalledTimes(1);
-      const [tenant, id, input] = api.saveContract.mock.calls[0] as unknown as [string, string, { title: string }];
+      const [tenant, id, input] = api.saveContract.mock.calls[0] as unknown as [
+        string,
+        string,
+        { title: string },
+      ];
       expect(tenant).toBe('t1');
       expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-/);
       expect(input.title).toBe('Addendum');

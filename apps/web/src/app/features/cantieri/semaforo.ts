@@ -42,7 +42,11 @@ const ORDINE: Livello[] = ['ok', 'attenzione', 'critico'];
 export function soglie(t?: Record<string, unknown> | null): SogliePredefinite {
   const n = (chiave: string, predefinito: number) => {
     const v = Number(t?.[chiave]);
-    return t?.[chiave] !== undefined && t?.[chiave] !== null && t?.[chiave] !== '' && Number.isFinite(v) && v >= 0
+    return t?.[chiave] !== undefined &&
+      t?.[chiave] !== null &&
+      t?.[chiave] !== '' &&
+      Number.isFinite(v) &&
+      v >= 0
       ? v
       : predefinito;
   };
@@ -74,10 +78,13 @@ export function calcolaSemaforo(c: DatiSemaforo, oggi: string = oggiIso()): Esit
   // Costi: si confrontano con la quota del costo di gara corrispondente all'avanzamento.
   const atteso = (c.bidCost * c.progress) / 100;
   const scostamentoCosti = atteso > 0 ? ((c.costsManual - atteso) / atteso) * 100 : null;
-  const costi = scostamentoCosti === null ? 'ok' : livello(scostamentoCosti, s.costiAttenzione, s.costiCritico);
+  const costi =
+    scostamentoCosti === null ? 'ok' : livello(scostamentoCosti, s.costiAttenzione, s.costiCritico);
   // Tempi: giorni oltre la fine prevista di un cantiere non ancora concluso.
   const giorniRitardo =
-    c.endDate && c.progress < 100 && c.status !== 'closed' ? Math.max(0, giorniTra(oggi, c.endDate)) : 0;
+    c.endDate && c.progress < 100 && c.status !== 'closed'
+      ? Math.max(0, giorniTra(oggi, c.endDate))
+      : 0;
   const tempi = livello(giorniRitardo, s.ritardoAttenzione, s.ritardoCritico);
   const peggiore = ORDINE[Math.max(ORDINE.indexOf(costi), ORDINE.indexOf(tempi))];
   return {

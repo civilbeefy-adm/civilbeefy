@@ -85,20 +85,48 @@ export const GRUPPI_IPOTESI: readonly GruppoIpotesi[] = [
   {
     titolo: 'Assistente AI',
     campi: [
-      { chiave: 'richiesteAiPerUtente', etichetta: 'Richieste al mese per utente', unita: 'richieste' },
+      {
+        chiave: 'richiesteAiPerUtente',
+        etichetta: 'Richieste al mese per utente',
+        unita: 'richieste',
+      },
       { chiave: 'tokenIn', etichetta: 'Testo medio inviato al modello', unita: 'token' },
       { chiave: 'tokenOut', etichetta: 'Risposta media del modello', unita: 'token' },
-      { chiave: 'minutiVocePerUtente', etichetta: 'Messaggi vocali al mese per utente', unita: 'minuti' },
-      { chiave: 'pagineDocPerUtente', etichetta: 'Foto e pagine di documenti per utente', unita: 'pagine' },
+      {
+        chiave: 'minutiVocePerUtente',
+        etichetta: 'Messaggi vocali al mese per utente',
+        unita: 'minuti',
+      },
+      {
+        chiave: 'pagineDocPerUtente',
+        etichetta: 'Foto e pagine di documenti per utente',
+        unita: 'pagine',
+      },
     ],
   },
   {
     titolo: 'WhatsApp',
     campi: [
-      { chiave: 'waServizioPerUtente', etichetta: 'Avvisi di servizio per utente', unita: 'messaggi' },
-      { chiave: 'waCodiciPerUtente', etichetta: 'Codici di verifica per utente', unita: 'messaggi' },
-      { chiave: 'waPromozionaliPerAzienda', etichetta: 'Messaggi promozionali per azienda', unita: 'messaggi' },
-      { chiave: 'waRisposteLiberePerUtente', etichetta: 'Risposte entro 24 ore per utente', unita: 'messaggi' },
+      {
+        chiave: 'waServizioPerUtente',
+        etichetta: 'Avvisi di servizio per utente',
+        unita: 'messaggi',
+      },
+      {
+        chiave: 'waCodiciPerUtente',
+        etichetta: 'Codici di verifica per utente',
+        unita: 'messaggi',
+      },
+      {
+        chiave: 'waPromozionaliPerAzienda',
+        etichetta: 'Messaggi promozionali per azienda',
+        unita: 'messaggi',
+      },
+      {
+        chiave: 'waRisposteLiberePerUtente',
+        etichetta: 'Risposte entro 24 ore per utente',
+        unita: 'messaggi',
+      },
     ],
   },
 ];
@@ -546,8 +574,20 @@ export function calcola(
 }
 
 export const SCENARI: readonly { etichetta: string; scenario: Scenario }[] = [
-  { etichetta: 'VPS con Docker, database in Docker', scenario: { hosting: 'vps', database: 'docker' } },
-  { etichetta: 'VPS con Docker, database gestito', scenario: { hosting: 'vps', database: 'gestito' } },
-  { etichetta: 'Kubernetes, database in Docker', scenario: { hosting: 'kubernetes', database: 'docker' } },
-  { etichetta: 'Kubernetes, database gestito', scenario: { hosting: 'kubernetes', database: 'gestito' } },
+  {
+    etichetta: 'VPS con Docker, database in Docker',
+    scenario: { hosting: 'vps', database: 'docker' },
+  },
+  {
+    etichetta: 'VPS con Docker, database gestito',
+    scenario: { hosting: 'vps', database: 'gestito' },
+  },
+  {
+    etichetta: 'Kubernetes, database in Docker',
+    scenario: { hosting: 'kubernetes', database: 'docker' },
+  },
+  {
+    etichetta: 'Kubernetes, database gestito',
+    scenario: { hosting: 'kubernetes', database: 'gestito' },
+  },
 ];

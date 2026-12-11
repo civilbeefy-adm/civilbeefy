@@ -12,7 +12,14 @@ import { ConfigurazioneAppService } from '../../core/configurazione/configurazio
 /** Pagina di accesso: rimanda al provider di identità (Keycloak). */
 @Component({
   selector: 'app-login',
-  imports: [LogoComponent, MatButtonModule, MatCardModule, MatIconModule, RouterLink, SelettoreTemaComponent],
+  imports: [
+    LogoComponent,
+    MatButtonModule,
+    MatCardModule,
+    MatIconModule,
+    RouterLink,
+    SelettoreTemaComponent,
+  ],
   template: `
     <div class="centered">
       <app-selettore-tema class="tema" />

@@ -15,9 +15,13 @@ import { HaPermessoDirective } from './ha-permesso.directive';
 class HostComponent {}
 
 describe('HasPermissionDirective', () => {
-  it('mostra solo ciò che i permessi dell\'utente consentono', async () => {
+  it("mostra solo ciò che i permessi dell'utente consentono", async () => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: API_URL, useValue: '/api' }],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: API_URL, useValue: '/api' },
+      ],
     });
     const fixture = TestBed.createComponent(HostComponent);
     fixture.detectChanges();

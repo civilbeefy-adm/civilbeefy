@@ -9,7 +9,11 @@ describe('AssistenteComponent', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: API_URL, useValue: API }],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: API_URL, useValue: API },
+      ],
     });
   });
 
@@ -22,7 +26,9 @@ describe('AssistenteComponent', () => {
 
     const req = http.expectOne(`${API}/ai/chat`);
     expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({ messages: [{ role: 'USER', content: 'Quanti utenti ho?' }] });
+    expect(req.request.body).toEqual({
+      messages: [{ role: 'USER', content: 'Quanti utenti ho?' }],
+    });
     req.flush({ content: 'Hai 3 utenti.', model: 'gemini-2.5-flash' });
     await invio;
 
@@ -34,7 +40,7 @@ describe('AssistenteComponent', () => {
     expect(component.inviando()).toBe(false);
   });
 
-  it('mostra un messaggio chiaro se il piano non include l\'assistente', async () => {
+  it("mostra un messaggio chiaro se il piano non include l'assistente", async () => {
     const http = TestBed.inject(HttpTestingController);
     const component = TestBed.createComponent(AssistenteComponent).componentInstance;
 
@@ -43,7 +49,9 @@ describe('AssistenteComponent', () => {
     http.expectOne(`${API}/ai/chat`).flush(null, { status: 403, statusText: 'Forbidden' });
     await invio;
 
-    expect(component.messages()[1].content).toBe("L'assistente non è incluso nel tuo piano o nel tuo ruolo.");
+    expect(component.messages()[1].content).toBe(
+      "L'assistente non è incluso nel tuo piano o nel tuo ruolo.",
+    );
   });
 
   it('ignora i messaggi vuoti senza chiamare il backend', async () => {

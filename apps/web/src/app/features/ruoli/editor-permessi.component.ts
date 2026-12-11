@@ -45,7 +45,10 @@ import { PermessoConcedibile } from './ruoli.service';
                   [attr.data-testid]="'livello-' + riga.principale.code"
                 >
                   <mat-option value="view">Consultazione</mat-option>
-                  <mat-option value="edit" [disabled]="!value().has(modifica.code) && !abilita(modifica)">
+                  <mat-option
+                    value="edit"
+                    [disabled]="!value().has(modifica.code) && !abilita(modifica)"
+                  >
                     Modifica
                   </mat-option>
                 </mat-select>
@@ -103,7 +106,9 @@ export class EditorPermessi {
   private readonly ordineMenu = permessiInOrdineDiMenu();
 
   /** In sola lettura si vedono tutti i permessi del ruolo, compresi quelli che il piano oggi esclude. */
-  readonly gruppi = computed(() => raggruppa(visibili(this.permessi(), this.value()), this.ordineMenu));
+  readonly gruppi = computed(() =>
+    raggruppa(visibili(this.permessi(), this.value()), this.ordineMenu),
+  );
 
   abilita(p: PermessoConcedibile): boolean {
     return abilitato(p, this.value(), this.permessi());

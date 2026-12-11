@@ -4,8 +4,18 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { DisposizioneMenu, LayoutService } from './layout.service';
 
 const SCELTE: { valore: DisposizioneMenu; etichetta: string; icona: string; aiuto: string }[] = [
-  { valore: 'laterale', etichetta: 'Laterale', icona: 'view_sidebar', aiuto: 'Menu in una barra a sinistra, riducibile alle icone' },
-  { valore: 'superiore', etichetta: 'Superiore', icona: 'web_asset', aiuto: 'Menu in una barra orizzontale sotto la testata' },
+  {
+    valore: 'laterale',
+    etichetta: 'Laterale',
+    icona: 'view_sidebar',
+    aiuto: 'Menu in una barra a sinistra, riducibile alle icone',
+  },
+  {
+    valore: 'superiore',
+    etichetta: 'Superiore',
+    icona: 'web_asset',
+    aiuto: 'Menu in una barra orizzontale sotto la testata',
+  },
 ];
 
 /**
@@ -16,7 +26,12 @@ const SCELTE: { valore: DisposizioneMenu; etichetta: string; icona: string; aiut
   selector: 'app-selettore-layout',
   imports: [MatIconModule, MatTooltipModule],
   template: `
-    <div class="gruppo" role="radiogroup" aria-label="Disposizione del menu" data-testid="selettore-layout">
+    <div
+      class="gruppo"
+      role="radiogroup"
+      aria-label="Disposizione del menu"
+      data-testid="selettore-layout"
+    >
       <span class="titolo" aria-hidden="true">
         <mat-icon>dashboard_customize</mat-icon>
         <span class="parola">Layout</span>
@@ -78,7 +93,9 @@ const SCELTE: { valore: DisposizioneMenu; etichetta: string; icona: string; aiut
       color: var(--mat-sys-on-surface-variant);
       font: var(--mat-sys-label-large);
       cursor: pointer;
-      transition: background 0.15s, color 0.15s;
+      transition:
+        background 0.15s,
+        color 0.15s;
     }
     .scelta:hover {
       background: var(--mat-sys-surface-container-high);

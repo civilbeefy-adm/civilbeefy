@@ -29,6 +29,10 @@ jobs:
       # dipendenze (dirette e transitive). Dependabot (.github/dependabot.yml) le aggiorna.
       - name: Controllo vulnerabilità dipendenze (npm audit)
         run: npm audit --audit-level=high
+      - name: Lint (ESLint)
+        run: npm run lint
+      - name: Formattazione (Prettier)
+        run: npm run format:check
       - name: Build di produzione
         run: npm run build -- --configuration production
       # Angular 22 esegue i test con Vitest + jsdom: non serve un browser (niente --browsers=ChromeHeadless, che vale per Karma).

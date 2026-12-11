@@ -18,9 +18,27 @@ describe('codiceDa', () => {
 
 describe('RuoliPage', () => {
   const ruoli: Ruolo[] = [
-    ruolo({ code: 'admin', kind: 'system', label: 'Amministratore', permissions: CATALOGO.map((p) => p.code), userCount: 1 }),
-    ruolo({ code: 'operator', kind: 'standard', label: 'Operatore', permissions: ['attachments:read'], userCount: 2 }),
-    ruolo({ code: 'visore', kind: 'custom', label: 'Visore', permissions: ['management:view'], version: 3 }),
+    ruolo({
+      code: 'admin',
+      kind: 'system',
+      label: 'Amministratore',
+      permissions: CATALOGO.map((p) => p.code),
+      userCount: 1,
+    }),
+    ruolo({
+      code: 'operator',
+      kind: 'standard',
+      label: 'Operatore',
+      permissions: ['attachments:read'],
+      userCount: 2,
+    }),
+    ruolo({
+      code: 'visore',
+      kind: 'custom',
+      label: 'Visore',
+      permissions: ['management:view'],
+      version: 3,
+    }),
     ruolo({ code: 'assegnato', kind: 'custom', label: 'Assegnato', userCount: 2 }),
     ruolo({
       code: 'manager',
@@ -30,7 +48,13 @@ describe('RuoliPage', () => {
       templateCode: 'manager',
       templateVersion: 1,
       permissions: ['management:view'],
-      templateUpdate: { version: 2, label: 'Manager', dataScope: 'all', added: ['site:view'], removed: ['users:manage'] },
+      templateUpdate: {
+        version: 2,
+        label: 'Manager',
+        dataScope: 'all',
+        added: ['site:view'],
+        removed: ['users:manage'],
+      },
     }),
   ];
 
@@ -80,7 +104,9 @@ describe('RuoliPage', () => {
     expect(q('readonly-note')).not.toBeNull();
     expect(q('save-role')).toBeNull();
     expect(q('delete-role')).toBeNull();
-    expect(root.querySelector<HTMLInputElement>('[data-testid="perm-attachments:read"] input')!.disabled).toBe(true);
+    expect(
+      root.querySelector<HTMLInputElement>('[data-testid="perm-attachments:read"] input')!.disabled,
+    ).toBe(true);
     expect(q('role-label')!.hasAttribute('disabled')).toBe(true);
   });
 
@@ -138,7 +164,11 @@ describe('RuoliPage', () => {
     expect((q('role-code') as HTMLInputElement).value).toBe('capo-squadra');
     q('save-role')!.click();
     await attendi();
-    expect(fake.create).toHaveBeenCalledWith({ code: 'capo-squadra', label: 'Capo Squadra', permissions: [] });
+    expect(fake.create).toHaveBeenCalledWith({
+      code: 'capo-squadra',
+      label: 'Capo Squadra',
+      permissions: [],
+    });
     expect(fixture.componentInstance.nuovoRuolo()).toBe(false);
   });
 
@@ -164,14 +194,18 @@ describe('RuoliPage', () => {
 
   it('mostra il messaggio dell’API per un conflitto o un rifiuto', async () => {
     const { q, root, attendi } = setup({
-      update: vi.fn().mockRejectedValue(new Error('Non puoi concedere permessi che non hai: users:manage')),
+      update: vi
+        .fn()
+        .mockRejectedValue(new Error('Non puoi concedere permessi che non hai: users:manage')),
     });
     await attendi();
     q('role-visore')!.click();
     await attendi();
     q('save-role')!.click();
     await attendi();
-    expect(root.querySelector('[role="alert"]')?.textContent).toContain('Non puoi concedere permessi che non hai');
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain(
+      'Non puoi concedere permessi che non hai',
+    );
   });
 
   it('mostra la differenza con la nuova versione del modello solo per il ruolo che la ha', async () => {
@@ -234,8 +268,14 @@ describe('RuoliPage', () => {
 describe('messaggi degli errori dell’API', () => {
   it('usa il dettaglio dell’API per 403 e 409', async () => {
     const { descriviErroreRuoli } = await import('./ruoli.service');
-    const e403 = new HttpErrorResponse({ status: 403, error: { detail: 'Non puoi concedere permessi che non hai: x' } });
-    const e409 = new HttpErrorResponse({ status: 409, error: { detail: 'Il ruolo è assegnato a degli utenti' } });
+    const e403 = new HttpErrorResponse({
+      status: 403,
+      error: { detail: 'Non puoi concedere permessi che non hai: x' },
+    });
+    const e409 = new HttpErrorResponse({
+      status: 409,
+      error: { detail: 'Il ruolo è assegnato a degli utenti' },
+    });
     expect(descriviErroreRuoli(e403)).toContain('Non puoi concedere');
     expect(descriviErroreRuoli(e409)).toContain('assegnato');
     expect(descriviErroreRuoli(new HttpErrorResponse({ status: 403 }))).toContain('permesso');

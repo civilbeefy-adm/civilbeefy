@@ -56,7 +56,11 @@ export class NotificheService {
 
   async refreshCounts(): Promise<void> {
     try {
-      this.counts.set(await firstValueFrom(this.http.get<ConteggiNotifiche>(`${this.apiUrl}/notifications/counts`)));
+      this.counts.set(
+        await firstValueFrom(
+          this.http.get<ConteggiNotifiche>(`${this.apiUrl}/notifications/counts`),
+        ),
+      );
     } catch {
       // Offline o sessione scaduta: si tengono gli ultimi valori.
     }
@@ -66,7 +70,9 @@ export class NotificheService {
   async load(): Promise<void> {
     await this.sync.flush();
     try {
-      const remote = await firstValueFrom(this.http.get<NotificaLocale[]>(`${this.apiUrl}/notifications`));
+      const remote = await firstValueFrom(
+        this.http.get<NotificaLocale[]>(`${this.apiUrl}/notifications`),
+      );
       await this.db.notifications.clear();
       await this.db.notifications.bulkPut(remote);
       this.offline.set(false);
@@ -79,7 +85,9 @@ export class NotificheService {
 
   async get(id: string): Promise<NotificaLocale | undefined> {
     try {
-      const remote = await firstValueFrom(this.http.get<NotificaLocale>(`${this.apiUrl}/notifications/${id}`));
+      const remote = await firstValueFrom(
+        this.http.get<NotificaLocale>(`${this.apiUrl}/notifications/${id}`),
+      );
       await this.db.notifications.put(remote);
       return remote;
     } catch {
@@ -101,7 +109,11 @@ export class NotificheService {
       return notification;
     }
     const now = new Date().toISOString();
-    return this.update(notification, { acknowledged: true }, { acknowledgedAt: now, readAt: notification.readAt ?? now });
+    return this.update(
+      notification,
+      { acknowledged: true },
+      { acknowledgedAt: now, readAt: notification.readAt ?? now },
+    );
   }
 
   private async update(

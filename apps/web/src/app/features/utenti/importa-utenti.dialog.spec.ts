@@ -11,7 +11,16 @@ const RUOLI: RuoloDisponibile[] = [
   { code: 'capo', label: 'Capocantiere', kind: 'custom' },
 ];
 const ESISTENTI: UtenteAzienda[] = [
-  { id: '1', username: 'gia.presente', email: 'gia@x.it', firstName: 'G', lastName: 'P', enabled: true, roles: ['operator'], createdAt: null },
+  {
+    id: '1',
+    username: 'gia.presente',
+    email: 'gia@x.it',
+    firstName: 'G',
+    lastName: 'P',
+    enabled: true,
+    roles: ['operator'],
+    createdAt: null,
+  },
 ];
 
 describe('ImportaUtentiDialog', () => {
@@ -28,7 +37,10 @@ describe('ImportaUtentiDialog', () => {
         { provide: MAT_DIALOG_DATA, useValue: { roles: RUOLI, users: ESISTENTI } },
         { provide: MatDialogRef, useValue: { close: vi.fn(), disableClose: false } },
         { provide: UtentiService, useValue: { invite, suggestMapping } },
-        { provide: AbilitazioniService, useValue: { entitlements: signal({ maxUsers: 10 }), hasFeature: () => assistente } },
+        {
+          provide: AbilitazioniService,
+          useValue: { entitlements: signal({ maxUsers: 10 }), hasFeature: () => assistente },
+        },
       ],
     });
     const fixture = TestBed.createComponent(ImportaUtentiDialog);
@@ -39,8 +51,11 @@ describe('ImportaUtentiDialog', () => {
   it('dal CSV agli utenti creati: ruolo scelto nell’anteprima, righe con problemi saltate, errori del server riportati', async () => {
     const fixture = crea();
     const dialog = fixture.componentInstance;
-    const csv = 'Cognome;Nome;Email;Mansione\nRossi;Mario;m@x.it;Capocantiere\nBianchi;Anna;gia@x.it;\nVerdi;Luca;l@x.it;';
-    await (dialog as unknown as { carica(f: File): Promise<void> }).carica(new File([csv], 'utenti.csv', { type: 'text/csv' }));
+    const csv =
+      'Cognome;Nome;Email;Mansione\nRossi;Mario;m@x.it;Capocantiere\nBianchi;Anna;gia@x.it;\nVerdi;Luca;l@x.it;';
+    await (dialog as unknown as { carica(f: File): Promise<void> }).carica(
+      new File([csv], 'utenti.csv', { type: 'text/csv' }),
+    );
     fixture.detectChanges();
 
     // Senza assistente nulla è precompilato: le colonne si associano a mano.
@@ -89,7 +104,9 @@ describe('ImportaUtentiDialog', () => {
 
   it('rifiuta i formati non supportati senza passare al passo dopo', async () => {
     const fixture = crea();
-    await (fixture.componentInstance as unknown as { carica(f: File): Promise<void> }).carica(new File(['x'], 'utenti.xls'));
+    await (fixture.componentInstance as unknown as { carica(f: File): Promise<void> }).carica(
+      new File(['x'], 'utenti.xls'),
+    );
     expect(fixture.componentInstance.passo()).toBe('file');
     expect(fixture.componentInstance.erroreFile()).toContain('Formato non supportato');
   });
@@ -101,7 +118,9 @@ describe('ImportaUtentiDialog', () => {
   }
 
   const carica = (d: ImportaUtentiDialog, csv: string) =>
-    (d as unknown as { carica(f: File): Promise<void> }).carica(new File([csv], 'x.csv', { type: 'text/csv' }));
+    (d as unknown as { carica(f: File): Promise<void> }).carica(
+      new File([csv], 'x.csv', { type: 'text/csv' }),
+    );
   const attendi = async (d: ImportaUtentiDialog) => {
     while (d.suggerendo()) {
       await Promise.resolve();
@@ -111,10 +130,19 @@ describe('ImportaUtentiDialog', () => {
   it('con l’assistente nel piano l’associazione parte da sola e all’assistente vanno solo forme, mai dati veri', async () => {
     const fixture = conAssistente();
     const dialog = fixture.componentInstance;
-    const base = { email: 2, firstName: 1, lastName: 0, fullName: null, surnameFirst: true, username: null, role: 3 };
+    const base = {
+      email: 2,
+      firstName: 1,
+      lastName: 0,
+      fullName: null,
+      surnameFirst: true,
+      username: null,
+      role: 3,
+    };
     suggestMapping.mockResolvedValueOnce({ ...base, roles: {} });
     suggestMapping.mockResolvedValueOnce({ ...base, roles: { 'Capo squadra': 'capo' } });
-    const csv = 'C1;C2;C3;C4\nRossi;Mario;m@x.it;Capo squadra\nVerdi;Luca;l@x.it;Capo squadra\nNeri;Anna;a@x.it;Boh';
+    const csv =
+      'C1;C2;C3;C4\nRossi;Mario;m@x.it;Capo squadra\nVerdi;Luca;l@x.it;Capo squadra\nNeri;Anna;a@x.it;Boh';
     await carica(dialog, csv);
     await attendi(dialog);
     fixture.detectChanges();
@@ -143,7 +171,16 @@ describe('ImportaUtentiDialog', () => {
   it('una colonna del ruolo con valori tutti diversi (come una colonna di nomi) non parte verso l’assistente', async () => {
     const fixture = conAssistente();
     const dialog = fixture.componentInstance;
-    suggestMapping.mockResolvedValue({ email: 1, firstName: null, lastName: null, fullName: 0, surnameFirst: true, username: null, role: 0, roles: {} });
+    suggestMapping.mockResolvedValue({
+      email: 1,
+      firstName: null,
+      lastName: null,
+      fullName: 0,
+      surnameFirst: true,
+      username: null,
+      role: 0,
+      roles: {},
+    });
     await carica(dialog, 'Nome;Email\nMario Rossi;m@x.it\nLuca Verdi;l@x.it');
     await attendi(dialog);
     expect(suggestMapping.mock.calls.every(([r]) => r.roleValues.length === 0)).toBe(true);
@@ -172,21 +209,49 @@ describe('ImportaUtentiDialog', () => {
   it('il file di prova: l’assistente associa le colonne e il codice divide «Mario Rossi» riga per riga', async () => {
     const fixture = conAssistente();
     const dialog = fixture.componentInstance;
-    suggestMapping.mockResolvedValueOnce({ email: 3, firstName: 0, lastName: 1, fullName: null, surnameFirst: true, username: null, role: 2, roles: {} });
     suggestMapping.mockResolvedValueOnce({
-      email: 3, firstName: 0, lastName: 1, fullName: null, surnameFirst: true, username: null, role: 2,
+      email: 3,
+      firstName: 0,
+      lastName: 1,
+      fullName: null,
+      surnameFirst: true,
+      username: null,
+      role: 2,
+      roles: {},
+    });
+    suggestMapping.mockResolvedValueOnce({
+      email: 3,
+      firstName: 0,
+      lastName: 1,
+      fullName: null,
+      surnameFirst: true,
+      username: null,
+      role: 2,
       roles: { Operaio: 'operator' },
     });
-    await carica(dialog, 'Nome;Cognome;Ruolo;Mail;Ditta\nPippo;Pluto;Manager;g@mail.it;aria\nCiccio ;pasticcio;Operaio;;fuoco\nMario Rossi;;Giocoliere;;\nPierino;Frassica;;;');
+    await carica(
+      dialog,
+      'Nome;Cognome;Ruolo;Mail;Ditta\nPippo;Pluto;Manager;g@mail.it;aria\nCiccio ;pasticcio;Operaio;;fuoco\nMario Rossi;;Giocoliere;;\nPierino;Frassica;;;',
+    );
     await attendi(dialog);
     fixture.detectChanges();
 
     expect(dialog.passo()).toBe('anteprima');
-    expect(dialog.righe().map((r) => `${r.nome} ${r.cognome}`)).toEqual(['Pippo Pluto', 'Ciccio pasticcio', 'Mario Rossi', 'Pierino Frassica']);
+    expect(dialog.righe().map((r) => `${r.nome} ${r.cognome}`)).toEqual([
+      'Pippo Pluto',
+      'Ciccio pasticcio',
+      'Mario Rossi',
+      'Pierino Frassica',
+    ]);
     // Ruoli: «Manager» e «Giocoliere» non esistono nell'azienda, gli altri senza ruolo: da scegliere nell'anteprima.
     expect(dialog.senzaRuolo()).toBe(3);
     dialog.assegnaASenzaRuolo('operator');
     expect(dialog.senzaRuolo()).toBe(0);
-    expect(dialog.righe().map((r) => r.ruolo)).toEqual(['operator', 'operator', 'operator', 'operator']);
+    expect(dialog.righe().map((r) => r.ruolo)).toEqual([
+      'operator',
+      'operator',
+      'operator',
+      'operator',
+    ]);
   });
 });
