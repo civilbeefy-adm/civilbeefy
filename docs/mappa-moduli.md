@@ -1,7 +1,7 @@
 # Mappa dei moduli
 
 Dove sta cosa nel codice. Le dipendenze tra moduli del backend vanno solo verso il basso (orchestrazione → dominio →
-trasversali → sicurezza → fondamenta, [ADR 0023](decisioni/0023-moduli-in-italiano.md)). Il riassunto breve è nella
+trasversali → sicurezza → fondamenta, [ADR 0023](decisioni/0023-monolite-modulare-nomi-italiani.md)). Il riassunto breve è nella
 «Mappa del codice» di [CLAUDE.md](../CLAUDE.md); qui il dettaglio, da aggiornare quando nasce un modulo.
 
 ## Backend (`apps/api/src/main/java/it/civilbeefy/api`)

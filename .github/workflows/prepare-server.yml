@@ -3,7 +3,7 @@ name: Prepara server
 # Prepara (o rimette in ordine) la macchina di produzione via SSH: aggiornamenti, firewall,
 # SSH solo con chiave, Docker, cartella dell'app, .env con password casuali (solo se manca),
 # backup giornaliero del database. Idempotente: si può rilanciare quando si vuole.
-# Script: infra/deploy/cloud/prepare-server.sh · Guida: docs/deploy-vps.md
+# Script: infra/deploy/cloud/prepare-server.sh · Guida: docs/deploy-cloud.md
 #
 # Prima volta: serve solo l'utente con la chiave del deploy e sudo senza password (passo 3 della
 # guida). Usa lo stesso environment "production" del Deploy, con in più la variabile ACME_EMAIL.
@@ -56,7 +56,7 @@ jobs:
           [ -n "$S3_ACCESS_KEY" ] || missing="$missing S3_ACCESS_KEY"
           [ -n "$S3_SECRET_KEY" ] || missing="$missing S3_SECRET_KEY"
           if [ -n "$missing" ]; then
-            echo "::error::Mancano le configurazioni dell'environment production:$missing (docs/deploy-vps.md)."; exit 1
+            echo "::error::Mancano le configurazioni dell'environment production:$missing (docs/deploy-cloud.md)."; exit 1
           fi
           echo "$ACME_EMAIL" | grep -Eq '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' ||
             { echo "::error::ACME_EMAIL non è un indirizzo email valido."; exit 1; }
@@ -82,7 +82,7 @@ jobs:
           S3_AMMINISTRAZIONE_SECRET_KEY: ${{ secrets.S3_AMMINISTRAZIONE_SECRET_KEY }}
         run: |
           ssh server "sudo -n true" ||
-            { echo "::error::L'utente $SSH_USER deve poter usare sudo senza password (docs/deploy-vps.md, passo 3)."; exit 1; }
+            { echo "::error::L'utente $SSH_USER deve poter usare sudo senza password (docs/deploy-cloud.md, passo 3)."; exit 1; }
           ssh server sudo bash -s "$APP_DIR" "$DOMAIN" "$ACME_EMAIL" "$REGISTRY" "$SSH_USER" \
             "$S3_ENDPOINT" "$S3_REGION" "$S3_BUCKET" "$S3_ACCESS_KEY" "$S3_SECRET_KEY" "$S3_FORCE_PATH_STYLE" \
             "$S3_RELEASES_BUCKET" \

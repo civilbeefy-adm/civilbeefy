@@ -1,137 +1,234 @@
-# Installare Civil Beefy su un server cloud
+# Installare e gestire Civil Beefy su un server (VPS o cloud)
 
-Risultato: Civil Beefy raggiungibile da chiunque su `https://<tuo-dominio>`, con HTTPS automatico,
-e rilasci con un clic da GitHub. Vale per qualsiasi fornitore cloud o VPS (Aruba, OVH, Hetzner…).
+Risultato: Civil Beefy su `https://<tuo-dominio>`, con HTTPS automatico. Ogni merge su `main`
+costruisce tutto e installa in produzione **dopo la tua approvazione**. Vale per qualsiasi server
+Linux raggiungibile via SSH (VPS Aruba, OVH, Hetzner… o macchina di un fornitore cloud). La prima parte
+(passi 0–8) installa; dal passo 9 in poi c'è la gestione: utenti, rilasci, email, allegati, backup, log.
 
 ```
-Internet ──HTTPS──▶ Caddy ──┬── /       ▶ web (Angular, nginx)
+Internet ──HTTPS──▶ Caddy ──┬── /       ▶ web (Angular, nginx) + installer dell'app desktop
  (80/443)                   ├── /api/*  ▶ api (Spring Boot) ──┐
                             └── /sso/*  ▶ keycloak (login) ───┴──▶ PostgreSQL
 ```
 
-Tutto gira su una sola macchina virtuale con Docker; i file sono in `infra/deploy/cloud/`.
-Per un VPS preparato con il workflow **Prepara server** vedi anche [deploy-vps.md](deploy-vps.md).
-Rilasci: a ogni merge su `main` il workflow **Release immagini** pubblica le immagini su GitHub
-(GHCR); il workflow **Deploy**, avviato a mano, le installa sulla macchina.
+I file di produzione sono in `infra/deploy/cloud/`.
 
-## 0. Requisiti della macchina
+## Il percorso in breve
 
-- Ubuntu 24.04 (amd64 o arm64), almeno **2 CPU e 4 GB di RAM** (meglio 8), 50 GB di disco.
-- Un **indirizzo IP pubblico fisso**: così non cambia se ricrei la macchina.
-- Accesso SSH con chiave (il fornitore la genera o la carichi tu).
+| # | Passo | Dove | Chi |
+|---|-------|------|-----|
+| 1 | Chiavi SSH | PC | a mano, una volta |
+| 2 | Ordinare il VPS | pannello del fornitore | a mano |
+| 3 | Utente `ubuntu` con le chiavi | VPS, come root | a mano, un comando |
+| 4 | Dominio | DuckDNS o DNS | a mano |
+| 5 | Environment `production` | GitHub | a mano, una volta |
+| 6 | **Prepara server**: aggiornamenti, firewall, SSH, Docker, `.env`, backup | GitHub Actions | workflow |
+| 7 | **Rilascio**: build, immagini, installer desktop (automatico a ogni merge) → **Deploy** avviato da te | GitHub Actions | un clic per ogni rilascio |
 
-## 1. Creare la macchina virtuale
+## 0. Che macchina scegliere
 
-Dal pannello del fornitore cloud crea una macchina con i requisiti del passo 0, assegna l'IP
-pubblico e annotalo.
+| | Minimo | Consigliato |
+|---|---|---|
+| CPU | 2 vCPU | 4 vCPU |
+| RAM | 4 GB (prove, pochi utenti) | **8 GB** |
+| Disco | 40 GB | 80 GB |
+| Sistema | Ubuntu 24.04 LTS (va bene anche 22.04) | |
 
-## 2. Aprire le porte 80 e 443
+Esempi (prezzi IVA esclusa, novembre 2026): **Aruba VPS H.4-8** (4 vCPU, 8 GB, 80 GB, data center
+in Italia), **OVHcloud VPS-2** (4 vCore, 8 GB, 75 GB, Milano). Le immagini sono pubblicate per x86
+(amd64) e ARM (arm64): va bene qualsiasi processore. Scelte e alternative:
+[ADR 0002](decisioni/0002-deploy-target.md).
 
-Dal firewall del fornitore (security group, regole di rete…) apri in ingresso, da `0.0.0.0/0`:
+## 1. Chiavi SSH sul tuo PC
 
-| Protocollo | Porta di destinazione | Perché |
-|------------|-----------------------|--------|
-| TCP | 80 | certificati Let's Encrypt e reindirizzamento a HTTPS |
-| TCP | 443 | Civil Beefy |
-| UDP | 443 | HTTP/3 (facoltativo) |
+Due chiavi (PowerShell su Windows):
 
-Se la macchina ha un firewall proprio, apri le stesse porte anche lì (il workflow **Prepara
-server** configura `ufw`; altrimenti, per esempio con `iptables`:
-`sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 443 -j ACCEPT`, e così per la 80).
-
-## 3. Un nome a dominio
-
-Let's Encrypt rilascia i certificati solo a un nome a dominio, non a un IP.
-
-- **Gratis**: [DuckDNS](https://www.duckdns.org): accedi, crea un sottodominio (es. `civilbeefy`)
-  e inserisci l'IP pubblico → `civilbeefy.duckdns.org`.
-- **Dominio tuo** (es. `civilbeefy.it`, pochi euro l'anno): record DNS **A** che punta all'IP
-  (es. `app.civilbeefy.it`). Cloudflare gestisce il DNS gratis.
-
-Verifica dal tuo PC: `nslookup <dominio>` deve restituire l'IP della macchina.
-
-## 4. Preparare la macchina
-
-> Con il workflow **Prepara server** ([deploy-vps.md](deploy-vps.md#6-prepara-server)) il
-> passo è automatico; qui sotto c'è la procedura a mano.
-
-Sempre collegato in SSH:
-
-```bash
-# Aggiornamenti di sicurezza automatici
-sudo apt update && sudo apt -y upgrade
-sudo apt -y install unattended-upgrades
-
-# Docker Engine e Docker Compose (sul server Docker va benissimo: è la tua macchina)
-curl -fsSL https://get.docker.com | sudo sh
-sudo usermod -aG docker ubuntu
-exit
+```powershell
+ssh-keygen -t ed25519 -f "$env:USERPROFILE\.ssh\civilbeefy" -C "civilbeefy"
+ssh-keygen -t ed25519 -f "$env:USERPROFILE\.ssh\civilbeefy-deploy" -C "github-deploy"
 ```
 
-Ricollegati (serve per il gruppo `docker`) e prepara la cartella dell'applicazione:
+- `civilbeefy`: **la tua**, per collegarti. Proteggila con una passphrase e salvala in un password
+  manager (se la dimentichi: [Problemi frequenti](#problemi-frequenti)).
+- `civilbeefy-deploy`: per GitHub (Prepara server e Deploy). **Senza passphrase** (Invio due volte).
 
-```bash
-ssh -i <chiave-privata> ubuntu@<IP-pubblico>
-sudo mkdir -p /opt/civilbeefy && sudo chown ubuntu:ubuntu /opt/civilbeefy
-cd /opt/civilbeefy
-nano .env
+Per non riscrivere la passphrase a ogni collegamento, agente SSH di Windows (PowerShell come
+amministratore, una volta: `Get-Service ssh-agent | Set-Service -StartupType Automatic; Start-Service ssh-agent`;
+poi, normale: `ssh-add "$env:USERPROFILE\.ssh\civilbeefy"`).
+
+Sul server vanno solo le chiavi **pubbliche** (`.pub`); le private non si condividono mai.
+
+## 2. Ordinare il VPS
+
+- **Sistema operativo**: Ubuntu Server 24.04 LTS, senza applicazioni o pannelli preinstallati.
+- **Chiave SSH**: se il modulo la chiede, incolla `civilbeefy.pub`
+  (`Get-Content "$env:USERPROFILE\.ssh\civilbeefy.pub"`). **Aruba** la rifiuta se c'è il commento
+  finale con uno spazio: incolla solo `ssh-ed25519 AAAA…`.
+- **Password di root** (Aruba): robusta, nel password manager; servirà solo in emergenza.
+- **Servizi aggiuntivi** (firewall a pagamento, storage, switch): non servono.
+- **Data center**: in Italia o nell'UE.
+
+Annota l'**indirizzo IPv4** del VPS.
+
+**Firewall del fornitore.** Se il pannello ha un firewall (security group, regole di rete), apri in ingresso da `0.0.0.0/0`: TCP 80 (certificati Let's Encrypt e reindirizzamento a HTTPS), TCP 443 (Civil Beefy) e, facoltativa, UDP 443 (HTTP/3). **Prepara server** configura `ufw` sulla macchina; su immagini con regole `iptables` proprie, apri le porte a mano, per esempio `sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 443 -j ACCEPT` (e così per la 80).
+
+## 3. Utente `ubuntu` con le chiavi
+
+Collegati come root (su OVH l'utente iniziale è già `ubuntu`: usa `ubuntu@` e `sudo` davanti ai comandi):
+
+```powershell
+ssh -i "$env:USERPROFILE\.ssh\civilbeefy" root@<IP>
 ```
 
-Incolla il contenuto di [`infra/deploy/cloud/.env.example`](../infra/deploy/cloud/.env.example) e
-compila: `APP_DOMAIN` (il dominio del passo 3), `ACME_EMAIL` (la tua email) e le **quattro password**,
-ognuna generata con:
+Crea l'utente `ubuntu` (sudo senza password, serve a Prepara server) con la tua chiave e quella del
+deploy. Sostituisci `<CHIAVE DEPLOY>` con il contenuto di `civilbeefy-deploy.pub`:
 
 ```bash
-openssl rand -base64 24
+id ubuntu > /dev/null 2>&1 || adduser --disabled-password --gecos "" ubuntu; usermod -aG sudo ubuntu && echo 'ubuntu ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/90-ubuntu && chmod 440 /etc/sudoers.d/90-ubuntu && mkdir -p /home/ubuntu/.ssh && cat /root/.ssh/authorized_keys > /home/ubuntu/.ssh/authorized_keys && echo "<CHIAVE DEPLOY>" >> /home/ubuntu/.ssh/authorized_keys && chown -R ubuntu:ubuntu /home/ubuntu/.ssh && chmod 700 /home/ubuntu/.ssh && chmod 600 /home/ubuntu/.ssh/authorized_keys
 ```
 
-Proteggi il file: `chmod 600 .env`. Il `.env` resta solo sulla macchina: non va mai nel repository.
-
-## 5. Collegare GitHub alla macchina
-
-Il workflow **Deploy** entra nella macchina con una chiave SSH dedicata. Sul tuo PC:
+Poi leggi l'**impronta del server**, che GitHub userà per riconoscerlo (sostituisci l'IP):
 
 ```bash
-ssh-keygen -t ed25519 -f civilbeefy-deploy -N "" -C "github-deploy"
+echo "<IP> $(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)"
 ```
 
-Aggiungi la chiave **pubblica** alla macchina (in SSH):
+Verifica da un'altra finestra: `ssh -i "$env:USERPROFILE\.ssh\civilbeefy" ubuntu@<IP>`.
 
-```bash
-echo "<contenuto di civilbeefy-deploy.pub>" >> ~/.ssh/authorized_keys
-```
+## 4. Dominio
 
-Leggi l'impronta della macchina, che GitHub userà per riconoscerla (dal tuo PC):
+Let's Encrypt rilascia certificati solo a un nome a dominio:
 
-```bash
-ssh-keyscan -t ed25519 <IP-pubblico>
-```
+- **Gratis**: [DuckDNS](https://www.duckdns.org) → crea il sottodominio (es. `civilbeefy`), metti
+  l'IP del VPS in *current ip* e premi *update ip*.
+- **Dominio tuo**: record **A** verso l'IP del VPS.
 
-Su GitHub: repository → **Settings → Environments → New environment** → `production`. Dentro:
+Verifica con un DNS pubblico: `nslookup civilbeefy.duckdns.org 1.1.1.1` deve rispondere con l'IP.
+Se senza `1.1.1.1` risponde *Non-existent domain*, è il DNS della rete del PC (es. aziendale): il
+dominio funziona comunque; per aprire il sito usa un'altra rete (es. l'hotspot del telefono).
+
+## 5. GitHub: environment e variabili
+
+Repository → *Settings → Environments → New environment* → **`production`**:
 
 | Tipo | Nome | Valore |
 |------|------|--------|
-| Secret | `CLOUD_SSH_HOST` | IP pubblico della macchina |
+| Secret | `CLOUD_SSH_HOST` | IP del VPS |
 | Secret | `CLOUD_SSH_USER` | `ubuntu` |
-| Secret | `CLOUD_SSH_PRIVATE_KEY` | contenuto **intero** del file `civilbeefy-deploy` (chiave privata) |
-| Secret | `CLOUD_SSH_KNOWN_HOSTS` | la riga stampata da `ssh-keyscan` |
-| Variable | `APP_DOMAIN` | il dominio, es. `civilbeefy.duckdns.org` |
+| Secret | `CLOUD_SSH_PRIVATE_KEY` | contenuto **intero** di `civilbeefy-deploy` (senza `.pub`): `Get-Content "$env:USERPROFILE\.ssh\civilbeefy-deploy" \| Set-Clipboard` |
+| Secret | `CLOUD_SSH_KNOWN_HOSTS` | la riga dell'impronta del passo 3 |
+| Variable | `APP_DOMAIN` | es. `civilbeefy.duckdns.org` |
+| Variable | `ACME_EMAIL` | la tua email, per Let's Encrypt (avvisi sui certificati) |
 | Variable | `CLOUD_APP_DIR` | facoltativa, default `/opt/civilbeefy` |
 
-Se il piano GitHub lo consente (repository pubblico o Enterprise): in *Deployment protection rules*
-attiva **Required reviewers** (te stesso), così ogni
-installazione va approvata.
+I secret `CLOUD_SSH_*` valgono per qualsiasi server. Se `CLOUD_SSH_HOST` è un nome a dominio,
+anche la riga dell'impronta deve iniziare con lo stesso nome.
 
-## 6. Il primo rilascio
+Nella stessa pagina, **Deployment branches and tags** → *Selected branches* → `main`: il deploy
+parte solo dalla versione ufficiale.
 
-1. Le immagini devono esistere: il workflow **Release immagini** parte a ogni merge su `main`
-   (Actions → *Release immagini*: deve essere verde). La prima volta puoi avviarlo a mano.
-2. **Actions → Deploy → Run workflow** (lascia vuoto il campo *commit* per installare l'ultima versione).
-3. Il workflow copia la configurazione, scarica le immagini, avvia i servizi e verifica
-   `https://<dominio>/api/health`. La prima volta Keycloak e i certificati richiedono 1–2 minuti.
-4. Apri **`https://<dominio>`**: compare la pagina di accesso di Civil Beefy.
+**Approvazione dei deploy.** In un repository **privato** GitHub offre i *Required reviewers* degli
+environment solo con il piano Enterprise. Al loro posto, a ogni rilascio il job **approvazione** apre
+un'issue «Rilascio pronto» (ti arrivano email e notifica, anche sull'app GitHub del telefono) e aspetta:
 
-## 7. Primo accesso e utenti
+- commenti **`/deploy`** → il deploy parte nello stesso run;
+- commenti **`/annulla`** → la produzione resta com'è;
+- nessuna risposta entro **30 minuti** → la richiesta scade (avvia **Deploy** a mano quando vuoi).
+
+Conta solo il commento di chi ha accesso in scrittura al repository. L'attesa consuma minuti di
+GitHub Actions (uno al minuto): per cambiarne la durata, variabile di repository
+`DEPLOY_APPROVAL_MINUTES`. Un rilascio più recente sostituisce quello in attesa.
+
+Con un piano che offre i *Required reviewers* (repository pubblico o Enterprise) si può invece usare
+`AUTO_DEPLOY` = `true` con i revisori su `production`. **Mai `AUTO_DEPLOY` senza Required reviewers**:
+installerebbe senza conferma.
+
+## 6. Prepara server
+
+**Actions → Prepara server → Run workflow** (approva quando richiesto). Sulla macchina, come root
+via `sudo`, il workflow:
+
+1. installa aggiornamenti e attiva quelli di sicurezza automatici (attende quelli già in corso);
+2. imposta il fuso orario Europe/Rome;
+3. firewall `ufw`: solo 22, 80, 443 (TCP e UDP);
+4. SSH **solo con chiave**, niente accesso di root;
+5. installa Docker e Compose, mette `ubuntu` nel gruppo `docker`;
+6. crea `/opt/civilbeefy` e il **`.env` con password casuali**, solo se non esiste già (le password
+   nascono sulla macchina e non passano mai da GitHub); in un `.env` esistente aggiunge solo le voci
+   introdotte dopo (es. il segreto della console di piattaforma);
+7. backup del database ogni notte alle 3 in `/opt/civilbeefy/backup`, 14 giorni di storico.
+
+È idempotente: si può rilanciare (es. dopo aver cambiato fornitore o per rimettere in ordine la
+macchina). Se gli aggiornamenti richiedono un riavvio lo segnala; rilancialo con **Riavvia** spuntato.
+
+Per il primo accesso a Keycloak ti serve la password generata, che resta sulla macchina:
+
+```bash
+grep KEYCLOAK_ADMIN_PASSWORD /opt/civilbeefy/.env
+```
+
+Salvala nel password manager. Per cambiare altri valori (email SMTP, marchio, link legali):
+`nano /opt/civilbeefy/.env`, poi `cd /opt/civilbeefy && docker compose up -d`. Significato delle
+voci: [`infra/deploy/cloud/.env.example`](../infra/deploy/cloud/.env.example).
+
+## 7. Rilasci
+
+A ogni merge su `main`, **Release immagini**:
+
+1. pubblica su GHCR le immagini di API e web per amd64 e arm64;
+2. apre l'issue **«Rilascio pronto»** e aspetta il tuo **`/deploy`** (vedi passo 5);
+3. dopo `/deploy` esegue **Deploy** per la stessa versione, nello stesso run.
+
+L'app per Windows e Android non fa parte di questo rilascio: dopo un **Deploy** riuscito la pubblicano
+nel bucket S3 dei rilasci **Pubblica desktop** e **Pubblica APK** ([ADR 0024](decisioni/0024-apk-su-storage-s3.md)).
+
+**Deploy**:
+
+1. verifica che le immagini di quel commit esistano;
+2. **controlla la macchina**: Docker utilizzabile, `.env` presente, `APP_DOMAIN` uguale a quello
+   dell'environment, `ACME_EMAIL` valida, segreto della console, spazio libero;
+3. copia compose, Caddyfile, realm e tema di Keycloak del commit (e riavvia Keycloak se i realm cambiano);
+4. verifica la configurazione, scarica le immagini (accesso a GHCR valido solo per quel job), avvia;
+5. attende che `https://<dominio>/api/health` risponda (fino a 5 minuti).
+
+Per **tornare indietro**: **Deploy** con un commit precedente (40 caratteri, da *Commits* su GitHub).
+
+La prima volta Keycloak e il certificato richiedono 1–2 minuti. Poi apri `https://<dominio>`.
+Le app per Windows e Android si scaricano da `https://<dominio>/app-desktop` (link «App per Windows
+e Android» nella pagina di accesso); al primo avvio chiedono l'indirizzo del server, mostrato nella
+stessa pagina.
+
+## 8. Primo accesso: console di piattaforma
+
+Aziende, licenze e utenti si gestiscono dalla **console di piattaforma** su `https://<dominio>/console`
+(password + codice OTP; i dipendenti non possono entrarci). La prima volta crea il tuo account di
+amministratore della piattaforma nella console di Keycloak (realm `piattaforma`), poi lavori solo
+nella console: [console-piattaforma.md](console-piattaforma.md).
+
+Per un'installazione già avviata prima della console: lancia **Prepara server** (aggiunge al `.env`
+il segreto della console) e poi **Deploy**.
+
+## Fare a mano invece di Prepara server
+
+Gli stessi passi, se preferisci (come `ubuntu`):
+
+```bash
+sudo apt update && sudo apt -y upgrade && sudo apt -y install unattended-upgrades
+sudo ufw allow OpenSSH && sudo ufw allow 80/tcp && sudo ufw allow 443/tcp && sudo ufw allow 443/udp && sudo ufw --force enable
+printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin no\n' | sudo tee /etc/ssh/sshd_config.d/01-civilbeefy.conf && sudo systemctl reload ssh
+curl -fsSL https://get.docker.com | sudo sh && sudo usermod -aG docker ubuntu
+```
+
+Il file SSH si chiama `01-…` perché `sshd` usa il **primo** valore che trova e legge i file in ordine
+alfabetico: molti VPS hanno `50-cloud-init.conf` con `PasswordAuthentication yes`, che vincerebbe su
+un file `99-…`. Verifica con `sudo sshd -T | grep -Ei 'passwordauthentication|permitrootlogin'`
+(deve dire `no` per entrambi).
+
+Dopo `usermod` esci e ricollegati. Per il `.env` copia
+[`infra/deploy/cloud/.env.example`](../infra/deploy/cloud/.env.example) in `/opt/civilbeefy/.env`
+(`chmod 600`) e genera ogni password con `openssl rand -hex 24`.
+
+## 9. Keycloak: amministratore e utenti
 
 Il realm di produzione **non ha utenti**: si creano in Keycloak. Guida completa (utenti, ruoli,
 nuove aziende e licenze): [gestione-utenti-e-aziende.md](gestione-utenti-e-aziende.md). Prima di
@@ -154,21 +251,7 @@ link configurabili con `LEGAL_PRIVACY_URL` e `LEGAL_TERMS_URL` nel `.env`).
 Per più aziende clienti servirà un'area di amministrazione dei tenant (non ancora disponibile):
 per ora ogni azienda richiede una riga in `tenants` e una licenza.
 
-## Installazione pulita (go-live)
-
-Per ripartire da zero, con database vuoto e **nessun utente** in Keycloak:
-
-1. Actions → **Reinstalla da zero** → *Run workflow*, scrivendo il dominio (`APP_DOMAIN`) come
-   conferma. Il workflow salva un dump in `backup/` sulla macchina, ferma i servizi, cancella il
-   volume del database (app **e** Keycloak: aziende, licenze, utenti) e imposta
-   `POSTGRES_USER=civil_beefy` e `DEMO_ENABLED=false` nel `.env`.
-   Restano i certificati HTTPS, il `.env`, le immagini e gli allegati nel bucket S3 (da svuotare a mano se serve).
-2. Actions → **Deploy** → *Run workflow*: PostgreSQL crea il database `civil_beefy`, Flyway applica
-   le migrazioni e Keycloak reimporta i realm (senza utenti).
-3. Passo 7: accedi a `/sso/admin` con `KEYCLOAK_ADMIN`, crea l'amministratore della piattaforma e
-   da lì le aziende clienti.
-
-## 8. Rilasci successivi e ritorno indietro
+## 10. Aggiornare, tornare indietro, senza interruzioni
 
 - **Nuova versione**: merge su `main` → attendi *Release immagini* verde → **Deploy → Run workflow**.
 - **Tornare indietro**: **Deploy → Run workflow** con il commit precedente (40 caratteri, da
@@ -201,7 +284,21 @@ database non ha permessi. Al log di avvio, nessun WARN «aziende senza titolare 
 `civilbeefy.permessi.aziende_senza_titolare` a zero); se compare, assegna il ruolo dalla console. Ogni lettura fallita
 conta in `civilbeefy.permessi.letture_fallite` e l'utente non ottiene permessi (mai quelli di una cache scaduta).
 
-## 9. Email delle notifiche (facoltativo)
+## 11. Installazione pulita (go-live)
+
+Per ripartire da zero, con database vuoto e **nessun utente** in Keycloak:
+
+1. Actions → **Reinstalla da zero** → *Run workflow*, scrivendo il dominio (`APP_DOMAIN`) come
+   conferma. Il workflow salva un dump in `backup/` sulla macchina, ferma i servizi, cancella il
+   volume del database (app **e** Keycloak: aziende, licenze, utenti) e imposta
+   `POSTGRES_USER=civil_beefy` e `DEMO_ENABLED=false` nel `.env`.
+   Restano i certificati HTTPS, il `.env`, le immagini e gli allegati nel bucket S3 (da svuotare a mano se serve).
+2. Actions → **Deploy** → *Run workflow*: PostgreSQL crea il database `civil_beefy`, Flyway applica
+   le migrazioni e Keycloak reimporta i realm (senza utenti).
+3. Passo 9: accedi a `/sso/admin` con `KEYCLOAK_ADMIN`, crea l'amministratore della piattaforma e
+   da lì le aziende clienti.
+
+## 12. Email delle notifiche (facoltativo)
 
 Servono un servizio SMTP e un mittente verificato. Gratuiti: **Brevo** (300 email al giorno) oppure
 il servizio email del tuo fornitore cloud. Nel `.env` della macchina:
@@ -226,7 +323,7 @@ Facoltativo, indipendente da `EMAIL_ENABLED`: `HEALTH_ALERT_EMAIL=<tua email>` a
 salute dell'app cambia stato ([ADR 0022](decisioni/0022-osservabilita.md)). Riusa lo stesso server
 SMTP e lo stesso `MAIL_FROM`; vuota, l'avviso resta solo nei log.
 
-## 9b. Assistente AI (facoltativo, Google Gemini)
+## 13. Assistente AI (facoltativo, Google Gemini)
 
 Di default l'assistente risponde 503. Per attivarlo con Gemini ([ADR 0038](decisioni/0038-provider-ia-gemini.md))
 servono una chiave da Google AI Studio e, nel `.env` della macchina:
@@ -240,7 +337,7 @@ AI_MODEL=gemini-2.5-flash
 poi `docker compose up -d` nella cartella `/opt/civilbeefy`. Con dati reali di aziende e dipendenti non
 usare il piano gratuito: serve un progetto con fatturazione attiva e il contratto di elaborazione dati verificato.
 
-## 10. Allegati (archivio S3)
+## 14. Allegati (archivio S3)
 
 Gli allegati (ADR 0016) stanno in un archivio compatibile S3, non nel database: serve un bucket e
 le sue credenziali, non MinIO (quello è solo per lo sviluppo locale). Un fornitore europeo è
@@ -320,7 +417,7 @@ to preflight request doesn't pass access control check» e un 504 mostrato come 
 bucket non è guasto, manca la regola o manca `x-amz-checksum-sha256` negli header ammessi. Con un altro
 fornitore S3 (formato `AllowedOrigins`/`AllowedMethods`/`AllowedHeaders` come sopra) la regola è la stessa.
 
-## 11. Backup del database
+## 15. Backup del database
 
 In SSH, un backup al giorno alle 3 con 14 giorni di storico (applicazione e Keycloak):
 
@@ -337,7 +434,7 @@ e aggiungi la riga:
 
 Per una copia fuori dalla macchina usa l'archivio a oggetti del fornitore cloud (o lo stesso bucket S3 degli allegati, in un prefisso a parte).
 
-## 12. Log, metriche e allarmi (Grafana)
+## 16. Log, metriche e allarmi (Grafana)
 
 Voce 3.4 della roadmap, [ADR 0037](decisioni/0037-log-e-metriche-loki-prometheus-grafana.md). Il `compose.yml` avvia
 Loki (log), Alloy (raccolta), Prometheus (metriche), un proxy di sola lettura del socket Docker e Grafana. Costo
@@ -374,7 +471,7 @@ La conservazione dei log (14 giorni) si cambia in `infra/deploy/cloud/osservabil
 `grafana-data`, `alloy-data` (non `db-data`) e **non** sono nei backup: si possono perdere. Per liberare spazio:
 `docker compose stop loki && docker volume rm civilbeefy_loki-data` (si perde lo storico dei log).
 
-## 13. Comandi utili sulla macchina
+## 17. Comandi utili sulla macchina
 
 Nella cartella `/opt/civilbeefy`:
 
@@ -386,7 +483,7 @@ Nella cartella `/opt/civilbeefy`:
 | Applicare modifiche al `.env` | `docker compose up -d` |
 | Spazio su disco | `df -h` e `docker system df` |
 
-## 14. App desktop
+## 18. App desktop
 
 All'avvio l'app desktop chiede l'indirizzo del server: `https://<dominio>`.
 
@@ -406,11 +503,33 @@ Alternative gratuite, utili più avanti:
 
 ## Problemi frequenti
 
-| Sintomo | Soluzione |
-|---------|-----------|
-| Il sito non risponde | Porte del passo 2 (security list **e** iptables); `docker compose ps` sulla macchina. |
+| Sintomo | Causa e soluzione |
+|---------|-------------------|
+| Il pannello rifiuta la chiave SSH | Togli il commento finale (testo dopo la chiave); in alternativa usa una chiave RSA (`ssh-keygen -t rsa -b 4096`) |
+| `Enter passphrase for key` | È la passphrase della **tua** chiave: è normale |
+| Passphrase dimenticata | Crea una nuova `civilbeefy` (passo 1, rispondi `y` a *Overwrite*); come root (password o console web del fornitore) metti la nuova `.pub` in `/root/.ssh/authorized_keys` e in `/home/ubuntu/.ssh/authorized_keys` al posto della vecchia (lascia la chiave del deploy) |
+| `Saving key "\\civilbeefy" failed: Permission denied` | Nel comando manca `$env:USERPROFILE\.ssh\`: il file finirebbe in `C:\` |
+| `Waiting for cache lock … unattended-upgr` | Aggiornamenti automatici in corso: aspetta (Prepara server attende da solo) |
+| Schermate viola durante gli aggiornamenti | **Invio** sul valore proposto (Prepara server non le mostra) |
+| `docker ps`: *permission denied … docker.sock* | L'utente è stato appena aggiunto al gruppo `docker`: esci e ricollegati |
+| `ssh-keyscan`: *unsupported KEX method* | OpenSSH di Windows troppo vecchio: leggi l'impronta dalla macchina (passo 3) |
+| `nslookup`: *Non-existent domain* | Prova `nslookup <dominio> 1.1.1.1`; se risponde, è il DNS della rete del PC |
+| Prepara server: *deve poter usare sudo senza password* | Rifai il comando del passo 3 come root |
+| Workflow: *No ED25519 host key is known* / *Host key verification failed* | `CLOUD_SSH_KNOWN_HOSTS` non corrisponde al server: rigenera la riga sul server (passo 3) e incollala intera, su una riga. Il workflow stampa l'impronta che ha ricevuto (*Impronta del server: SHA256:…*): sul server confrontala con `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` |
+| Workflow: *indirizzo diverso da CLOUD_SSH_HOST* | La riga dell'impronta deve iniziare con lo stesso indirizzo scritto in `CLOUD_SSH_HOST` (es. entrambi l'IP) |
+| Workflow: *Permission denied (publickey)* | Manca la chiave pubblica del deploy in `/home/ubuntu/.ssh/authorized_keys`, o `CLOUD_SSH_PRIVATE_KEY` è incompleto (deve includere le righe `BEGIN`/`END`) |
+| Deploy: *Docker non è installato* / *Manca .env* | Lancia **Prepara server** |
+| Deploy: *APP_DOMAIN … non è* / *ACME_EMAIL … non valido* | Correggi `/opt/civilbeefy/.env` o la variabile dell'environment |
+| Il deploy non parte dopo un merge | Aspetta il tuo `/deploy` sull'issue «Rilascio pronto» (30 minuti); scaduto, avvia **Deploy** a mano |
+| `/deploy` non fa partire nulla | Va scritto da un account con accesso in scrittura, sull'issue del rilascio ancora aperta |
+| Non vedo *Required reviewers* nell'environment | Repository privato senza GitHub Enterprise: la funzione non c'è; si approva con `/deploy` sull'issue |
+| Il deploy è partito senza chiedere approvazione | `AUTO_DEPLOY = true` senza *Required reviewers*: togli subito la variabile |
+| Console: *Accesso amministrativo non consentito da questa rete* | `ADMIN_ALLOWED_IPS` nel `.env` non comprende la tua rete ([console-piattaforma.md](console-piattaforma.md)) |
+| Deploy: *Manca PLATFORM_KEYCLOAK_CLIENT_SECRET* | Lancia **Prepara server**, che lo aggiunge al `.env` |
+| La pagina di accesso ha l'aspetto standard di Keycloak (sfondo scuro, niente logo) | Tema non caricato: sul VPS `cd /opt/civilbeefy && docker compose restart keycloak` (dalla versione con il tema sul posto il Deploy lo fa da solo) |
+| Il sito non ha il certificato | Porte 80/443 chiuse (firewall del fornitore) o DNS non aggiornato; log: `docker compose logs caddy` |
+| Il sito non risponde | Porte del passo 2 (firewall del fornitore **e** `ufw`/`iptables`); `docker compose ps` sulla macchina. |
 | Errore di certificato nei primi minuti | Caddy sta ottenendo il certificato: attendi; `docker compose logs caddy`. Serve che il dominio punti già all'IP e che la porta 80 sia aperta. |
-| Deploy: «Immagine … non trovata» | *Release immagini* non è ancora terminato (o è fallito) per quel commit. |
-| Deploy: errore SSH «Host key verification failed» | `CLOUD_SSH_KNOWN_HOSTS` non corrisponde: ripeti `ssh-keyscan` (es. dopo aver ricreato la macchina). |
 | Login: «Invalid parameter: redirect_uri» | `APP_DOMAIN` nel `.env` diverso dall'indirizzo con cui apri il sito. |
 | Dopo l'accesso: «Nessuna azienda associata» o errore 403 | L'utente non ha l'attributo `tenant_id` o l'azienda non esiste (`DEMO_ENABLED=true` per quella demo). |
+

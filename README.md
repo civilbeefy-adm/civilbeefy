@@ -16,7 +16,7 @@ quello dei pacchetti Java: non vanno cambiati, perché li usano configurazioni e
 | far partire il progetto sul mio PC | [docs/avvio-locale.md](docs/avvio-locale.md) |
 | sapere cosa si sta facendo e cosa resta | [docs/roadmap.md](docs/roadmap.md) (piano) e la lavagna dei task (`.github/scripts/task.sh stato`) |
 | capire come è fatto il sistema | [docs/architettura.md](docs/architettura.md) e [docs/mappa-moduli.md](docs/mappa-moduli.md) |
-| installare in produzione | [docs/deploy-vps.md](docs/deploy-vps.md) (guida passo passo) e [docs/deploy-cloud.md](docs/deploy-cloud.md) (riferimento) |
+| installare in produzione | [docs/deploy-cloud.md](docs/deploy-cloud.md) (guida passo passo) e [docs/deploy-cloud.md](docs/deploy-cloud.md) (riferimento) |
 | lavorare con Claude Code | [CLAUDE.md](CLAUDE.md) |
 
 ## Struttura del repository

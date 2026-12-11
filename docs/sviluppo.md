@@ -184,7 +184,7 @@ la richiesta scade e si può sempre lanciare **Deploy** a mano ([ADR 0009](decis
 Scelte: [ADR 0009](decisioni/0009-rilascio-continuo-con-approvazione.md).
 
 **Produzione su un VPS** (es. Aruba, OVH; da circa 5–11 € al mese): guida passo passo in
-[docs/deploy-vps.md](deploy-vps.md): pochi passi a mano (VPS, utente, dominio, environment
+[docs/deploy-cloud.md](deploy-cloud.md): pochi passi a mano (VPS, utente, dominio, environment
 GitHub), poi **Prepara server**; a ogni rilascio approvi l'installazione commentando `/deploy`.
 
 **Produzione su un server cloud**: guida passo passo in

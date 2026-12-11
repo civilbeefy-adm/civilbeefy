@@ -15,7 +15,7 @@ Questa pagina dice cosa c'è in `docs/`, dove sono i task e come si lavora. Per 
 | | [decisioni/](decisioni/README.md) | le decisioni (ADR), con indice e stato |
 | | [sviluppo.md](sviluppo.md) | build e test, configurazione dell'immagine web, aspetto grafico, notifiche, workflow di CI |
 | **Operare** (usarlo e installarlo) | [avvio-locale.md](avvio-locale.md) | far partire il progetto sul proprio PC |
-| | [deploy-vps.md](deploy-vps.md) · [deploy-cloud.md](deploy-cloud.md) | installazione in produzione: guida passo passo su un VPS e riferimento completo |
+| | [deploy-cloud.md](deploy-cloud.md) · [deploy-cloud.md](deploy-cloud.md) | installazione in produzione: guida passo passo su un VPS e riferimento completo |
 | | [console-piattaforma.md](console-piattaforma.md) | la console di chi gestisce il servizio, compreso il primo accesso |
 | | [gestione-utenti-e-aziende.md](gestione-utenti-e-aziende.md) | utenti, ruoli, aziende e licenze, per chi amministra |
 | | [privacy-gdpr.md](privacy-gdpr.md) | cosa si salva, dove, e gli obblighi verso i clienti |
@@ -44,4 +44,4 @@ Questa pagina dice cosa c'è in `docs/`, dove sono i task e come si lavora. Per 
 1. Si apre una **sessione nuova per ogni voce**. L'hook mostra branch, pull request e lavagna; con `/coordina` si prende un task libero (uno alla volta per utente).
 2. Le regole valide sempre sono in [CLAUDE.md](../CLAUDE.md); quelle di ogni area (db, api, web, keycloak, infra…) in `.claude/rules/` e si caricano da sole quando si toccano quei file.
 3. **Gli agenti si chiedono a parole**, non c'è un comando: «analizza la voce X» (`analista-progettista`), «fai la revisione» (`revisore`), «perché è rossa la CI?» (`ricercatore-ci`). Elenco con `/agents` ([ADR 0053](decisioni/0053-agenti-di-progetto.md)).
-4. Prima di chiudere si esegue `.github/scripts/controlla-regole.sh` (gira anche in CI); poi pull request, CI verde, merge.
+4. Prima di chiudere si eseguono `.github/scripts/controlla-regole.sh` e `.github/scripts/controlla-doc.sh` (link rotti, tabelle non descritte in `database.md`; girano anche in CI); poi pull request, CI verde, merge.
