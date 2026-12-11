@@ -35,7 +35,7 @@ Questa pagina dice cosa c'è in `docs/`, dove sono i task e come si lavora. Per 
 | cambia il comportamento di un modulo | la sua scheda in [moduli/](moduli/) |
 | nasce un modulo o un pacchetto | [mappa-moduli.md](mappa-moduli.md) e la «Mappa del codice» di [CLAUDE.md](../CLAUDE.md) |
 | faccio una scelta nuova | un ADR in [decisioni/](decisioni/README.md) (numero con `task.sh prendi <id> --adr`, poi `.github/scripts/indice-adr.sh`) |
-| nuova tabella o migrazione | la scheda del modulo; `database.md` solo se cambiano regole generali |
+| nuova tabella o migrazione | la scheda del modulo e una riga in `database.md` (`controlla-doc.sh` dà errore se manca) |
 | nuova variabile di produzione | `infra/deploy/cloud/.env.example`, `compose.yml` e [deploy-cloud.md](deploy-cloud.md) |
 | nuovo cookie o archivio nel browser | [privacy-gdpr.md](privacy-gdpr.md) e la pagina `/privacy` |
 
@@ -43,5 +43,5 @@ Questa pagina dice cosa c'è in `docs/`, dove sono i task e come si lavora. Per 
 
 1. Si apre una **sessione nuova per ogni voce**. L'hook mostra branch, pull request e lavagna; con `/coordina` si prende un task libero (uno alla volta per utente).
 2. Le regole valide sempre sono in [CLAUDE.md](../CLAUDE.md); quelle di ogni area (db, api, web, keycloak, infra…) in `.claude/rules/` e si caricano da sole quando si toccano quei file.
-3. **Gli agenti si chiedono a parole**, non c'è un comando: «analizza la voce X» (`analista-progettista`), «fai la revisione» (`revisore`), «perché è rossa la CI?» (`ricercatore-ci`). Elenco con `/agents` ([ADR 0053](decisioni/0053-agenti-di-progetto.md)).
+3. **Gli agenti si chiedono a parole**, non c'è un comando: «analizza la voce X» (`analista-progettista`), «fai la revisione» (`revisore`), «perché è rossa la CI?» (`ricercatore-ci`), «allinea la documentazione» (`doc-allineatore`). Elenco con `/agents` ([ADR 0053](decisioni/0053-agenti-di-progetto.md)).
 4. Prima di chiudere si eseguono `.github/scripts/controlla-regole.sh` e `.github/scripts/controlla-doc.sh` (link rotti, tabelle non descritte in `database.md`; girano anche in CI); poi pull request, CI verde, merge.
