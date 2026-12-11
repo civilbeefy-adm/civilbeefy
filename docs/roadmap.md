@@ -35,7 +35,7 @@ il numero reale è il prossimo libero segnalato dall'hook `SessionStart`
 |----|-----------|-------|-------|
 | 0.1 | Environment `production`, server preparato e primo Deploy verde ([deploy-cloud.md](deploy-cloud.md)) | — | ✅ |
 | 0.2 | Installazione pulita e accesso alla console ([accesso-console.md](accesso-console.md)) | — | ✅ |
-| 0.3 | Primo tenant e prima licenza dalla console di piattaforma; privilegi di `civil_beefy_app` ([database.md](database.md)) | — | ⬜ |
+| 0.3 | Primo tenant e prima licenza dalla console di piattaforma; privilegi di `civil_beefy_app` ([database.md](database.md)) | — | ✅ |
 | 0.4 | ESLint e Prettier nella CI web, budget sulla dimensione del bundle | — | ⬜ |
 
 ## Fase 1 — Funzionalità dell'applicativo (verticale: imprese edili e di cantiere)
