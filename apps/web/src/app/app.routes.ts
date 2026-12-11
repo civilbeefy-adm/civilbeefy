@@ -208,6 +208,20 @@ export const routes: Routes = [
           import('./features/materiali/materiale-usato.page').then((m) => m.MaterialeUsatoPage),
       },
       {
+        path: 'contabilita/costi',
+        canActivate: [permissionGuard('contabilita-costi:view')],
+        loadComponent: () =>
+          import('./features/contabilita/costi-industriali.page').then(
+            (m) => m.CostiIndustrialiPage,
+          ),
+      },
+      {
+        path: 'contabilita/passiva',
+        canActivate: [permissionGuard('contabilita-passiva:view')],
+        loadComponent: () =>
+          import('./features/contabilita/passiva.page').then((m) => m.PassivaPage),
+      },
+      {
         path: 'attrezzature/parco',
         canActivate: [permissionGuard('attrezzature-parco:view')],
         data: { modo: 'parco' },

@@ -29,9 +29,10 @@ public class DatiContrattoService {
     public List<DatiContrattoDto> elenco(String utente) {
         UUID tenantId = ContestoTenant.require();
         AmbitoRisorse ambito = verifiche.ambito(tenantId, utente);
-        return jdbc.query("SELECT id, overhead_pct, profit_pct, payment_days FROM sites "
+        return jdbc.query("SELECT id, code, name, status, overhead_pct, profit_pct, payment_days FROM sites "
                         + "WHERE tenant_id = ? AND deleted_at IS NULL ORDER BY code",
-                (rs, n) -> new DatiContrattoDto(rs.getObject("id", UUID.class), rs.getBigDecimal("overhead_pct"),
+                (rs, n) -> new DatiContrattoDto(rs.getObject("id", UUID.class), rs.getString("code"),
+                        rs.getString("name"), rs.getString("status"), rs.getBigDecimal("overhead_pct"),
                         rs.getBigDecimal("profit_pct"), rs.getObject("payment_days", Integer.class)), tenantId)
                 .stream().filter(d -> ambito.consente(d.id())).toList();
     }
@@ -40,8 +41,10 @@ public class DatiContrattoService {
     public DatiContrattoDto salva(UUID siteId, DatiContrattoDto.Input input, String utente) {
         UUID tenantId = ContestoTenant.require();
         verifiche.cantiereVisibile(tenantId, siteId, utente);
-        jdbc.update("UPDATE sites SET overhead_pct = ?, profit_pct = ?, payment_days = ? WHERE id = ? AND tenant_id = ?",
+        return jdbc.queryForObject("UPDATE sites SET overhead_pct = ?, profit_pct = ?, payment_days = ? "
+                        + "WHERE id = ? AND tenant_id = ? RETURNING id, code, name, status",
+                (rs, n) -> new DatiContrattoDto(siteId, rs.getString("code"), rs.getString("name"),
+                        rs.getString("status"), input.overheadPct(), input.profitPct(), input.paymentDays()),
                 input.overheadPct(), input.profitPct(), input.paymentDays(), siteId, tenantId);
-        return new DatiContrattoDto(siteId, input.overheadPct(), input.profitPct(), input.paymentDays());
     }
 }
