@@ -1,6 +1,6 @@
 # Modulo Cantieri e nomine
 
-> Stato: bozza (derivata dal prototipo «Cantieri e nomine»). Voce **1.9** di [roadmap.md](../roadmap.md).
+> Stato: implementazione in corso (voce 1.9 🟨 in roadmap; scheda derivata dal prototipo «Cantieri e nomine»). Voce **1.9** di [roadmap.md](../roadmap.md).
 
 **Scopo.** Il direttore e i capocantiere vedono l'elenco dei cantieri con un semaforo costi/tempi, aprono la scheda
 di un cantiere e tengono aggiornati dati, nomine (RUP, direttore lavori, CSE…) e contatti esterni.

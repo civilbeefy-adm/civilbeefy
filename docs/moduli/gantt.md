@@ -1,6 +1,6 @@
 # Modulo Gantt (cronoprogramma del cantiere)
 
-> Stato: bozza. Voci **1.10** (base), **1.10b** (struttura), **1.10c** (pianificazione) e **1.10d** (controllo) di [roadmap.md](../roadmap.md).
+> Stato: implementato (voci ✅ in roadmap). Voci **1.10** (base), **1.10b** (struttura), **1.10c** (pianificazione) e **1.10d** (controllo) di [roadmap.md](../roadmap.md).
 
 **Scopo.** Chi pianifica un cantiere (direzione, ufficio tecnico, capocantiere) vede il diagramma di Gantt delle sue
 attività e le aggiunge, modifica, sposta ed elimina, anche offline.

@@ -1,6 +1,6 @@
 # Modulo Attrezzature
 
-> Stato: **bozza** da confermare con Alex e Jorge (scritta da Alex con Claude). Voce **1.16** di
+> Stato: **confermata da Alex** ([ADR 0046](../decisioni/0046-attrezzature-e-materiale-usato.md)); da rivedere con Jorge (scritta da Alex con Claude). Voce **1.16** di
 > [roadmap.md](../roadmap.md), divisa in parti: **1.16a** parco di proprietà, inventario di cantiere, noleggi e
 > acquisti; **1.16b** segnalazioni, manutenzioni e interventi con notifiche; poi 1.16c ore attrezzature, 1.16d
 > registro gasolio, 1.16e import da Excel e fatture di manutenzione (con Fornitori). Fonte: Beta di Alex (modulo

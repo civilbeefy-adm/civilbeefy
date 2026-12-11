@@ -34,9 +34,10 @@ il numero reale è il prossimo libero segnalato dall'hook `SessionStart`
 | PR | Contenuto | Migr. | Stato |
 |----|-----------|-------|-------|
 | 0.1 | Environment `production`, server preparato e primo Deploy verde ([deploy-cloud.md](deploy-cloud.md)) | — | ✅ |
-| 0.2 | Installazione pulita e accesso alla console ([accesso-console.md](accesso-console.md)) | — | ✅ |
+| 0.2 | Installazione pulita e accesso alla console ([console-piattaforma.md](console-piattaforma.md#guida-rapida-allaccesso)) | — | ✅ |
 | 0.3 | Primo tenant e prima licenza dalla console di piattaforma; privilegi di `civil_beefy_app` ([database.md](database.md)) | — | ⬜ |
 | 0.4 | ESLint e Prettier nella CI web, budget sulla dimensione del bundle | — | ⬜ |
+| 0.5 | Documentazione, ripartenza pulita: indice [docs/README.md](README.md), README breve, [mappa dei moduli](mappa-moduli.md), [guida per chi sviluppa](sviluppo.md), indice degli ADR, stati delle schede allineati al codice. Poi: controllo automatico e agente che tengono allineati i documenti | — | 🟨 |
 
 ## Fase 1 — Funzionalità dell'applicativo (verticale: imprese edili e di cantiere)
 
