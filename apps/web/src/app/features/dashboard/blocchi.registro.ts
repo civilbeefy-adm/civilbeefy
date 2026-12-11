@@ -9,7 +9,11 @@ import { ScadenzeBlocco } from './blocchi/scadenze.blocco';
 import { SegnalazioniBlocco } from './blocchi/segnalazioni.blocco';
 import { SemaforoCantieriBlocco } from './blocchi/semaforo-cantieri.blocco';
 import { LayoutDashboard } from '../../db/db-locale';
-import { AnteprimaSegnaposto, IndicatoreSegnaposto, SegnapostoBlocco } from './blocchi/segnaposto.blocco';
+import {
+  AnteprimaSegnaposto,
+  IndicatoreSegnaposto,
+  SegnapostoBlocco,
+} from './blocchi/segnaposto.blocco';
 import { SincronizzazioneBlocco } from './blocchi/sincronizzazione.blocco';
 import { UtentiPianoBlocco } from './blocchi/utenti-piano.blocco';
 
@@ -76,7 +80,13 @@ export const segnaposto = (
  * capocantiere operativa, rapportino, ore e presenze, segnalazioni e scadenze; operaio e caposquadra l'operativa.
  */
 export const BLOCCHI: BloccoDashboard[] = [
-  { id: 'operativa-oggi', titolo: 'Operativa di oggi', icona: 'task_alt', dimensione: 'medio', componente: OperativaOggiBlocco },
+  {
+    id: 'operativa-oggi',
+    titolo: 'Operativa di oggi',
+    icona: 'task_alt',
+    dimensione: 'medio',
+    componente: OperativaOggiBlocco,
+  },
   {
     id: 'rapportino-oggi',
     titolo: 'Rapportino di oggi',
@@ -85,7 +95,14 @@ export const BLOCCHI: BloccoDashboard[] = [
     dimensione: 'medio',
     componente: RapportinoOggiBlocco,
   },
-  { id: 'numeri', titolo: 'Numeri', icona: 'monitoring', permesso: 'home-numeri:view', dimensione: 'grande', componente: NumeriBlocco },
+  {
+    id: 'numeri',
+    titolo: 'Numeri',
+    icona: 'monitoring',
+    permesso: 'home-numeri:view',
+    dimensione: 'grande',
+    componente: NumeriBlocco,
+  },
   {
     id: 'semaforo-cantieri',
     titolo: 'Semaforo cantieri',
@@ -127,7 +144,13 @@ export const BLOCCHI: BloccoDashboard[] = [
     dimensione: 'medio',
     componente: ScadenzeBlocco,
   },
-  { id: 'accessi-rapidi', titolo: 'Accessi rapidi', icona: 'bolt', dimensione: 'medio', componente: AccessiRapidiBlocco },
+  {
+    id: 'accessi-rapidi',
+    titolo: 'Accessi rapidi',
+    icona: 'bolt',
+    dimensione: 'medio',
+    componente: AccessiRapidiBlocco,
+  },
   {
     id: 'utenti-piano',
     titolo: 'Utenti e piano',
@@ -136,7 +159,13 @@ export const BLOCCHI: BloccoDashboard[] = [
     dimensione: 'medio',
     componente: UtentiPianoBlocco,
   },
-  { id: 'sincronizzazione', titolo: 'Sincronizzazione', icona: 'sync', dimensione: 'piccolo', componente: SincronizzazioneBlocco },
+  {
+    id: 'sincronizzazione',
+    titolo: 'Sincronizzazione',
+    icona: 'sync',
+    dimensione: 'piccolo',
+    componente: SincronizzazioneBlocco,
+  },
 ];
 
 export const DIMENSIONI: DimensioneBlocco[] = ['piccolo', 'medio', 'grande'];
@@ -153,13 +182,20 @@ export interface BloccoDisposto {
  * Applica la disposizione salvata ai blocchi visibili per permesso: ordine, visibilità, dimensione. I blocchi che la
  * disposizione non conosce (nuovi moduli) vanno in fondo, visibili; gli id salvati che non esistono più si ignorano.
  */
-export function disponi(blocchi: BloccoDashboard[], layout: LayoutDashboard | null): BloccoDisposto[] {
+export function disponi(
+  blocchi: BloccoDashboard[],
+  layout: LayoutDashboard | null,
+): BloccoDisposto[] {
   const salvati = new Map((layout?.blocchi ?? []).map((b) => [b.id, b]));
-  const conosciuti = blocchi.filter((b) => salvati.has(b.id)).sort((a, b) => salvati.get(a.id)!.ordine - salvati.get(b.id)!.ordine);
+  const conosciuti = blocchi
+    .filter((b) => salvati.has(b.id))
+    .sort((a, b) => salvati.get(a.id)!.ordine - salvati.get(b.id)!.ordine);
   const nuovi = blocchi.filter((b) => !salvati.has(b.id));
   return [...conosciuti, ...nuovi].map((blocco) => {
     const s = salvati.get(blocco.id);
-    const dimensione = DIMENSIONI.includes(s?.dimensione as DimensioneBlocco) ? (s!.dimensione as DimensioneBlocco) : blocco.dimensione;
+    const dimensione = DIMENSIONI.includes(s?.dimensione as DimensioneBlocco)
+      ? (s!.dimensione as DimensioneBlocco)
+      : blocco.dimensione;
     return { blocco, visibile: s?.visibile ?? true, dimensione };
   });
 }
@@ -168,13 +204,21 @@ export function disponi(blocchi: BloccoDashboard[], layout: LayoutDashboard | nu
  * Disposizione da salvare. Conserva le voci salvate dei blocchi che questo utente oggi non vede (un permesso tolto e
  * ridato non perde la scelta), dopo quelli visibili.
  */
-export function layoutDa(disposti: BloccoDisposto[], precedente: LayoutDashboard | null): LayoutDashboard {
+export function layoutDa(
+  disposti: BloccoDisposto[],
+  precedente: LayoutDashboard | null,
+): LayoutDashboard {
   const mostrati = new Set(disposti.map((d) => d.blocco.id));
   const altri = (precedente?.blocchi ?? []).filter((b) => !mostrati.has(b.id));
   return {
     versione: VERSIONE_LAYOUT,
     blocchi: [
-      ...disposti.map((d, ordine) => ({ id: d.blocco.id, visibile: d.visibile, ordine, dimensione: d.dimensione })),
+      ...disposti.map((d, ordine) => ({
+        id: d.blocco.id,
+        visibile: d.visibile,
+        ordine,
+        dimensione: d.dimensione,
+      })),
       ...altri.map((b, i) => ({ ...b, ordine: disposti.length + i })),
     ],
   };

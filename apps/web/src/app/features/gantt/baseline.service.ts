@@ -23,7 +23,9 @@ export class BaselineService {
   async load(siteId: string): Promise<Baseline[]> {
     const pending = await this.sync.pendingByEntity('site-baselines');
     try {
-      const remote = await firstValueFrom(this.http.get<Baseline[]>(this.apiUrl, { params: { siteId } }));
+      const remote = await firstValueFrom(
+        this.http.get<Baseline[]>(this.apiUrl, { params: { siteId } }),
+      );
       const tenantId = (await this.profile.load())?.tenant?.id ?? '';
       const toPut = remote.filter((b) => !pending.has(b.id)).map((b) => ({ ...b, tenantId }));
       await this.db.transaction('rw', this.db.site_baselines, async () => {
@@ -35,15 +37,30 @@ export class BaselineService {
     } catch {
       // Offline: si usa la copia locale.
     }
-    const righe = (await this.db.site_baselines.where('siteId').equals(siteId).toArray()) as unknown as Baseline[];
+    const righe = (await this.db.site_baselines
+      .where('siteId')
+      .equals(siteId)
+      .toArray()) as unknown as Baseline[];
     return righe.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   }
 
   /** Salva la fotografia attuale del piano con un nome. */
   async create(siteId: string, name: string, tasks: RigaBaseline[]): Promise<Baseline> {
-    const baseline: Baseline = { id: uuidv7(), siteId, name: name.trim(), tasks, createdAt: new Date().toISOString(), version: 0 };
+    const baseline: Baseline = {
+      id: uuidv7(),
+      siteId,
+      name: name.trim(),
+      tasks,
+      createdAt: new Date().toISOString(),
+      version: 0,
+    };
     await this.db.site_baselines.put({ ...baseline });
-    await this.sync.enqueue('site-baselines', 'create', { id: baseline.id, siteId, name: baseline.name, tasks });
+    await this.sync.enqueue('site-baselines', 'create', {
+      id: baseline.id,
+      siteId,
+      name: baseline.name,
+      tasks,
+    });
     void this.sync.flush();
     return baseline;
   }

@@ -17,7 +17,11 @@ class HostComponent {}
 describe('HasFeatureDirective', () => {
   it('mostra solo le funzionalità incluse nel piano', async () => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: API_URL, useValue: '/api' }],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: API_URL, useValue: '/api' },
+      ],
     });
     const fixture = TestBed.createComponent(HostComponent);
     fixture.detectChanges();
@@ -26,7 +30,13 @@ describe('HasFeatureDirective', () => {
 
     TestBed.inject(HttpTestingController)
       .expectOne('/api/entitlements')
-      .flush({ plan: 'pro', maxUsers: 10, features: ['aiAssistant'], aiQuotaMonthly: 100, validUntil: null });
+      .flush({
+        plan: 'pro',
+        maxUsers: 10,
+        features: ['aiAssistant'],
+        aiQuotaMonthly: 100,
+        validUntil: null,
+      });
     await fixture.whenStable();
     fixture.detectChanges();
 

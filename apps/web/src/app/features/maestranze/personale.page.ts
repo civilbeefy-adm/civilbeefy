@@ -582,8 +582,7 @@ export class PersonalePage implements OnInit {
         .filter((u) => u.enabled)
         .map((u) => ({
           id: u.id,
-          etichetta:
-            [u.firstName, u.lastName].filter(Boolean).join(' ').trim() || u.username,
+          etichetta: [u.firstName, u.lastName].filter(Boolean).join(' ').trim() || u.username,
         }));
     } catch {
       return [];

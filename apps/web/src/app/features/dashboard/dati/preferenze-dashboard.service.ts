@@ -27,11 +27,17 @@ export class PreferenzeDashboardService {
     const inCoda = (await this.sync.pendingByEntity(ENTITA_PREFERENZE)).size > 0;
     if (!inCoda) {
       try {
-        const remota = await firstValueFrom(this.http.get<PreferenzeDashboardLocale | null>(this.apiUrl));
+        const remota = await firstValueFrom(
+          this.http.get<PreferenzeDashboardLocale | null>(this.apiUrl),
+        );
         await this.db.transaction('rw', this.db.dashboard_preferences, async () => {
           await this.db.dashboard_preferences.clear();
           if (remota) {
-            await this.db.dashboard_preferences.put({ id: remota.id, layout: remota.layout, version: remota.version });
+            await this.db.dashboard_preferences.put({
+              id: remota.id,
+              layout: remota.layout,
+              version: remota.version,
+            });
           }
         });
       } catch {

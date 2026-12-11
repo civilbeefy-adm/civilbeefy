@@ -24,17 +24,38 @@ interface Periodo {
  */
 @Component({
   selector: 'app-blocco-costi-operativi',
-  imports: [BarreComponent, IndicatoreComponent, MatFormFieldModule, MatIconModule, MatSelectModule, RouterLink, StatoBloccoComponent],
+  imports: [
+    BarreComponent,
+    IndicatoreComponent,
+    MatFormFieldModule,
+    MatIconModule,
+    MatSelectModule,
+    RouterLink,
+    StatoBloccoComponent,
+  ],
   template: `
-    <app-stato-blocco [stato]="l.stato()" [offline]="l.offline()" [aggiornatoAlle]="l.aggiornatoAlle()" (riprova)="ricarica()" />
+    <app-stato-blocco
+      [stato]="l.stato()"
+      [offline]="l.offline()"
+      [aggiornatoAlle]="l.aggiornatoAlle()"
+      (riprova)="ricarica()"
+    />
     @if (l.dati(); as c) {
       <div class="corpo">
         <div>
           <div class="riga-totale">
-            <app-indicatore [etichetta]="'Totale ' + periodo().etichetta.toLowerCase()" formato="euro" [valore]="c.total" />
+            <app-indicatore
+              [etichetta]="'Totale ' + periodo().etichetta.toLowerCase()"
+              formato="euro"
+              [valore]="c.total"
+            />
             <mat-form-field class="periodo" subscriptSizing="dynamic">
               <mat-label>Periodo</mat-label>
-              <mat-select [value]="periodo().id" (selectionChange)="scegli($event.value)" data-testid="costi-periodo">
+              <mat-select
+                [value]="periodo().id"
+                (selectionChange)="scegli($event.value)"
+                data-testid="costi-periodo"
+              >
                 @for (p of periodi; track p.id) {
                   <mat-option [value]="p.id">{{ p.etichetta }}</mat-option>
                 }
@@ -47,12 +68,16 @@ interface Periodo {
                 <span class="nome">{{ k.label }}</span>
                 @if (k.available) {
                   <span class="valore">{{ euro(k.total) }}</span>
-                  <span class="traccia" aria-hidden="true"><span class="pieno" [style.width.%]="quota(k.total, c.total)"></span></span>
+                  <span class="traccia" aria-hidden="true"
+                    ><span class="pieno" [style.width.%]="quota(k.total, c.total)"></span
+                  ></span>
                   @if (k.pending) {
                     <span class="sotto">{{ k.pending }}</span>
                   }
                 } @else {
-                  <span class="valore in-arrivo"><mat-icon aria-hidden="true">hourglass_empty</mat-icon>In arrivo</span>
+                  <span class="valore in-arrivo"
+                    ><mat-icon aria-hidden="true">hourglass_empty</mat-icon>In arrivo</span
+                  >
                   <span class="sotto">{{ k.pending }}</span>
                 }
               </li>
@@ -61,12 +86,20 @@ interface Periodo {
         </div>
         <div>
           <h3>Ultimi 12 mesi</h3>
-          <app-barre class="mesi" [barre]="mesi()" titolo="Costi operativi per mese, ultimi 12 mesi" />
+          <app-barre
+            class="mesi"
+            [barre]="mesi()"
+            titolo="Costi operativi per mese, ultimi 12 mesi"
+          />
           @if (c.sites.length > 0) {
             <h3>Cantieri che costano di più</h3>
             <ol class="cantieri">
               @for (s of c.sites.slice(0, 5); track s.id) {
-                <li><a [routerLink]="['/cantieri', s.id]">{{ s.name }}</a><span class="valore">{{ euro(s.total) }}</span></li>
+                <li>
+                  <a [routerLink]="['/cantieri', s.id]">{{ s.name }}</a><span class="valore">{{
+                    euro(s.total)
+                  }}</span>
+                </li>
               }
             </ol>
           }
@@ -179,7 +212,11 @@ export class CostiOperativiBlocco {
   protected readonly periodi: Periodo[] = periodi(new Date());
   protected readonly periodo = signal<Periodo>(this.periodi[0]);
   protected readonly mesi = computed<Barra[]>(() =>
-    (this.l.dati()?.months ?? []).map((m) => ({ etichetta: meseBreve(m.month), valore: m.total, testo: euro(m.total) })),
+    (this.l.dati()?.months ?? []).map((m) => ({
+      etichetta: meseBreve(m.month),
+      valore: m.total,
+      testo: euro(m.total),
+    })),
   );
 
   constructor() {
@@ -204,12 +241,19 @@ export class CostiOperativiBlocco {
 export function periodi(adesso: Date): Periodo[] {
   const anno = adesso.getFullYear();
   const oggi = oggiIso(adesso);
-  const elenco: Periodo[] = [{ id: 'anno', etichetta: `Anno ${anno}`, from: `${anno}-01-01`, to: oggi }];
+  const elenco: Periodo[] = [
+    { id: 'anno', etichetta: `Anno ${anno}`, from: `${anno}-01-01`, to: oggi },
+  ];
   for (let m = adesso.getMonth(); m >= 0; m--) {
     const mm = String(m + 1).padStart(2, '0');
     const fine = m === adesso.getMonth() ? oggi : oggiIso(new Date(anno, m + 1, 0));
     const nome = new Date(anno, m, 1).toLocaleDateString('it-IT', { month: 'long' });
-    elenco.push({ id: `${anno}-${mm}`, etichetta: nome.charAt(0).toUpperCase() + nome.slice(1), from: `${anno}-${mm}-01`, to: fine });
+    elenco.push({
+      id: `${anno}-${mm}`,
+      etichetta: nome.charAt(0).toUpperCase() + nome.slice(1),
+      from: `${anno}-${mm}-01`,
+      to: fine,
+    });
   }
   return elenco;
 }

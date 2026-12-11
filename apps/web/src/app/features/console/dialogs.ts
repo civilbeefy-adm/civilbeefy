@@ -3,23 +3,14 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { provideNativeDateAdapter } from '@angular/material/core';
-import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { uuidv7 } from '../../shared/uuid';
 import { PERMISSION_LABELS } from '../../core/profilo/profilo.service';
-import {
-  Catalog,
-  ConsoleApiService,
-  NuovoUtenteInput,
-  TenantCreato,
-  RuoloAzienda,
-} from './console-api.service';
-import { FEATURE_LABELS, endOfDayIso, normalizeRoles, roleLabel, slugify } from './console-labels';
+import { ConsoleApiService, NuovoUtenteInput, RuoloAzienda } from './console-api.service';
+import { normalizeRoles, roleLabel } from './console-labels';
 
 /** Password provvisoria: mostrata una sola volta, da consegnare all'utente. */
 @Component({
@@ -109,7 +100,16 @@ export class PasswordDialog {
         </div>
         <mat-form-field>
           <mat-label>Email</mat-label>
-          <input matInput autocomplete="off" spellcheck="false" type="email" name="email" [(ngModel)]="user.email" required email />
+          <input
+            matInput
+            autocomplete="off"
+            spellcheck="false"
+            type="email"
+            name="email"
+            [(ngModel)]="user.email"
+            required
+            email
+          />
         </mat-form-field>
         <mat-form-field>
           <mat-label>Ruoli</mat-label>
@@ -209,9 +209,9 @@ export class NuovoUtenteDialog {
     <h2 mat-dialog-title>{{ data.role ? 'Modifica ruolo' : 'Nuovo ruolo' }}</h2>
     <mat-dialog-content>
       <p class="muted">
-        Ruolo di <strong>{{ data.tenantName }}</strong
-        >. Si aggiunge al ruolo base dell'utente; chi lo ha riceve i permessi scelti. Modificare i
-        permessi di un ruolo già assegnato disconnette i suoi utenti.
+        Ruolo di <strong>{{ data.tenantName }}</strong>. Si aggiunge al ruolo base dell'utente; chi
+        lo ha riceve i permessi scelti. Modificare i permessi di un ruolo già assegnato disconnette
+        i suoi utenti.
       </p>
       <form class="form" #f="ngForm">
         <mat-form-field>

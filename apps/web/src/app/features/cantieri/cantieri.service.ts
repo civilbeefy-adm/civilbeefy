@@ -106,7 +106,13 @@ export class CantieriService {
 
   /** Crea un cantiere: id UUID v7 dal client, scrittura in outbox. */
   async create(dati: DatiCantiere): Promise<Cantiere> {
-    const cantiere: Cantiere = { ...dati, id: uuidv7(), appointments: {}, contacts: [], version: 0 };
+    const cantiere: Cantiere = {
+      ...dati,
+      id: uuidv7(),
+      appointments: {},
+      contacts: [],
+      version: 0,
+    };
     await this.db.sites.put({ ...cantiere });
     await this.sync.enqueue('sites', 'create', { id: cantiere.id, dati });
     void this.sync.flush();
@@ -121,7 +127,12 @@ export class CantieriService {
 
   async saveNomine(c: Cantiere, appointments: Record<string, string>): Promise<void> {
     await this.db.sites.update(c.id, { appointments });
-    await this.sync.enqueue('sites', 'update', { id: c.id, appointments }, { baseVersion: c.version });
+    await this.sync.enqueue(
+      'sites',
+      'update',
+      { id: c.id, appointments },
+      { baseVersion: c.version },
+    );
     void this.sync.flush();
   }
 

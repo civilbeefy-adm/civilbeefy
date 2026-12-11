@@ -1,8 +1,37 @@
-import { chiudeUnCiclo, conGruppiCalcolati, discendenti, padriPossibili, spostaRiga } from './gantt.piano';
+import {
+  chiudeUnCiclo,
+  conGruppiCalcolati,
+  discendenti,
+  padriPossibili,
+  spostaRiga,
+} from './gantt.piano';
 import { Attivita } from './gantt.service';
 
-function att(id: string, parentId: string | null, inizio: string, fine: string, progress = 0, extra: Partial<Attivita> = {}): Attivita {
-  return { id, siteId: 's', parentId, name: id, startDate: inizio, endDate: fine, progress, milestone: false, color: null, assignee: null, links: [], notes: null, version: 0, sortOrder: 0, ...extra };
+function att(
+  id: string,
+  parentId: string | null,
+  inizio: string,
+  fine: string,
+  progress = 0,
+  extra: Partial<Attivita> = {},
+): Attivita {
+  return {
+    id,
+    siteId: 's',
+    parentId,
+    name: id,
+    startDate: inizio,
+    endDate: fine,
+    progress,
+    milestone: false,
+    color: null,
+    assignee: null,
+    links: [],
+    notes: null,
+    version: 0,
+    sortOrder: 0,
+    ...extra,
+  };
 }
 
 describe('gantt.piano', () => {
@@ -60,7 +89,7 @@ describe('gantt.piano — riordino delle righe', () => {
     att('m', null, '2026-01-07', '2026-01-07', 0, { sortOrder: 40, milestone: true }),
   ];
 
-  it('mette una riga prima o dopo un\'altra e rinumera solo ciò che cambia', () => {
+  it("mette una riga prima o dopo un'altra e rinumera solo ciò che cambia", () => {
     expect(spostaRiga(lista, 'c', 'a', 'before')).toEqual([
       { id: 'c', parentId: null, sortOrder: 10 },
       { id: 'a', parentId: null, sortOrder: 20 },
@@ -72,15 +101,17 @@ describe('gantt.piano — riordino delle righe', () => {
     ]);
   });
 
-  it('mette una riga dentro a un\'altra e rifiuta gli spostamenti non ammessi', () => {
-    expect(spostaRiga(lista, 'c', 'a', 'inside')).toEqual([{ id: 'c', parentId: 'a', sortOrder: 10 }]);
+  it("mette una riga dentro a un'altra e rifiuta gli spostamenti non ammessi", () => {
+    expect(spostaRiga(lista, 'c', 'a', 'inside')).toEqual([
+      { id: 'c', parentId: 'a', sortOrder: 10 },
+    ]);
     expect(spostaRiga(lista, 'a', 'm', 'inside')).toBeNull(); // dentro a una milestone
     expect(spostaRiga(lista, 'a', 'a', 'before')).toBeNull();
     const annidata = [...lista, att('f', 'a', '2026-01-01', '2026-01-02', 0, { sortOrder: 10 })];
     expect(spostaRiga(annidata, 'a', 'f', 'inside')).toBeNull(); // dentro a un proprio figlio
   });
 
-  it('un figlio portato accanto a un\'altra radice cambia padre', () => {
+  it("un figlio portato accanto a un'altra radice cambia padre", () => {
     const annidata = [...lista, att('f', 'a', '2026-01-01', '2026-01-02', 0, { sortOrder: 10 })];
     const cambi = spostaRiga(annidata, 'f', 'b', 'before')!;
     expect(cambi.find((x) => x.id === 'f')).toEqual({ id: 'f', parentId: null, sortOrder: 20 });

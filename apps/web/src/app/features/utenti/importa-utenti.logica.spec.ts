@@ -17,7 +17,16 @@ const RUOLI: RuoloDisponibile[] = [
 ];
 
 function utente(username: string, email: string): UtenteAzienda {
-  return { id: username, username, email, firstName: 'A', lastName: 'B', enabled: true, roles: [], createdAt: null };
+  return {
+    id: username,
+    username,
+    email,
+    firstName: 'A',
+    lastName: 'B',
+    enabled: true,
+    roles: [],
+    createdAt: null,
+  };
 }
 
 describe('lettura CSV', () => {
@@ -51,7 +60,11 @@ describe('righe e controlli', () => {
   const ASSOCIAZIONE = { Capo: 'capo' };
 
   it('divide «Rossi Mario» in cognome e nome', () => {
-    const [r] = costruisciRighe([['Rossi Mario De Luca', 'a@x.it']], { ...MAPPATURA_VUOTA, nomeCompleto: 0, email: 1 });
+    const [r] = costruisciRighe([['Rossi Mario De Luca', 'a@x.it']], {
+      ...MAPPATURA_VUOTA,
+      nomeCompleto: 0,
+      email: 1,
+    });
     expect(r).toMatchObject({ cognome: 'Rossi', nome: 'Mario De Luca' });
   });
 
@@ -66,10 +79,13 @@ describe('righe e controlli', () => {
   });
 
   it('segnala campi mancanti, email non valida, ruolo non associato', () => {
-    const righe = costruisciRighe(
-      [['', 'Rossi', 'non-una-mail', 'Geometra']],
-      { ...MAPPATURA_VUOTA, nome: 0, cognome: 1, email: 2, ruolo: 3 },
-    );
+    const righe = costruisciRighe([['', 'Rossi', 'non-una-mail', 'Geometra']], {
+      ...MAPPATURA_VUOTA,
+      nome: 0,
+      cognome: 1,
+      email: 2,
+      ruolo: 3,
+    });
     const [problemi] = controllaRighe(righe, ctx());
     expect(problemi).toContain('manca il nome');
     expect(problemi).toContain('email non valida');
@@ -77,7 +93,12 @@ describe('righe e controlli', () => {
   });
 
   it('il ruolo scelto o cambiato a mano nell’anteprima fa sparire il problema', () => {
-    const [riga] = costruisciRighe([['Mario', 'Rossi', 'm@x.it']], { ...MAPPATURA_VUOTA, nome: 0, cognome: 1, email: 2 });
+    const [riga] = costruisciRighe([['Mario', 'Rossi', 'm@x.it']], {
+      ...MAPPATURA_VUOTA,
+      nome: 0,
+      cognome: 1,
+      email: 2,
+    });
     expect(riga.ruolo).toBeNull();
     expect(controllaRighe([riga], ctx())[0]).toEqual(['scegli il ruolo']);
     riga.ruolo = 'operator';
@@ -105,7 +126,12 @@ describe('righe e controlli', () => {
   });
 
   it('il CSV degli errori contiene solo le righe fallite, con il motivo', () => {
-    const [riga] = costruisciRighe([['Anna', 'Bianchi', 'anna@x.it']], { ...MAPPATURA_VUOTA, nome: 0, cognome: 1, email: 2 });
+    const [riga] = costruisciRighe([['Anna', 'Bianchi', 'anna@x.it']], {
+      ...MAPPATURA_VUOTA,
+      nome: 0,
+      cognome: 1,
+      email: 2,
+    });
     const csv = csvErrori([
       { riga, stato: 'errore', messaggio: 'Piano pieno' },
       { riga, stato: 'creato', messaggio: null },
@@ -117,7 +143,8 @@ describe('righe e controlli', () => {
 
 describe('file di prova con righe incomplete', () => {
   // Nome, Cognome, Ruolo, Mail, Ditta: una riga con «Mario Rossi» tutto nella colonna del nome, email e ruoli mancanti.
-  const csv = 'Nome;Cognome;Ruolo;Mail;Ditta\nPippo;Pluto;Manager;g@mail.it;aria\nCiccio ;pasticcio;Operaio;;fuoco\nMario Rossi;;Giocoliere;;\nPierino;Frassica;;;';
+  const csv =
+    'Nome;Cognome;Ruolo;Mail;Ditta\nPippo;Pluto;Manager;g@mail.it;aria\nCiccio ;pasticcio;Operaio;;fuoco\nMario Rossi;;Giocoliere;;\nPierino;Frassica;;;';
   const mappatura = { ...MAPPATURA_VUOTA, nome: 0, cognome: 1, ruolo: 2, email: 3 };
   const [, ...corpo] = leggiCsv(csv);
   const righe = costruisciRighe(corpo, mappatura, { Manager: 'capo', Operaio: 'operator' });
@@ -139,7 +166,10 @@ describe('file di prova con righe incomplete', () => {
   it('segnala solo ciò che manca davvero: email e ruolo', () => {
     expect(problemi[0]).toEqual([]);
     expect(problemi[1]).toEqual(['manca l’email']);
-    expect(problemi[2]).toEqual(['manca l’email', 'scegli il ruolo («Giocoliere» non è associato)']);
+    expect(problemi[2]).toEqual([
+      'manca l’email',
+      'scegli il ruolo («Giocoliere» non è associato)',
+    ]);
     expect(problemi[3]).toEqual(['manca l’email', 'scegli il ruolo']);
   });
 });
@@ -156,6 +186,11 @@ describe('dati inviati all’assistente', () => {
     expect(valoriRuoloInviabili(['Capo', 'Geometra'], 10)).toEqual(['Capo', 'Geometra']);
     expect(valoriRuoloInviabili(['Mario Rossi', 'Luca Verdi'], 2)).toEqual([]);
     expect(valoriRuoloInviabili(['a@x.it', 'b@x.it'], 10)).toEqual([]);
-    expect(valoriRuoloInviabili(Array.from({ length: 40 }, (_, i) => `r${i}`), 100)).toEqual([]);
+    expect(
+      valoriRuoloInviabili(
+        Array.from({ length: 40 }, (_, i) => `r${i}`),
+        100,
+      ),
+    ).toEqual([]);
   });
 });

@@ -200,7 +200,10 @@ export interface Contratto {
   fileVersions: number;
 }
 
-export type ContrattoInput = Pick<Contratto, 'title' | 'signedOn' | 'startsOn' | 'endsOn' | 'notes'>;
+export type ContrattoInput = Pick<
+  Contratto,
+  'title' | 'signedOn' | 'startsOn' | 'endsOn' | 'notes'
+>;
 
 /** Limite del file (decisione del titolare): lo ripete il backend. */
 export const MAX_FILE_CONTRATTO = 50 * 1024 * 1024;
@@ -554,7 +557,11 @@ export class ConsoleApiService {
    * Carica una nuova versione del file in due passi: URL firmato, `PUT` diretto al bucket (senza il token
    * dell'app: l'URL è già firmato) e conferma, che il server verifica su dimensione e SHA-256.
    */
-  async uploadContractFile(tenantId: string, contractId: string, file: File): Promise<VersioneContratto> {
+  async uploadContractFile(
+    tenantId: string,
+    contractId: string,
+    file: File,
+  ): Promise<VersioneContratto> {
     if (file.size === 0) {
       throw new Error('Il file è vuoto');
     }
@@ -580,7 +587,9 @@ export class ConsoleApiService {
     try {
       response = await fetch(firmato.url, { method: 'PUT', headers: firmato.headers, body: file });
     } catch {
-      throw new Error('Caricamento non riuscito: archivio non raggiungibile (controlla il CORS del bucket)');
+      throw new Error(
+        'Caricamento non riuscito: archivio non raggiungibile (controlla il CORS del bucket)',
+      );
     }
     if (!response.ok) {
       throw new Error(`Caricamento non riuscito (errore ${response.status} dell'archivio)`);
@@ -607,11 +616,18 @@ export class ConsoleApiService {
 
   dashboard(period: TipoPeriodo, year: number, n: number): Promise<Dashboard> {
     const params = new HttpParams().set('period', period).set('year', year).set('n', n);
-    return this.call(this.http.get<Dashboard>(`${this.base}/dashboard`, { ...this.options(), params }));
+    return this.call(
+      this.http.get<Dashboard>(`${this.base}/dashboard`, { ...this.options(), params }),
+    );
   }
 
   /** Scarica un CSV con il token degli amministratori (un semplice link non lo invierebbe). */
-  async exportCsv(what: 'clients' | 'costs', period: TipoPeriodo, year: number, n: number): Promise<void> {
+  async exportCsv(
+    what: 'clients' | 'costs',
+    period: TipoPeriodo,
+    year: number,
+    n: number,
+  ): Promise<void> {
     const params = new HttpParams().set('period', period).set('year', year).set('n', n);
     const blob = await this.call(
       this.http.get(`${this.base}/dashboard/export/${what}.csv`, {
@@ -644,16 +660,22 @@ export class ConsoleApiService {
 
   errorGroups(filter: FiltroErrori): Promise<Pagina<GruppoErrore>> {
     return this.call(
-      this.http.get<Pagina<GruppoErrore>>(`${this.base}/errors`, { ...this.options(), params: this.errorParams(filter) }),
+      this.http.get<Pagina<GruppoErrore>>(`${this.base}/errors`, {
+        ...this.options(),
+        params: this.errorParams(filter),
+      }),
     );
   }
 
   errorGroup(fingerprint: string, filter: FiltroErrori): Promise<DettaglioGruppoErrore> {
     return this.call(
-      this.http.get<DettaglioGruppoErrore>(`${this.base}/errors/${encodeURIComponent(fingerprint)}`, {
-        ...this.options(),
-        params: this.errorParams(filter),
-      }),
+      this.http.get<DettaglioGruppoErrore>(
+        `${this.base}/errors/${encodeURIComponent(fingerprint)}`,
+        {
+          ...this.options(),
+          params: this.errorParams(filter),
+        },
+      ),
     );
   }
 
@@ -665,7 +687,9 @@ export class ConsoleApiService {
         params = params.set(key, value);
       }
     }
-    return this.call(this.http.get<Pagina<Costo>>(`${this.base}/costs`, { ...this.options(), params }));
+    return this.call(
+      this.http.get<Pagina<Costo>>(`${this.base}/costs`, { ...this.options(), params }),
+    );
   }
 
   saveCost(id: string, input: CostoInput): Promise<Costo> {
@@ -687,7 +711,7 @@ export class ConsoleApiService {
     try {
       return await firstValueFrom(request);
     } catch (error) {
-      throw new Error(describeError(error));
+      throw new Error(describeError(error), { cause: error });
     }
   }
 }

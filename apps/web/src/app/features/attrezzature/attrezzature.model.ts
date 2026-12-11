@@ -72,7 +72,10 @@ export interface Attrezzatura {
 }
 
 /** Corpo di `PUT /api/equipment/{id}`: tutto tranne id, versione, carichi e visibilità dei costi. */
-export type DatiAttrezzatura = Omit<Attrezzatura, 'id' | 'version' | 'assignments' | 'costsVisible'>;
+export type DatiAttrezzatura = Omit<
+  Attrezzatura,
+  'id' | 'version' | 'assignments' | 'costsVisible'
+>;
 
 /** Segnalazione come la restituisce `GET /api/equipment-reports`. */
 export interface Segnalazione {
@@ -97,7 +100,14 @@ export interface Segnalazione {
 
 export type DatiSegnalazione = Pick<
   Segnalazione,
-  'equipmentId' | 'siteId' | 'kind' | 'description' | 'status' | 'outcome' | 'cost' | 'conditionAfter'
+  | 'equipmentId'
+  | 'siteId'
+  | 'kind'
+  | 'description'
+  | 'status'
+  | 'outcome'
+  | 'cost'
+  | 'conditionAfter'
 >;
 
 export const NUOVA: DatiAttrezzatura = {
@@ -210,10 +220,7 @@ export function maturato(a: Attrezzatura, oggi: Date = new Date()): number | nul
     return null;
   }
   const fine = a.returnedOn ?? (a.rentalTo && giorniA(a.rentalTo, oggi) < 0 ? a.rentalTo : null);
-  const giorni = Math.max(
-    0,
-    (fine ? giorniA(fine, oggi) : 0) - giorniA(a.rentalFrom, oggi) + 1,
-  );
+  const giorni = Math.max(0, (fine ? giorniA(fine, oggi) : 0) - giorniA(a.rentalFrom, oggi) + 1);
   const alGiorno = a.rentalRateUnit === 'month' ? a.rentalRate / 30 : a.rentalRate;
   return Math.round(giorni * alGiorno * 100) / 100;
 }

@@ -29,7 +29,10 @@ describe('ProfiloPage', () => {
         },
         {
           provide: AutenticazioneService,
-          useValue: { accountUrl: () => 'https://login.example/realms/civil-beefy/account', passkeyUrl: () => passkeyUrl },
+          useValue: {
+            accountUrl: () => 'https://login.example/realms/civil-beefy/account',
+            passkeyUrl: () => passkeyUrl,
+          },
         },
         { provide: ConfigurazioneAppService, useValue: { desktop: false, serverUrl: null } },
         { provide: LogoutService, useValue: { logout: () => Promise.resolve() } },

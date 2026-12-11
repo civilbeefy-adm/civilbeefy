@@ -62,15 +62,26 @@ function quota(valore: number, massimo: number): number {
             <h1>{{ dati.name || 'Cantiere senza nome' }}</h1>
             <p class="meta">
               <span class="codice">{{ dati.code }}</span>
-              @if (dati.client) {<span>{{ dati.client }}</span>}
-              @if (dati.address) {<span class="indirizzo"><mat-icon aria-hidden="true">place</mat-icon>{{ dati.address }}</span>}
+              @if (dati.client) {
+                <span>{{ dati.client }}</span>
+              }
+              @if (dati.address) {
+                <span class="indirizzo"
+                  ><mat-icon aria-hidden="true">place</mat-icon>{{ dati.address }}</span
+                >
+              }
             </p>
           </div>
           <div class="stato-testata">
             <span class="chip-stato">{{ etichettaStato(dati.status) }}</span>
             <app-semaforo-badge [livello]="esito()?.complessivo ?? 'ok'" />
             @if (puoCancellare()) {
-              <button mat-icon-button aria-label="Elimina cantiere" (click)="elimina()" data-testid="delete-site">
+              <button
+                mat-icon-button
+                aria-label="Elimina cantiere"
+                (click)="elimina()"
+                data-testid="delete-site"
+              >
                 <mat-icon>delete</mat-icon>
               </button>
             }
@@ -81,9 +92,14 @@ function quota(valore: number, massimo: number): number {
           <div class="blocco">
             <h2>Avanzamento e tempi</h2>
             <p class="valore num">{{ dati.progress || 0 }}<small>%</small></p>
-            <mat-progress-bar mode="determinate" [value]="dati.progress || 0" aria-label="Avanzamento lavori" />
+            <mat-progress-bar
+              mode="determinate"
+              [value]="dati.progress || 0"
+              aria-label="Avanzamento lavori"
+            />
             <p class="dettaglio">
-              {{ date().consegna }} <mat-icon aria-hidden="true">arrow_right_alt</mat-icon> {{ date().fine }}
+              {{ date().consegna }} <mat-icon aria-hidden="true">arrow_right_alt</mat-icon>
+              {{ date().fine }}
             </p>
             <app-semaforo-badge [livello]="esito()?.tempi ?? 'ok'" [etichetta]="tempi()" />
           </div>
@@ -93,11 +109,20 @@ function quota(valore: number, massimo: number): number {
             <div class="barre">
               <div class="barra">
                 <span>Sostenuti</span>
-                <mat-progress-bar mode="determinate" [value]="quota(num(dati.costsManual), massimoCosti())" aria-label="Costi sostenuti" />
+                <mat-progress-bar
+                  mode="determinate"
+                  [value]="quota(num(dati.costsManual), massimoCosti())"
+                  aria-label="Costi sostenuti"
+                />
               </div>
               <div class="barra">
                 <span>Attesi all'avanzamento</span>
-                <mat-progress-bar class="riferimento" mode="determinate" [value]="quota(costiAttesi(), massimoCosti())" aria-label="Costi attesi" />
+                <mat-progress-bar
+                  class="riferimento"
+                  mode="determinate"
+                  [value]="quota(costiAttesi(), massimoCosti())"
+                  aria-label="Costi attesi"
+                />
               </div>
             </div>
             <p class="dettaglio num">Attesi {{ euro(costiAttesi()) }}</p>
@@ -109,14 +134,25 @@ function quota(valore: number, massimo: number): number {
             <div class="barre">
               <div class="barra">
                 <span>Fatturato</span>
-                <mat-progress-bar mode="determinate" [value]="quota(num(dati.invoicedManual), num(dati.amount))" aria-label="Fatturato" />
+                <mat-progress-bar
+                  mode="determinate"
+                  [value]="quota(num(dati.invoicedManual), num(dati.amount))"
+                  aria-label="Fatturato"
+                />
               </div>
               <div class="barra">
                 <span>Incassato</span>
-                <mat-progress-bar class="riferimento" mode="determinate" [value]="quota(num(dati.collectedManual), num(dati.amount))" aria-label="Incassato" />
+                <mat-progress-bar
+                  class="riferimento"
+                  mode="determinate"
+                  [value]="quota(num(dati.collectedManual), num(dati.amount))"
+                  aria-label="Incassato"
+                />
               </div>
             </div>
-            <p class="dettaglio num">Incassato {{ euro(num(dati.collectedManual)) }} su {{ euro(num(dati.amount)) }}</p>
+            <p class="dettaglio num">
+              Incassato {{ euro(num(dati.collectedManual)) }} su {{ euro(num(dati.amount)) }}
+            </p>
           </div>
         </section>
 
@@ -127,34 +163,91 @@ function quota(valore: number, massimo: number): number {
                 <fieldset [disabled]="!puoModificare('cantieri-dati')">
                   <legend>Anagrafica</legend>
                   <div class="griglia">
-                    <mat-form-field class="s3"><mat-label>Codice</mat-label>
-                      <input matInput name="code" [(ngModel)]="dati.code" required maxlength="40" /></mat-form-field>
-                    <mat-form-field class="s9"><mat-label>Nome</mat-label>
-                      <input matInput name="name" [(ngModel)]="dati.name" required maxlength="200" /></mat-form-field>
-                    <mat-form-field class="s6"><mat-label>Committente</mat-label>
-                      <input matInput name="client" [(ngModel)]="dati.client" maxlength="200" /></mat-form-field>
-                    <mat-form-field class="s3"><mat-label>CIG</mat-label>
-                      <input matInput name="cig" [(ngModel)]="dati.cig" maxlength="20" /></mat-form-field>
-                    <mat-form-field class="s3"><mat-label>CUP</mat-label>
-                      <input matInput name="cup" [(ngModel)]="dati.cup" maxlength="20" /></mat-form-field>
-                    <mat-form-field class="s12"><mat-label>Indirizzo</mat-label>
-                      <input matInput name="address" [(ngModel)]="dati.address" maxlength="300" /></mat-form-field>
+                    <mat-form-field class="s3"
+                      ><mat-label>Codice</mat-label>
+                      <input matInput name="code" [(ngModel)]="dati.code" required maxlength="40"
+                    /></mat-form-field>
+                    <mat-form-field class="s9"
+                      ><mat-label>Nome</mat-label>
+                      <input matInput name="name" [(ngModel)]="dati.name" required maxlength="200"
+                    /></mat-form-field>
+                    <mat-form-field class="s6"
+                      ><mat-label>Committente</mat-label>
+                      <input matInput name="client" [(ngModel)]="dati.client" maxlength="200"
+                    /></mat-form-field>
+                    <mat-form-field class="s3"
+                      ><mat-label>CIG</mat-label>
+                      <input matInput name="cig" [(ngModel)]="dati.cig" maxlength="20"
+                    /></mat-form-field>
+                    <mat-form-field class="s3"
+                      ><mat-label>CUP</mat-label>
+                      <input matInput name="cup" [(ngModel)]="dati.cup" maxlength="20"
+                    /></mat-form-field>
+                    <mat-form-field class="s12"
+                      ><mat-label>Indirizzo</mat-label>
+                      <input matInput name="address" [(ngModel)]="dati.address" maxlength="300"
+                    /></mat-form-field>
                   </div>
                 </fieldset>
 
                 <fieldset [disabled]="!puoModificare('cantieri-dati')">
                   <legend>Contratto e importi</legend>
                   <div class="griglia">
-                    <mat-form-field class="s4"><mat-label>Importo contrattuale</mat-label>
-                      <input matInput type="number" min="0" name="amount" [(ngModel)]="dati.amount" required /><span matTextSuffix>€</span></mat-form-field>
-                    <mat-form-field class="s4"><mat-label>Costo di gara</mat-label>
-                      <input matInput type="number" min="0" name="bidCost" [(ngModel)]="dati.bidCost" required /><span matTextSuffix>€</span></mat-form-field>
-                    <mat-form-field class="s4"><mat-label>Costi sostenuti</mat-label>
-                      <input matInput type="number" min="0" name="costsManual" [(ngModel)]="dati.costsManual" required /><span matTextSuffix>€</span></mat-form-field>
-                    <mat-form-field class="s4"><mat-label>Fatturato</mat-label>
-                      <input matInput type="number" min="0" name="invoicedManual" [(ngModel)]="dati.invoicedManual" required /><span matTextSuffix>€</span></mat-form-field>
-                    <mat-form-field class="s4"><mat-label>Incassato</mat-label>
-                      <input matInput type="number" min="0" name="collectedManual" [(ngModel)]="dati.collectedManual" required /><span matTextSuffix>€</span></mat-form-field>
+                    <mat-form-field class="s4"
+                      ><mat-label>Importo contrattuale</mat-label>
+                      <input
+                        matInput
+                        type="number"
+                        min="0"
+                        name="amount"
+                        [(ngModel)]="dati.amount"
+                        required
+                      /><span matTextSuffix>€</span></mat-form-field
+                    >
+                    <mat-form-field class="s4"
+                      ><mat-label>Costo di gara</mat-label>
+                      <input
+                        matInput
+                        type="number"
+                        min="0"
+                        name="bidCost"
+                        [(ngModel)]="dati.bidCost"
+                        required
+                      /><span matTextSuffix>€</span></mat-form-field
+                    >
+                    <mat-form-field class="s4"
+                      ><mat-label>Costi sostenuti</mat-label>
+                      <input
+                        matInput
+                        type="number"
+                        min="0"
+                        name="costsManual"
+                        [(ngModel)]="dati.costsManual"
+                        required
+                      /><span matTextSuffix>€</span></mat-form-field
+                    >
+                    <mat-form-field class="s4"
+                      ><mat-label>Fatturato</mat-label>
+                      <input
+                        matInput
+                        type="number"
+                        min="0"
+                        name="invoicedManual"
+                        [(ngModel)]="dati.invoicedManual"
+                        required
+                      /><span matTextSuffix>€</span></mat-form-field
+                    >
+                    <mat-form-field class="s4"
+                      ><mat-label>Incassato</mat-label>
+                      <input
+                        matInput
+                        type="number"
+                        min="0"
+                        name="collectedManual"
+                        [(ngModel)]="dati.collectedManual"
+                        required
+                      /><span matTextSuffix>€</span></mat-form-field
+                    >
                   </div>
                 </fieldset>
 
@@ -163,34 +256,79 @@ function quota(valore: number, massimo: number): number {
                   <div class="griglia">
                     <app-campo-data class="s3" etichetta="Consegna lavori" [(valore)]="consegna" />
                     <app-campo-data class="s3" etichetta="Fine prevista" [(valore)]="fine" />
-                    <mat-form-field class="s3"><mat-label>Stato</mat-label>
+                    <mat-form-field class="s3"
+                      ><mat-label>Stato</mat-label>
                       <mat-select name="status" [(ngModel)]="dati.status">
-                        @for (s of stati; track s.chiave) { <mat-option [value]="s.chiave">{{ s.etichetta }}</mat-option> }
-                      </mat-select></mat-form-field>
-                    <mat-form-field class="s3"><mat-label>Avanzamento</mat-label>
-                      <input matInput type="number" min="0" max="100" name="progress" [(ngModel)]="dati.progress" required /><span matTextSuffix>%</span></mat-form-field>
-                    <mat-form-field class="s6"><mat-label>Responsabile (identificativo utente)</mat-label>
-                      <input matInput name="managerId" [(ngModel)]="dati.managerId" maxlength="100" />
-                      <mat-hint>I ruoli con ambito «assegnati» vedono solo i cantieri di cui sono responsabili.</mat-hint></mat-form-field>
+                        @for (s of stati; track s.chiave) {
+                          <mat-option [value]="s.chiave">{{ s.etichetta }}</mat-option>
+                        }
+                      </mat-select></mat-form-field
+                    >
+                    <mat-form-field class="s3"
+                      ><mat-label>Avanzamento</mat-label>
+                      <input
+                        matInput
+                        type="number"
+                        min="0"
+                        max="100"
+                        name="progress"
+                        [(ngModel)]="dati.progress"
+                        required
+                      /><span matTextSuffix>%</span></mat-form-field
+                    >
+                    <mat-form-field class="s6"
+                      ><mat-label>Responsabile (identificativo utente)</mat-label>
+                      <input
+                        matInput
+                        name="managerId"
+                        [(ngModel)]="dati.managerId"
+                        maxlength="100"
+                      />
+                      <mat-hint
+                        >I ruoli con ambito «assegnati» vedono solo i cantieri di cui sono
+                        responsabili.</mat-hint
+                      ></mat-form-field
+                    >
                   </div>
                 </fieldset>
 
                 <fieldset [disabled]="!puoModificare('cantieri-dati')">
                   <legend>Soglie del semaforo</legend>
-                  <p class="aiuto">Oltre queste soglie il semaforo passa ad «Attenzione» e poi a «Critico».</p>
+                  <p class="aiuto">
+                    Oltre queste soglie il semaforo passa ad «Attenzione» e poi a «Critico».
+                  </p>
                   <div class="griglia">
                     @for (s of campiSoglia; track s.chiave) {
-                      <mat-form-field class="s3"><mat-label>{{ s.etichetta }}</mat-label>
-                        <input matInput type="number" min="0" [name]="s.chiave" [ngModel]="soglia(s.chiave)"
-                          (ngModelChange)="impostaSoglia(s.chiave, $event)" /><span matTextSuffix>{{ s.unita }}</span></mat-form-field>
+                      <mat-form-field class="s3"
+                        ><mat-label>{{ s.etichetta }}</mat-label>
+                        <input
+                          matInput
+                          type="number"
+                          min="0"
+                          [name]="s.chiave"
+                          [ngModel]="soglia(s.chiave)"
+                          (ngModelChange)="impostaSoglia(s.chiave, $event)"
+                        /><span matTextSuffix>{{ s.unita }}</span></mat-form-field
+                      >
                     }
                   </div>
                 </fieldset>
 
                 @if (puoModificare('cantieri-dati')) {
                   <div class="azioni">
-                    @if (datiSporchi()) {<span class="non-salvato"><mat-icon aria-hidden="true">edit</mat-icon>Modifiche non salvate</span>}
-                    <button mat-flat-button type="submit" [disabled]="f.invalid || !datiSporchi()" data-testid="save-dati">Salva dati</button>
+                    @if (datiSporchi()) {
+                      <span class="non-salvato"
+                        ><mat-icon aria-hidden="true">edit</mat-icon>Modifiche non salvate</span
+                      >
+                    }
+                    <button
+                      mat-flat-button
+                      type="submit"
+                      [disabled]="f.invalid || !datiSporchi()"
+                      data-testid="save-dati"
+                    >
+                      Salva dati
+                    </button>
                   </div>
                 }
               </form>
@@ -201,19 +339,40 @@ function quota(valore: number, massimo: number): number {
               <form class="form" (ngSubmit)="salvaNomine()">
                 <fieldset [disabled]="!puoModificare('cantieri-nomine')">
                   <legend>Incarichi di cantiere</legend>
-                  <p class="aiuto">Chi ricopre ogni ruolo previsto dal cantiere. Lascia vuoto un incarico non ancora assegnato.</p>
+                  <p class="aiuto">
+                    Chi ricopre ogni ruolo previsto dal cantiere. Lascia vuoto un incarico non
+                    ancora assegnato.
+                  </p>
                   <div class="griglia">
                     @for (n of nomine; track n.chiave) {
-                      <mat-form-field class="s6"><mat-label>{{ n.etichetta }}</mat-label>
+                      <mat-form-field class="s6"
+                        ><mat-label>{{ n.etichetta }}</mat-label>
                         <mat-icon matPrefix aria-hidden="true">badge</mat-icon>
-                        <input matInput [name]="n.chiave" [(ngModel)]="appuntamenti[n.chiave]" maxlength="200" placeholder="Non nominato" /></mat-form-field>
+                        <input
+                          matInput
+                          [name]="n.chiave"
+                          [(ngModel)]="appuntamenti[n.chiave]"
+                          maxlength="200"
+                          placeholder="Non nominato"
+                      /></mat-form-field>
                     }
                   </div>
                 </fieldset>
                 @if (puoModificare('cantieri-nomine')) {
                   <div class="azioni">
-                    @if (nomineSporche()) {<span class="non-salvato"><mat-icon aria-hidden="true">edit</mat-icon>Modifiche non salvate</span>}
-                    <button mat-flat-button type="submit" [disabled]="!nomineSporche()" data-testid="save-nomine">Salva nomine</button>
+                    @if (nomineSporche()) {
+                      <span class="non-salvato"
+                        ><mat-icon aria-hidden="true">edit</mat-icon>Modifiche non salvate</span
+                      >
+                    }
+                    <button
+                      mat-flat-button
+                      type="submit"
+                      [disabled]="!nomineSporche()"
+                      data-testid="save-nomine"
+                    >
+                      Salva nomine
+                    </button>
                   </div>
                 }
               </form>
@@ -226,31 +385,73 @@ function quota(valore: number, massimo: number): number {
                   <legend>Referenti esterni</legend>
                   @for (k of contatti(); track $index) {
                     <div class="contatto">
-                      <mat-form-field subscriptSizing="dynamic"><mat-label>Ruolo</mat-label>
-                        <input matInput [name]="'r' + $index" [(ngModel)]="k.role" maxlength="100" /></mat-form-field>
-                      <mat-form-field subscriptSizing="dynamic"><mat-label>Nome</mat-label>
-                        <input matInput [name]="'n' + $index" [(ngModel)]="k.name" maxlength="200" /></mat-form-field>
-                      <mat-form-field subscriptSizing="dynamic"><mat-label>Telefono</mat-label>
-                        <input matInput type="tel" [name]="'t' + $index" [(ngModel)]="k.phone" maxlength="50" /></mat-form-field>
-                      <mat-form-field subscriptSizing="dynamic"><mat-label>Email</mat-label>
-                        <input matInput type="email" [name]="'e' + $index" [(ngModel)]="k.email" maxlength="200" /></mat-form-field>
+                      <mat-form-field subscriptSizing="dynamic"
+                        ><mat-label>Ruolo</mat-label>
+                        <input matInput [name]="'r' + $index" [(ngModel)]="k.role" maxlength="100"
+                      /></mat-form-field>
+                      <mat-form-field subscriptSizing="dynamic"
+                        ><mat-label>Nome</mat-label>
+                        <input matInput [name]="'n' + $index" [(ngModel)]="k.name" maxlength="200"
+                      /></mat-form-field>
+                      <mat-form-field subscriptSizing="dynamic"
+                        ><mat-label>Telefono</mat-label>
+                        <input
+                          matInput
+                          type="tel"
+                          [name]="'t' + $index"
+                          [(ngModel)]="k.phone"
+                          maxlength="50"
+                      /></mat-form-field>
+                      <mat-form-field subscriptSizing="dynamic"
+                        ><mat-label>Email</mat-label>
+                        <input
+                          matInput
+                          type="email"
+                          [name]="'e' + $index"
+                          [(ngModel)]="k.email"
+                          maxlength="200"
+                      /></mat-form-field>
                       @if (puoModificare('cantieri-contatti')) {
-                        <button mat-icon-button type="button" aria-label="Rimuovi contatto" (click)="rimuoviContatto($index)"><mat-icon>close</mat-icon></button>
+                        <button
+                          mat-icon-button
+                          type="button"
+                          aria-label="Rimuovi contatto"
+                          (click)="rimuoviContatto($index)"
+                        >
+                          <mat-icon>close</mat-icon>
+                        </button>
                       }
                     </div>
                   } @empty {
                     <div class="vuoto">
                       <mat-icon aria-hidden="true">contacts</mat-icon>
-                      <p>Nessun contatto esterno: direttore lavori, committente, coordinatore sicurezza.</p>
+                      <p>
+                        Nessun contatto esterno: direttore lavori, committente, coordinatore
+                        sicurezza.
+                      </p>
                     </div>
                   }
                 </fieldset>
                 @if (puoModificare('cantieri-contatti')) {
                   <div class="azioni">
-                    <button mat-button type="button" (click)="aggiungiContatto()"><mat-icon>add</mat-icon>Aggiungi contatto</button>
+                    <button mat-button type="button" (click)="aggiungiContatto()">
+                      <mat-icon>add</mat-icon>Aggiungi contatto
+                    </button>
                     <span class="spacer"></span>
-                    @if (contattiSporchi()) {<span class="non-salvato"><mat-icon aria-hidden="true">edit</mat-icon>Modifiche non salvate</span>}
-                    <button mat-flat-button type="button" (click)="salvaContatti()" [disabled]="!contattiSporchi()" data-testid="save-contatti">Salva contatti</button>
+                    @if (contattiSporchi()) {
+                      <span class="non-salvato"
+                        ><mat-icon aria-hidden="true">edit</mat-icon>Modifiche non salvate</span
+                      >
+                    }
+                    <button
+                      mat-flat-button
+                      type="button"
+                      (click)="salvaContatti()"
+                      [disabled]="!contattiSporchi()"
+                      data-testid="save-contatti"
+                    >
+                      Salva contatti
+                    </button>
                   </div>
                 }
               </div>
@@ -679,7 +880,11 @@ export class CantiereSchedaPage implements OnInit {
   async salvaDati(): Promise<void> {
     const c = this.cantiere();
     if (!c) return;
-    const dati = { ...this.dati, amount: Number(this.dati.amount), bidCost: Number(this.dati.bidCost) } as DatiCantiere;
+    const dati = {
+      ...this.dati,
+      amount: Number(this.dati.amount),
+      bidCost: Number(this.dati.bidCost),
+    } as DatiCantiere;
     await this.service.saveDati(c, dati);
     this.cantiere.set({ ...c, ...dati });
     this.dati = { ...dati };
@@ -690,7 +895,9 @@ export class CantiereSchedaPage implements OnInit {
   async salvaNomine(): Promise<void> {
     const c = this.cantiere();
     if (!c) return;
-    const pulite = Object.fromEntries(Object.entries(this.appuntamenti).filter(([, v]) => v?.trim()));
+    const pulite = Object.fromEntries(
+      Object.entries(this.appuntamenti).filter(([, v]) => v?.trim()),
+    );
     await this.service.saveNomine(c, pulite);
     this.cantiere.set({ ...c, appointments: pulite });
     this.appuntamenti = { ...pulite };

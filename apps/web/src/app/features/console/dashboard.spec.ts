@@ -5,7 +5,13 @@ import { CostiPage } from './costi.page';
 import { DashboardPage } from './dashboard.page';
 
 const dashboard: Dashboard = {
-  period: { type: 'month', from: '2026-03-01', to: '2026-04-01', previousFrom: '2025-03-01', previousTo: '2025-04-01' },
+  period: {
+    type: 'month',
+    from: '2026-03-01',
+    to: '2026-04-01',
+    previousFrom: '2025-03-01',
+    previousTo: '2025-04-01',
+  },
   clientsByStatus: { active: 3, suspended: 1, expired: 0, archived: 2 },
   newClients: { current: 1, previous: 0 },
   lostClients: { current: 0, previous: 1 },
@@ -18,13 +24,22 @@ const dashboard: Dashboard = {
   costsByMonth: [{ month: '2026-03', costs: 150 }],
   expiringLicenses: [{ tenantId: 't1', name: 'Rossi S.r.l.', validUntil: '2026-04-10T00:00:00Z' }],
   clients: [
-    { tenantId: 't1', name: 'Rossi S.r.l.', status: 'active', maxUsers: 5, usedUsers: -1, licenseValidUntil: null, attributedCosts: 50 },
+    {
+      tenantId: 't1',
+      name: 'Rossi S.r.l.',
+      status: 'active',
+      maxUsers: 5,
+      usedUsers: -1,
+      licenseValidUntil: null,
+      attributedCosts: 50,
+    },
   ],
 };
 
 const api = {
   dashboard: () => Promise.resolve(dashboard),
-  tenants: () => Promise.resolve({ content: [], page: 0, size: 100, totalElements: 0, totalPages: 0 }),
+  tenants: () =>
+    Promise.resolve({ content: [], page: 0, size: 100, totalElements: 0, totalPages: 0 }),
   costs: () => Promise.resolve({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 }),
   saveCost: () => Promise.resolve({}),
   exportCsv: () => Promise.resolve(),
@@ -37,7 +52,7 @@ describe('Dashboard clienti', () => {
     });
   });
 
-  it('mostra indicatori, tabella per cliente e variazione sull\'anno prima', async () => {
+  it("mostra indicatori, tabella per cliente e variazione sull'anno prima", async () => {
     const fixture = TestBed.createComponent(DashboardPage);
     await fixture.whenStable();
     fixture.detectChanges();
@@ -45,7 +60,9 @@ describe('Dashboard clienti', () => {
     expect(el.querySelector('[data-testid="kpi-clients"]')?.textContent).toContain('3 attivi');
     expect(el.querySelector('[data-testid="kpi-users"]')?.textContent).toContain('12 / 20');
     expect(el.querySelector('[data-testid="kpi-costs"]')?.textContent).toContain('+50.0%');
-    expect(el.querySelector('[data-testid="clients-table"]')?.textContent).toContain('Rossi S.r.l.');
+    expect(el.querySelector('[data-testid="clients-table"]')?.textContent).toContain(
+      'Rossi S.r.l.',
+    );
     expect(el.querySelector('[data-testid="expiring"]')?.textContent).toContain('10/04/2026');
   });
 

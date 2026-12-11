@@ -43,7 +43,6 @@ import {
   SEZIONI,
   SezioneRiga,
   Situazione,
-  andamentoUtile,
   anniDiConfine,
   calcolaSituazione,
   codiceRiga,

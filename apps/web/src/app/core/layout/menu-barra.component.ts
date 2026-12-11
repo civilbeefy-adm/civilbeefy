@@ -27,18 +27,18 @@ import { contieneRotta, righeGruppo } from './menu.filter';
             <span>{{ g.etichetta }}</span>
           </a>
         } @else {
-        <button
-          type="button"
-          class="gruppo"
-          [matMenuTriggerFor]="tendina"
-          [matMenuTriggerData]="{ gruppo: g }"
-          [class.attivo]="contieneRotta(g, url())"
-          [attr.aria-current]="contieneRotta(g, url()) ? 'true' : null"
-        >
-          <mat-icon aria-hidden="true">{{ g.icona }}</mat-icon>
-          <span>{{ g.etichetta }}</span>
-          <mat-icon class="freccia" aria-hidden="true">arrow_drop_down</mat-icon>
-        </button>
+          <button
+            type="button"
+            class="gruppo"
+            [matMenuTriggerFor]="tendina"
+            [matMenuTriggerData]="{ gruppo: g }"
+            [class.attivo]="contieneRotta(g, url())"
+            [attr.aria-current]="contieneRotta(g, url()) ? 'true' : null"
+          >
+            <mat-icon aria-hidden="true">{{ g.icona }}</mat-icon>
+            <span>{{ g.etichetta }}</span>
+            <mat-icon class="freccia" aria-hidden="true">arrow_drop_down</mat-icon>
+          </button>
         }
       }
     </nav>

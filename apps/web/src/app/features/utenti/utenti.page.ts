@@ -3,7 +3,12 @@ import { Component, OnInit, inject, input, model, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
-import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import {
+  MAT_DIALOG_DATA,
+  MatDialog,
+  MatDialogModule,
+  MatDialogRef,
+} from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -22,7 +27,10 @@ export function etichettaRuolo(code: string, ruoli: readonly RuoloDisponibile[])
 }
 
 /** Ruoli di un utente per l'elenco: più ruoli si sommano (i permessi sono l'unione). */
-export function etichetteRuoli(codes: readonly string[] | null | undefined, ruoli: readonly RuoloDisponibile[]): string {
+export function etichetteRuoli(
+  codes: readonly string[] | null | undefined,
+  ruoli: readonly RuoloDisponibile[],
+): string {
   return codes && codes.length ? codes.map((c) => etichettaRuolo(c, ruoli)).join(' + ') : '—';
 }
 
@@ -33,12 +41,20 @@ export function etichetteRuoli(codes: readonly string[] | null | undefined, ruol
   template: `
     <mat-form-field>
       <mat-label>Ruoli</mat-label>
-      <mat-select multiple required [value]="value()" (selectionChange)="value.set($event.value)" data-testid="roles">
+      <mat-select
+        multiple
+        required
+        [value]="value()"
+        (selectionChange)="value.set($event.value)"
+        data-testid="roles"
+      >
         @for (role of roles(); track role.code) {
           <mat-option [value]="role.code">{{ role.label }}</mat-option>
         }
       </mat-select>
-      <mat-hint>Si possono scegliere più ruoli: i permessi dell'utente sono la somma dei loro.</mat-hint>
+      <mat-hint
+        >Si possono scegliere più ruoli: i permessi dell'utente sono la somma dei loro.</mat-hint
+      >
     </mat-form-field>
   `,
   styles: `
@@ -55,16 +71,31 @@ export class SelettoreRuoli {
 /** Invito di un nuovo utente: riceve per email il link per scegliere la password. */
 @Component({
   selector: 'app-invita-utente',
-  imports: [FormsModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule, SelettoreRuoli],
+  imports: [
+    FormsModule,
+    MatButtonModule,
+    MatDialogModule,
+    MatFormFieldModule,
+    MatInputModule,
+    SelettoreRuoli,
+  ],
   template: `
     <h2 mat-dialog-title>Invita un utente</h2>
     <form #form="ngForm" (ngSubmit)="save()">
       <mat-dialog-content class="form">
-        <p class="muted">L'utente riceve un'email con un link, valido 72 ore, per scegliere la password.</p>
+        <p class="muted">
+          L'utente riceve un'email con un link, valido 72 ore, per scegliere la password.
+        </p>
         <div class="row">
           <mat-form-field>
             <mat-label>Nome</mat-label>
-            <input matInput name="firstName" [(ngModel)]="user.firstName" required maxlength="100" />
+            <input
+              matInput
+              name="firstName"
+              [(ngModel)]="user.firstName"
+              required
+              maxlength="100"
+            />
           </mat-form-field>
           <mat-form-field>
             <mat-label>Cognome</mat-label>
@@ -73,7 +104,16 @@ export class SelettoreRuoli {
         </div>
         <mat-form-field>
           <mat-label>Email</mat-label>
-          <input matInput autocomplete="off" spellcheck="false" type="email" name="email" [(ngModel)]="user.email" required email />
+          <input
+            matInput
+            autocomplete="off"
+            spellcheck="false"
+            type="email"
+            name="email"
+            [(ngModel)]="user.email"
+            required
+            email
+          />
           <mat-hint>È anche il nome con cui l'utente accede</mat-hint>
         </mat-form-field>
         <app-selettore-ruoli [roles]="data.roles" [(value)]="roles" />
@@ -118,7 +158,9 @@ export class InvitaUtenteDialog {
   private readonly service = inject(UtentiService);
   private readonly ref = inject(MatDialogRef<InvitaUtenteDialog, EsitoInvito>);
   readonly user = { email: '', firstName: '', lastName: '' };
-  readonly roles = signal<string[]>(this.data.roles.some((r) => r.code === 'operator') ? ['operator'] : []);
+  readonly roles = signal<string[]>(
+    this.data.roles.some((r) => r.code === 'operator') ? ['operator'] : [],
+  );
   readonly saving = signal(false);
   readonly error = signal<string | null>(null);
 
@@ -143,7 +185,9 @@ export class InvitaUtenteDialog {
     <mat-dialog-content class="form">
       <app-selettore-ruoli [roles]="data.roles" [(value)]="roles" />
       <p class="muted" data-testid="roles-timing">
-        I permessi si applicano all'utente dal suo prossimo accesso o rinnovo della sessione. Togliere un ruolo non revoca subito ciò che la sessione già porta: per bloccare una persona, disattivala.
+        I permessi si applicano all'utente dal suo prossimo accesso o rinnovo della sessione.
+        Togliere un ruolo non revoca subito ciò che la sessione già porta: per bloccare una persona,
+        disattivala.
       </p>
       @if (error()) {
         <div class="banner error" role="alert">{{ error() }}</div>
@@ -151,7 +195,12 @@ export class InvitaUtenteDialog {
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button mat-button mat-dialog-close>Annulla</button>
-      <button mat-flat-button (click)="save()" [disabled]="saving() || roles().length === 0" data-testid="save-roles">
+      <button
+        mat-flat-button
+        (click)="save()"
+        [disabled]="saving() || roles().length === 0"
+        data-testid="save-roles"
+      >
         Salva
       </button>
     </mat-dialog-actions>
@@ -195,7 +244,12 @@ export class RuoliUtenteDialog {
         <h1>Utenti</h1>
         <span class="subtitle">{{ users().length }} nell'azienda</span>
         <span class="spacer"></span>
-        <button mat-stroked-button (click)="importa()" [disabled]="!roles() || loading()" data-testid="import-users">
+        <button
+          mat-stroked-button
+          (click)="importa()"
+          [disabled]="!roles() || loading()"
+          data-testid="import-users"
+        >
           <mat-icon>upload_file</mat-icon>Importa da file
         </button>
         <button mat-flat-button (click)="invite()" [disabled]="!roles()" data-testid="new-user">
@@ -223,16 +277,30 @@ export class RuoliUtenteDialog {
           <ng-container matColumnDef="status">
             <th mat-header-cell *matHeaderCellDef>Stato</th>
             <td mat-cell *matCellDef="let u">
-              <span class="status" [class.todo]="!u.enabled">{{ u.enabled ? 'Attivo' : 'Disattivato' }}</span>
+              <span class="status" [class.todo]="!u.enabled">{{
+                u.enabled ? 'Attivo' : 'Disattivato'
+              }}</span>
             </td>
           </ng-container>
           <ng-container matColumnDef="actions">
             <th mat-header-cell *matHeaderCellDef></th>
             <td mat-cell *matCellDef="let u" class="actions">
-              <button mat-icon-button matTooltip="Cambia ruoli" aria-label="Cambia ruoli" (click)="editRoles(u)" [disabled]="busy()">
+              <button
+                mat-icon-button
+                matTooltip="Cambia ruoli"
+                aria-label="Cambia ruoli"
+                (click)="editRoles(u)"
+                [disabled]="busy()"
+              >
                 <mat-icon>badge</mat-icon>
               </button>
-              <button mat-icon-button matTooltip="Reinvia invito" aria-label="Reinvia invito" (click)="reinvite(u)" [disabled]="busy() || !u.enabled">
+              <button
+                mat-icon-button
+                matTooltip="Reinvia invito"
+                aria-label="Reinvia invito"
+                (click)="reinvite(u)"
+                [disabled]="busy() || !u.enabled"
+              >
                 <mat-icon>forward_to_inbox</mat-icon>
               </button>
               <button
@@ -307,7 +375,9 @@ export class UtentiPage implements OnInit {
     if (!roles) {
       return;
     }
-    const created = await firstValueFrom(this.dialog.open(InvitaUtenteDialog, { data: { roles } }).afterClosed());
+    const created = await firstValueFrom(
+      this.dialog.open(InvitaUtenteDialog, { data: { roles } }).afterClosed(),
+    );
     if (created) {
       // L'utente esiste sempre; se la posta non è partita si dice di reinviare l'invito, non di ricrearlo.
       const message = created.invitoInviato
@@ -325,7 +395,11 @@ export class UtentiPage implements OnInit {
     }
     const creati = await firstValueFrom(
       this.dialog
-        .open(ImportaUtentiDialog, { data: { roles, users: this.users() }, width: 'min(1100px, 96vw)', maxWidth: '96vw' })
+        .open(ImportaUtentiDialog, {
+          data: { roles, users: this.users() },
+          width: 'min(1100px, 96vw)',
+          maxWidth: '96vw',
+        })
         .afterClosed(),
     );
     if (creati) {
@@ -338,7 +412,9 @@ export class UtentiPage implements OnInit {
     if (!roles) {
       return;
     }
-    const updated = await firstValueFrom(this.dialog.open(RuoliUtenteDialog, { data: { user, roles } }).afterClosed());
+    const updated = await firstValueFrom(
+      this.dialog.open(RuoliUtenteDialog, { data: { user, roles } }).afterClosed(),
+    );
     if (updated) {
       await this.reload();
     }
@@ -354,7 +430,7 @@ export class UtentiPage implements OnInit {
   async toggle(user: UtenteAzienda): Promise<void> {
     if (user.enabled) {
       const ok = await openConfirm(this.dialog, {
-        title: 'Disattivare l\'utente?',
+        title: "Disattivare l'utente?",
         message: `${this.fullName(user)} non potrà più accedere e le sue sessioni aperte si chiudono. I dati restano.`,
         confirm: 'Disattiva',
       });

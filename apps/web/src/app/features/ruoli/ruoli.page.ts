@@ -55,15 +55,20 @@ export const ORIGINE: Record<Ruolo['kind'], string> = {
         <h1>Permessi per ruolo</h1>
         <span class="subtitle">{{ ruoli().length }} ruoli nell'azienda</span>
         <span class="spacer"></span>
-        <button mat-flat-button (click)="nuovo()" [disabled]="loading() || busy()" data-testid="new-role">
+        <button
+          mat-flat-button
+          (click)="nuovo()"
+          [disabled]="loading() || busy()"
+          data-testid="new-role"
+        >
           <mat-icon>add</mat-icon>Nuovo ruolo
         </button>
       </div>
 
       <p class="muted nota-tempi" data-testid="timing-note">
-        Le modifiche valgono per gli utenti dal loro prossimo accesso o rinnovo della sessione. Durante la transizione
-        il sistema applica ancora i permessi dei ruoli base del provider di identità: gli altri diventano effettivi con
-        il passaggio completo ai ruoli dell'azienda.
+        Le modifiche valgono per gli utenti dal loro prossimo accesso o rinnovo della sessione.
+        Durante la transizione il sistema applica ancora i permessi dei ruoli base del provider di
+        identità: gli altri diventano effettivi con il passaggio completo ai ruoli dell'azienda.
       </p>
 
       @if (error()) {
@@ -88,15 +93,17 @@ export const ORIGINE: Record<Ruolo['kind'], string> = {
                 mat-list-item
                 (click)="seleziona(r)"
                 [class.attivo]="!nuovoRuolo() && selezionato()?.code === r.code"
-                [attr.aria-current]="!nuovoRuolo() && selezionato()?.code === r.code ? 'true' : null"
+                [attr.aria-current]="
+                  !nuovoRuolo() && selezionato()?.code === r.code ? 'true' : null
+                "
                 [attr.data-testid]="'role-' + r.code"
               >
                 <span matListItemTitle>{{ r.label }}</span>
                 <span matListItemLine>
-                  {{ origine[r.kind] }}{{ r.kind === 'standard' && r.customized ? ' (personalizzato)' : '' }} ·
-                  {{ r.userCount }} {{ r.userCount === 1 ? 'utente' : 'utenti' }}{{
-                    r.templateUpdate ? ' · nuova versione del modello' : ''
-                  }}
+                  {{ origine[r.kind]
+                  }}{{ r.kind === 'standard' && r.customized ? ' (personalizzato)' : '' }} ·
+                  {{ r.userCount }} {{ r.userCount === 1 ? 'utente' : 'utenti'
+                  }}{{ r.templateUpdate ? ' · nuova versione del modello' : '' }}
                 </span>
               </button>
             }
@@ -113,16 +120,22 @@ export const ORIGINE: Record<Ruolo['kind'], string> = {
                 <h2>{{ nuovoRuolo() ? 'Nuovo ruolo' : b.label }}</h2>
                 @if (soloLettura()) {
                   <p class="muted" data-testid="readonly-note">
-                    Il ruolo di sistema ha tutti i permessi e non si modifica. Chi lo ha può gestire anche i ruoli.
+                    Il ruolo di sistema ha tutti i permessi e non si modifica. Chi lo ha può gestire
+                    anche i ruoli.
                   </p>
                 }
                 @if (selezionato()?.templateUpdate; as agg) {
-                  <section class="aggiornamento" role="region" aria-label="Nuova versione del modello" data-testid="template-update">
+                  <section
+                    class="aggiornamento"
+                    role="region"
+                    aria-label="Nuova versione del modello"
+                    data-testid="template-update"
+                  >
                     <h3>Nuova versione del modello «{{ agg.label }}»</h3>
                     <p>
-                      Hai personalizzato questo ruolo: non lo modifichiamo da soli. Applicando il modello il ruolo torna
-                      alla versione {{ agg.version }}; ignorando, la tua configurazione resta e questa versione non ti
-                      viene riproposta.
+                      Hai personalizzato questo ruolo: non lo modifichiamo da soli. Applicando il
+                      modello il ruolo torna alla versione {{ agg.version }}; ignorando, la tua
+                      configurazione resta e questa versione non ti viene riproposta.
                     </p>
                     <p data-testid="template-added">
                       <strong>Riceverebbe:</strong>
@@ -134,10 +147,22 @@ export const ORIGINE: Record<Ruolo['kind'], string> = {
                     </p>
                     <div class="actions">
                       <span class="spacer"></span>
-                      <button mat-button type="button" (click)="decidi('ignore')" [disabled]="busy()" data-testid="template-ignore">
+                      <button
+                        mat-button
+                        type="button"
+                        (click)="decidi('ignore')"
+                        [disabled]="busy()"
+                        data-testid="template-ignore"
+                      >
                         Ignora questa versione
                       </button>
-                      <button mat-flat-button type="button" (click)="decidi('apply')" [disabled]="busy()" data-testid="template-apply">
+                      <button
+                        mat-flat-button
+                        type="button"
+                        (click)="decidi('apply')"
+                        [disabled]="busy()"
+                        data-testid="template-apply"
+                      >
                         Applica il modello
                       </button>
                     </div>
@@ -161,7 +186,8 @@ export const ORIGINE: Record<Ruolo['kind'], string> = {
                     <mat-label>Codice</mat-label>
                     <input
                       matInput
-                      autocomplete="off" spellcheck="false"
+                      autocomplete="off"
+                      spellcheck="false"
                       name="code"
                       [(ngModel)]="b.code"
                       (ngModelChange)="codiceModificato = true"
@@ -169,7 +195,10 @@ export const ORIGINE: Record<Ruolo['kind'], string> = {
                       pattern="[a-z0-9\\-]{2,40}"
                       data-testid="role-code"
                     />
-                    <mat-hint>Da 2 a 40 caratteri: lettere minuscole, cifre e trattino. Non si cambia più.</mat-hint>
+                    <mat-hint
+                      >Da 2 a 40 caratteri: lettere minuscole, cifre e trattino. Non si cambia
+                      più.</mat-hint
+                    >
                   </mat-form-field>
                 }
 
@@ -182,7 +211,13 @@ export const ORIGINE: Record<Ruolo['kind'], string> = {
 
                 <div class="actions">
                   @if (puoEliminare()) {
-                    <button mat-button type="button" (click)="elimina()" [disabled]="busy()" data-testid="delete-role">
+                    <button
+                      mat-button
+                      type="button"
+                      (click)="elimina()"
+                      [disabled]="busy()"
+                      data-testid="delete-role"
+                    >
                       <mat-icon>delete</mat-icon>Elimina
                     </button>
                   } @else if (!nuovoRuolo()) {
@@ -190,10 +225,17 @@ export const ORIGINE: Record<Ruolo['kind'], string> = {
                   }
                   <span class="spacer"></span>
                   @if (nuovoRuolo()) {
-                    <button mat-button type="button" (click)="annulla()" [disabled]="busy()">Annulla</button>
+                    <button mat-button type="button" (click)="annulla()" [disabled]="busy()">
+                      Annulla
+                    </button>
                   }
                   @if (!soloLettura()) {
-                    <button mat-flat-button type="submit" [disabled]="form.invalid || busy()" data-testid="save-role">
+                    <button
+                      mat-flat-button
+                      type="submit"
+                      [disabled]="form.invalid || busy()"
+                      data-testid="save-role"
+                    >
                       Salva
                     </button>
                   }
@@ -278,10 +320,15 @@ export class RuoliPage implements OnInit {
 
   /** L'elenco segue la gerarchia: dal livello più alto al più basso, poi per nome. */
   readonly elenco = computed(() =>
-    [...this.ruoli()].sort((a, b) => (a.hierarchyLevel ?? 99) - (b.hierarchyLevel ?? 99) || a.label.localeCompare(b.label, 'it')),
+    [...this.ruoli()].sort(
+      (a, b) =>
+        (a.hierarchyLevel ?? 99) - (b.hierarchyLevel ?? 99) || a.label.localeCompare(b.label, 'it'),
+    ),
   );
 
-  readonly soloLettura = computed(() => !this.nuovoRuolo() && this.selezionato()?.kind === 'system');
+  readonly soloLettura = computed(
+    () => !this.nuovoRuolo() && this.selezionato()?.kind === 'system',
+  );
   readonly puoEliminare = computed(() => {
     const r = this.selezionato();
     return !this.nuovoRuolo() && r?.kind === 'custom' && r.userCount === 0;
@@ -362,12 +409,20 @@ export class RuoliPage implements OnInit {
     const permissions = [...this.permessiScelti()].sort();
     await this.run(async () => {
       if (this.nuovoRuolo()) {
-        const creato = await this.service.create({ code: b.code, label: b.label.trim(), permissions });
+        const creato = await this.service.create({
+          code: b.code,
+          label: b.label.trim(),
+          permissions,
+        });
         await this.carica(creato.code);
         this.snack.open('Ruolo creato', 'Chiudi', { duration: 4000 });
       } else {
         const corrente = this.selezionato()!;
-        await this.service.update(corrente.code, { label: b.label.trim(), permissions, version: corrente.version });
+        await this.service.update(corrente.code, {
+          label: b.label.trim(),
+          permissions,
+          version: corrente.version,
+        });
         await this.carica(corrente.code);
         this.snack.open('Ruolo salvato', 'Chiudi', { duration: 4000 });
       }
@@ -400,7 +455,9 @@ export class RuoliPage implements OnInit {
     await this.run(async () => {
       await this.service.decideTemplateUpdate(r.code, azione, agg.version);
       await this.carica(r.code);
-      this.snack.open(azione === 'apply' ? 'Modello applicato' : 'Versione ignorata', 'Chiudi', { duration: 4000 });
+      this.snack.open(azione === 'apply' ? 'Modello applicato' : 'Versione ignorata', 'Chiudi', {
+        duration: 4000,
+      });
     });
   }
 
@@ -440,7 +497,10 @@ export class RuoliPage implements OnInit {
   private async carica(daSelezionare?: string): Promise<void> {
     this.loading.set(true);
     try {
-      const [ruoli, permessi] = await Promise.all([this.service.list(), this.service.permissions()]);
+      const [ruoli, permessi] = await Promise.all([
+        this.service.list(),
+        this.service.permissions(),
+      ]);
       this.ruoli.set(ruoli);
       this.permessi.set(permessi);
       this.nuovoRuolo.set(false);

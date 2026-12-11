@@ -51,7 +51,15 @@ const VUOTO: AnagraficaAzienda = {
         <div class="row">
           <mat-form-field>
             <mat-label>Partita IVA</mat-label>
-            <input matInput inputmode="numeric" autocomplete="off" name="vat" [(ngModel)]="p.vatNumber" maxlength="11" required />
+            <input
+              matInput
+              inputmode="numeric"
+              autocomplete="off"
+              name="vat"
+              [(ngModel)]="p.vatNumber"
+              maxlength="11"
+              required
+            />
           </mat-form-field>
           <mat-form-field>
             <mat-label>Codice fiscale</mat-label>
@@ -60,7 +68,16 @@ const VUOTO: AnagraficaAzienda = {
         </div>
         <mat-form-field>
           <mat-label>Email dell'azienda</mat-label>
-          <input matInput type="email" autocomplete="off" spellcheck="false" name="email" [(ngModel)]="p.email" maxlength="255" required />
+          <input
+            matInput
+            type="email"
+            autocomplete="off"
+            spellcheck="false"
+            name="email"
+            [(ngModel)]="p.email"
+            maxlength="255"
+            required
+          />
         </mat-form-field>
         <div class="row">
           <mat-form-field>
@@ -69,7 +86,15 @@ const VUOTO: AnagraficaAzienda = {
           </mat-form-field>
           <mat-form-field>
             <mat-label>PEC</mat-label>
-            <input matInput type="email" autocomplete="off" spellcheck="false" name="pec" [(ngModel)]="pecValue" maxlength="255" />
+            <input
+              matInput
+              type="email"
+              autocomplete="off"
+              spellcheck="false"
+              name="pec"
+              [(ngModel)]="pecValue"
+              maxlength="255"
+            />
           </mat-form-field>
         </div>
         <mat-form-field>
@@ -79,7 +104,14 @@ const VUOTO: AnagraficaAzienda = {
         <div class="row">
           <mat-form-field class="cap">
             <mat-label>CAP</mat-label>
-            <input matInput inputmode="numeric" name="cap" [(ngModel)]="p.postalCode" maxlength="5" required />
+            <input
+              matInput
+              inputmode="numeric"
+              name="cap"
+              [(ngModel)]="p.postalCode"
+              maxlength="5"
+              required
+            />
           </mat-form-field>
           <mat-form-field>
             <mat-label>Città</mat-label>
@@ -226,7 +258,7 @@ export class DatiAziendaDialog {
         pec: this.pecValue.trim() || null,
         notes: this.notes.trim() || null,
       });
-      this.snack.open('Dati dell\'azienda salvati. L\'assistenza è stata avvisata.', undefined, {
+      this.snack.open("Dati dell'azienda salvati. L'assistenza è stata avvisata.", undefined, {
         duration: 4000,
       });
       this.ref.close(true);

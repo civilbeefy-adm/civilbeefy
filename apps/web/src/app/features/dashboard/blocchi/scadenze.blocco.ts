@@ -20,18 +20,33 @@ const COSA: Record<Scadenza['kind'], { testo: string; icona: string }> = {
   selector: 'app-blocco-scadenze',
   imports: [MatButtonModule, MatIconModule, RouterLink, StatoBloccoComponent],
   template: `
-    <app-stato-blocco [stato]="l.stato()" [offline]="l.offline()" [aggiornatoAlle]="l.aggiornatoAlle()" (riprova)="l.carica()" />
+    <app-stato-blocco
+      [stato]="l.stato()"
+      [offline]="l.offline()"
+      [aggiornatoAlle]="l.aggiornatoAlle()"
+      (riprova)="l.carica()"
+    />
     @if (l.dati(); as scadenze) {
       @if (scadenze.length === 0) {
-        <p class="vuoto"><mat-icon aria-hidden="true">event_available</mat-icon>Nessuna scadenza dei mezzi nei prossimi 30 giorni.</p>
+        <p class="vuoto">
+          <mat-icon aria-hidden="true">event_available</mat-icon>Nessuna scadenza dei mezzi nei
+          prossimi 30 giorni.
+        </p>
       } @else {
         <ul>
           @for (s of scadenze; track s.equipmentId + s.kind) {
             <li>
-              <mat-icon [class.grave]="s.days < 0" [class.attenzione]="s.days >= 0 && s.days <= 7" aria-hidden="true">{{ cosa[s.kind].icona }}</mat-icon>
+              <mat-icon
+                [class.grave]="s.days < 0"
+                [class.attenzione]="s.days >= 0 && s.days <= 7"
+                aria-hidden="true"
+                >{{ cosa[s.kind].icona }}</mat-icon
+              >
               <span>
                 <span class="titolo">{{ s.equipmentName }}</span>
-                <span class="sotto">{{ cosa[s.kind].testo }}{{ s.siteName ? ', ' + s.siteName : '' }}</span>
+                <span class="sotto"
+                  >{{ cosa[s.kind].testo }}{{ s.siteName ? ', ' + s.siteName : '' }}</span
+                >
               </span>
               <span class="quando" [class.grave]="s.days < 0">{{ quando(s) }}</span>
             </li>

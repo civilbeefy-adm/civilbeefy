@@ -384,9 +384,9 @@ import { CONSOLE_BASE } from './console-base';
                 <mat-card-header>
                   <mat-card-title>Modelli di ruolo</mat-card-title>
                   <mat-card-subtitle
-                    >Porta i ruoli standard non personalizzati all'ultima versione del modello e segnala quelli
-                    personalizzati all'amministratore dell'azienda, che decide. Parte anche a ogni avvio del
-                    server.</mat-card-subtitle
+                    >Porta i ruoli standard non personalizzati all'ultima versione del modello e
+                    segnala quelli personalizzati all'amministratore dell'azienda, che decide. Parte
+                    anche a ogni avvio del server.</mat-card-subtitle
                   >
                 </mat-card-header>
                 <mat-card-content>
@@ -414,15 +414,26 @@ import { CONSOLE_BASE } from './console-base';
                   @if (riconciliazione(); as r) {
                     <div role="status" data-testid="reconcile-report">
                       <p>
-                        <strong>{{ r.applicato ? 'Applicato' : 'Anteprima (nessuna scrittura)' }}</strong>
+                        <strong>{{
+                          r.applicato ? 'Applicato' : 'Anteprima (nessuna scrittura)'
+                        }}</strong>
                       </p>
                       <ul>
-                        <li>Ruoli aggiunti: {{ r.ruoliAggiunti.length ? r.ruoliAggiunti.join(', ') : 'nessuno' }}</li>
-                        <li>Ruoli aggiornati: {{ r.ruoliAggiornati.length ? r.ruoliAggiornati.join(', ') : 'nessuno' }}</li>
                         <li>
-                          Ruoli personalizzati segnalati: {{ r.ruoliSegnalati.length ? r.ruoliSegnalati.join(', ') : 'nessuno' }}
+                          Ruoli aggiunti:
+                          {{ r.ruoliAggiunti.length ? r.ruoliAggiunti.join(', ') : 'nessuno' }}
                         </li>
-                        <li>Permessi non più nel catalogo tolti dai ruoli: {{ r.permessiRimossi }}</li>
+                        <li>
+                          Ruoli aggiornati:
+                          {{ r.ruoliAggiornati.length ? r.ruoliAggiornati.join(', ') : 'nessuno' }}
+                        </li>
+                        <li>
+                          Ruoli personalizzati segnalati:
+                          {{ r.ruoliSegnalati.length ? r.ruoliSegnalati.join(', ') : 'nessuno' }}
+                        </li>
+                        <li>
+                          Permessi non più nel catalogo tolti dai ruoli: {{ r.permessiRimossi }}
+                        </li>
                       </ul>
                     </div>
                   }

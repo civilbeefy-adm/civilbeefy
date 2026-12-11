@@ -26,7 +26,12 @@ import {
   valoriDistinti,
   valoriRuoloInviabili,
 } from './importa-utenti.logica';
-import { RuoloDisponibile, SuggerimentoMappatura, UtenteAzienda, UtentiService } from './utenti.service';
+import {
+  RuoloDisponibile,
+  SuggerimentoMappatura,
+  UtenteAzienda,
+  UtentiService,
+} from './utenti.service';
 
 type Passo = 'file' | 'colonne' | 'anteprima' | 'esito';
 
@@ -69,8 +74,14 @@ function lettera(i: number): string {
     <h2 mat-dialog-title>Importa utenti da file</h2>
     <ol class="passi" aria-label="Avanzamento">
       @for (p of passi; track p.id; let i = $index) {
-        <li [class.attivo]="p.id === passo()" [class.fatto]="i < indicePasso()" [attr.aria-current]="p.id === passo() ? 'step' : null">
-          <mat-icon aria-hidden="true">{{ i < indicePasso() ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>
+        <li
+          [class.attivo]="p.id === passo()"
+          [class.fatto]="i < indicePasso()"
+          [attr.aria-current]="p.id === passo() ? 'step' : null"
+        >
+          <mat-icon aria-hidden="true">{{
+            i < indicePasso() ? 'check_circle' : 'radio_button_unchecked'
+          }}</mat-icon>
           {{ p.titolo }}
         </li>
       }
@@ -89,25 +100,45 @@ function lettera(i: number): string {
             <mat-icon aria-hidden="true">upload_file</mat-icon>
             <p class="titolo">Trascina qui un file Excel (.xlsx) o CSV</p>
             <p class="muted">oppure sceglilo dal computer</p>
-            <input #selettore type="file" hidden accept=".xlsx,.csv,text/csv" (change)="scelto($event)" data-testid="import-file" />
-            <button mat-flat-button type="button" (click)="selettore.click()" [disabled]="leggendo()">Scegli file</button>
+            <input
+              #selettore
+              type="file"
+              hidden
+              accept=".xlsx,.csv,text/csv"
+              (change)="scelto($event)"
+              data-testid="import-file"
+            />
+            <button
+              mat-flat-button
+              type="button"
+              (click)="selettore.click()"
+              [disabled]="leggendo()"
+            >
+              Scegli file
+            </button>
             @if (leggendo()) {
               <mat-progress-bar mode="indeterminate" aria-label="Lettura del file" />
-              <p class="muted" role="status">{{ suggerendo() ? "L'assistente sta leggendo il file…" : 'Leggo il file…' }}</p>
+              <p class="muted" role="status">
+                {{ suggerendo() ? "L'assistente sta leggendo il file…" : 'Leggo il file…' }}
+              </p>
             }
           </div>
           @if (erroreFile()) {
-            <div class="banner error" role="alert"><mat-icon>error</mat-icon>{{ erroreFile() }}</div>
+            <div class="banner error" role="alert">
+              <mat-icon>error</mat-icon>{{ erroreFile() }}
+            </div>
           }
           <p class="muted">
-            Servono almeno email, nome e cognome per ogni persona. Il file resta sul tuo computer: al server arrivano solo gli
-            utenti che confermi, e ognuno riceve l'email con il link per scegliere la password. Al massimo {{ massimo }} righe per volta.
+            Servono almeno email, nome e cognome per ogni persona. Il file resta sul tuo computer:
+            al server arrivano solo gli utenti che confermi, e ognuno riceve l'email con il link per
+            scegliere la password. Al massimo {{ massimo }} righe per volta.
           </p>
         }
 
         @case ('colonne') {
           <p class="muted">
-            File: <strong>{{ nomeFile() }}</strong>, {{ corpo().length }} righe. Indica quale colonna contiene ogni dato.
+            File: <strong>{{ nomeFile() }}</strong>, {{ corpo().length }} righe. Indica quale
+            colonna contiene ogni dato.
             @if (assistenteDisponibile()) {
               L'associazione la propone l'assistente: controllala e correggila dove serve.
             } @else {
@@ -132,30 +163,55 @@ function lettera(i: number): string {
 
           @if (assistenteDisponibile()) {
             <div class="assistente">
-              <button mat-stroked-button type="button" (click)="suggerisci()" [disabled]="suggerendo()" data-testid="suggerisci">
-                <mat-icon>auto_awesome</mat-icon>{{ suggerimentoApplicato() ? "Chiedi di nuovo all'assistente" : "Suggerisci con l'assistente" }}
+              <button
+                mat-stroked-button
+                type="button"
+                (click)="suggerisci()"
+                [disabled]="suggerendo()"
+                data-testid="suggerisci"
+              >
+                <mat-icon>auto_awesome</mat-icon
+                >{{
+                  suggerimentoApplicato()
+                    ? "Chiedi di nuovo all'assistente"
+                    : "Suggerisci con l'assistente"
+                }}
               </button>
               <span class="muted">
-                Parte da solo quando carichi il file. All'assistente vanno solo i titoli delle colonne e la forma di tre righe
-                (nomi, email e numeri diventano «Xxxxx», «xxxx@xxxx.xx», «999»), mai i dati veri. Se la colonna del ruolo ha
-                mansioni ripetute, vanno anche quelle. Controlla sempre il risultato.
+                Parte da solo quando carichi il file. All'assistente vanno solo i titoli delle
+                colonne e la forma di tre righe (nomi, email e numeri diventano «Xxxxx»,
+                «xxxx@xxxx.xx», «999»), mai i dati veri. Se la colonna del ruolo ha mansioni
+                ripetute, vanno anche quelle. Controlla sempre il risultato.
               </span>
             </div>
             @if (suggerendo()) {
-              <mat-progress-bar mode="indeterminate" aria-label="L'assistente sta leggendo il file" />
+              <mat-progress-bar
+                mode="indeterminate"
+                aria-label="L'assistente sta leggendo il file"
+              />
             }
             @if (esitoAssistente()) {
-              <div class="banner error" role="alert"><mat-icon>error</mat-icon>{{ esitoAssistente() }}</div>
+              <div class="banner error" role="alert">
+                <mat-icon>error</mat-icon>{{ esitoAssistente() }}
+              </div>
             }
             @if (suggerimentoApplicato()) {
-              <div class="banner info" role="status"><mat-icon>auto_awesome</mat-icon>Associazione proposta dall'assistente: controlla le colonne e correggi dove serve.</div>
+              <div class="banner info" role="status">
+                <mat-icon>auto_awesome</mat-icon>Associazione proposta dall'assistente: controlla le
+                colonne e correggi dove serve.
+              </div>
             }
           }
 
           <div class="griglia">
             <mat-form-field>
               <mat-label>Email</mat-label>
-              <mat-select required [value]="mappatura().email" (selectionChange)="imposta('email', $event.value)" data-testid="col-email">
+              <mat-select
+                required
+                [value]="mappatura().email"
+                (selectionChange)="imposta('email', $event.value)"
+                data-testid="col-email"
+              >
                 <mat-option [value]="null">Nessuna colonna</mat-option>
                 @for (c of colonne(); track c.i) {
                   <mat-option [value]="c.i">{{ c.etichetta }}</mat-option>
@@ -163,7 +219,6 @@ function lettera(i: number): string {
               </mat-select>
               <mat-hint>{{ esempio(mappatura().email) }}</mat-hint>
             </mat-form-field>
-
           </div>
 
           <mat-slide-toggle
@@ -177,7 +232,11 @@ function lettera(i: number): string {
             @if (mappatura().nomeCompleto !== null) {
               <mat-form-field>
                 <mat-label>Nome e cognome</mat-label>
-                <mat-select required [value]="mappatura().nomeCompleto" (selectionChange)="imposta('nomeCompleto', $event.value)">
+                <mat-select
+                  required
+                  [value]="mappatura().nomeCompleto"
+                  (selectionChange)="imposta('nomeCompleto', $event.value)"
+                >
                   @for (c of colonne(); track c.i) {
                     <mat-option [value]="c.i">{{ c.etichetta }}</mat-option>
                   }
@@ -186,7 +245,10 @@ function lettera(i: number): string {
               </mat-form-field>
               <mat-form-field>
                 <mat-label>Ordine</mat-label>
-                <mat-select [value]="mappatura().cognomePrima" (selectionChange)="imposta('cognomePrima', $event.value)">
+                <mat-select
+                  [value]="mappatura().cognomePrima"
+                  (selectionChange)="imposta('cognomePrima', $event.value)"
+                >
                   <mat-option [value]="true">Cognome e poi nome (Rossi Mario)</mat-option>
                   <mat-option [value]="false">Nome e poi cognome (Mario Rossi)</mat-option>
                 </mat-select>
@@ -195,7 +257,12 @@ function lettera(i: number): string {
             } @else {
               <mat-form-field>
                 <mat-label>Nome</mat-label>
-                <mat-select required [value]="mappatura().nome" (selectionChange)="imposta('nome', $event.value)" data-testid="col-nome">
+                <mat-select
+                  required
+                  [value]="mappatura().nome"
+                  (selectionChange)="imposta('nome', $event.value)"
+                  data-testid="col-nome"
+                >
                   <mat-option [value]="null">Nessuna colonna</mat-option>
                   @for (c of colonne(); track c.i) {
                     <mat-option [value]="c.i">{{ c.etichetta }}</mat-option>
@@ -205,7 +272,12 @@ function lettera(i: number): string {
               </mat-form-field>
               <mat-form-field>
                 <mat-label>Cognome</mat-label>
-                <mat-select required [value]="mappatura().cognome" (selectionChange)="imposta('cognome', $event.value)" data-testid="col-cognome">
+                <mat-select
+                  required
+                  [value]="mappatura().cognome"
+                  (selectionChange)="imposta('cognome', $event.value)"
+                  data-testid="col-cognome"
+                >
                   <mat-option [value]="null">Nessuna colonna</mat-option>
                   @for (c of colonne(); track c.i) {
                     <mat-option [value]="c.i">{{ c.etichetta }}</mat-option>
@@ -219,7 +291,11 @@ function lettera(i: number): string {
           <div class="griglia">
             <mat-form-field>
               <mat-label>Colonna del ruolo</mat-label>
-              <mat-select [value]="mappatura().ruolo" (selectionChange)="cambiaColonnaRuolo($event.value)" data-testid="col-ruolo">
+              <mat-select
+                [value]="mappatura().ruolo"
+                (selectionChange)="cambiaColonnaRuolo($event.value)"
+                data-testid="col-ruolo"
+              >
                 <mat-option [value]="null">Il file non ha il ruolo</mat-option>
                 @for (c of colonne(); track c.i) {
                   <mat-option [value]="c.i">{{ c.etichetta }}</mat-option>
@@ -234,7 +310,10 @@ function lettera(i: number): string {
               @for (v of valoriRuolo(); track v) {
                 <mat-form-field>
                   <mat-label>«{{ v }}» diventa</mat-label>
-                  <mat-select [value]="associazione()[v] ?? null" (selectionChange)="associaValore(v, $event.value)">
+                  <mat-select
+                    [value]="associazione()[v] ?? null"
+                    (selectionChange)="associaValore(v, $event.value)"
+                  >
                     <mat-option [value]="null">Lo scelgo nel passo dopo</mat-option>
                     @for (r of data.roles; track r.code) {
                       <mat-option [value]="r.code">{{ r.label }}</mat-option>
@@ -246,31 +325,42 @@ function lettera(i: number): string {
           }
           @if (corpo().length > massimo) {
             <div class="banner error" role="alert">
-              <mat-icon>error</mat-icon>Il file ha {{ corpo().length }} righe: il massimo è {{ massimo }} per volta. Dividilo in più file.
+              <mat-icon>error</mat-icon>Il file ha {{ corpo().length }} righe: il massimo è
+              {{ massimo }} per volta. Dividilo in più file.
             </div>
           }
         }
 
         @case ('anteprima') {
           <div class="riepilogo" role="status">
-            <span><strong>{{ pronte() }}</strong> pronte</span>
+            <span
+              ><strong>{{ pronte() }}</strong> pronte</span
+            >
             @if (conProblemi() > 0) {
-              <span class="problema"><strong>{{ conProblemi() }}</strong> da correggere (non verranno create)</span>
+              <span class="problema"
+                ><strong>{{ conProblemi() }}</strong> da correggere (non verranno create)</span
+              >
             }
             @if (scartate() > 0) {
-              <span><strong>{{ scartate() }}</strong> scartate</span>
+              <span
+                ><strong>{{ scartate() }}</strong> scartate</span
+              >
             }
             <span class="muted">{{ postiTesto() }}</span>
           </div>
           @if (pronte() > posti()) {
             <div class="banner error" role="alert">
-              <mat-icon>error</mat-icon>Il piano permette ancora {{ posti() }} utenti: scarta almeno {{ pronte() - posti() }} righe oppure chiedi un piano più ampio.
+              <mat-icon>error</mat-icon>Il piano permette ancora {{ posti() }} utenti: scarta almeno
+              {{ pronte() - posti() }} righe oppure chiedi un piano più ampio.
             </div>
           }
           @if (senzaRuolo() > 0) {
             <mat-form-field class="assegna-ruolo">
               <mat-label>Assegna un ruolo alle {{ senzaRuolo() }} righe senza ruolo</mat-label>
-              <mat-select (selectionChange)="assegnaASenzaRuolo($event.value)" data-testid="assegna-ruolo">
+              <mat-select
+                (selectionChange)="assegnaASenzaRuolo($event.value)"
+                data-testid="assegna-ruolo"
+              >
                 @for (ruolo of data.roles; track ruolo.code) {
                   <mat-option [value]="ruolo.code">{{ ruolo.label }}</mat-option>
                 }
@@ -283,7 +373,11 @@ function lettera(i: number): string {
               <ng-container matColumnDef="includi">
                 <th mat-header-cell *matHeaderCellDef>Importa</th>
                 <td mat-cell *matCellDef="let r">
-                  <mat-checkbox [checked]="r.includi" (change)="includi(r, $event.checked)" [attr.aria-label]="'Importa la riga ' + r.n" />
+                  <mat-checkbox
+                    [checked]="r.includi"
+                    (change)="includi(r, $event.checked)"
+                    [attr.aria-label]="'Importa la riga ' + r.n"
+                  />
                 </td>
               </ng-container>
               <ng-container matColumnDef="n">
@@ -293,19 +387,39 @@ function lettera(i: number): string {
               <ng-container matColumnDef="nome">
                 <th mat-header-cell *matHeaderCellDef>Nome</th>
                 <td mat-cell *matCellDef="let r">
-                  <input class="cella" [value]="r.nome" (input)="modifica(r, 'nome', $event)" [disabled]="!r.includi" [attr.aria-label]="'Nome, riga ' + r.n" />
+                  <input
+                    class="cella"
+                    [value]="r.nome"
+                    (input)="modifica(r, 'nome', $event)"
+                    [disabled]="!r.includi"
+                    [attr.aria-label]="'Nome, riga ' + r.n"
+                  />
                 </td>
               </ng-container>
               <ng-container matColumnDef="cognome">
                 <th mat-header-cell *matHeaderCellDef>Cognome</th>
                 <td mat-cell *matCellDef="let r">
-                  <input class="cella" [value]="r.cognome" (input)="modifica(r, 'cognome', $event)" [disabled]="!r.includi" [attr.aria-label]="'Cognome, riga ' + r.n" />
+                  <input
+                    class="cella"
+                    [value]="r.cognome"
+                    (input)="modifica(r, 'cognome', $event)"
+                    [disabled]="!r.includi"
+                    [attr.aria-label]="'Cognome, riga ' + r.n"
+                  />
                 </td>
               </ng-container>
               <ng-container matColumnDef="email">
                 <th mat-header-cell *matHeaderCellDef>Email</th>
                 <td mat-cell *matCellDef="let r">
-                  <input class="cella" type="email" spellcheck="false" [value]="r.email" (input)="modifica(r, 'email', $event)" [disabled]="!r.includi" [attr.aria-label]="'Email, riga ' + r.n" />
+                  <input
+                    class="cella"
+                    type="email"
+                    spellcheck="false"
+                    [value]="r.email"
+                    (input)="modifica(r, 'email', $event)"
+                    [disabled]="!r.includi"
+                    [attr.aria-label]="'Email, riga ' + r.n"
+                  />
                 </td>
               </ng-container>
               <ng-container matColumnDef="ruolo">
@@ -329,16 +443,27 @@ function lettera(i: number): string {
                 <th mat-header-cell *matHeaderCellDef>Controllo</th>
                 <td mat-cell *matCellDef="let r; let i = index">
                   @if (!r.includi) {
-                    <span class="stato muted"><mat-icon aria-hidden="true">block</mat-icon>Scartata</span>
+                    <span class="stato muted"
+                      ><mat-icon aria-hidden="true">block</mat-icon>Scartata</span
+                    >
                   } @else if (problemi()[i].length === 0) {
-                    <span class="stato ok"><mat-icon aria-hidden="true">check_circle</mat-icon>Pronta</span>
+                    <span class="stato ok"
+                      ><mat-icon aria-hidden="true">check_circle</mat-icon>Pronta</span
+                    >
                   } @else {
-                    <span class="stato ko"><mat-icon aria-hidden="true">error</mat-icon>{{ problemi()[i].join('; ') }}</span>
+                    <span class="stato ko"
+                      ><mat-icon aria-hidden="true">error</mat-icon
+                      >{{ problemi()[i].join('; ') }}</span
+                    >
                   }
                 </td>
               </ng-container>
               <tr mat-header-row *matHeaderRowDef="colonneTabella; sticky: true"></tr>
-              <tr mat-row *matRowDef="let row; columns: colonneTabella; let i = index" [class.riga-errore]="row.includi && problemi()[i].length > 0"></tr>
+              <tr
+                mat-row
+                *matRowDef="let row; columns: colonneTabella; let i = index"
+                [class.riga-errore]="row.includi && problemi()[i].length > 0"
+              ></tr>
             </table>
           </div>
         }
@@ -346,15 +471,26 @@ function lettera(i: number): string {
         @case ('esito') {
           @if (inCorso()) {
             <p role="status">Creo gli utenti: {{ esiti().length }} di {{ totaleDaCreare() }}…</p>
-            <mat-progress-bar mode="determinate" [value]="(esiti().length / totaleDaCreare()) * 100" aria-label="Avanzamento" />
+            <mat-progress-bar
+              mode="determinate"
+              [value]="(esiti().length / totaleDaCreare()) * 100"
+              aria-label="Avanzamento"
+            />
           } @else {
             <div class="riepilogo" role="status">
-              <span><strong>{{ creati() }}</strong> utenti creati</span>
+              <span
+                ><strong>{{ creati() }}</strong> utenti creati</span
+              >
               @if (senzaInvito() > 0) {
-                <span class="problema"><strong>{{ senzaInvito() }}</strong> senza email di invito: reinviala dall'elenco</span>
+                <span class="problema"
+                  ><strong>{{ senzaInvito() }}</strong> senza email di invito: reinviala
+                  dall'elenco</span
+                >
               }
               @if (falliti() > 0) {
-                <span class="problema"><strong>{{ falliti() }}</strong> non creati</span>
+                <span class="problema"
+                  ><strong>{{ falliti() }}</strong> non creati</span
+                >
               }
             </div>
           }
@@ -363,20 +499,31 @@ function lettera(i: number): string {
               <table mat-table [dataSource]="esiti()">
                 <ng-container matColumnDef="persona">
                   <th mat-header-cell *matHeaderCellDef>Persona</th>
-                  <td mat-cell *matCellDef="let e">{{ e.riga.nome }} {{ e.riga.cognome }}<span class="muted"> · {{ e.riga.email }}</span></td>
+                  <td mat-cell *matCellDef="let e">
+                    {{ e.riga.nome }} {{ e.riga.cognome
+                    }}<span class="muted"> · {{ e.riga.email }}</span>
+                  </td>
                 </ng-container>
                 <ng-container matColumnDef="stato">
                   <th mat-header-cell *matHeaderCellDef>Esito</th>
                   <td mat-cell *matCellDef="let e">
                     @switch (e.stato) {
                       @case ('creato') {
-                        <span class="stato ok"><mat-icon aria-hidden="true">check_circle</mat-icon>Creato, invito inviato</span>
+                        <span class="stato ok"
+                          ><mat-icon aria-hidden="true">check_circle</mat-icon>Creato, invito
+                          inviato</span
+                        >
                       }
                       @case ('senzaInvito') {
-                        <span class="stato ko"><mat-icon aria-hidden="true">warning</mat-icon>Creato, invito non inviato: {{ e.messaggio }}</span>
+                        <span class="stato ko"
+                          ><mat-icon aria-hidden="true">warning</mat-icon>Creato, invito non
+                          inviato: {{ e.messaggio }}</span
+                        >
                       }
                       @default {
-                        <span class="stato ko"><mat-icon aria-hidden="true">error</mat-icon>{{ e.messaggio }}</span>
+                        <span class="stato ko"
+                          ><mat-icon aria-hidden="true">error</mat-icon>{{ e.messaggio }}</span
+                        >
                       }
                     }
                   </td>
@@ -397,18 +544,41 @@ function lettera(i: number): string {
         }
         @case ('colonne') {
           <button mat-button type="button" (click)="passo.set('file')">Indietro</button>
-          <button mat-flat-button type="button" (click)="aAnteprima()" [disabled]="!puoProseguire()" data-testid="import-avanti">Controlla le righe</button>
+          <button
+            mat-flat-button
+            type="button"
+            (click)="aAnteprima()"
+            [disabled]="!puoProseguire()"
+            data-testid="import-avanti"
+          >
+            Controlla le righe
+          </button>
         }
         @case ('anteprima') {
-          <button mat-button type="button" (click)="passo.set('colonne')" data-testid="cambia-colonne">Cambia le colonne</button>
-          <button mat-flat-button type="button" (click)="crea()" [disabled]="pronte() === 0 || pronte() > posti()" data-testid="import-crea">
+          <button
+            mat-button
+            type="button"
+            (click)="passo.set('colonne')"
+            data-testid="cambia-colonne"
+          >
+            Cambia le colonne
+          </button>
+          <button
+            mat-flat-button
+            type="button"
+            (click)="crea()"
+            [disabled]="pronte() === 0 || pronte() > posti()"
+            data-testid="import-crea"
+          >
             Crea {{ pronte() }} {{ pronte() === 1 ? 'utente' : 'utenti' }}
           </button>
         }
         @case ('esito') {
           @if (!inCorso()) {
             @if (falliti() > 0) {
-              <button mat-button type="button" (click)="scaricaErrori()">Scarica le righe non importate</button>
+              <button mat-button type="button" (click)="scaricaErrori()">
+                Scarica le righe non importate
+              </button>
             }
             <button mat-flat-button type="button" (click)="chiudi()">Chiudi</button>
           }
@@ -626,7 +796,9 @@ export class ImportaUtentiDialog {
   readonly associazione = signal<AssociazioneRuoli>({});
 
   private readonly tutteLeRighe = computed(() => this.fogli()[this.indiceFoglio()]?.dati ?? []);
-  readonly corpo = computed(() => (this.primaRigaTitoli() ? this.tutteLeRighe().slice(1) : this.tutteLeRighe()));
+  readonly corpo = computed(() =>
+    this.primaRigaTitoli() ? this.tutteLeRighe().slice(1) : this.tutteLeRighe(),
+  );
   readonly colonne = computed(() => {
     const titoli = this.primaRigaTitoli() ? (this.tutteLeRighe()[0] ?? []) : [];
     const larghezza = this.tutteLeRighe()[0]?.length ?? 0;
@@ -659,15 +831,21 @@ export class ImportaUtentiDialog {
     this.modifiche();
     return controllaRighe(this.righe(), { esistenti: this.data.users, ruoli: this.data.roles });
   });
-  readonly pronte = computed(() => this.righe().filter((r, i) => r.includi && this.problemi()[i].length === 0).length);
-  readonly conProblemi = computed(() => this.righe().filter((r, i) => r.includi && this.problemi()[i].length > 0).length);
+  readonly pronte = computed(
+    () => this.righe().filter((r, i) => r.includi && this.problemi()[i].length === 0).length,
+  );
+  readonly conProblemi = computed(
+    () => this.righe().filter((r, i) => r.includi && this.problemi()[i].length > 0).length,
+  );
   readonly scartate = computed(() => {
     this.modifiche();
     return this.righe().filter((r) => !r.includi).length;
   });
   readonly posti = computed(() => {
     const massimo = this.abilitazioni.entitlements()?.maxUsers;
-    return massimo === undefined ? Number.POSITIVE_INFINITY : Math.max(0, massimo - this.data.users.length);
+    return massimo === undefined
+      ? Number.POSITIVE_INFINITY
+      : Math.max(0, massimo - this.data.users.length);
   });
   readonly postiTesto = computed(() =>
     Number.isFinite(this.posti()) ? `Posti rimasti nel piano: ${this.posti()}` : '',
@@ -678,7 +856,9 @@ export class ImportaUtentiDialog {
   readonly inCorso = signal(false);
   readonly totaleDaCreare = signal(0);
   readonly creati = computed(() => this.esiti().filter((e) => e.stato !== 'errore').length);
-  readonly senzaInvito = computed(() => this.esiti().filter((e) => e.stato === 'senzaInvito').length);
+  readonly senzaInvito = computed(
+    () => this.esiti().filter((e) => e.stato === 'senzaInvito').length,
+  );
   readonly falliti = computed(() => this.esiti().filter((e) => e.stato === 'errore').length);
 
   // ------------------------------------------------------------ passo 1
@@ -704,7 +884,9 @@ export class ImportaUtentiDialog {
   private async carica(file: File): Promise<void> {
     this.erroreFile.set(null);
     if (!/\.(xlsx|csv)$/i.test(file.name)) {
-      this.erroreFile.set('Formato non supportato: salva il file come Excel (.xlsx) o CSV e riprova.');
+      this.erroreFile.set(
+        'Formato non supportato: salva il file come Excel (.xlsx) o CSV e riprova.',
+      );
       return;
     }
     this.leggendo.set(true);
@@ -726,7 +908,9 @@ export class ImportaUtentiDialog {
         this.passo.set('colonne');
       }
     } catch {
-      this.erroreFile.set('Non riesco a leggere il file: controlla che sia un Excel (.xlsx) o un CSV valido e non protetto da password.');
+      this.erroreFile.set(
+        'Non riesco a leggere il file: controlla che sia un Excel (.xlsx) o un CSV valido e non protetto da password.',
+      );
     } finally {
       this.leggendo.set(false);
     }
@@ -813,14 +997,24 @@ export class ImportaUtentiDialog {
       .slice(0, 3)
       .map((r) => r.map(formaCella));
     const valoriDi = (colonna: number | null) =>
-      colonna === null ? [] : valoriRuoloInviabili(valoriDistinti(this.corpo(), colonna), this.corpo().length);
+      colonna === null
+        ? []
+        : valoriRuoloInviabili(valoriDistinti(this.corpo(), colonna), this.corpo().length);
     try {
       let inviati = valoriDi(this.mappatura().ruolo);
-      let suggerimento = await this.service.suggestMapping({ headers, sample, roleValues: inviati });
+      let suggerimento = await this.service.suggestMapping({
+        headers,
+        sample,
+        roleValues: inviati,
+      });
       if (suggerimento.role !== null && inviati.length === 0) {
         inviati = valoriDi(suggerimento.role);
         if (inviati.length > 0) {
-          suggerimento = await this.service.suggestMapping({ headers, sample, roleValues: inviati });
+          suggerimento = await this.service.suggestMapping({
+            headers,
+            sample,
+            roleValues: inviati,
+          });
         }
       }
       this.applicaSuggerimento(suggerimento);

@@ -1,6 +1,12 @@
 import { calcolaSemaforo, giorniTra, soglie } from './semaforo';
 
-const base = { status: 'running', bidCost: 1000, costsManual: 500, progress: 50, endDate: '2026-12-31' };
+const base = {
+  status: 'running',
+  bidCost: 1000,
+  costsManual: 500,
+  progress: 50,
+  endDate: '2026-12-31',
+};
 
 describe('semaforo cantiere', () => {
   it('è in regola con costi in linea e nessun ritardo', () => {
@@ -22,8 +28,12 @@ describe('semaforo cantiere', () => {
   });
 
   it('senza avanzamento non giudica i costi; un cantiere chiuso resta «chiuso»', () => {
-    expect(calcolaSemaforo({ ...base, progress: 0, costsManual: 900 }, '2026-06-01').scostamentoCosti).toBeNull();
-    expect(calcolaSemaforo({ ...base, status: 'closed', costsManual: 9000 }, '2027-06-01').complessivo).toBe('chiuso');
+    expect(
+      calcolaSemaforo({ ...base, progress: 0, costsManual: 900 }, '2026-06-01').scostamentoCosti,
+    ).toBeNull();
+    expect(
+      calcolaSemaforo({ ...base, status: 'closed', costsManual: 9000 }, '2027-06-01').complessivo,
+    ).toBe('chiuso');
   });
 
   it('usa le soglie del cantiere quando valide e ripiega sulle predefinite', () => {

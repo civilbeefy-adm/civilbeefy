@@ -96,9 +96,12 @@ export class ConfigurazioneAppService {
       return null;
     }
     try {
-      this.value = this.forDesktop(await fetchConfig(new URL('config.json', withSlash(server)).href), server);
+      this.value = this.forDesktop(
+        await fetchConfig(new URL('config.json', withSlash(server)).href),
+        server,
+      );
       writeStorage(CACHED_CONFIG_KEY, JSON.stringify(this.value));
-    } catch (error) {
+    } catch {
       this.lastError = `Server ${server} non raggiungibile`;
       const cached = readStorage(CACHED_CONFIG_KEY);
       this.value = cached ? (JSON.parse(cached) as ConfigurazioneApp) : null;
@@ -109,7 +112,10 @@ export class ConfigurazioneAppService {
   /** App desktop: verifica il server indicato e lo memorizza. Lancia un errore se non risponde. */
   async connect(serverUrl: string): Promise<void> {
     const server = normalizeServerUrl(serverUrl);
-    const config = this.forDesktop(await fetchConfig(new URL('config.json', withSlash(server)).href), server);
+    const config = this.forDesktop(
+      await fetchConfig(new URL('config.json', withSlash(server)).href),
+      server,
+    );
     writeStorage(SERVER_URL_KEY, server);
     writeStorage(CACHED_CONFIG_KEY, JSON.stringify(config));
   }
@@ -139,7 +145,9 @@ export class ConfigurazioneAppService {
         logoUrl: config.branding.logoUrl ? new URL(config.branding.logoUrl, base).href : undefined,
       },
       legal: config.legal && {
-        privacyUrl: config.legal.privacyUrl ? new URL(config.legal.privacyUrl, base).href : undefined,
+        privacyUrl: config.legal.privacyUrl
+          ? new URL(config.legal.privacyUrl, base).href
+          : undefined,
         termsUrl: config.legal.termsUrl ? new URL(config.legal.termsUrl, base).href : undefined,
       },
     };

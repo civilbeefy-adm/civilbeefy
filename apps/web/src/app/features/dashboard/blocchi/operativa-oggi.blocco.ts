@@ -23,7 +23,12 @@ interface Riga {
   selector: 'app-blocco-operativa-oggi',
   imports: [MatIconModule, RouterLink, StatoBloccoComponent],
   template: `
-    <app-stato-blocco [stato]="l.stato()" [offline]="l.offline()" [aggiornatoAlle]="l.aggiornatoAlle()" (riprova)="l.carica()" />
+    <app-stato-blocco
+      [stato]="l.stato()"
+      [offline]="l.offline()"
+      [aggiornatoAlle]="l.aggiornatoAlle()"
+      (riprova)="l.carica()"
+    />
     @if (righe().length === 0) {
       @if (l.stato() !== 'caricamento') {
         <p class="tutto-ok" data-testid="da-fare-vuoto">
@@ -35,14 +40,20 @@ interface Riga {
       <ul>
         @for (r of righe(); track r.id) {
           <li>
-            <a [routerLink]="r.link" [class.urgente]="r.urgente" [attr.data-testid]="'oggi-' + r.id">
+            <a
+              [routerLink]="r.link"
+              [class.urgente]="r.urgente"
+              [attr.data-testid]="'oggi-' + r.id"
+            >
               @if (r.numero !== null) {
                 <span class="numero">{{ r.numero }}</span>
               } @else {
                 <span class="numero" aria-hidden="true"><mat-icon>schedule</mat-icon></span>
               }
               <span class="testo">{{ r.testo }}</span>
-              <span class="azione">{{ r.azione }}<mat-icon aria-hidden="true">chevron_right</mat-icon></span>
+              <span class="azione"
+                >{{ r.azione }}<mat-icon aria-hidden="true">chevron_right</mat-icon></span
+              >
             </a>
           </li>
         }
@@ -131,22 +142,94 @@ export class OperativaOggiBlocco {
     const o = this.l.dati();
     const conteggi = this.notifiche.counts();
     const righe: Riga[] = [];
-    const aggiungi = (id: string, n: number | null | undefined, uno: string, molti: string, link: string, azione: string, urgente = false) => {
+    const aggiungi = (
+      id: string,
+      n: number | null | undefined,
+      uno: string,
+      molti: string,
+      link: string,
+      azione: string,
+      urgente = false,
+    ) => {
       if (n) {
         righe.push({ id, numero: n, testo: n === 1 ? uno : molti, link, azione, urgente });
       }
     };
-    aggiungi('conferme', conteggi.toAcknowledge, 'comunicazione da confermare', 'comunicazioni da confermare', '/notifiche', 'Conferma', true);
+    aggiungi(
+      'conferme',
+      conteggi.toAcknowledge,
+      'comunicazione da confermare',
+      'comunicazioni da confermare',
+      '/notifiche',
+      'Conferma',
+      true,
+    );
     if (o?.myHoursToSend) {
-      righe.push({ id: 'mie-ore', numero: null, testo: 'Le ore di oggi non sono ancora inviate', link: '/maestranze/ore', azione: 'Inserisci', urgente: true });
+      righe.push({
+        id: 'mie-ore',
+        numero: null,
+        testo: 'Le ore di oggi non sono ancora inviate',
+        link: '/maestranze/ore',
+        azione: 'Inserisci',
+        urgente: true,
+      });
     }
-    aggiungi('miei-compiti', o?.myTasksOpen, 'compito da fare', 'compiti da fare', '/maestranze/ore', 'Apri');
-    aggiungi('ore', o?.hoursToConfirm, 'giornata di ore da confermare', 'giornate di ore da confermare', '/maestranze/personale', 'Conferma');
-    aggiungi('ddt', o?.deliveryNotesToReview, 'DDT da controllare', 'DDT da controllare', '/materiali/ddt', 'Controlla');
-    aggiungi('segnalazioni', o?.openReports, 'segnalazione aperta sui mezzi', 'segnalazioni aperte sui mezzi', '/attrezzature/segnalazioni', 'Apri');
-    aggiungi('compiti', o?.tasksOpen, 'compito aperto di oggi o in ritardo', 'compiti aperti di oggi o in ritardo', '/rapportini/lista', 'Apri');
-    aggiungi('rapportini', o?.reportsNotClosed, 'rapportino dei giorni scorsi da chiudere', 'rapportini dei giorni scorsi da chiudere', '/rapportini/archivio', 'Chiudi');
-    aggiungi('notifiche', conteggi.unread, 'notifica da leggere', 'notifiche da leggere', '/notifiche', 'Leggi');
+    aggiungi(
+      'miei-compiti',
+      o?.myTasksOpen,
+      'compito da fare',
+      'compiti da fare',
+      '/maestranze/ore',
+      'Apri',
+    );
+    aggiungi(
+      'ore',
+      o?.hoursToConfirm,
+      'giornata di ore da confermare',
+      'giornate di ore da confermare',
+      '/maestranze/personale',
+      'Conferma',
+    );
+    aggiungi(
+      'ddt',
+      o?.deliveryNotesToReview,
+      'DDT da controllare',
+      'DDT da controllare',
+      '/materiali/ddt',
+      'Controlla',
+    );
+    aggiungi(
+      'segnalazioni',
+      o?.openReports,
+      'segnalazione aperta sui mezzi',
+      'segnalazioni aperte sui mezzi',
+      '/attrezzature/segnalazioni',
+      'Apri',
+    );
+    aggiungi(
+      'compiti',
+      o?.tasksOpen,
+      'compito aperto di oggi o in ritardo',
+      'compiti aperti di oggi o in ritardo',
+      '/rapportini/lista',
+      'Apri',
+    );
+    aggiungi(
+      'rapportini',
+      o?.reportsNotClosed,
+      'rapportino dei giorni scorsi da chiudere',
+      'rapportini dei giorni scorsi da chiudere',
+      '/rapportini/archivio',
+      'Chiudi',
+    );
+    aggiungi(
+      'notifiche',
+      conteggi.unread,
+      'notifica da leggere',
+      'notifiche da leggere',
+      '/notifiche',
+      'Leggi',
+    );
     return righe;
   });
 

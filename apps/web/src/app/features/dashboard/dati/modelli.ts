@@ -84,14 +84,35 @@ export interface Numeri {
   peopleToday: number;
   weeks: Settimana[];
   invoicedSource: 'manual' | 'accounting';
-  sites: { id: string; code: string; name: string; amount: number; invoiced: number; portfolio: number; progress: number }[];
+  sites: {
+    id: string;
+    code: string;
+    name: string;
+    amount: number;
+    invoiced: number;
+    portfolio: number;
+    progress: number;
+  }[];
 }
 
 export interface CostiOperativi {
   from: string;
   to: string;
   total: number;
-  categories: { key: string; label: string; available: boolean; total: number | null; pending: string | null }[];
-  months: { month: string; personale: number; subappalti: number; materiali: number; noleggi: number; total: number }[];
+  categories: {
+    key: string;
+    label: string;
+    available: boolean;
+    total: number | null;
+    pending: string | null;
+  }[];
+  months: {
+    month: string;
+    personale: number;
+    subappalti: number;
+    materiali: number;
+    noleggi: number;
+    total: number;
+  }[];
   sites: { id: string; code: string; name: string; total: number }[];
 }

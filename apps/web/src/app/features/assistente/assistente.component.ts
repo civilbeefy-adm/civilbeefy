@@ -38,7 +38,7 @@ export function messaggioErrore(errore: unknown): string {
         return "L'assistente non è configurato su questo server.";
     }
   }
-  return "Non è stato possibile ottenere una risposta. Riprova.";
+  return 'Non è stato possibile ottenere una risposta. Riprova.';
 }
 
 /**
@@ -47,7 +47,14 @@ export function messaggioErrore(errore: unknown): string {
  */
 @Component({
   selector: 'app-assistant',
-  imports: [FormsModule, MatButtonModule, MatCardModule, MatFormFieldModule, MatIconModule, MatInputModule],
+  imports: [
+    FormsModule,
+    MatButtonModule,
+    MatCardModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatInputModule,
+  ],
   templateUrl: './assistente.component.html',
   styles: `
     .narrow {
@@ -115,7 +122,10 @@ export class AssistenteComponent {
       );
       this.messages.update((list) => [...list, { role: 'assistant', content: risposta.content }]);
     } catch (errore) {
-      this.messages.update((list) => [...list, { role: 'assistant', content: messaggioErrore(errore) }]);
+      this.messages.update((list) => [
+        ...list,
+        { role: 'assistant', content: messaggioErrore(errore) },
+      ]);
     } finally {
       this.inviando.set(false);
     }

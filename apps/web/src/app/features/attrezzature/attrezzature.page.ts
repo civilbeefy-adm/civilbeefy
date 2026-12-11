@@ -130,23 +130,29 @@ const CHIAVE_CANTIERE = 'attrezzature.cantiere';
       @if (caricamento()) {
         <div class="elenco" aria-busy="true" aria-label="Caricamento delle attrezzature">
           @for (n of [1, 2, 3, 4]; track n) {
-            <div class="riga scheletro" aria-hidden="true"><span></span><span></span><span></span></div>
+            <div class="riga scheletro" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </div>
           }
         </div>
       } @else if (modo === 'inventario' && !cantiere()) {
         <section class="vuoto">
           <mat-icon aria-hidden="true">location_on</mat-icon>
           <h2>Scegli un cantiere</h2>
-          <p>Vedrai le attrezzature di proprietà caricate, i noleggi e gli acquisti del cantiere.</p>
+          <p>
+            Vedrai le attrezzature di proprietà caricate, i noleggi e gli acquisti del cantiere.
+          </p>
         </section>
       } @else if (base().length === 0) {
         <section class="vuoto">
-          <mat-icon aria-hidden="true">{{ modo === 'noleggi' ? 'receipt_long' : 'construction' }}</mat-icon>
+          <mat-icon aria-hidden="true">{{
+            modo === 'noleggi' ? 'receipt_long' : 'construction'
+          }}</mat-icon>
           <h2>{{ testoVuoto() }}</h2>
           @if (modo === 'parco' && puo('attrezzature-parco:edit')) {
             <p>
-              Inserisci mezzi e attrezzature dell'impresa: quelle importanti con targa e scadenze, le
-              altre (puntelli, casseri…) a quantità.
+              Inserisci mezzi e attrezzature dell'impresa: quelle importanti con targa e scadenze,
+              le altre (puntelli, casseri…) a quantità.
             </p>
             <button mat-flat-button (click)="nuova('owned')">
               <mat-icon>add</mat-icon>Aggiungi la prima attrezzatura
@@ -172,7 +178,10 @@ const CHIAVE_CANTIERE = 'attrezzature.cantiere';
           (change)="filtro.set($event.value ?? '')"
         >
           @for (f of filtri; track f.chiave) {
-            <mat-button-toggle [value]="f.chiave" [disabled]="f.chiave !== '' && conta()[f.chiave] === 0">
+            <mat-button-toggle
+              [value]="f.chiave"
+              [disabled]="f.chiave !== '' && conta()[f.chiave] === 0"
+            >
               <span class="conta">{{ conta()[f.chiave] }}</span> {{ f.etichetta }}
             </mat-button-toggle>
           }
@@ -194,7 +203,13 @@ const CHIAVE_CANTIERE = 'attrezzature.cantiere';
           <div class="elenco" role="list">
             <div class="intestazione">
               <span>Attrezzatura</span>
-              <span>{{ modo === 'parco' ? 'Dove si trova' : modo === 'inventario' ? 'Provenienza' : 'Cantiere e periodo' }}</span>
+              <span>{{
+                modo === 'parco'
+                  ? 'Dove si trova'
+                  : modo === 'inventario'
+                    ? 'Provenienza'
+                    : 'Cantiere e periodo'
+              }}</span>
               <span>Stato e scadenze</span>
               <span class="dx">{{ intestazioneUltima() }}</span>
             </div>
@@ -221,7 +236,10 @@ const CHIAVE_CANTIERE = 'attrezzature.cantiere';
                         Venduta il {{ data(a.soldOn) }}
                       } @else {
                         @for (c of a.assignments; track c.id) {
-                          <span>{{ a.detailed ? '' : c.quantity + ' · ' }}{{ nomeCantiere(c.siteId) }}</span>
+                          <span
+                            >{{ a.detailed ? '' : c.quantity + ' · '
+                            }}{{ nomeCantiere(c.siteId) }}</span
+                          >
                         }
                         @if (libere(a) > 0) {
                           <span class="libero">
@@ -246,7 +264,8 @@ const CHIAVE_CANTIERE = 'attrezzature.cantiere';
                 <span class="col-stato">
                   @if (a.condition !== 'ok') {
                     <span class="chip errore"
-                      ><mat-icon aria-hidden="true">build_circle</mat-icon>{{ stati[a.condition] }}</span
+                      ><mat-icon aria-hidden="true">build_circle</mat-icon
+                      >{{ stati[a.condition] }}</span
                     >
                   }
                   @for (s of scadenzeDi(a).slice(0, 2); track s.cosa) {
@@ -257,7 +276,9 @@ const CHIAVE_CANTIERE = 'attrezzature.cantiere';
                   @if (a.returnedOn) {
                     <span class="sotto">Restituita il {{ data(a.returnedOn) }}</span>
                   } @else if (a.condition === 'ok' && scadenzeDi(a).length === 0) {
-                    <span class="ok"><mat-icon aria-hidden="true">check_circle</mat-icon>In ordine</span>
+                    <span class="ok"
+                      ><mat-icon aria-hidden="true">check_circle</mat-icon>In ordine</span
+                    >
                   }
                 </span>
                 <span class="col-ultima">
@@ -343,7 +364,10 @@ const CHIAVE_CANTIERE = 'attrezzature.cantiere';
     .intestazione,
     .riga {
       display: grid;
-      grid-template-columns: minmax(0, 2.2fr) minmax(140px, 1.3fr) minmax(170px, 1.4fr) minmax(120px, 0.8fr);
+      grid-template-columns: minmax(0, 2.2fr) minmax(140px, 1.3fr) minmax(170px, 1.4fr) minmax(
+          120px,
+          0.8fr
+        );
       align-items: center;
       column-gap: 20px;
       padding: 0 20px;
@@ -647,7 +671,11 @@ export class AttrezzaturePage implements OnInit {
           { chiave: 'libere', etichetta: 'Disponibili', prova: (a) => !a.soldOn && libere(a) > 0 },
           { chiave: 'cantieri', etichetta: 'Sui cantieri', prova: (a) => sulCantiere(a) > 0 },
           { chiave: 'scadenze', etichetta: 'Con scadenze', prova: conScadenze },
-          { chiave: 'guaste', etichetta: 'Guaste', prova: (a) => !a.soldOn && a.condition !== 'ok' },
+          {
+            chiave: 'guaste',
+            etichetta: 'Guaste',
+            prova: (a) => !a.soldOn && a.condition !== 'ok',
+          },
           { chiave: 'vendute', etichetta: 'Vendute', prova: (a) => !!a.soldOn },
         ];
       case 'inventario':
@@ -711,7 +739,10 @@ export class AttrezzaturePage implements OnInit {
   }
 
   private async caricaSegnalazioni(): Promise<void> {
-    if (!this.puo('attrezzature-segnalazioni:view') && !this.puo('attrezzature-segnalazioni:edit')) {
+    if (
+      !this.puo('attrezzature-segnalazioni:view') &&
+      !this.puo('attrezzature-segnalazioni:edit')
+    ) {
       return;
     }
     try {
@@ -754,7 +785,9 @@ export class AttrezzaturePage implements OnInit {
   testoVuoto(): string {
     if (this.modo === 'parco') return 'Il parco è vuoto';
     if (this.modo === 'inventario') return 'Nessuna attrezzatura su questo cantiere';
-    return this.cantiere() ? 'Nessun noleggio o acquisto su questo cantiere' : 'Nessun noleggio o acquisto';
+    return this.cantiere()
+      ? 'Nessun noleggio o acquisto su questo cantiere'
+      : 'Nessun noleggio o acquisto';
   }
 
   intestazioneUltima(): string {
@@ -793,10 +826,16 @@ export class AttrezzaturePage implements OnInit {
       puoModificare: this.puoModificare(origine),
       segnalazioni: a ? this.segnalazioni().filter((s) => s.equipmentId === a.id) : [],
     };
-    const ref = this.dialog.open<AttrezzaturaDialog, DatiDialogoAttrezzatura, EsitoDialogoAttrezzatura>(
+    const ref = this.dialog.open<
       AttrezzaturaDialog,
-      { data, width: '720px', maxWidth: '95vw', autoFocus: a ? 'dialog' : 'first-tabbable' },
-    );
+      DatiDialogoAttrezzatura,
+      EsitoDialogoAttrezzatura
+    >(AttrezzaturaDialog, {
+      data,
+      width: '720px',
+      maxWidth: '95vw',
+      autoFocus: a ? 'dialog' : 'first-tabbable',
+    });
     const esito = await firstValueFrom(ref.afterClosed());
     if (!esito) return;
     if (esito.azione === 'elimina' && a) {
@@ -828,17 +867,24 @@ export class AttrezzaturePage implements OnInit {
       cantiere: this.nomeCantiere(sito),
       scelta,
     };
-    const ref = this.dialog.open<CaricaDialog, DatiDialogoCarica, EsitoDialogoCarica>(CaricaDialog, {
-      data,
-      width: '520px',
-      maxWidth: '95vw',
-    });
+    const ref = this.dialog.open<CaricaDialog, DatiDialogoCarica, EsitoDialogoCarica>(
+      CaricaDialog,
+      {
+        data,
+        width: '520px',
+        maxWidth: '95vw',
+      },
+    );
     const esito = await firstValueFrom(ref.afterClosed());
     if (!esito) return;
     await this.service.carica(esito.attrezzatura, sito, esito.quantita);
-    this.snack.open(esito.quantita > 0 ? 'Caricata sul cantiere' : 'Rilasciata dal cantiere', undefined, {
-      duration: 3000,
-    });
+    this.snack.open(
+      esito.quantita > 0 ? 'Caricata sul cantiere' : 'Rilasciata dal cantiere',
+      undefined,
+      {
+        duration: 3000,
+      },
+    );
     // La copia locale è già aggiornata; il server conferma (o rifiuta, tra i conflitti) quando c'è rete.
     this.tutte.set((await this.service.load()).attrezzature);
   }

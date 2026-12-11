@@ -108,7 +108,7 @@ export class SceltaGiornoComponent {
         type="button"
         (click)="cambia(-0.5)"
         [disabled]="disabilitato() || (valore() ?? 0) <= 0"
-        [attr.aria-label]="'Togli mezz\\'ora a ' + etichetta()"
+        [attr.aria-label]="'Togli mezz’ora a ' + etichetta()"
       >
         <mat-icon>remove</mat-icon>
       </button>
@@ -120,7 +120,7 @@ export class SceltaGiornoComponent {
         type="button"
         (click)="cambia(0.5)"
         [disabled]="disabilitato() || (valore() ?? 0) >= 24"
-        [attr.aria-label]="'Aggiungi mezz\\'ora a ' + etichetta()"
+        [attr.aria-label]="'Aggiungi mezz’ora a ' + etichetta()"
       >
         <mat-icon>add</mat-icon>
       </button>

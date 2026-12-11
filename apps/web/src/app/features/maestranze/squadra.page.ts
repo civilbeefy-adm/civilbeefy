@@ -8,15 +8,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { AllegatiComponent } from '../allegati/allegati.component';
 import { ContaoreComponent, SceltaGiornoComponent, formatoOre } from './ore-comandi';
-import {
-  OreService,
-  PersonaOre,
-  RigaOre,
-  VistaOre,
-  giornoIso,
-  nomePersona,
-  oreDiverse,
-} from './ore.service';
+import { OreService, RigaOre, VistaOre, giornoIso, nomePersona, oreDiverse } from './ore.service';
 
 interface Bozza {
   ore: number | null;

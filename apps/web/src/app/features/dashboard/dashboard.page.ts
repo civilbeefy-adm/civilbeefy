@@ -1,4 +1,10 @@
-import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
+import {
+  CdkDrag,
+  CdkDragDrop,
+  CdkDragHandle,
+  CdkDropList,
+  moveItemInArray,
+} from '@angular/cdk/drag-drop';
 import { NgComponentOutlet } from '@angular/common';
 import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -13,10 +19,22 @@ import { MENU } from '../../core/layout/menu.config';
 import { filtraMenu, vociNavigabili } from '../../core/layout/menu.filter';
 import { apriRicercaMenu } from '../../core/layout/palette-comandi.dialog';
 import { ProfiloService } from '../../core/profilo/profilo.service';
-import { BLOCCHI, BloccoDisposto, DIMENSIONI, DimensioneBlocco, bloccoVisibile, disponi, layoutDa } from './blocchi.registro';
+import {
+  BLOCCHI,
+  BloccoDisposto,
+  DIMENSIONI,
+  DimensioneBlocco,
+  bloccoVisibile,
+  disponi,
+  layoutDa,
+} from './blocchi.registro';
 import { PreferenzeDashboardService } from './dati/preferenze-dashboard.service';
 
-const NOMI_DIMENSIONE: Record<DimensioneBlocco, string> = { piccolo: 'Stretto', medio: 'Medio', grande: 'Largo' };
+const NOMI_DIMENSIONE: Record<DimensioneBlocco, string> = {
+  piccolo: 'Stretto',
+  medio: 'Medio',
+  grande: 'Largo',
+};
 
 /**
  * Dashboard: pagina iniziale. I blocchi mostrati dipendono dai permessi e dal piano (voce 1.8a), con i numeri veri
@@ -51,7 +69,13 @@ const NOMI_DIMENSIONE: Record<DimensioneBlocco, string> = { piccolo: 'Stretto', 
           <span class="solo-lettori">Cerca una pagina, scorciatoia Ctrl K</span>
         </button>
         @if (!personalizza()) {
-          <button mat-stroked-button type="button" class="personalizza" (click)="inizia()" data-testid="dashboard-personalizza">
+          <button
+            mat-stroked-button
+            type="button"
+            class="personalizza"
+            (click)="inizia()"
+            data-testid="dashboard-personalizza"
+          >
             <mat-icon>tune</mat-icon>Personalizza
           </button>
         }
@@ -61,11 +85,21 @@ const NOMI_DIMENSIONE: Record<DimensioneBlocco, string> = { piccolo: 'Stretto', 
         <div class="barra-personalizza" role="region" aria-label="Personalizza la dashboard">
           <p>
             <mat-icon aria-hidden="true">dashboard_customize</mat-icon>
-            Trascina i blocchi dalla maniglia o usa le frecce; scegli larghezza e blocchi da mostrare. Vale su tutti i tuoi dispositivi.
+            Trascina i blocchi dalla maniglia o usa le frecce; scegli larghezza e blocchi da
+            mostrare. Vale su tutti i tuoi dispositivi.
           </p>
           <span class="azioni">
-            <button mat-button type="button" (click)="ripristina()" data-testid="dashboard-ripristina">Ripristina</button>
-            <button mat-flat-button type="button" (click)="fine()" data-testid="dashboard-fatto">Fatto</button>
+            <button
+              mat-button
+              type="button"
+              (click)="ripristina()"
+              data-testid="dashboard-ripristina"
+            >
+              Ripristina
+            </button>
+            <button mat-flat-button type="button" (click)="fine()" data-testid="dashboard-fatto">
+              Fatto
+            </button>
           </span>
         </div>
       }
@@ -78,7 +112,13 @@ const NOMI_DIMENSIONE: Record<DimensioneBlocco, string> = { piccolo: 'Stretto', 
         [cdkDropListDisabled]="!personalizza()"
         (cdkDropListDropped)="trascinato($event)"
       >
-        @for (d of mostrati(); track d.blocco.id; let i = $index; let primo = $first; let ultimo = $last) {
+        @for (
+          d of mostrati();
+          track d.blocco.id;
+          let i = $index;
+          let primo = $first;
+          let ultimo = $last
+        ) {
           <section
             class="blocco"
             cdkDrag
@@ -92,17 +132,40 @@ const NOMI_DIMENSIONE: Record<DimensioneBlocco, string> = { piccolo: 'Stretto', 
           >
             <header>
               @if (personalizza()) {
-                <button mat-icon-button type="button" cdkDragHandle class="maniglia" [attr.aria-label]="'Trascina ' + d.blocco.titolo" matTooltip="Trascina">
+                <button
+                  mat-icon-button
+                  type="button"
+                  cdkDragHandle
+                  class="maniglia"
+                  [attr.aria-label]="'Trascina ' + d.blocco.titolo"
+                  matTooltip="Trascina"
+                >
                   <mat-icon>drag_indicator</mat-icon>
                 </button>
               }
-              <h2 [id]="'blocco-' + d.blocco.id"><mat-icon aria-hidden="true">{{ d.blocco.icona }}</mat-icon>{{ d.blocco.titolo }}</h2>
+              <h2 [id]="'blocco-' + d.blocco.id">
+                <mat-icon aria-hidden="true">{{ d.blocco.icona }}</mat-icon>{{ d.blocco.titolo }}
+              </h2>
               @if (personalizza()) {
                 <span class="comandi">
-                  <button mat-icon-button type="button" [disabled]="primo" (click)="sposta(i, -1)" [attr.aria-label]="'Sposta prima ' + d.blocco.titolo" matTooltip="Sposta prima">
+                  <button
+                    mat-icon-button
+                    type="button"
+                    [disabled]="primo"
+                    (click)="sposta(i, -1)"
+                    [attr.aria-label]="'Sposta prima ' + d.blocco.titolo"
+                    matTooltip="Sposta prima"
+                  >
                     <mat-icon>arrow_upward</mat-icon>
                   </button>
-                  <button mat-icon-button type="button" [disabled]="ultimo" (click)="sposta(i, 1)" [attr.aria-label]="'Sposta dopo ' + d.blocco.titolo" matTooltip="Sposta dopo">
+                  <button
+                    mat-icon-button
+                    type="button"
+                    [disabled]="ultimo"
+                    (click)="sposta(i, 1)"
+                    [attr.aria-label]="'Sposta dopo ' + d.blocco.titolo"
+                    matTooltip="Sposta dopo"
+                  >
                     <mat-icon>arrow_downward</mat-icon>
                   </button>
                 </span>
@@ -120,13 +183,19 @@ const NOMI_DIMENSIONE: Record<DimensioneBlocco, string> = { piccolo: 'Stretto', 
                     <mat-button-toggle [value]="x">{{ nomiDimensione[x] }}</mat-button-toggle>
                   }
                 </mat-button-toggle-group>
-                <mat-slide-toggle [checked]="d.visibile" (change)="visibile(i, $event.checked)" [attr.data-testid]="'mostra-' + d.blocco.id">
+                <mat-slide-toggle
+                  [checked]="d.visibile"
+                  (change)="visibile(i, $event.checked)"
+                  [attr.data-testid]="'mostra-' + d.blocco.id"
+                >
                   {{ d.visibile ? 'Mostrato' : 'Nascosto' }}
                 </mat-slide-toggle>
               </div>
             }
             @if (d.visibile && !personalizza()) {
-              <ng-container *ngComponentOutlet="d.blocco.componente; inputs: d.blocco.ingressi ?? {}" />
+              <ng-container
+                *ngComponentOutlet="d.blocco.componente; inputs: d.blocco.ingressi ?? {}"
+              />
             }
           </section>
         }
@@ -136,8 +205,16 @@ const NOMI_DIMENSIONE: Record<DimensioneBlocco, string> = { piccolo: 'Stretto', 
         <h2 class="prossimamente">In arrivo con i prossimi moduli</h2>
         <section class="griglia" aria-label="Blocchi in arrivo">
           @for (b of inArrivo(); track b.id; let i = $index) {
-            <section class="blocco segnaposto" [class]="b.dimensione" [style.--i]="i" [attr.aria-labelledby]="'blocco-' + b.id" [attr.data-testid]="'blocco-' + b.id">
-              <h2 [id]="'blocco-' + b.id"><mat-icon aria-hidden="true">{{ b.icona }}</mat-icon>{{ b.titolo }}</h2>
+            <section
+              class="blocco segnaposto"
+              [class]="b.dimensione"
+              [style.--i]="i"
+              [attr.aria-labelledby]="'blocco-' + b.id"
+              [attr.data-testid]="'blocco-' + b.id"
+            >
+              <h2 [id]="'blocco-' + b.id">
+                <mat-icon aria-hidden="true">{{ b.icona }}</mat-icon>{{ b.titolo }}
+              </h2>
               <ng-container *ngComponentOutlet="b.componente; inputs: b.ingressi ?? {}" />
             </section>
           }
@@ -158,8 +235,15 @@ const NOMI_DIMENSIONE: Record<DimensioneBlocco, string> = { piccolo: 'Stretto', 
       border-radius: var(--mat-sys-corner-large);
       background-color: var(--mat-sys-surface-container-lowest);
       background-image:
-        linear-gradient(color-mix(in srgb, var(--mat-sys-primary) 9%, transparent) 1px, transparent 1px),
-        linear-gradient(90deg, color-mix(in srgb, var(--mat-sys-primary) 9%, transparent) 1px, transparent 1px);
+        linear-gradient(
+          color-mix(in srgb, var(--mat-sys-primary) 9%, transparent) 1px,
+          transparent 1px
+        ),
+        linear-gradient(
+          90deg,
+          color-mix(in srgb, var(--mat-sys-primary) 9%, transparent) 1px,
+          transparent 1px
+        );
       background-size: 24px 24px;
     }
     .saluto h1 {
@@ -366,7 +450,11 @@ export class DashboardPage {
   private readonly abilitazioni = inject(AbilitazioniService);
   private readonly dialog = inject(MatDialog);
 
-  protected readonly oggi = new Date().toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
+  protected readonly oggi = new Date().toLocaleDateString('it-IT', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
   protected readonly nome = computed(() => (this.profile.me()?.name ?? '').split(' ')[0]);
   protected readonly saluto = computed(() => {
     const ora = new Date().getHours();
@@ -380,7 +468,12 @@ export class DashboardPage {
   protected readonly nomiDimensione = NOMI_DIMENSIONE;
 
   private readonly visibili = computed(() =>
-    BLOCCHI.filter((b) => bloccoVisibile(b, { permessi: this.profile.permissions(), funzionalita: this.abilitazioni.features() })),
+    BLOCCHI.filter((b) =>
+      bloccoVisibile(b, {
+        permessi: this.profile.permissions(),
+        funzionalita: this.abilitazioni.features(),
+      }),
+    ),
   );
   private readonly attivi = computed(() => this.visibili().filter((b) => !b.moduloAtteso));
   protected readonly inArrivo = computed(() => this.visibili().filter((b) => b.moduloAtteso));
@@ -391,7 +484,9 @@ export class DashboardPage {
   private readonly bozza = signal<BloccoDisposto[] | null>(null);
   protected readonly personalizza = computed(() => this.bozza() !== null);
   /** In modalità «Personalizza» anche i blocchi nascosti (per rimostrarli); altrimenti solo i visibili. */
-  protected readonly mostrati = computed(() => this.bozza() ?? this.disposti().filter((d) => d.visibile));
+  protected readonly mostrati = computed(
+    () => this.bozza() ?? this.disposti().filter((d) => d.visibile),
+  );
 
   constructor() {
     void this.preferenze.load();
@@ -437,7 +532,9 @@ export class DashboardPage {
     this.bozza.set(null);
     await this.preferenze.ripristina();
     if (prima) {
-      const avviso = this.snackBar.open('Disposizione predefinita ripristinata', 'Annulla', { duration: 8000 });
+      const avviso = this.snackBar.open('Disposizione predefinita ripristinata', 'Annulla', {
+        duration: 8000,
+      });
       avviso.onAction().subscribe(() => void this.preferenze.salva(prima));
     }
   }
@@ -458,7 +555,10 @@ export class DashboardPage {
   }
 
   protected cerca(): void {
-    const voci = filtraMenu(MENU, { permessi: this.profile.permissions(), funzionalita: this.abilitazioni.features() });
+    const voci = filtraMenu(MENU, {
+      permessi: this.profile.permissions(),
+      funzionalita: this.abilitazioni.features(),
+    });
     apriRicercaMenu(this.dialog, vociNavigabili(voci));
   }
 }

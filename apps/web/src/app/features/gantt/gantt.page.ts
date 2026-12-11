@@ -1,4 +1,13 @@
-import { Component, OnInit, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import {
+  Component,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -35,11 +44,26 @@ import { AttivitaDialog, DatiDialogoAttivita, EsitoDialogoAttivita } from './att
 import { durataGiorni, giornoInSecondi, secondiInGiorno } from './gantt.date';
 import { GANTT_ITALIANO } from './gantt.locale';
 import { CALENDARIO_PREDEFINITO, Calendario } from './gantt.calendario';
-import { Baseline, confrontaConBaseline, etichettaScostamento, fotografia, pdfDaJpeg, righeWbs, rimosseDallaBaseline } from './gantt.controllo';
+import {
+  Baseline,
+  confrontaConBaseline,
+  etichettaScostamento,
+  fotografia,
+  pdfDaJpeg,
+  righeWbs,
+  rimosseDallaBaseline,
+} from './gantt.controllo';
 import { htmlImmagine, htmlWbs, nomeFile, scarica, stampaHtml } from './gantt.esporta';
 import { conGruppiCalcolati, chiudeUnCiclo, eRaggruppamento, spostaRiga } from './gantt.piano';
 import { percorsoCritico, ricalcolaSuccessive } from './gantt.pianificazione';
-import { Attivita, Collegamento, DatiAttivita, GanttService, TipoCollegamento, ordineAttivita } from './gantt.service';
+import {
+  Attivita,
+  Collegamento,
+  DatiAttivita,
+  GanttService,
+  TipoCollegamento,
+  ordineAttivita,
+} from './gantt.service';
 
 const VISTE: readonly { valore: GanttViewType; etichetta: string }[] = [
   { valore: GanttViewType.week, etichetta: 'Settimane' },
@@ -97,46 +121,92 @@ const TIPO_DA_LIBRERIA = new Map<GanttLinkType, TipoCollegamento>([
         <div class="barra">
           <mat-form-field subscriptSizing="dynamic" class="scelta-cantiere">
             <mat-label>Cantiere</mat-label>
-            <mat-select [ngModel]="cantiereId()" (ngModelChange)="scegli($event)" data-testid="gantt-site">
+            <mat-select
+              [ngModel]="cantiereId()"
+              (ngModelChange)="scegli($event)"
+              data-testid="gantt-site"
+            >
               @for (c of cantieri(); track c.id) {
                 <mat-option [value]="c.id">{{ c.code }} · {{ c.name }}</mat-option>
               }
             </mat-select>
           </mat-form-field>
           @if (modo !== 'wbs') {
-          <mat-button-toggle-group aria-label="Scala del tempo" hideSingleSelectionIndicator [value]="vista()" (change)="vista.set($event.value)">
-            @for (v of viste; track v.valore) {
-              <mat-button-toggle [value]="v.valore">{{ v.etichetta }}</mat-button-toggle>
-            }
-          </mat-button-toggle-group>
+            <mat-button-toggle-group
+              aria-label="Scala del tempo"
+              hideSingleSelectionIndicator
+              [value]="vista()"
+              (change)="vista.set($event.value)"
+            >
+              @for (v of viste; track v.valore) {
+                <mat-button-toggle [value]="v.valore">{{ v.etichetta }}</mat-button-toggle>
+              }
+            </mat-button-toggle-group>
           }
           @if (modo !== 'wbs') {
-            <button mat-button (click)="gantt()?.scrollToToday()" data-testid="gantt-today"><mat-icon>today</mat-icon>Oggi</button>
+            <button mat-button (click)="gantt()?.scrollToToday()" data-testid="gantt-today">
+              <mat-icon>today</mat-icon>Oggi
+            </button>
           }
           @if (attivita().length > 0) {
-            <button mat-button [matMenuTriggerFor]="esportazione" data-testid="gantt-export" [disabled]="inEsportazione()"><mat-icon>ios_share</mat-icon>Esporta</button>
+            <button
+              mat-button
+              [matMenuTriggerFor]="esportazione"
+              data-testid="gantt-export"
+              [disabled]="inEsportazione()"
+            >
+              <mat-icon>ios_share</mat-icon>Esporta
+            </button>
             <mat-menu #esportazione="matMenu">
               @if (modo !== 'wbs') {
-                <button mat-menu-item (click)="esporta('png')"><mat-icon>image</mat-icon>Immagine (PNG)</button>
-                <button mat-menu-item (click)="esporta('pdf')"><mat-icon>picture_as_pdf</mat-icon>PDF</button>
+                <button mat-menu-item (click)="esporta('png')">
+                  <mat-icon>image</mat-icon>Immagine (PNG)
+                </button>
+                <button mat-menu-item (click)="esporta('pdf')">
+                  <mat-icon>picture_as_pdf</mat-icon>PDF
+                </button>
               }
-              <button mat-menu-item (click)="esporta('stampa')"><mat-icon>print</mat-icon>Stampa</button>
+              <button mat-menu-item (click)="esporta('stampa')">
+                <mat-icon>print</mat-icon>Stampa
+              </button>
             </mat-menu>
           }
           @if (modo !== 'wbs') {
-            <button mat-button (click)="apriCalendario()" data-testid="gantt-calendar"><mat-icon>event_available</mat-icon>Calendario</button>
+            <button mat-button (click)="apriCalendario()" data-testid="gantt-calendar">
+              <mat-icon>event_available</mat-icon>Calendario
+            </button>
           }
           @if (modo === 'gantt') {
-            <mat-slide-toggle [checked]="criticoAttivo()" (change)="criticoAttivo.set($event.checked)" data-testid="gantt-critical">Percorso critico</mat-slide-toggle>
+            <mat-slide-toggle
+              [checked]="criticoAttivo()"
+              (change)="criticoAttivo.set($event.checked)"
+              data-testid="gantt-critical"
+              >Percorso critico</mat-slide-toggle
+            >
           }
           @if (modo === 'gantt' && puoModificare()) {
-            <button mat-button (click)="ricalcola()" data-testid="gantt-recalc" title="Sposta le attività che iniziano prima di quanto consentano le precedenti"><mat-icon>auto_fix_high</mat-icon>Ricalcola</button>
-            <mat-slide-toggle [checked]="autoRicalcolo()" (change)="autoRicalcolo.set($event.checked)">Ricalcolo automatico</mat-slide-toggle>
+            <button
+              mat-button
+              (click)="ricalcola()"
+              data-testid="gantt-recalc"
+              title="Sposta le attività che iniziano prima di quanto consentano le precedenti"
+            >
+              <mat-icon>auto_fix_high</mat-icon>Ricalcola
+            </button>
+            <mat-slide-toggle
+              [checked]="autoRicalcolo()"
+              (change)="autoRicalcolo.set($event.checked)"
+              >Ricalcolo automatico</mat-slide-toggle
+            >
           }
           @if (haGruppi() && modo !== 'wbs') {
             <span class="azioni">
-              <button mat-button (click)="gantt()?.expandAll()"><mat-icon>unfold_more</mat-icon>Espandi tutto</button>
-              <button mat-button (click)="gantt()?.collapseAll()"><mat-icon>unfold_less</mat-icon>Comprimi tutto</button>
+              <button mat-button (click)="gantt()?.expandAll()">
+                <mat-icon>unfold_more</mat-icon>Espandi tutto
+              </button>
+              <button mat-button (click)="gantt()?.collapseAll()">
+                <mat-icon>unfold_less</mat-icon>Comprimi tutto
+              </button>
             </span>
           }
         </div>
@@ -146,7 +216,11 @@ const TIPO_DA_LIBRERIA = new Map<GanttLinkType, TipoCollegamento>([
         <div class="barra" data-testid="gantt-compare-bar">
           <mat-form-field subscriptSizing="dynamic" class="scelta-baseline">
             <mat-label>Baseline</mat-label>
-            <mat-select [ngModel]="baselineId()" (ngModelChange)="baselineId.set($event)" data-testid="gantt-baseline">
+            <mat-select
+              [ngModel]="baselineId()"
+              (ngModelChange)="baselineId.set($event)"
+              data-testid="gantt-baseline"
+            >
               @for (b of baselines(); track b.id) {
                 <mat-option [value]="b.id">{{ b.name }} · {{ dataIso(b.createdAt) }}</mat-option>
               } @empty {
@@ -155,23 +229,36 @@ const TIPO_DA_LIBRERIA = new Map<GanttLinkType, TipoCollegamento>([
             </mat-select>
           </mat-form-field>
           @if (puoModificareBaseline()) {
-            <button mat-flat-button (click)="salvaBaseline()" [disabled]="attivita().length === 0" data-testid="baseline-new"><mat-icon>bookmark_add</mat-icon>Salva baseline</button>
+            <button
+              mat-flat-button
+              (click)="salvaBaseline()"
+              [disabled]="attivita().length === 0"
+              data-testid="baseline-new"
+            >
+              <mat-icon>bookmark_add</mat-icon>Salva baseline
+            </button>
             @if (baselineScelta()) {
-              <button mat-button (click)="eliminaBaseline()"><mat-icon>delete</mat-icon>Elimina baseline</button>
+              <button mat-button (click)="eliminaBaseline()">
+                <mat-icon>delete</mat-icon>Elimina baseline
+              </button>
             }
           }
           @if (riepilogo(); as r) {
             <span class="riepilogo" role="status">
               {{ r.ritardo }} in ritardo · {{ r.anticipo }} in anticipo · {{ r.linea }} in linea
-              @if (r.nuove) { · {{ r.nuove }} {{ r.nuove === 1 ? 'nuova' : 'nuove' }} }
-              @if (r.rimosse) { · {{ r.rimosse }} {{ r.rimosse === 1 ? 'rimossa' : 'rimosse' }} }
+              @if (r.nuove) {
+                · {{ r.nuove }} {{ r.nuove === 1 ? 'nuova' : 'nuove' }}
+              }
+              @if (r.rimosse) {
+                · {{ r.rimosse }} {{ r.rimosse === 1 ? 'rimossa' : 'rimosse' }}
+              }
             </span>
           }
         </div>
         @if (!baselineScelta() && !caricamento()) {
           <p class="suggerimento">
-            Salva una baseline per fotografare il piano com'è adesso: da quel momento il Gantt mostra, sotto ogni barra, le date
-            della fotografia e quanto ci si è spostati.
+            Salva una baseline per fotografare il piano com'è adesso: da quel momento il Gantt
+            mostra, sotto ogni barra, le date della fotografia e quanto ci si è spostati.
           </p>
         }
       }
@@ -189,15 +276,24 @@ const TIPO_DA_LIBRERIA = new Map<GanttLinkType, TipoCollegamento>([
           <mat-icon aria-hidden="true">timeline</mat-icon>
           <h2>Nessuna attività in questo cantiere</h2>
           @if (puoModificare()) {
-            <p>Aggiungi la prima attività con inizio e fine: potrai spostarla e allungarla trascinando la barra.</p>
-            <button mat-flat-button (click)="nuova()"><mat-icon>add</mat-icon>Aggiungi la prima attività</button>
+            <p>
+              Aggiungi la prima attività con inizio e fine: potrai spostarla e allungarla
+              trascinando la barra.
+            </p>
+            <button mat-flat-button (click)="nuova()">
+              <mat-icon>add</mat-icon>Aggiungi la prima attività
+            </button>
           } @else {
             <p>Le attività del cronoprogramma compariranno qui.</p>
           }
         </section>
       } @else if (modo === 'wbs') {
         <div class="tabella-wbs" data-testid="wbs">
-          <table mat-table [dataSource]="righe()" aria-label="Struttura di scomposizione del lavoro">
+          <table
+            mat-table
+            [dataSource]="righe()"
+            aria-label="Struttura di scomposizione del lavoro"
+          >
             <ng-container matColumnDef="codice">
               <th mat-header-cell *matHeaderCellDef>WBS</th>
               <td mat-cell *matCellDef="let r" class="codice">{{ r.codice }}</td>
@@ -205,8 +301,14 @@ const TIPO_DA_LIBRERIA = new Map<GanttLinkType, TipoCollegamento>([
             <ng-container matColumnDef="nome">
               <th mat-header-cell *matHeaderCellDef>Attività</th>
               <td mat-cell *matCellDef="let r">
-                <span class="nome" [class.gruppo]="r.eGruppo" [style.padding-left.px]="r.livello * 20">
-                  @if (r.attivita.milestone) { <mat-icon aria-hidden="true">flag</mat-icon> }
+                <span
+                  class="nome"
+                  [class.gruppo]="r.eGruppo"
+                  [style.padding-left.px]="r.livello * 20"
+                >
+                  @if (r.attivita.milestone) {
+                    <mat-icon aria-hidden="true">flag</mat-icon>
+                  }
                   {{ r.attivita.name }}
                 </span>
               </td>
@@ -221,18 +323,27 @@ const TIPO_DA_LIBRERIA = new Map<GanttLinkType, TipoCollegamento>([
             </ng-container>
             <ng-container matColumnDef="giorni">
               <th mat-header-cell *matHeaderCellDef class="num">Giorni lav.</th>
-              <td mat-cell *matCellDef="let r" class="num">{{ r.attivita.milestone ? '—' : r.giorniLavorativi }}</td>
+              <td mat-cell *matCellDef="let r" class="num">
+                {{ r.attivita.milestone ? '—' : r.giorniLavorativi }}
+              </td>
             </ng-container>
             <ng-container matColumnDef="avanzamento">
               <th mat-header-cell *matHeaderCellDef class="num">Avanz.</th>
-              <td mat-cell *matCellDef="let r" class="num">{{ r.attivita.milestone ? '—' : r.attivita.progress + '%' }}</td>
+              <td mat-cell *matCellDef="let r" class="num">
+                {{ r.attivita.milestone ? '—' : r.attivita.progress + '%' }}
+              </td>
             </ng-container>
             <ng-container matColumnDef="responsabile">
               <th mat-header-cell *matHeaderCellDef>Responsabile</th>
               <td mat-cell *matCellDef="let r">{{ r.attivita.assignee ?? '' }}</td>
             </ng-container>
             <tr mat-header-row *matHeaderRowDef="colonneWbs"></tr>
-            <tr mat-row *matRowDef="let r; columns: colonneWbs" (click)="aprila(r.attivita)" class="riga-wbs"></tr>
+            <tr
+              mat-row
+              *matRowDef="let r; columns: colonneWbs"
+              (click)="aprila(r.attivita)"
+              class="riga-wbs"
+            ></tr>
           </table>
         </div>
       } @else {
@@ -253,7 +364,11 @@ const TIPO_DA_LIBRERIA = new Map<GanttLinkType, TipoCollegamento>([
             (lineClick)="collegamentoCliccato($event)"
             (expandChange)="espansione()"
           >
-            <ngx-gantt-table [draggable]="puoModificare()" (dragDropped)="riordinata($event)" (itemClick)="rigaCliccata($event)">
+            <ngx-gantt-table
+              [draggable]="puoModificare()"
+              (dragDropped)="riordinata($event)"
+              (itemClick)="rigaCliccata($event)"
+            >
               <ngx-gantt-column name="Attività" width="250px">
                 <ng-template #cell let-item="item">
                   <span class="nome" [class.gruppo]="item.origin.isGruppo">
@@ -265,19 +380,27 @@ const TIPO_DA_LIBRERIA = new Map<GanttLinkType, TipoCollegamento>([
                 </ng-template>
               </ngx-gantt-column>
               <ngx-gantt-column name="Inizio" width="104px">
-                <ng-template #cell let-item="item">{{ data(item.origin.attivita.startDate) }}</ng-template>
+                <ng-template #cell let-item="item">{{
+                  data(item.origin.attivita.startDate)
+                }}</ng-template>
               </ngx-gantt-column>
               <ngx-gantt-column name="Fine" width="104px">
-                <ng-template #cell let-item="item">{{ data(item.origin.attivita.endDate) }}</ng-template>
+                <ng-template #cell let-item="item">{{
+                  data(item.origin.attivita.endDate)
+                }}</ng-template>
               </ngx-gantt-column>
               <ngx-gantt-column name="%" width="84px">
-                <ng-template #cell let-item="item">{{ item.origin.attivita.milestone ? '—' : item.origin.attivita.progress + '%' }}</ng-template>
+                <ng-template #cell let-item="item">{{
+                  item.origin.attivita.milestone ? '—' : item.origin.attivita.progress + '%'
+                }}</ng-template>
               </ngx-gantt-column>
               @if (modo === 'confronto' && baselineScelta()) {
                 <ngx-gantt-column name="Scost. fine" width="120px">
                   <ng-template #cell let-item="item">
                     @if (scostamenti().get(item.origin.attivita.id); as sc) {
-                      <span class="scostamento" [class]="sc.stato">{{ sc.stato === 'nuova' ? 'nuova' : etichetta(sc.fine) }}</span>
+                      <span class="scostamento" [class]="sc.stato">{{
+                        sc.stato === 'nuova' ? 'nuova' : etichetta(sc.fine)
+                      }}</span>
                     }
                   </ng-template>
                 </ngx-gantt-column>
@@ -286,11 +409,26 @@ const TIPO_DA_LIBRERIA = new Map<GanttLinkType, TipoCollegamento>([
                 <ngx-gantt-column name="" [width]="puoModificare() ? '104px' : '68px'">
                   <ng-template #cell let-item="item">
                     <span class="azioni-riga">
-                      <button mat-icon-button class="aggiungi" type="button" [attr.aria-label]="(puoModificare() ? 'Modifica ' : 'Apri ') + item.title" [title]="puoModificare() ? 'Modifica o elimina' : 'Dettagli'" (click)="aprila(item.origin.attivita); $event.stopPropagation()" data-testid="task-edit">
+                      <button
+                        mat-icon-button
+                        class="aggiungi"
+                        type="button"
+                        [attr.aria-label]="(puoModificare() ? 'Modifica ' : 'Apri ') + item.title"
+                        [title]="puoModificare() ? 'Modifica o elimina' : 'Dettagli'"
+                        (click)="aprila(item.origin.attivita); $event.stopPropagation()"
+                        data-testid="task-edit"
+                      >
                         <mat-icon>{{ puoModificare() ? 'edit' : 'visibility' }}</mat-icon>
                       </button>
                       @if (puoModificare() && !item.origin.attivita.milestone) {
-                        <button mat-icon-button class="aggiungi" type="button" aria-label="Aggiungi sottoattività" title="Aggiungi sottoattività" (click)="nuova(item.origin.attivita.id); $event.stopPropagation()">
+                        <button
+                          mat-icon-button
+                          class="aggiungi"
+                          type="button"
+                          aria-label="Aggiungi sottoattività"
+                          title="Aggiungi sottoattività"
+                          (click)="nuova(item.origin.attivita.id); $event.stopPropagation()"
+                        >
                           <mat-icon>add</mat-icon>
                         </button>
                       }
@@ -301,7 +439,11 @@ const TIPO_DA_LIBRERIA = new Map<GanttLinkType, TipoCollegamento>([
             </ngx-gantt-table>
             <ng-template #bar let-item="item">
               @if (item.origin.attivita.milestone) {
-                <span class="rombo" [style.--rombo]="coloreCss(item.origin.attivita)" [attr.aria-label]="'Milestone ' + item.title"></span>
+                <span
+                  class="rombo"
+                  [style.--rombo]="coloreCss(item.origin.attivita)"
+                  [attr.aria-label]="'Milestone ' + item.title"
+                ></span>
               }
             </ng-template>
           </ngx-gantt>
@@ -309,7 +451,7 @@ const TIPO_DA_LIBRERIA = new Map<GanttLinkType, TipoCollegamento>([
       }
     </div>
   `,
-    styles: `
+  styles: `
     .barra {
       display: flex;
       flex-wrap: wrap;
@@ -372,16 +514,29 @@ const TIPO_DA_LIBRERIA = new Map<GanttLinkType, TipoCollegamento>([
       --mat-icon-button-state-layer-size: 32px;
       --mat-icon-button-icon-size: 20px;
     }
-    .azioni-riga { display: inline-flex; align-items: center; }
+    .azioni-riga {
+      display: inline-flex;
+      align-items: center;
+    }
     .aggiungi mat-icon {
       width: 20px;
       height: 20px;
       font-size: 20px;
       line-height: 20px;
     }
-    .scelta-baseline { flex: 1 1 260px; max-width: 360px; }
-    .riepilogo, .suggerimento { color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-medium); }
-    .suggerimento { margin: 0 0 16px; max-width: 640px; }
+    .scelta-baseline {
+      flex: 1 1 260px;
+      max-width: 360px;
+    }
+    .riepilogo,
+    .suggerimento {
+      color: var(--mat-sys-on-surface-variant);
+      font: var(--mat-sys-body-medium);
+    }
+    .suggerimento {
+      margin: 0 0 16px;
+      max-width: 640px;
+    }
     .scostamento {
       display: inline-block;
       padding: 2px 8px;
@@ -390,19 +545,39 @@ const TIPO_DA_LIBRERIA = new Map<GanttLinkType, TipoCollegamento>([
       background: var(--mat-sys-surface-container-high);
       color: var(--mat-sys-on-surface-variant);
     }
-    .scostamento.in-ritardo { background: var(--mat-sys-error-container); color: var(--mat-sys-on-error-container); }
-    .scostamento.in-anticipo { background: var(--mat-sys-tertiary-container); color: var(--mat-sys-on-tertiary-container); }
+    .scostamento.in-ritardo {
+      background: var(--mat-sys-error-container);
+      color: var(--mat-sys-on-error-container);
+    }
+    .scostamento.in-anticipo {
+      background: var(--mat-sys-tertiary-container);
+      color: var(--mat-sys-on-tertiary-container);
+    }
     .tabella-wbs {
       overflow: auto;
       border: 1px solid var(--mat-sys-outline-variant);
       border-radius: var(--mat-sys-corner-large);
       background: var(--mat-sys-surface);
     }
-    .tabella-wbs table { width: 100%; background: transparent; }
-    .codice { font-variant-numeric: tabular-nums; color: var(--mat-sys-on-surface-variant); width: 72px; }
-    .num { text-align: right; font-variant-numeric: tabular-nums; }
-    .riga-wbs { cursor: pointer; }
-    .riga-wbs:hover { background: var(--mat-sys-surface-container-low); }
+    .tabella-wbs table {
+      width: 100%;
+      background: transparent;
+    }
+    .codice {
+      font-variant-numeric: tabular-nums;
+      color: var(--mat-sys-on-surface-variant);
+      width: 72px;
+    }
+    .num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .riga-wbs {
+      cursor: pointer;
+    }
+    .riga-wbs:hover {
+      background: var(--mat-sys-surface-container-low);
+    }
     .scheletro {
       height: 320px;
       border-radius: var(--mat-sys-corner-large);
@@ -444,17 +619,34 @@ export class GanttPage implements OnInit {
 
   protected readonly gantt = viewChild<NgxGanttComponent>('gantt');
   protected readonly viste = VISTE;
-  protected readonly tuttiITipi = [GanttLinkType.fs, GanttLinkType.ss, GanttLinkType.ff, GanttLinkType.sf];
+  protected readonly tuttiITipi = [
+    GanttLinkType.fs,
+    GanttLinkType.ss,
+    GanttLinkType.ff,
+    GanttLinkType.sf,
+  ];
   protected readonly vista = signal<GanttViewType>(GanttViewType.month);
   protected readonly caricamento = signal(true);
   protected readonly cantieri = signal<Cantiere[]>([]);
   protected readonly cantiereId = signal<string | null>(null);
   protected readonly attivita = signal<Attivita[]>([]);
-  protected readonly calendario = signal<Calendario & { version: number }>({ ...CALENDARIO_PREDEFINITO, version: 0 });
+  protected readonly calendario = signal<Calendario & { version: number }>({
+    ...CALENDARIO_PREDEFINITO,
+    version: 0,
+  });
   protected readonly criticoAttivo = signal(false);
   /** Vista della pagina: Gantt, confronto con la baseline (voce «Confronto») o WBS (voce «WBS»); la sceglie la rotta. */
-  protected readonly modo: 'gantt' | 'confronto' | 'wbs' = this.route.snapshot.data['modo'] ?? 'gantt';
-  protected readonly colonneWbs = ['codice', 'nome', 'inizio', 'fine', 'giorni', 'avanzamento', 'responsabile'];
+  protected readonly modo: 'gantt' | 'confronto' | 'wbs' =
+    this.route.snapshot.data['modo'] ?? 'gantt';
+  protected readonly colonneWbs = [
+    'codice',
+    'nome',
+    'inizio',
+    'fine',
+    'giorni',
+    'avanzamento',
+    'responsabile',
+  ];
   protected readonly baselines = signal<Baseline[]>([]);
   protected readonly baselineId = signal<string | null>(null);
   protected readonly inEsportazione = signal(false);
@@ -462,15 +654,30 @@ export class GanttPage implements OnInit {
   /** Raggruppamenti chiusi dall'utente (tutti aperti all'inizio). */
   private readonly chiusi = new Set<string>();
 
-  protected readonly cantiere = computed(() => this.cantieri().find((c) => c.id === this.cantiereId()) ?? null);
-  protected readonly puoModificare = computed(() => this.profile.hasPermission('gantt-diagramma:edit'));
-  protected readonly puoModificareBaseline = computed(() => this.profile.hasPermission('gantt-confronto:edit'));
-  protected readonly titolo = () => ({ gantt: 'Gantt', confronto: 'Confronto con la baseline', wbs: 'WBS' })[this.modo];
-  protected readonly baselineScelta = computed(() => this.baselines().find((b) => b.id === this.baselineId()) ?? null);
+  protected readonly cantiere = computed(
+    () => this.cantieri().find((c) => c.id === this.cantiereId()) ?? null,
+  );
+  protected readonly puoModificare = computed(() =>
+    this.profile.hasPermission('gantt-diagramma:edit'),
+  );
+  protected readonly puoModificareBaseline = computed(() =>
+    this.profile.hasPermission('gantt-confronto:edit'),
+  );
+  protected readonly titolo = () =>
+    ({ gantt: 'Gantt', confronto: 'Confronto con la baseline', wbs: 'WBS' })[this.modo];
+  protected readonly baselineScelta = computed(
+    () => this.baselines().find((b) => b.id === this.baselineId()) ?? null,
+  );
   /** Baseline da disegnare sotto le barre (solo nel confronto). */
   protected readonly baselineItems = computed(() => {
     const b = this.modo === 'confronto' ? this.baselineScelta() : null;
-    return b ? b.tasks.map((r) => ({ id: r.id, start: giornoInSecondi(r.startDate), end: giornoInSecondi(r.endDate) })) : [];
+    return b
+      ? b.tasks.map((r) => ({
+          id: r.id,
+          start: giornoInSecondi(r.startDate),
+          end: giornoInSecondi(r.endDate),
+        }))
+      : [];
   });
   protected readonly scostamenti = computed(() => {
     const b = this.baselineScelta();
@@ -496,7 +703,9 @@ export class GanttPage implements OnInit {
   /** Attività con le date dei raggruppamenti calcolate dai figli, come le calcola il server. */
   private readonly calcolate = computed(() => conGruppiCalcolati(this.attivita()));
   /** Attività sul percorso critico (vuoto se l'evidenza è spenta). */
-  private readonly critiche = computed(() => (this.criticoAttivo() ? percorsoCritico(this.attivita(), this.calendario()) : new Set<string>()));
+  private readonly critiche = computed(() =>
+    this.criticoAttivo() ? percorsoCritico(this.attivita(), this.calendario()) : new Set<string>(),
+  );
 
   /** Elementi del diagramma: albero dei raggruppamenti; i collegamenti vanno dalla precedente alla successiva. */
   protected readonly elementi = computed<GanttItem[]>(() => {
@@ -504,7 +713,10 @@ export class GanttPage implements OnInit {
     const successive = new Map<string, { type: GanttLinkType; link: string }[]>();
     for (const a of lista) {
       for (const l of a.links) {
-        successive.set(l.id, [...(successive.get(l.id) ?? []), { type: TIPO_LIBRERIA[l.type], link: a.id }]);
+        successive.set(l.id, [
+          ...(successive.get(l.id) ?? []),
+          { type: TIPO_LIBRERIA[l.type], link: a.id },
+        ]);
       }
     }
     const crea = (a: Attivita): GanttItem => {
@@ -538,7 +750,12 @@ export class GanttPage implements OnInit {
     effect(() => {
       const g = this.gantt();
       this.vista();
-      const prima = untracked(() => this.calcolate().map((a) => a.startDate).sort()[0]);
+      const prima = untracked(
+        () =>
+          this.calcolate()
+            .map((a) => a.startDate)
+            .sort()[0],
+      );
       if (g && prima) {
         // Due tentativi: al primo il diagramma può non aver ancora misurato la propria larghezza.
         const vai = () => g.scrollToDate(giornoInSecondi(prima) * 1000);
@@ -598,7 +815,10 @@ export class GanttPage implements OnInit {
     if (!id || this.attivita().length === 0) {
       return;
     }
-    const oggi = secondiInGiorno(Date.now() / 1000).split('-').reverse().join('/');
+    const oggi = secondiInGiorno(Date.now() / 1000)
+      .split('-')
+      .reverse()
+      .join('/');
     const nome = await new Promise<string | undefined>((risolvi) =>
       this.dialog
         .open<BaselineNomeDialog, unknown, string>(BaselineNomeDialog, {
@@ -656,12 +876,19 @@ export class GanttPage implements OnInit {
       } else if (formato === 'pdf') {
         const jpeg = canvas.toDataURL('image/jpeg', 0.92).split(',')[1];
         const byte = Uint8Array.from(atob(jpeg), (ch) => ch.charCodeAt(0));
-        scarica(`${nome}.pdf`, new Blob([pdfDaJpeg(byte, canvas.width, canvas.height) as BlobPart], { type: 'application/pdf' }));
+        scarica(
+          `${nome}.pdf`,
+          new Blob([pdfDaJpeg(byte, canvas.width, canvas.height) as BlobPart], {
+            type: 'application/pdf',
+          }),
+        );
       } else {
         stampaHtml(htmlImmagine(titolo, canvas.toDataURL('image/png')));
       }
     } catch {
-      this.snack.open("Non sono riuscito a preparare l'esportazione", undefined, { duration: 4000 });
+      this.snack.open("Non sono riuscito a preparare l'esportazione", undefined, {
+        duration: 4000,
+      });
     } finally {
       this.inEsportazione.set(false);
     }
@@ -722,9 +949,14 @@ export class GanttPage implements OnInit {
   }
 
   protected apri(evento: GanttBarClickEvent): void {
-    const a = ((evento.item as unknown as GanttItem).origin as { attivita?: Attivita } | undefined)?.attivita;
+    const a = ((evento.item as unknown as GanttItem).origin as { attivita?: Attivita } | undefined)
+      ?.attivita;
     if (a) {
-      void this.modifica({ attivita: this.attivita().find((x) => x.id === a.id) ?? a, inizio: a.startDate, fine: a.endDate });
+      void this.modifica({
+        attivita: this.attivita().find((x) => x.id === a.id) ?? a,
+        inizio: a.startDate,
+        fine: a.endDate,
+      });
     }
   }
 
@@ -732,7 +964,13 @@ export class GanttPage implements OnInit {
   protected async spostata(evento: GanttDragEvent): Promise<void> {
     const item = evento.item as unknown as GanttItem;
     const a = (item.origin as { attivita?: Attivita } | undefined)?.attivita;
-    if (!a || !this.puoModificare() || item.start == null || item.end == null || eRaggruppamento(this.attivita(), a.id)) {
+    if (
+      !a ||
+      !this.puoModificare() ||
+      item.start == null ||
+      item.end == null ||
+      eRaggruppamento(this.attivita(), a.id)
+    ) {
       return;
     }
     const originale = this.attivita().find((x) => x.id === a.id) ?? a;
@@ -758,12 +996,22 @@ export class GanttPage implements OnInit {
       this.snack.open('Le due attività sono già collegate', undefined, { duration: 4000 });
       return;
     }
-    const nuovo: Collegamento = { id: sorgente, type: TIPO_DA_LIBRERIA.get(evento.type) ?? 'FS', lag: 0 };
+    const nuovo: Collegamento = {
+      id: sorgente,
+      type: TIPO_DA_LIBRERIA.get(evento.type) ?? 'FS',
+      lag: 0,
+    };
     if (chiudeUnCiclo(this.attivita(), destinazione.id, [...destinazione.links, nuovo])) {
-      this.snack.open('Il collegamento creerebbe un giro chiuso tra le attività', undefined, { duration: 5000 });
+      this.snack.open('Il collegamento creerebbe un giro chiuso tra le attività', undefined, {
+        duration: 5000,
+      });
       return;
     }
-    await this.registra(destinazione, { ...this.dati(destinazione), links: [...destinazione.links, nuovo] }, 'Collegamento creato');
+    await this.registra(
+      destinazione,
+      { ...this.dati(destinazione), links: [...destinazione.links, nuovo] },
+      'Collegamento creato',
+    );
   }
 
   /** Clic su una freccia: rimozione del collegamento, con conferma. */
@@ -784,7 +1032,10 @@ export class GanttPage implements OnInit {
     if (conferma) {
       await this.registra(
         destinazione,
-        { ...this.dati(destinazione), links: destinazione.links.filter((l) => l.id !== evento.source.id) },
+        {
+          ...this.dati(destinazione),
+          links: destinazione.links.filter((l) => l.id !== evento.source.id),
+        },
         'Collegamento rimosso',
       );
     }
@@ -795,14 +1046,26 @@ export class GanttPage implements OnInit {
     return dati;
   }
 
-  private async modifica(base: { attivita?: Attivita; inizio: string; fine: string; parentId?: string | null }): Promise<void> {
+  private async modifica(base: {
+    attivita?: Attivita;
+    inizio: string;
+    fine: string;
+    parentId?: string | null;
+  }): Promise<void> {
     const id = this.cantiereId();
     if (!id) {
       return;
     }
-    const dati: DatiDialogoAttivita = { ...base, tutte: this.calcolate(), puoModificare: this.puoModificare() };
+    const dati: DatiDialogoAttivita = {
+      ...base,
+      tutte: this.calcolate(),
+      puoModificare: this.puoModificare(),
+    };
     const esito: EsitoDialogoAttivita | undefined = await new Promise((risolvi) =>
-      this.dialog.open(AttivitaDialog, { data: dati, width: '680px', maxWidth: '96vw', maxHeight: '92vh' }).afterClosed().subscribe(risolvi),
+      this.dialog
+        .open(AttivitaDialog, { data: dati, width: '680px', maxWidth: '96vw', maxHeight: '92vh' })
+        .afterClosed()
+        .subscribe(risolvi),
     );
     if (!esito) {
       return;
@@ -818,11 +1081,19 @@ export class GanttPage implements OnInit {
     }
   }
 
-  private async registra(a: Attivita, dati: DatiAttivita, messaggio = 'Attività salvata'): Promise<void> {
+  private async registra(
+    a: Attivita,
+    dati: DatiAttivita,
+    messaggio = 'Attività salvata',
+  ): Promise<void> {
     await this.service.save(a, dati);
     this.attivita.update((l) => this.ordina(l.map((x) => (x.id === a.id ? { ...x, ...dati } : x))));
     const spostate = this.autoRicalcolo() ? await this.applicaRicalcolo() : 0;
-    this.snack.open(spostate ? `${messaggio} · ${spostate} successive spostate` : messaggio, undefined, { duration: 3000 });
+    this.snack.open(
+      spostate ? `${messaggio} · ${spostate} successive spostate` : messaggio,
+      undefined,
+      { duration: 3000 },
+    );
   }
 
   /** Sposta le successive che iniziano troppo presto rispetto alle precedenti e salva ogni modifica; restituisce quante. */
@@ -834,14 +1105,28 @@ export class GanttPage implements OnInit {
     }
     if (cambi.length) {
       const per = new Map(cambi.map((c) => [c.id, c]));
-      this.attivita.update((l) => this.ordina(l.map((x) => (per.has(x.id) ? { ...x, startDate: per.get(x.id)!.startDate, endDate: per.get(x.id)!.endDate } : x))));
+      this.attivita.update((l) =>
+        this.ordina(
+          l.map((x) =>
+            per.has(x.id)
+              ? { ...x, startDate: per.get(x.id)!.startDate, endDate: per.get(x.id)!.endDate }
+              : x,
+          ),
+        ),
+      );
     }
     return cambi.length;
   }
 
   protected async ricalcola(): Promise<void> {
     const n = await this.applicaRicalcolo();
-    this.snack.open(n ? `${n} attività spostate secondo i collegamenti` : 'Le attività rispettano già i collegamenti', undefined, { duration: 3000 });
+    this.snack.open(
+      n
+        ? `${n} attività spostate secondo i collegamenti`
+        : 'Le attività rispettano già i collegamenti',
+      undefined,
+      { duration: 3000 },
+    );
   }
 
   protected async apriCalendario(): Promise<void> {
@@ -874,7 +1159,8 @@ export class GanttPage implements OnInit {
     if (!this.puoModificare()) {
       return;
     }
-    const origine = (i: unknown) => ((i as GanttItem).origin as { attivita?: Attivita } | undefined)?.attivita?.id;
+    const origine = (i: unknown) =>
+      ((i as GanttItem).origin as { attivita?: Attivita } | undefined)?.attivita?.id;
     const sorgente = origine(evento.source);
     const destinazione = origine(evento.target);
     if (!sorgente || !destinazione) {
@@ -882,7 +1168,11 @@ export class GanttPage implements OnInit {
     }
     const cambi = spostaRiga(this.attivita(), sorgente, destinazione, evento.dropPosition);
     if (cambi === null) {
-      this.snack.open('Spostamento non consentito: controlla milestone, profondità e collegamenti', undefined, { duration: 4000 });
+      this.snack.open(
+        'Spostamento non consentito: controlla milestone, profondità e collegamenti',
+        undefined,
+        { duration: 4000 },
+      );
       return;
     }
     for (const c of cambi) {
@@ -890,7 +1180,15 @@ export class GanttPage implements OnInit {
       await this.service.save(a, { ...this.dati(a), parentId: c.parentId, sortOrder: c.sortOrder });
     }
     const per = new Map(cambi.map((c) => [c.id, c]));
-    this.attivita.update((l) => this.ordina(l.map((x) => (per.has(x.id) ? { ...x, parentId: per.get(x.id)!.parentId, sortOrder: per.get(x.id)!.sortOrder } : x))));
+    this.attivita.update((l) =>
+      this.ordina(
+        l.map((x) =>
+          per.has(x.id)
+            ? { ...x, parentId: per.get(x.id)!.parentId, sortOrder: per.get(x.id)!.sortOrder }
+            : x,
+        ),
+      ),
+    );
   }
 
   private async elimina(a: Attivita): Promise<void> {
@@ -924,7 +1222,9 @@ export class GanttPage implements OnInit {
       }
     }
     this.attivita.update((l) =>
-      l.filter((x) => !via.has(x.id)).map((x) => ({ ...x, links: x.links.filter((c) => !via.has(c.id)) })),
+      l
+        .filter((x) => !via.has(x.id))
+        .map((x) => ({ ...x, links: x.links.filter((c) => !via.has(c.id)) })),
     );
     this.snack.open('Attività eliminata', undefined, { duration: 3000 });
   }

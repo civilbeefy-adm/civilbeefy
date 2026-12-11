@@ -50,8 +50,16 @@ import { PERMISSION_LABELS, ProfiloService, ROLE_LABELS } from '../../core/profi
               @if (appConfig.desktop) {
                 <button mat-button (click)="changeServer()">Cambia server</button>
               }
-              <a mat-button [href]="auth.accountUrl()" target="_blank" rel="noopener">Account e password</a>
-              <a mat-flat-button data-testid="add-passkey" [href]="auth.passkeyUrl()" target="_blank" rel="noopener">
+              <a mat-button [href]="auth.accountUrl()" target="_blank" rel="noopener"
+                >Account e password</a
+              >
+              <a
+                mat-flat-button
+                data-testid="add-passkey"
+                [href]="auth.passkeyUrl()"
+                target="_blank"
+                rel="noopener"
+              >
                 Aggiungi una passkey
               </a>
               <button mat-button (click)="logout.logout()">Esci</button>

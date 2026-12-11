@@ -13,12 +13,17 @@ import { NotificaLocale } from '../../db/db-locale';
   imports: [DatePipe, RouterLink, MatButtonModule, MatCardModule, MatIconModule],
   template: `
     <div class="page narrow">
-      <a mat-button routerLink="/notifiche" class="back"><mat-icon>arrow_back</mat-icon>Notifiche</a>
+      <a mat-button routerLink="/notifiche" class="back"
+        ><mat-icon>arrow_back</mat-icon>Notifiche</a
+      >
       @if (notification(); as n) {
         <mat-card appearance="outlined">
           <mat-card-header>
             <mat-card-title data-testid="title">{{ n.title }}</mat-card-title>
-            <mat-card-subtitle>{{ n.senderName ?? 'Civil Beefy' }} · {{ n.createdAt | date: 'd MMMM y, HH:mm' }}</mat-card-subtitle>
+            <mat-card-subtitle
+              >{{ n.senderName ?? 'Civil Beefy' }} ·
+              {{ n.createdAt | date: 'd MMMM y, HH:mm' }}</mat-card-subtitle
+            >
           </mat-card-header>
           <mat-card-content>
             <p class="body" data-testid="body">{{ n.body }}</p>
@@ -40,7 +45,12 @@ import { NotificaLocale } from '../../db/db-locale';
               <a mat-button [routerLink]="n.link">Apri</a>
             }
             @if (n.requiresAck && !n.acknowledgedAt) {
-              <button mat-flat-button (click)="acknowledge(n)" [disabled]="busy()" data-testid="ack-button">
+              <button
+                mat-flat-button
+                (click)="acknowledge(n)"
+                [disabled]="busy()"
+                data-testid="ack-button"
+              >
                 <mat-icon>task_alt</mat-icon>Confermo di aver letto e compreso
               </button>
             }

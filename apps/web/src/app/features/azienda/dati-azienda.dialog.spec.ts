@@ -20,7 +20,7 @@ const dati: DatiAzienda = {
   },
 };
 
-describe('Popup dei dati dell\'azienda', () => {
+describe("Popup dei dati dell'azienda", () => {
   const salvati: unknown[] = [];
   const chiuso: unknown[] = [];
 
@@ -49,7 +49,9 @@ describe('Popup dei dati dell\'azienda', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('[data-testid="dati-azienda-nome"]')?.textContent).toContain('Rossi S.r.l.');
+    expect(el.querySelector('[data-testid="dati-azienda-nome"]')?.textContent).toContain(
+      'Rossi S.r.l.',
+    );
     expect(fixture.componentInstance.p.city).toBe('Milano');
     expect(fixture.componentInstance.valido()).toBe(true);
   });
@@ -60,7 +62,12 @@ describe('Popup dei dati dell\'azienda', () => {
     fixture.componentInstance.p.city = 'Torino';
     await fixture.componentInstance.salva();
     expect(salvati).toHaveLength(1);
-    expect(salvati[0]).toMatchObject({ city: 'Torino', taxCode: null, pec: null, sdiCode: 'ABC1234' });
+    expect(salvati[0]).toMatchObject({
+      city: 'Torino',
+      taxCode: null,
+      pec: null,
+      sdiCode: 'ABC1234',
+    });
     expect(chiuso).toEqual([true]);
   });
 

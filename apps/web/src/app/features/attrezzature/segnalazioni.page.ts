@@ -57,8 +57,8 @@ const CHIAVE_CANTIERE = 'attrezzature.cantiere';
 
       @if (offline()) {
         <p class="offline" role="status">
-          <mat-icon aria-hidden="true">cloud_off</mat-icon>Sei offline: le segnalazioni partono quando
-          torna la rete.
+          <mat-icon aria-hidden="true">cloud_off</mat-icon>Sei offline: le segnalazioni partono
+          quando torna la rete.
         </p>
       }
 
@@ -97,15 +97,23 @@ const CHIAVE_CANTIERE = 'attrezzature.cantiere';
         </div>
       } @else if (visibili().length === 0) {
         <section class="vuoto">
-          <mat-icon aria-hidden="true">{{ gestore() && vista() === 'aperte' ? 'task_alt' : 'report_problem' }}</mat-icon>
+          <mat-icon aria-hidden="true">{{
+            gestore() && vista() === 'aperte' ? 'task_alt' : 'report_problem'
+          }}</mat-icon>
           @if (gestore() && vista() === 'aperte') {
             <h2>Nessuna segnalazione da gestire</h2>
-            <p>Quando un operaio segnala un guasto o una manutenzione, la trovi qui e ricevi un avviso.</p>
+            <p>
+              Quando un operaio segnala un guasto o una manutenzione, la trovi qui e ricevi un
+              avviso.
+            </p>
           } @else if (gestore()) {
             <h2>Nessuna segnalazione chiusa</h2>
           } @else {
             <h2>Un mezzo non funziona?</h2>
-            <p>Scegli il mezzo, scrivi cosa succede e scatta una foto: il capocantiere riceve subito l'avviso.</p>
+            <p>
+              Scegli il mezzo, scrivi cosa succede e scatta una foto: il capocantiere riceve subito
+              l'avviso.
+            </p>
             <button mat-flat-button (click)="nuova()">
               <mat-icon>report_problem</mat-icon>Segnala un problema
             </button>
@@ -117,27 +125,38 @@ const CHIAVE_CANTIERE = 'attrezzature.cantiere';
         }
         <div class="schede" role="list">
           @for (s of visibili(); track s.id) {
-            <article class="scheda" role="listitem" [class.guasto]="s.kind === 'fault' && s.status !== 'closed'">
+            <article
+              class="scheda"
+              role="listitem"
+              [class.guasto]="s.kind === 'fault' && s.status !== 'closed'"
+            >
               <button type="button" class="corpo" (click)="apri(s)">
                 <span class="riga-alta">
                   <span class="chip" [class.errore]="s.kind === 'fault'">{{ tipi[s.kind] }}</span>
                   <span class="stato" [class.taken]="s.status === 'taken'">
-                    <mat-icon aria-hidden="true">{{ iconaStato[s.status] }}</mat-icon>{{ stati[s.status] }}
+                    <mat-icon aria-hidden="true">{{ iconaStato[s.status] }}</mat-icon>{{
+                      stati[s.status]
+                    }}
                   </span>
                 </span>
                 <span class="mezzo">{{ nomeAttrezzatura(s.equipmentId) }}</span>
                 <span class="descrizione">{{ s.description }}</span>
                 <span class="sotto">
-                  {{ nomeCantiere(s.siteId) }} · {{ data(s.createdAt) }}{{ s.reportedByName ? ' · ' + s.reportedByName : '' }}
+                  {{ nomeCantiere(s.siteId) }} · {{ data(s.createdAt)
+                  }}{{ s.reportedByName ? ' · ' + s.reportedByName : '' }}
                 </span>
                 @if (s.status === 'closed' && s.outcome) {
-                  <span class="esito"><mat-icon aria-hidden="true">task_alt</mat-icon>{{ s.outcome }}</span>
+                  <span class="esito"
+                    ><mat-icon aria-hidden="true">task_alt</mat-icon>{{ s.outcome }}</span
+                  >
                 }
               </button>
               @if (gestore() && s.status !== 'closed') {
                 <div class="azioni">
                   @if (s.status === 'open') {
-                    <button mat-button (click)="prendi(s)"><mat-icon>pan_tool</mat-icon>Prendi in carico</button>
+                    <button mat-button (click)="prendi(s)">
+                      <mat-icon>pan_tool</mat-icon>Prendi in carico
+                    </button>
                   }
                   <button mat-stroked-button (click)="apri(s, 'chiudi')">
                     <mat-icon>task_alt</mat-icon>Chiudi con intervento
@@ -409,7 +428,10 @@ export class SegnalazioniPage implements OnInit {
     return this.cantieri().find((c) => c.id === id)?.etichetta ?? 'Cantiere non indicato';
   }
 
-  private datiDialogo(s: Segnalazione | undefined, modo: DatiDialogoSegnalazione['modo']): DatiDialogoSegnalazione {
+  private datiDialogo(
+    s: Segnalazione | undefined,
+    modo: DatiDialogoSegnalazione['modo'],
+  ): DatiDialogoSegnalazione {
     const me = this.profile.me();
     return {
       segnalazione: s,
@@ -448,23 +470,39 @@ export class SegnalazioniPage implements OnInit {
     await this.ricarica();
   }
 
-  private async apriDialogo(s: Segnalazione | undefined, modo: DatiDialogoSegnalazione['modo']): Promise<void> {
-    const ref = this.dialog.open<SegnalazioneDialog, DatiDialogoSegnalazione, EsitoDialogoSegnalazione>(
+  private async apriDialogo(
+    s: Segnalazione | undefined,
+    modo: DatiDialogoSegnalazione['modo'],
+  ): Promise<void> {
+    const ref = this.dialog.open<
       SegnalazioneDialog,
-      { data: this.datiDialogo(s, modo), width: '600px', maxWidth: '95vw', autoFocus: 'first-tabbable' },
-    );
+      DatiDialogoSegnalazione,
+      EsitoDialogoSegnalazione
+    >(SegnalazioneDialog, {
+      data: this.datiDialogo(s, modo),
+      width: '600px',
+      maxWidth: '95vw',
+      autoFocus: 'first-tabbable',
+    });
     const esito = await firstValueFrom(ref.afterClosed());
     if (!esito) return;
     if (esito.azione === 'nuova') {
       const me = this.profile.me();
       if (esito.dati.siteId) localStorage.setItem(CHIAVE_CANTIERE, esito.dati.siteId);
-      await this.service.segnala(esito.id, esito.dati, { id: me?.userId ?? '', nome: me?.name ?? null });
+      await this.service.segnala(esito.id, esito.dati, {
+        id: me?.userId ?? '',
+        nome: me?.name ?? null,
+      });
       this.snack.open('Segnalazione inviata al capocantiere', undefined, { duration: 4000 });
     } else if (esito.azione === 'aggiorna' && s) {
       await this.service.aggiornaSegnalazione(s, esito.dati);
-      this.snack.open(esito.dati.status === 'closed' ? 'Intervento registrato' : 'Salvato', undefined, {
-        duration: 3000,
-      });
+      this.snack.open(
+        esito.dati.status === 'closed' ? 'Intervento registrato' : 'Salvato',
+        undefined,
+        {
+          duration: 3000,
+        },
+      );
     } else if (esito.azione === 'elimina' && s) {
       const ok = await openConfirm(this.dialog, {
         title: 'Eliminare la segnalazione?',

@@ -151,7 +151,9 @@ export class PaletteComandiDialog {
     if (!q) {
       return this.voci;
     }
-    return this.voci.filter((r) => normalizzaRicerca([r.voce.etichetta, ...r.percorso].join(' ')).includes(q));
+    return this.voci.filter((r) =>
+      normalizzaRicerca([r.voce.etichetta, ...r.percorso].join(' ')).includes(q),
+    );
   });
 
   protected scrivi(valore: string): void {
@@ -165,7 +167,9 @@ export class PaletteComandiDialog {
       evento.preventDefault();
       if (n > 0) {
         this.attiva.update((i) => (i + (evento.key === 'ArrowDown' ? 1 : n - 1)) % n);
-        document.getElementById('voce-palette-' + this.attiva())?.scrollIntoView({ block: 'nearest' });
+        document
+          .getElementById('voce-palette-' + this.attiva())
+          ?.scrollIntoView({ block: 'nearest' });
       }
     } else if (evento.key === 'Enter') {
       evento.preventDefault();

@@ -51,7 +51,11 @@ function mostra(value: unknown): string {
           <h3>{{ c.titolo }}</h3>
           <table>
             <thead>
-              <tr><th></th><th>La tua modifica</th><th>Sul server</th></tr>
+              <tr>
+                <th></th>
+                <th>La tua modifica</th>
+                <th>Sul server</th>
+              </tr>
             </thead>
             <tbody>
               @for (d of c.differenze; track d.campo) {
@@ -64,8 +68,12 @@ function mostra(value: unknown): string {
             </tbody>
           </table>
           <div class="azioni">
-            <button mat-button (click)="scegli(c.id, 'server')" data-testid="usa-server">Usa quella del server</button>
-            <button mat-flat-button (click)="scegli(c.id, 'locale')" data-testid="tieni-mia">Tieni la mia</button>
+            <button mat-button (click)="scegli(c.id, 'server')" data-testid="usa-server">
+              Usa quella del server
+            </button>
+            <button mat-flat-button (click)="scegli(c.id, 'locale')" data-testid="tieni-mia">
+              Tieni la mia
+            </button>
           </div>
         </section>
       } @empty {
@@ -121,7 +129,9 @@ function vista(entry: OutboxEntry): ConflittoVista {
   const locale = entry.payload as Record<string, unknown>;
   const server = entry.conflict?.server ?? {};
   const eliminazione = entry.operation === 'delete';
-  const campi = eliminazione ? ['(cancellazione)'] : Object.keys(locale).filter((k) => k !== 'id' && locale[k] !== server[k]);
+  const campi = eliminazione
+    ? ['(cancellazione)']
+    : Object.keys(locale).filter((k) => k !== 'id' && locale[k] !== server[k]);
   return {
     id: entry.id,
     titolo: ENTITA[entry.entity] ?? entry.entity,

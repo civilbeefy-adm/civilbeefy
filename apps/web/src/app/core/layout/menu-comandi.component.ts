@@ -48,7 +48,9 @@ import { apriRicercaMenu } from './palette-comandi.dialog';
           matTooltipPosition="right"
           data-testid="menu-riduci"
         >
-          <mat-icon aria-hidden="true">{{ ridotto() ? 'left_panel_open' : 'left_panel_close' }}</mat-icon>
+          <mat-icon aria-hidden="true">{{
+            ridotto() ? 'left_panel_open' : 'left_panel_close'
+          }}</mat-icon>
         </button>
       }
     </div>
@@ -70,14 +72,21 @@ import { apriRicercaMenu } from './palette-comandi.dialog';
             matTooltipPosition="right"
             (click)="clicGruppo(v)"
           >
-            <span class="riquadro" aria-hidden="true"><mat-icon>{{ v.icona }}</mat-icon></span>
+            <span class="riquadro" aria-hidden="true"
+              ><mat-icon>{{ v.icona }}</mat-icon></span
+            >
             @if (!ridotto()) {
               <span class="testo">{{ v.etichetta }}</span>
               <mat-icon class="freccia" aria-hidden="true">expand_more</mat-icon>
             }
           </button>
           @if (aperto(v) && !ridotto()) {
-            <div [id]="'menu-d-' + idDi(v)" role="group" [attr.aria-label]="v.etichetta" class="figli">
+            <div
+              [id]="'menu-d-' + idDi(v)"
+              role="group"
+              [attr.aria-label]="v.etichetta"
+              class="figli"
+            >
               <ng-container *ngTemplateOutlet="livello; context: { $implicit: v.figli }" />
             </div>
           }
@@ -94,13 +103,17 @@ import { apriRicercaMenu } from './palette-comandi.dialog';
             (click)="scelta.emit()"
           >
             @if (v.icona) {
-              <span class="riquadro" aria-hidden="true"><mat-icon>{{ v.icona }}</mat-icon></span>
+              <span class="riquadro" aria-hidden="true"
+                ><mat-icon>{{ v.icona }}</mat-icon></span
+              >
             }
             @if (!ridotto()) {
               <span class="testo">{{ v.etichetta }}</span>
             }
             @if (v.rotta === '/notifiche' && badgeNotifiche() > 0) {
-              <span class="conteggio" [class.puntino]="ridotto()">{{ ridotto() ? '' : badgeNotifiche() }}</span>
+              <span class="conteggio" [class.puntino]="ridotto()">{{
+                ridotto() ? '' : badgeNotifiche()
+              }}</span>
             }
           </a>
         }
@@ -143,7 +156,9 @@ import { apriRicercaMenu } from './palette-comandi.dialog';
       color: var(--mat-sys-on-surface-variant);
       font: var(--mat-sys-body-medium);
       cursor: pointer;
-      transition: border-color 0.15s, background 0.15s;
+      transition:
+        border-color 0.15s,
+        background 0.15s;
     }
     .cerca:hover {
       border-color: var(--mat-sys-outline);
@@ -188,7 +203,9 @@ import { apriRicercaMenu } from './palette-comandi.dialog';
       text-align: left;
       text-decoration: none;
       cursor: pointer;
-      transition: background 0.15s, color 0.15s;
+      transition:
+        background 0.15s,
+        color 0.15s;
     }
     .gruppo:hover,
     .voce:hover {
@@ -210,7 +227,9 @@ import { apriRicercaMenu } from './palette-comandi.dialog';
       border-radius: var(--mat-sys-corner-small);
       background: var(--mat-sys-surface-container-high);
       color: var(--mat-sys-on-surface-variant);
-      transition: background 0.15s, color 0.15s;
+      transition:
+        background 0.15s,
+        color 0.15s;
     }
     .riquadro mat-icon {
       font-size: 18px;

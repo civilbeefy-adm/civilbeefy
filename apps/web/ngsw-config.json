@@ -30,18 +30,14 @@
       "installMode": "lazy",
       "updateMode": "prefetch",
       "resources": {
-        "files": [
-          "/**/*.(svg|cur|jpg|jpeg|png|apng|webp|avif|gif|otf|ttf|woff|woff2)"
-        ]
+        "files": ["/**/*.(svg|cur|jpg|jpeg|png|apng|webp|avif|gif|otf|ttf|woff|woff2)"]
       }
     }
   ],
   "dataGroups": [
     {
       "name": "runtime-config",
-      "urls": [
-        "/config.json"
-      ],
+      "urls": ["/config.json"],
       "cacheConfig": {
         "strategy": "freshness",
         "maxSize": 1,

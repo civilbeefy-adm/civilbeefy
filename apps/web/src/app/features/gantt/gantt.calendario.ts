@@ -14,7 +14,11 @@ export interface Calendario {
   closures: Chiusura[];
 }
 
-export const CALENDARIO_PREDEFINITO: Calendario = { workDays: [1, 2, 3, 4, 5], nationalHolidays: true, closures: [] };
+export const CALENDARIO_PREDEFINITO: Calendario = {
+  workDays: [1, 2, 3, 4, 5],
+  nationalHolidays: true,
+  closures: [],
+};
 
 const due = (n: number) => String(n).padStart(2, '0');
 
@@ -66,7 +70,18 @@ function pasqua(anno: number): Date {
 
 /** Festività nazionali italiane dell'anno, compreso il lunedì di Pasqua. */
 export function festiviNazionali(anno: number): Set<string> {
-  const fissi = ['01-01', '01-06', '04-25', '05-01', '06-02', '08-15', '11-01', '12-08', '12-25', '12-26'];
+  const fissi = [
+    '01-01',
+    '01-06',
+    '04-25',
+    '05-01',
+    '06-02',
+    '08-15',
+    '11-01',
+    '12-08',
+    '12-25',
+    '12-26',
+  ];
   const festivi = new Set(fissi.map((f) => `${anno}-${f}`));
   const pasquetta = pasqua(anno);
   pasquetta.setDate(pasquetta.getDate() + 1);

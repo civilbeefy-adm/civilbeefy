@@ -721,6 +721,8 @@ export class GerarchiaRuoli {
     this.selezione.emit(code);
   }
 
+  // `any`: i drop-list passano dati di tipo diverso (codice ruolo o numero di livello) e CdkDragDrop è invariante.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   rilascia(evento: CdkDragDrop<any>): void {
     const code = evento.item.data as string;
     const destinazione = evento.container.data as number | string;

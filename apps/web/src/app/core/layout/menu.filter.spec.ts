@@ -1,5 +1,11 @@
 import { MENU, VoceMenu, permessiInOrdineDiMenu } from './menu.config';
-import { contieneRotta, filtraMenu, normalizzaRicerca, righeGruppo, vociNavigabili } from './menu.filter';
+import {
+  contieneRotta,
+  filtraMenu,
+  normalizzaRicerca,
+  righeGruppo,
+  vociNavigabili,
+} from './menu.filter';
 import { rotteSegnaposto } from './menu.rotte';
 
 const CANTIERE = [
@@ -43,7 +49,18 @@ describe('filtraMenu', () => {
   });
 
   it('operaio e caposquadra vedono le loro voci e non quelle del capocantiere', () => {
-    const menu = filtraMenu(MENU, vis(['maestranze-ore:view', 'maestranze-ferie:view', 'materiali-carica-ddt:view', 'materiali-usato:view', 'attrezzature-ore:view', 'attrezzature-gasolio:view', 'assistant:use']));
+    const menu = filtraMenu(
+      MENU,
+      vis([
+        'maestranze-ore:view',
+        'maestranze-ferie:view',
+        'materiali-carica-ddt:view',
+        'materiali-usato:view',
+        'attrezzature-ore:view',
+        'attrezzature-gasolio:view',
+        'assistant:use',
+      ]),
+    );
     expect(figli(menu, 'Maestranze')).toEqual(['Le mie ore', 'Ferie e malattia']);
     expect(figli(menu, 'Materiali')).toEqual(['Carica DDT', 'Materiale usato']);
     expect(figli(menu, 'Attrezzature')).toEqual(['Ore attrezzature', 'Registro gasolio']);
@@ -51,30 +68,58 @@ describe('filtraMenu', () => {
   });
 
   it('il caposquadra vede «La mia squadra»', () => {
-    const menu = filtraMenu(MENU, vis(['maestranze-ore:view', 'maestranze-ferie:view', 'maestranze-squadra:view']));
+    const menu = filtraMenu(
+      MENU,
+      vis(['maestranze-ore:view', 'maestranze-ferie:view', 'maestranze-squadra:view']),
+    );
     expect(figli(menu, 'Maestranze')).toEqual(['Le mie ore', 'Ferie e malattia', 'La mia squadra']);
   });
 
   it('le voci di consultazione del cantiere aprono Cantieri, Gantt e le altre voci di consultazione', () => {
     const menu = filtraMenu(MENU, vis(CANTIERE));
-    expect(nomi(menu)).toEqual(['Cantieri', 'Attrezzature', 'Rapportini', 'Fornitori', 'Gantt e WBS', 'Comunicazione']);
+    expect(nomi(menu)).toEqual([
+      'Cantieri',
+      'Attrezzature',
+      'Rapportini',
+      'Fornitori',
+      'Gantt e WBS',
+      'Comunicazione',
+    ]);
     expect(figli(menu, 'Fornitori')).toEqual(['Richieste di offerta']);
   });
 
   it('«Permessi per ruolo» richiede roles:manage, non users:manage', () => {
     expect(figli(filtraMenu(MENU, vis(['users:manage'])), 'Utenti')).toEqual(['Utenti']);
-    expect(figli(filtraMenu(MENU, vis(['users:manage', 'roles:manage'])), 'Utenti')).toEqual(['Utenti', 'Permessi per ruolo']);
+    expect(figli(filtraMenu(MENU, vis(['users:manage', 'roles:manage'])), 'Utenti')).toEqual([
+      'Utenti',
+      'Permessi per ruolo',
+    ]);
   });
 
   it('il capocantiere vede le voci di coordinamento', () => {
-    const menu = filtraMenu(MENU, vis(['maestranze-personale:view', 'maestranze-subappalto:view', 'maestranze-elenco:view', 'maestranze-richieste:view', 'attachments:read', 'archivio-contratti:view', 'archivio-stazione-appaltante:view']));
+    const menu = filtraMenu(
+      MENU,
+      vis([
+        'maestranze-personale:view',
+        'maestranze-subappalto:view',
+        'maestranze-elenco:view',
+        'maestranze-richieste:view',
+        'attachments:read',
+        'archivio-contratti:view',
+        'archivio-stazione-appaltante:view',
+      ]),
+    );
     expect(figli(menu, 'Maestranze')).toEqual([
       'Personale della ditta',
       'Subappalto e cottimo',
       'Elenco personale',
       'Richieste',
     ]);
-    expect(figli(menu, 'Archivio')).toEqual(['Foto di cantiere', 'Contrattualistica', 'Stazione appaltante']);
+    expect(figli(menu, 'Archivio')).toEqual([
+      'Foto di cantiere',
+      'Contrattualistica',
+      'Stazione appaltante',
+    ]);
   });
 
   it('la direzione vede numeri, costi, contabilità e fatture', () => {
@@ -85,7 +130,11 @@ describe('filtraMenu', () => {
   });
 
   it('il permesso di un gruppo vale per tutti i figli', () => {
-    const gruppo: VoceMenu = { etichetta: 'G', permesso: 'p', figli: [{ etichetta: 'F', rotta: '/f' }] };
+    const gruppo: VoceMenu = {
+      etichetta: 'G',
+      permesso: 'p',
+      figli: [{ etichetta: 'F', rotta: '/f' }],
+    };
     expect(filtraMenu([gruppo], vis([]))).toEqual([]);
     expect(nomi(filtraMenu([gruppo], vis(['p'])))).toEqual(['G']);
   });
@@ -97,22 +146,31 @@ describe('filtraMenu', () => {
     expect(figli(conPiano, 'Comunicazione')).toEqual(['Notifiche', 'Assistente']);
   });
 
-  it("un gruppo i cui figli sono tutti esclusi dal piano sparisce", () => {
-    const g: VoceMenu = { etichetta: 'G', figli: [{ etichetta: 'F', rotta: '/f', funzionalita: 'x' }] };
+  it('un gruppo i cui figli sono tutti esclusi dal piano sparisce', () => {
+    const g: VoceMenu = {
+      etichetta: 'G',
+      figli: [{ etichetta: 'F', rotta: '/f', funzionalita: 'x' }],
+    };
     expect(filtraMenu([g], vis([]))).toEqual([]);
   });
 
   it("l'amministratore (tutti i permessi) vede ogni gruppo", () => {
-    const tutti = [...permessiInOrdineDiMenu(), 'roles:manage', 'users:manage', 'attachments:read', 'notifications:send',
-      'assistant:use'];
+    const tutti = [
+      ...permessiInOrdineDiMenu(),
+      'roles:manage',
+      'users:manage',
+      'attachments:read',
+      'notifications:send',
+      'assistant:use',
+    ];
     expect(nomi(filtraMenu(MENU, vis(tutti, ['aiAssistant'])))).toEqual(nomi(MENU));
   });
 
   it('il gruppo Cantieri ha la sola voce «Elenco cantieri»: la scheda si apre da lì', () => {
     const cantieri = filtraMenu(MENU, vis(CANTIERE)).find((v) => v.etichetta === 'Cantieri')!;
-    expect(righeGruppo(cantieri).map((r) => (r.tipo === 'titolo' ? r.etichetta : r.voce.etichetta))).toEqual([
-      'Elenco cantieri',
-    ]);
+    expect(
+      righeGruppo(cantieri).map((r) => (r.tipo === 'titolo' ? r.etichetta : r.voce.etichetta)),
+    ).toEqual(['Elenco cantieri']);
   });
 });
 
@@ -149,7 +207,11 @@ describe('voci segnaposto', () => {
         { etichetta: 'Esiste', rotta: '/esiste' },
       ],
     },
-    { etichetta: 'Solo in arrivo', icona: 'schedule', figli: [{ etichetta: 'Dopo', rotta: '/dopo', segnaposto: true }] },
+    {
+      etichetta: 'Solo in arrivo',
+      icona: 'schedule',
+      figli: [{ etichetta: 'Dopo', rotta: '/dopo', segnaposto: true }],
+    },
   ];
 
   it('le mostra per impostazione predefinita', () => {
@@ -167,7 +229,11 @@ describe('ricerca nel menu', () => {
   it('elenca le voci con rotta e il percorso dei gruppi', () => {
     const voci: VoceMenu[] = [
       { etichetta: 'Home', rotta: '/' },
-      { etichetta: 'Cantieri', icona: 'x', figli: [{ etichetta: 'Elenco', rotta: '/cantieri' }, { etichetta: 'Senza rotta' }] },
+      {
+        etichetta: 'Cantieri',
+        icona: 'x',
+        figli: [{ etichetta: 'Elenco', rotta: '/cantieri' }, { etichetta: 'Senza rotta' }],
+      },
     ];
     expect(vociNavigabili(voci).map((r) => [r.voce.etichetta, r.percorso.join('>')])).toEqual([
       ['Home', ''],

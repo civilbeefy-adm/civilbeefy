@@ -20,7 +20,8 @@ import { StatoLettura } from './lettura';
       @case ('vuoto-offline') {
         <p class="avviso" role="status">
           <mat-icon aria-hidden="true">cloud_off</mat-icon>
-          Senza rete e nessun dato salvato su questo dispositivo. Si aggiorna appena torna la connessione.
+          Senza rete e nessun dato salvato su questo dispositivo. Si aggiorna appena torna la
+          connessione.
         </p>
       }
       @case ('errore') {
@@ -34,7 +35,8 @@ import { StatoLettura } from './lettura';
         @if (offline() && aggiornatoAlle()) {
           <p class="vecchio" role="status">
             <mat-icon aria-hidden="true">cloud_off</mat-icon>
-            Senza rete: dati delle {{ aggiornatoAlle() | date: 'HH:mm' }} del {{ aggiornatoAlle() | date: 'd/M' }}
+            Senza rete: dati delle {{ aggiornatoAlle() | date: 'HH:mm' }} del
+            {{ aggiornatoAlle() | date: 'd/M' }}
           </p>
         }
       }

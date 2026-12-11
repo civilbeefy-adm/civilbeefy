@@ -21,14 +21,22 @@ const LIVELLI: Record<Livello, { testo: string; icona: string; peso: number }> =
   selector: 'app-blocco-semaforo-cantieri',
   imports: [DecimalPipe, MatIconModule, RouterLink, StatoBloccoComponent],
   template: `
-    <app-stato-blocco [stato]="l.stato()" [offline]="l.offline()" [aggiornatoAlle]="l.aggiornatoAlle()" (riprova)="l.carica()" />
+    <app-stato-blocco
+      [stato]="l.stato()"
+      [offline]="l.offline()"
+      [aggiornatoAlle]="l.aggiornatoAlle()"
+      (riprova)="l.carica()"
+    />
     @if (l.dati(); as d) {
       @if (d.sites.length === 0) {
         <p class="vuoto">Nessun cantiere in corso.</p>
       } @else {
         <p class="sintesi">
           @for (c of conteggi(); track c.livello) {
-            <span class="conta" [class]="c.livello"><mat-icon aria-hidden="true">{{ livelli[c.livello].icona }}</mat-icon>{{ c.n }} {{ livelli[c.livello].testo.toLowerCase() }}</span>
+            <span class="conta" [class]="c.livello"
+              ><mat-icon aria-hidden="true">{{ livelli[c.livello].icona }}</mat-icon
+              >{{ c.n }} {{ livelli[c.livello].testo.toLowerCase() }}</span
+            >
           }
         </p>
         <ul>
@@ -42,14 +50,22 @@ const LIVELLI: Record<Livello, { testo: string; icona: string; peso: number }> =
                 <span class="nome">{{ c.name }}</span>
                 <span class="dettagli">
                   <span class="avanzamento" [attr.aria-label]="'Avanzamento ' + c.progress + '%'">
-                    <span class="traccia" aria-hidden="true"><span class="pieno" [style.width.%]="c.progress"></span></span>
+                    <span class="traccia" aria-hidden="true"
+                      ><span class="pieno" [style.width.%]="c.progress"></span
+                    ></span>
                     {{ c.progress }}%
                   </span>
                   @if (c.costDeviation !== null) {
-                    <span>Costi {{ c.costDeviation > 0 ? '+' : '' }}{{ c.costDeviation | number: '1.0-1' }}% sul previsto</span>
+                    <span
+                      >Costi {{ c.costDeviation > 0 ? '+' : ''
+                      }}{{ c.costDeviation | number: '1.0-1' }}% sul previsto</span
+                    >
                   }
                   @if (c.delayDays > 0) {
-                    <span>{{ c.delayDays }} {{ c.delayDays === 1 ? 'giorno' : 'giorni' }} di ritardo</span>
+                    <span
+                      >{{ c.delayDays }} {{ c.delayDays === 1 ? 'giorno' : 'giorni' }} di
+                      ritardo</span
+                    >
                   }
                 </span>
               </a>
@@ -57,7 +73,11 @@ const LIVELLI: Record<Livello, { testo: string; icona: string; peso: number }> =
           }
         </ul>
         <p class="fonte">
-          {{ d.costSource === 'manual' ? 'Costi: quelli scritti a mano nella scheda cantiere, finché non arriva la Contabilità.' : 'Costi: dai costi industriali della Contabilità.' }}
+          {{
+            d.costSource === 'manual'
+              ? 'Costi: quelli scritti a mano nella scheda cantiere, finché non arriva la Contabilità.'
+              : 'Costi: dai costi industriali della Contabilità.'
+          }}
         </p>
       }
     }
@@ -166,14 +186,18 @@ export class SemaforoCantieriBlocco {
   protected readonly l = lettura<StatoCantieri>('sites-status');
   protected readonly livelli = LIVELLI;
   protected readonly ordinati = computed(() =>
-    [...(this.l.dati()?.sites ?? [])].sort((a, b) => LIVELLI[a.level].peso - LIVELLI[b.level].peso || a.name.localeCompare(b.name, 'it')),
+    [...(this.l.dati()?.sites ?? [])].sort(
+      (a, b) => LIVELLI[a.level].peso - LIVELLI[b.level].peso || a.name.localeCompare(b.name, 'it'),
+    ),
   );
   protected readonly conteggi = computed(() => {
     const n = new Map<Livello, number>();
     for (const c of this.l.dati()?.sites ?? []) {
       n.set(c.level, (n.get(c.level) ?? 0) + 1);
     }
-    return (['critico', 'attenzione', 'ok'] as Livello[]).filter((x) => n.get(x)).map((livello) => ({ livello, n: n.get(livello)! }));
+    return (['critico', 'attenzione', 'ok'] as Livello[])
+      .filter((x) => n.get(x))
+      .map((livello) => ({ livello, n: n.get(livello)! }));
   });
 
   constructor() {

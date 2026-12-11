@@ -32,7 +32,11 @@ export interface RigaWbs {
 export function righeWbs(lista: readonly Attivita[], cal: Calendario): RigaWbs[] {
   const presenti = new Set(lista.map((a) => a.id));
   const figli = (padre: string | null) =>
-    lista.filter((a) => (padre === null ? !a.parentId || !presenti.has(a.parentId) : a.parentId === padre)).sort(ordineAttivita);
+    lista
+      .filter((a) =>
+        padre === null ? !a.parentId || !presenti.has(a.parentId) : a.parentId === padre,
+      )
+      .sort(ordineAttivita);
   const righe: RigaWbs[] = [];
   const visita = (padre: string | null, prefisso: string, livello: number) => {
     figli(padre).forEach((a, i) => {
@@ -65,7 +69,10 @@ export interface Scostamento {
  * Confronto tra il piano attuale e una baseline, per attività. La fine decide lo stato (in ritardo se più tardi della
  * baseline, in anticipo se prima); le attività assenti dalla baseline sono «nuova».
  */
-export function confrontaConBaseline(lista: readonly Attivita[], baseline: Baseline): Map<string, Scostamento> {
+export function confrontaConBaseline(
+  lista: readonly Attivita[],
+  baseline: Baseline,
+): Map<string, Scostamento> {
   const base = new Map(baseline.tasks.map((r) => [r.id, r]));
   const risultato = new Map<string, Scostamento>();
   for (const a of lista) {
@@ -76,13 +83,20 @@ export function confrontaConBaseline(lista: readonly Attivita[], baseline: Basel
     }
     const inizio = giorniTra(b.startDate, a.startDate);
     const fine = giorniTra(b.endDate, a.endDate);
-    risultato.set(a.id, { inizio, fine, stato: fine > 0 ? 'in-ritardo' : fine < 0 ? 'in-anticipo' : 'in-linea' });
+    risultato.set(a.id, {
+      inizio,
+      fine,
+      stato: fine > 0 ? 'in-ritardo' : fine < 0 ? 'in-anticipo' : 'in-linea',
+    });
   }
   return risultato;
 }
 
 /** Attività presenti nella baseline e non più nel piano. */
-export function rimosseDallaBaseline(lista: readonly Attivita[], baseline: Baseline): RigaBaseline[] {
+export function rimosseDallaBaseline(
+  lista: readonly Attivita[],
+  baseline: Baseline,
+): RigaBaseline[] {
   const presenti = new Set(lista.map((a) => a.id));
   return baseline.tasks.filter((r) => !presenti.has(r.id));
 }
@@ -120,7 +134,10 @@ export function pdfDaJpeg(jpeg: Uint8Array, larghezza: number, altezza: number):
   scrivi('%PDF-1.4\n');
   oggetto(1, '<< /Type /Catalog /Pages 2 0 R >>');
   oggetto(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
-  oggetto(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`);
+  oggetto(
+    3,
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`,
+  );
   offset[4] = lunghezza;
   scrivi(
     `4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${larghezza} /Height ${altezza} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`,

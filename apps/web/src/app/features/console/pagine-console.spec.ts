@@ -71,10 +71,7 @@ const api = {
 describe('Pagine della console', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [
-        provideRouter([]),
-        { provide: ConsoleApiService, useValue: api },
-      ],
+      providers: [provideRouter([]), { provide: ConsoleApiService, useValue: api }],
     });
   });
 
@@ -89,7 +86,14 @@ describe('Pagine della console', () => {
     expect(el.querySelector('[data-testid="tenant-name"]')?.textContent).toContain('Rossi S.r.l.');
     expect(el.querySelector('.meta')?.textContent).toContain('P.IVA 12345678903');
     const labels = [...el.querySelectorAll('[role="tab"]')].map((t) => t.textContent?.trim());
-    expect(labels).toEqual(['Azienda', 'Anagrafica', 'Contratti', 'Utenti (0)', 'Ruoli', 'Registro']);
+    expect(labels).toEqual([
+      'Azienda',
+      'Anagrafica',
+      'Contratti',
+      'Utenti (0)',
+      'Ruoli',
+      'Registro',
+    ]);
   });
 
   it("l'anteprima della riconciliazione dei modelli mostra il rapporto di soli codici", async () => {
@@ -100,7 +104,9 @@ describe('Pagine della console', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    const scheda = [...el.querySelectorAll('[role="tab"]')].find((t) => t.textContent?.trim() === 'Ruoli');
+    const scheda = [...el.querySelectorAll('[role="tab"]')].find(
+      (t) => t.textContent?.trim() === 'Ruoli',
+    );
     (scheda as HTMLElement).click();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -163,8 +169,8 @@ describe('Pagine della console', () => {
       'Referente principale',
       'Licenza',
     ]);
-    expect(
-      (el.querySelector('[data-testid="create-tenant"]') as HTMLButtonElement).disabled,
-    ).toBe(true);
+    expect((el.querySelector('[data-testid="create-tenant"]') as HTMLButtonElement).disabled).toBe(
+      true,
+    );
   });
 });

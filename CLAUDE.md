@@ -63,6 +63,7 @@ costruita (ad esempio `attrezzature/`). Liste: ADR 0014. Documentazione: README 
 cd apps/api && ./mvnw -q test -Dtest=NomeDelTest   # un solo test, non tutta la suite
 cd apps/api && ./mvnw -q -DskipTests package
 cd apps/web && npm test -- --watch=false
+cd apps/web && npm run lint && npm run format:check
 cd apps/web && npm run build -- --configuration production
 ```
 

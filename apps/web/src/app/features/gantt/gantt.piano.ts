@@ -44,7 +44,11 @@ export function livello(lista: readonly Attivita[], id: string): number {
 export function padriPossibili(lista: readonly Attivita[], id: string | null): Attivita[] {
   const esclusi = id ? discendenti(lista, id) : new Set<string>();
   return lista.filter(
-    (a) => !a.milestone && a.id !== id && !esclusi.has(a.id) && livello(lista, a.id) + 1 < PROFONDITA_MASSIMA,
+    (a) =>
+      !a.milestone &&
+      a.id !== id &&
+      !esclusi.has(a.id) &&
+      livello(lista, a.id) + 1 < PROFONDITA_MASSIMA,
   );
 }
 
@@ -75,7 +79,11 @@ export function conGruppiCalcolati(lista: readonly Attivita[]): Attivita[] {
 }
 
 /** True se aggiungere a `id` queste precedenti chiuderebbe un ciclo di dipendenze. */
-export function chiudeUnCiclo(lista: readonly Attivita[], id: string, nuove: readonly Collegamento[]): boolean {
+export function chiudeUnCiclo(
+  lista: readonly Attivita[],
+  id: string,
+  nuove: readonly Collegamento[],
+): boolean {
   const per = new Map(lista.map((a) => [a.id, a]));
   const da = nuove.map((c) => c.id);
   const visitate = new Set<string>();
@@ -130,7 +138,9 @@ export function spostaRiga(
   if (nuovoPadre && !padriPossibili(lista, sorgenteId).some((p) => p.id === nuovoPadre)) {
     return null;
   }
-  const sorelle = lista.filter((a) => a.parentId === nuovoPadre && a.id !== sorgenteId).sort(ordineAttivita);
+  const sorelle = lista
+    .filter((a) => a.parentId === nuovoPadre && a.id !== sorgenteId)
+    .sort(ordineAttivita);
   let posto = sorelle.length;
   if (posizione !== 'inside') {
     const i = sorelle.findIndex((a) => a.id === destinazioneId);

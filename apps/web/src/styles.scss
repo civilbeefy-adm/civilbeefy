@@ -32,9 +32,20 @@ html {
         theme-type: color-scheme,
       ),
       typography: (
-        plain-family: ('Inter Variable', 'Segoe UI', Roboto, sans-serif),
+        plain-family: (
+          'Inter Variable',
+          'Segoe UI',
+          Roboto,
+          sans-serif,
+        ),
         // Titoli: Archivo (OFL), con asse di larghezza per un tratto più compatto, da cartello di cantiere.
-        brand-family: ('Archivo Variable', 'Inter Variable', 'Segoe UI', Roboto, sans-serif),
+        brand-family: (
+          'Archivo Variable',
+          'Inter Variable',
+          'Segoe UI',
+          Roboto,
+          sans-serif,
+        ),
       ),
       density: 0,
     )

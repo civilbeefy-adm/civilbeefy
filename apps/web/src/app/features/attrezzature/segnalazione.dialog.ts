@@ -67,7 +67,11 @@ export type EsitoDialogoSegnalazione =
         <form class="modulo" id="modulo-segnalazione" (ngSubmit)="invia()">
           <mat-form-field>
             <mat-label>Cantiere</mat-label>
-            <mat-select name="siteId" [ngModel]="cantiere()" (ngModelChange)="cantiere.set($event); d.equipmentId = ''">
+            <mat-select
+              name="siteId"
+              [ngModel]="cantiere()"
+              (ngModelChange)="cantiere.set($event); d.equipmentId = ''"
+            >
               @for (c of data.cantieri; track c.id) {
                 <mat-option [value]="c.id">{{ c.etichetta }}</mat-option>
               }
@@ -75,14 +79,23 @@ export type EsitoDialogoSegnalazione =
           </mat-form-field>
           <mat-form-field>
             <mat-label>Attrezzatura o mezzo</mat-label>
-            <mat-select name="equipmentId" [(ngModel)]="d.equipmentId" required data-testid="report-equipment">
+            <mat-select
+              name="equipmentId"
+              [(ngModel)]="d.equipmentId"
+              required
+              data-testid="report-equipment"
+            >
               @for (a of sulCantiere(); track a.id) {
-                <mat-option [value]="a.id">{{ a.name }}{{ a.serial ? ' · ' + a.serial : '' }}</mat-option>
+                <mat-option [value]="a.id"
+                  >{{ a.name }}{{ a.serial ? ' · ' + a.serial : '' }}</mat-option
+                >
               }
               @if (altre().length > 0) {
                 <mat-optgroup label="Altre attrezzature dell'impresa">
                   @for (a of altre(); track a.id) {
-                    <mat-option [value]="a.id">{{ a.name }}{{ a.serial ? ' · ' + a.serial : '' }}</mat-option>
+                    <mat-option [value]="a.id"
+                      >{{ a.name }}{{ a.serial ? ' · ' + a.serial : '' }}</mat-option
+                    >
                   }
                 </mat-optgroup>
               }
@@ -130,7 +143,14 @@ export type EsitoDialogoSegnalazione =
         @if (modificaTesto()) {
           <mat-form-field class="pieno">
             <mat-label>Cosa succede?</mat-label>
-            <textarea matInput name="description" [(ngModel)]="d.description" required maxlength="2000" rows="3"></textarea>
+            <textarea
+              matInput
+              name="description"
+              [(ngModel)]="d.description"
+              required
+              maxlength="2000"
+              rows="3"
+            ></textarea>
           </mat-form-field>
         } @else {
           <p class="descrizione">{{ s.description }}</p>
@@ -138,9 +158,10 @@ export type EsitoDialogoSegnalazione =
         @if (s.status === 'closed' && fase() !== 'chiudi') {
           <section class="esito">
             <h3><mat-icon aria-hidden="true">task_alt</mat-icon>Intervento</h3>
-            <p>{{ s.outcome || 'Nessuna nota sull\\'esito' }}</p>
+            <p>{{ s.outcome || "Nessuna nota sull'esito" }}</p>
             <p class="sotto">
-              Chiusa il {{ dataIt(s.closedAt) }} · mezzo {{ statiMezzo[s.conditionAfter ?? 'ok'].toLowerCase() }}
+              Chiusa il {{ dataIt(s.closedAt) }} · mezzo
+              {{ statiMezzo[s.conditionAfter ?? 'ok'].toLowerCase() }}
               @if (data.costi && s.cost != null) {
                 · costo <span class="num">{{ euro(s.cost) }}</span>
               }
@@ -165,7 +186,14 @@ export type EsitoDialogoSegnalazione =
               @if (data.costi) {
                 <mat-form-field>
                   <mat-label>Costo dell'intervento</mat-label>
-                  <input matInput type="number" name="cost" [(ngModel)]="d.cost" min="0" step="0.01" />
+                  <input
+                    matInput
+                    type="number"
+                    name="cost"
+                    [(ngModel)]="d.cost"
+                    min="0"
+                    step="0.01"
+                  />
                   <span matTextSuffix>€</span>
                 </mat-form-field>
               }
@@ -199,17 +227,26 @@ export type EsitoDialogoSegnalazione =
       } @else if (fase() === 'chiudi') {
         <span class="spacer"></span>
         <button mat-button (click)="fase.set('vedi')">Indietro</button>
-        <button mat-flat-button type="submit" form="modulo-chiusura" data-testid="report-close-confirm">
+        <button
+          mat-flat-button
+          type="submit"
+          form="modulo-chiusura"
+          data-testid="report-close-confirm"
+        >
           Registra l'intervento
         </button>
       } @else if (s) {
         @if (data.gestore) {
-          <button mat-button class="elimina" (click)="elimina()"><mat-icon>delete</mat-icon>Elimina</button>
+          <button mat-button class="elimina" (click)="elimina()">
+            <mat-icon>delete</mat-icon>Elimina
+          </button>
         }
         <span class="spacer"></span>
         @if (modificaTesto()) {
           <button mat-button mat-dialog-close>Annulla</button>
-          <button mat-flat-button [disabled]="!d.description.trim()" (click)="aggiorna(s.status)">Salva</button>
+          <button mat-flat-button [disabled]="!d.description.trim()" (click)="aggiorna(s.status)">
+            Salva
+          </button>
         } @else {
           <button mat-button mat-dialog-close>Chiudi</button>
           @if (data.gestore) {
@@ -226,7 +263,9 @@ export type EsitoDialogoSegnalazione =
               </button>
             }
           } @else if (data.autore && s.status === 'open') {
-            <button mat-stroked-button (click)="modificaTesto.set(true)"><mat-icon>edit</mat-icon>Modifica</button>
+            <button mat-stroked-button (click)="modificaTesto.set(true)">
+              <mat-icon>edit</mat-icon>Modifica
+            </button>
           }
         }
       }
@@ -349,7 +388,9 @@ export class SegnalazioneDialog {
   protected readonly id = this.s?.id ?? uuidv7();
   protected readonly fase = signal<'nuova' | 'vedi' | 'chiudi'>(this.data.modo);
   protected readonly modificaTesto = signal(false);
-  protected readonly cantiere = signal(this.s?.siteId ?? this.data.cantiere ?? this.data.cantieri[0]?.id ?? '');
+  protected readonly cantiere = signal(
+    this.s?.siteId ?? this.data.cantiere ?? this.data.cantieri[0]?.id ?? '',
+  );
   protected readonly d: DatiSegnalazione = this.s
     ? {
         equipmentId: this.s.equipmentId,

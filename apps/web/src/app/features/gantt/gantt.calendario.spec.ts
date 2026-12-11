@@ -19,7 +19,10 @@ describe('gantt.calendario', () => {
   });
 
   it('esclude weekend, festività e chiusure', () => {
-    const cal: Calendario = { ...CALENDARIO_PREDEFINITO, closures: [{ from: '2026-08-10', to: '2026-08-14', label: 'Ferie' }] };
+    const cal: Calendario = {
+      ...CALENDARIO_PREDEFINITO,
+      closures: [{ from: '2026-08-10', to: '2026-08-14', label: 'Ferie' }],
+    };
     expect(eLavorativo(cal, '2026-12-07')).toBe(true); // lunedì
     expect(eLavorativo(cal, '2026-12-05')).toBe(false); // sabato
     expect(eLavorativo(cal, '2026-12-08')).toBe(false); // Immacolata
@@ -43,6 +46,8 @@ describe('gantt.calendario', () => {
   });
 
   it('non si blocca con un calendario senza giorni lavorativi', () => {
-    expect(dalLavorativo({ ...CALENDARIO_PREDEFINITO, workDays: [] }, '2026-12-05')).toBe('2026-12-05');
+    expect(dalLavorativo({ ...CALENDARIO_PREDEFINITO, workDays: [] }, '2026-12-05')).toBe(
+      '2026-12-05',
+    );
   });
 });

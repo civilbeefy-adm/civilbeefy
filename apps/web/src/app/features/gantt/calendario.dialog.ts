@@ -44,31 +44,64 @@ const GIORNI = [
     <mat-dialog-content>
       <p class="nota">Le durate e il ricalcolo delle attività contano solo i giorni lavorativi.</p>
       <p class="etichetta" id="giorni-lav">Giorni lavorativi</p>
-      <mat-button-toggle-group multiple aria-labelledby="giorni-lav" [disabled]="!data.puoModificare" [ngModel]="giorni" (ngModelChange)="giorni = $event">
+      <mat-button-toggle-group
+        multiple
+        aria-labelledby="giorni-lav"
+        [disabled]="!data.puoModificare"
+        [ngModel]="giorni"
+        (ngModelChange)="giorni = $event"
+      >
         @for (g of tuttiIGiorni; track g.valore) {
           <mat-button-toggle [value]="g.valore">{{ g.etichetta }}</mat-button-toggle>
         }
       </mat-button-toggle-group>
-      <mat-checkbox class="festivi" [(ngModel)]="festivi" [disabled]="!data.puoModificare">Escludi i festivi nazionali italiani</mat-checkbox>
+      <mat-checkbox class="festivi" [(ngModel)]="festivi" [disabled]="!data.puoModificare"
+        >Escludi i festivi nazionali italiani</mat-checkbox
+      >
 
       <p class="etichetta">Chiusure</p>
       @for (c of chiusure; track $index; let i = $index) {
         <div class="chiusura">
           <mat-form-field class="motivo" subscriptSizing="dynamic">
             <mat-label>Motivo</mat-label>
-            <input matInput [(ngModel)]="c.label" maxlength="100" [disabled]="!data.puoModificare" placeholder="Ferie, maltempo…" />
+            <input
+              matInput
+              [(ngModel)]="c.label"
+              maxlength="100"
+              [disabled]="!data.puoModificare"
+              placeholder="Ferie, maltempo…"
+            />
           </mat-form-field>
-          <app-campo-data etichetta="Dal" [(valore)]="c.from" [disabilitato]="!data.puoModificare" [obbligatorio]="true" />
-          <app-campo-data etichetta="Al" [(valore)]="c.to" [disabilitato]="!data.puoModificare" [obbligatorio]="true" />
+          <app-campo-data
+            etichetta="Dal"
+            [(valore)]="c.from"
+            [disabilitato]="!data.puoModificare"
+            [obbligatorio]="true"
+          />
+          <app-campo-data
+            etichetta="Al"
+            [(valore)]="c.to"
+            [disabilitato]="!data.puoModificare"
+            [obbligatorio]="true"
+          />
           @if (data.puoModificare) {
-            <button mat-icon-button type="button" aria-label="Rimuovi chiusura" (click)="rimuovi(i)"><mat-icon>delete</mat-icon></button>
+            <button
+              mat-icon-button
+              type="button"
+              aria-label="Rimuovi chiusura"
+              (click)="rimuovi(i)"
+            >
+              <mat-icon>delete</mat-icon>
+            </button>
           }
         </div>
       } @empty {
         <p class="nota">Nessuna chiusura: ferie, maltempo o fermi di cantiere si aggiungono qui.</p>
       }
       @if (data.puoModificare) {
-        <button mat-button type="button" (click)="aggiungi()"><mat-icon>add</mat-icon>Aggiungi chiusura</button>
+        <button mat-button type="button" (click)="aggiungi()">
+          <mat-icon>add</mat-icon>Aggiungi chiusura
+        </button>
       }
       @if (errore()) {
         <p class="errore" role="alert">{{ errore() }}</p>
@@ -82,11 +115,27 @@ const GIORNI = [
     </mat-dialog-actions>
   `,
   styles: `
-    .nota { color: var(--mat-sys-on-surface-variant); margin: 0 0 16px; }
-    .etichetta { font: var(--mat-sys-label-large); margin: 16px 0 8px; }
-    .festivi { display: block; margin-top: 8px; }
-    .chiusura { display: grid; grid-template-columns: 1fr 1fr auto;  gap: 12px; align-items: start; }
-    .errore { color: var(--mat-sys-error); }
+    .nota {
+      color: var(--mat-sys-on-surface-variant);
+      margin: 0 0 16px;
+    }
+    .etichetta {
+      font: var(--mat-sys-label-large);
+      margin: 16px 0 8px;
+    }
+    .festivi {
+      display: block;
+      margin-top: 8px;
+    }
+    .chiusura {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 12px;
+      align-items: start;
+    }
+    .errore {
+      color: var(--mat-sys-error);
+    }
   `,
 })
 export class CalendarioDialog {

@@ -47,18 +47,35 @@ function dataIso(date: Date | null): string | null {
       <mat-dialog-content class="form">
         <mat-form-field>
           <mat-label>Titolo</mat-label>
-          <input matInput name="title" [(ngModel)]="title" required maxlength="200" data-testid="title" />
+          <input
+            matInput
+            name="title"
+            [(ngModel)]="title"
+            required
+            maxlength="200"
+            data-testid="title"
+          />
         </mat-form-field>
         <div class="row">
           <mat-form-field>
             <mat-label>Firma</mat-label>
-            <input matInput name="signedOn" [matDatepicker]="signedOnPicker" [(ngModel)]="signedOn" />
+            <input
+              matInput
+              name="signedOn"
+              [matDatepicker]="signedOnPicker"
+              [(ngModel)]="signedOn"
+            />
             <mat-datepicker-toggle matIconSuffix [for]="signedOnPicker" />
             <mat-datepicker #signedOnPicker />
           </mat-form-field>
           <mat-form-field>
             <mat-label>Decorrenza</mat-label>
-            <input matInput name="startsOn" [matDatepicker]="startsOnPicker" [(ngModel)]="startsOn" />
+            <input
+              matInput
+              name="startsOn"
+              [matDatepicker]="startsOnPicker"
+              [(ngModel)]="startsOn"
+            />
             <mat-datepicker-toggle matIconSuffix [for]="startsOnPicker" />
             <mat-datepicker #startsOnPicker />
           </mat-form-field>
@@ -81,8 +98,8 @@ function dataIso(date: Date | null): string | null {
           <textarea matInput name="notes" [(ngModel)]="notes" rows="3" maxlength="2000"></textarea>
         </mat-form-field>
         <p class="muted">
-          Le date sono solo informative: nessun avviso di scadenza e nessun effetto sulla licenza. Il
-          file si carica dopo aver salvato il contratto.
+          Le date sono solo informative: nessun avviso di scadenza e nessun effetto sulla licenza.
+          Il file si carica dopo aver salvato il contratto.
         </p>
       </mat-dialog-content>
       <mat-dialog-actions align="end">

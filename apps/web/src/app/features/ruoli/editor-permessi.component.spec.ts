@@ -7,7 +7,11 @@ import { CATALOGO } from './fixture-catalogo';
 
 @Component({
   imports: [EditorPermessi],
-  template: `<app-editor-permessi [permessi]="catalogo" [(value)]="scelti" [soloLettura]="soloLettura()" />`,
+  template: `<app-editor-permessi
+    [permessi]="catalogo"
+    [(value)]="scelti"
+    [soloLettura]="soloLettura()"
+  />`,
 })
 class Host {
   readonly catalogo = CATALOGO;

@@ -30,8 +30,8 @@ import { ContrattoDialog, VersioniContrattoDialog } from './contratti-dialogs';
       <mat-card-header>
         <mat-card-title>Contratti</mat-card-title>
         <mat-card-subtitle>
-          Visibili solo alla piattaforma. File di qualunque tipo, fino a 50 MB; non si cancellano: un file
-          sbagliato si corregge con una nuova versione.
+          Visibili solo alla piattaforma. File di qualunque tipo, fino a 50 MB; non si cancellano:
+          un file sbagliato si corregge con una nuova versione.
         </mat-card-subtitle>
       </mat-card-header>
       <mat-card-content>
@@ -39,7 +39,12 @@ import { ContrattoDialog, VersioniContrattoDialog } from './contratti-dialogs';
           <mat-progress-bar mode="indeterminate" />
         }
         <div class="toolbar">
-          <button mat-flat-button (click)="edit(null)" [disabled]="busy()" data-testid="new-contract">
+          <button
+            mat-flat-button
+            (click)="edit(null)"
+            [disabled]="busy()"
+            data-testid="new-contract"
+          >
             <mat-icon>add</mat-icon> Nuovo contratto
           </button>
         </div>
@@ -53,11 +58,15 @@ import { ContrattoDialog, VersioniContrattoDialog } from './contratti-dialogs';
             </ng-container>
             <ng-container matColumnDef="signedOn">
               <th mat-header-cell *matHeaderCellDef>Firma</th>
-              <td mat-cell *matCellDef="let c">{{ c.signedOn ? (c.signedOn | date: 'd MMM y') : '—' }}</td>
+              <td mat-cell *matCellDef="let c">
+                {{ c.signedOn ? (c.signedOn | date: 'd MMM y') : '—' }}
+              </td>
             </ng-container>
             <ng-container matColumnDef="startsOn">
               <th mat-header-cell *matHeaderCellDef>Decorrenza</th>
-              <td mat-cell *matCellDef="let c">{{ c.startsOn ? (c.startsOn | date: 'd MMM y') : '—' }}</td>
+              <td mat-cell *matCellDef="let c">
+                {{ c.startsOn ? (c.startsOn | date: 'd MMM y') : '—' }}
+              </td>
             </ng-container>
             <ng-container matColumnDef="endsOn">
               <th mat-header-cell *matHeaderCellDef>Scadenza</th>
@@ -70,7 +79,9 @@ import { ContrattoDialog, VersioniContrattoDialog } from './contratti-dialogs';
               <td mat-cell *matCellDef="let c">
                 @if (c.currentFile; as f) {
                   {{ f.fileName }}
-                  <span class="muted">· {{ f.uploadedAt | date: 'd MMM y' }} · v{{ c.fileVersions }}</span>
+                  <span class="muted"
+                    >· {{ f.uploadedAt | date: 'd MMM y' }} · v{{ c.fileVersions }}</span
+                  >
                 } @else {
                   <span class="muted">Nessun file</span>
                 }

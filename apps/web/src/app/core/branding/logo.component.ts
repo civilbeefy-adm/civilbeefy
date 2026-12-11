@@ -12,9 +12,18 @@ import { BrandingService, DEFAULT_BRANDING } from './branding.service';
   template: `
     @if (prodotto()) {
       <svg class="mark" viewBox="18 18.4 64 64" aria-hidden="true">
-        <polygon class="top" points="50.00,20.45 63.42,28.20 63.42,43.70 50.00,51.45 36.58,43.70 36.58,28.20" />
-        <polygon class="base" points="33.78,48.55 47.20,56.30 47.20,71.80 33.78,79.55 20.35,71.80 20.35,56.30" />
-        <polygon class="base" points="66.22,48.55 79.65,56.30 79.65,71.80 66.22,79.55 52.80,71.80 52.80,56.30" />
+        <polygon
+          class="top"
+          points="50.00,20.45 63.42,28.20 63.42,43.70 50.00,51.45 36.58,43.70 36.58,28.20"
+        />
+        <polygon
+          class="base"
+          points="33.78,48.55 47.20,56.30 47.20,71.80 33.78,79.55 20.35,71.80 20.35,56.30"
+        />
+        <polygon
+          class="base"
+          points="66.22,48.55 79.65,56.30 79.65,71.80 66.22,79.55 52.80,71.80 52.80,56.30"
+        />
         <circle class="dot" cx="50" cy="35.95" r="4.6" />
       </svg>
     } @else {

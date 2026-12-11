@@ -46,14 +46,19 @@ export function righe(permessi: readonly PermessoConcedibile[]): Riga[] {
   const assorbiti = new Set<string>();
   const coppie: Riga[] = [];
   for (const p of permessi) {
-    const vedere = p.level === 'EDIT' ? p.implies.map((c) => perCodice.get(c)).find((v) => v?.level === 'VIEW') : undefined;
+    const vedere =
+      p.level === 'EDIT'
+        ? p.implies.map((c) => perCodice.get(c)).find((v) => v?.level === 'VIEW')
+        : undefined;
     if (vedere && !assorbiti.has(vedere.code)) {
       assorbiti.add(vedere.code);
       assorbiti.add(p.code);
       coppie.push({ principale: vedere, modificare: p });
     }
   }
-  const singole = permessi.filter((p) => !assorbiti.has(p.code)).map((p): Riga => ({ principale: p, modificare: null }));
+  const singole = permessi
+    .filter((p) => !assorbiti.has(p.code))
+    .map((p): Riga => ({ principale: p, modificare: null }));
   return [...coppie, ...singole];
 }
 
@@ -61,7 +66,10 @@ export function righe(permessi: readonly PermessoConcedibile[]): Riga[] {
  * Raggruppa per modulo e, dentro il modulo, per voce. L'ordine è quello del menu (`ordine`: codici in ordine di menu);
  * ciò che nel menu non c'è viene dopo, in ordine alfabetico (le voci per livello e poi per etichetta).
  */
-export function raggruppa(permessi: readonly PermessoConcedibile[], ordine: readonly string[] = []): GruppoModulo[] {
+export function raggruppa(
+  permessi: readonly PermessoConcedibile[],
+  ordine: readonly string[] = [],
+): GruppoModulo[] {
   const posizione = (r: Riga): number => {
     const i = ordine.indexOf(r.principale.code);
     return i < 0 ? Number.POSITIVE_INFINITY : i;
@@ -105,7 +113,9 @@ export function implicati(codice: string, catalogo: readonly PermessoConcedibile
 
 /** Permessi che implicano `codice` (se si toglie «vedere» vanno tolti anche «modificare» e simili). */
 export function implicanti(codice: string, catalogo: readonly PermessoConcedibile[]): Set<string> {
-  return new Set(catalogo.filter((p) => implicati(p.code, catalogo).has(codice)).map((p) => p.code));
+  return new Set(
+    catalogo.filter((p) => implicati(p.code, catalogo).has(codice)).map((p) => p.code),
+  );
 }
 
 /**

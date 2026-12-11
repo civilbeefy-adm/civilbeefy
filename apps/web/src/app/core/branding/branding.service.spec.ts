@@ -19,7 +19,11 @@ describe('BrandingService', () => {
   });
 
   it('applica nome, logo e colore del cliente', () => {
-    service.apply({ name: 'Rossi Civil Beefy', logoUrl: 'https://cdn.rossi.example/logo.svg', primaryColor: '#8B1F3A' });
+    service.apply({
+      name: 'Rossi Civil Beefy',
+      logoUrl: 'https://cdn.rossi.example/logo.svg',
+      primaryColor: '#8B1F3A',
+    });
     expect(service.name()).toBe('Rossi Civil Beefy');
     expect(service.logoUrl()).toBe('https://cdn.rossi.example/logo.svg');
     expect(document.title).toBe('Rossi Civil Beefy');

@@ -5,7 +5,11 @@ import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTableModule } from '@angular/material/table';
 import { RouterLink } from '@angular/router';
-import { RiepilogoComunicazione, ComunicazioniService, StatoDestinatario } from './comunicazioni.service';
+import {
+  RiepilogoComunicazione,
+  ComunicazioniService,
+  StatoDestinatario,
+} from './comunicazioni.service';
 
 /** Report di una comunicazione: chi l'ha letta e chi ha confermato la presa visione. */
 @Component({
@@ -13,19 +17,39 @@ import { RiepilogoComunicazione, ComunicazioniService, StatoDestinatario } from 
   imports: [DatePipe, RouterLink, MatButtonModule, MatCardModule, MatIconModule, MatTableModule],
   template: `
     <div class="page">
-      <a mat-button routerLink="/comunicazioni" class="back"><mat-icon>arrow_back</mat-icon>Comunicazioni</a>
+      <a mat-button routerLink="/comunicazioni" class="back"
+        ><mat-icon>arrow_back</mat-icon>Comunicazioni</a
+      >
       @if (summary(); as s) {
         <div class="page-header">
           <div>
             <h1>{{ s.title }}</h1>
-            <span class="subtitle">Inviata da {{ s.senderName ?? 'Civil Beefy' }} il {{ s.createdAt | date: 'd MMMM y, HH:mm' }}</span>
+            <span class="subtitle"
+              >Inviata da {{ s.senderName ?? 'Civil Beefy' }} il
+              {{ s.createdAt | date: 'd MMMM y, HH:mm' }}</span
+            >
           </div>
         </div>
         <div class="cards totals" data-testid="totals">
-          <mat-card appearance="outlined"><mat-card-content><span class="kpi">{{ s.recipients }}</span>Destinatari</mat-card-content></mat-card>
-          <mat-card appearance="outlined"><mat-card-content><span class="kpi">{{ s.read }}</span>Lette</mat-card-content></mat-card>
+          <mat-card appearance="outlined"
+            ><mat-card-content
+              ><span class="kpi">{{ s.recipients }}</span
+              >Destinatari</mat-card-content
+            ></mat-card
+          >
+          <mat-card appearance="outlined"
+            ><mat-card-content
+              ><span class="kpi">{{ s.read }}</span
+              >Lette</mat-card-content
+            ></mat-card
+          >
           @if (s.requiresAck) {
-            <mat-card appearance="outlined"><mat-card-content><span class="kpi">{{ s.acknowledged }}</span>Presa visione</mat-card-content></mat-card>
+            <mat-card appearance="outlined"
+              ><mat-card-content
+                ><span class="kpi">{{ s.acknowledged }}</span
+                >Presa visione</mat-card-content
+              ></mat-card
+            >
           }
           @if (s.sendEmail) {
             <mat-card appearance="outlined">
@@ -39,7 +63,9 @@ import { RiepilogoComunicazione, ComunicazioniService, StatoDestinatario } from 
           }
         </div>
         @if (s.body) {
-          <mat-card appearance="outlined" class="body"><mat-card-content>{{ s.body }}</mat-card-content></mat-card>
+          <mat-card appearance="outlined" class="body"
+            ><mat-card-content>{{ s.body }}</mat-card-content></mat-card
+          >
         }
         <mat-card appearance="outlined">
           <mat-card-content>
@@ -53,7 +79,9 @@ import { RiepilogoComunicazione, ComunicazioniService, StatoDestinatario } from 
               </ng-container>
               <ng-container matColumnDef="read">
                 <th mat-header-cell *matHeaderCellDef>Letta</th>
-                <td mat-cell *matCellDef="let r">{{ r.readAt ? (r.readAt | date: 'd/MM/yy HH:mm') : '—' }}</td>
+                <td mat-cell *matCellDef="let r">
+                  {{ r.readAt ? (r.readAt | date: 'd/MM/yy HH:mm') : '—' }}
+                </td>
               </ng-container>
               <ng-container matColumnDef="ack">
                 <th mat-header-cell *matHeaderCellDef>Presa visione</th>
@@ -72,7 +100,9 @@ import { RiepilogoComunicazione, ComunicazioniService, StatoDestinatario } from 
               <tr mat-header-row *matHeaderRowDef="columnsFor(s)"></tr>
               <tr mat-row *matRowDef="let row; columns: columnsFor(s)"></tr>
               <tr class="mat-row" *matNoDataRow>
-                <td class="mat-cell empty" [attr.colspan]="columnsFor(s).length">Nessun destinatario ha ancora effettuato l'accesso.</td>
+                <td class="mat-cell empty" [attr.colspan]="columnsFor(s).length">
+                  Nessun destinatario ha ancora effettuato l'accesso.
+                </td>
               </tr>
             </table>
           </mat-card-content>

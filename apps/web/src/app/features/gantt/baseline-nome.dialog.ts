@@ -19,22 +19,41 @@ export interface DatiDialogoBaseline {
     <h2 mat-dialog-title>Salva baseline</h2>
     <mat-dialog-content>
       <p class="nota">
-        Fotografa le date attuali di {{ data.attivita }} {{ data.attivita === 1 ? 'attività' : 'attività' }}: il confronto
-        mostrerà di quanto il piano si è spostato da questo momento in poi.
+        Fotografa le date attuali di {{ data.attivita }}
+        {{ data.attivita === 1 ? 'attività' : 'attività' }}: il confronto mostrerà di quanto il
+        piano si è spostato da questo momento in poi.
       </p>
       <mat-form-field class="campo">
         <mat-label>Nome</mat-label>
-        <input matInput [(ngModel)]="nome" maxlength="100" (keydown.enter)="salva()" data-testid="baseline-name" />
+        <input
+          matInput
+          [(ngModel)]="nome"
+          maxlength="100"
+          (keydown.enter)="salva()"
+          data-testid="baseline-name"
+        />
       </mat-form-field>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button mat-button mat-dialog-close>Annulla</button>
-      <button mat-flat-button (click)="salva()" [disabled]="!nome.trim()" data-testid="baseline-save">Salva baseline</button>
+      <button
+        mat-flat-button
+        (click)="salva()"
+        [disabled]="!nome.trim()"
+        data-testid="baseline-save"
+      >
+        Salva baseline
+      </button>
     </mat-dialog-actions>
   `,
   styles: `
-    .nota { color: var(--mat-sys-on-surface-variant); margin: 0 0 16px; }
-    .campo { width: 100%; }
+    .nota {
+      color: var(--mat-sys-on-surface-variant);
+      margin: 0 0 16px;
+    }
+    .campo {
+      width: 100%;
+    }
   `,
 })
 export class BaselineNomeDialog {

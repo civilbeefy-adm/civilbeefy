@@ -15,7 +15,8 @@ export function isPackagedDesktopApp(): boolean {
   if (typeof window === 'undefined') {
     return false;
   }
-  const inTauri = '__TAURI_INTERNALS__' in window || (window as { isTauri?: boolean }).isTauri === true;
+  const inTauri =
+    '__TAURI_INTERNALS__' in window || (window as { isTauri?: boolean }).isTauri === true;
   const { protocol, hostname } = window.location;
   return inTauri && (protocol === 'tauri:' || hostname === 'tauri.localhost');
 }

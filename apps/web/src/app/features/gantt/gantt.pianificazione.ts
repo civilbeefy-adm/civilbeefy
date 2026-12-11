@@ -59,7 +59,12 @@ function ordineTopologico(nodi: readonly Attivita[]): Attivita[] | null {
 }
 
 /** Primo inizio consentito a `s` da un collegamento con la precedente `p` (date già aggiornate). */
-function inizioMinimo(cal: Calendario, l: Collegamento, p: { startDate: string; endDate: string }, giorni: number): string {
+function inizioMinimo(
+  cal: Calendario,
+  l: Collegamento,
+  p: { startDate: string; endDate: string },
+  giorni: number,
+): string {
   switch (l.type) {
     case 'FS':
       return aggiungiLavorativi(cal, p.endDate, 1 + l.lag);
@@ -136,7 +141,13 @@ export function percorsoCritico(lista: readonly Attivita[], cal: Calendario): Se
       const pes = es.get(l.id)!;
       const pef = ef.get(l.id)!;
       const minimo =
-        l.type === 'FS' ? pef + 1 + l.lag : l.type === 'SS' ? pes + l.lag : l.type === 'FF' ? pef + l.lag - giorni + 1 : pes + l.lag - giorni + 1;
+        l.type === 'FS'
+          ? pef + 1 + l.lag
+          : l.type === 'SS'
+            ? pes + l.lag
+            : l.type === 'FF'
+              ? pef + l.lag - giorni + 1
+              : pes + l.lag - giorni + 1;
       inizio = Math.max(inizio, minimo);
     }
     const start = Number.isFinite(inizio) ? inizio : indice(n.startDate);
@@ -165,11 +176,21 @@ export function percorsoCritico(lista: readonly Attivita[], cal: Calendario): Se
       const sls = ls.get(s.id)!;
       const slf = lf.get(s.id)!;
       const massimo =
-        l.type === 'FS' ? sls - 1 - l.lag : l.type === 'SS' ? sls - l.lag + giorni - 1 : l.type === 'FF' ? slf - l.lag : slf - l.lag + giorni - 1;
+        l.type === 'FS'
+          ? sls - 1 - l.lag
+          : l.type === 'SS'
+            ? sls - l.lag + giorni - 1
+            : l.type === 'FF'
+              ? slf - l.lag
+              : slf - l.lag + giorni - 1;
       tardiva = Math.min(tardiva, massimo);
     }
     lf.set(n.id, tardiva);
     ls.set(n.id, tardiva - giorni + 1);
   }
-  return new Set(nodi.filter((n) => conCollegamenti.has(n.id) && ls.get(n.id)! - es.get(n.id)! === 0).map((n) => n.id));
+  return new Set(
+    nodi
+      .filter((n) => conCollegamenti.has(n.id) && ls.get(n.id)! - es.get(n.id)! === 0)
+      .map((n) => n.id),
+  );
 }

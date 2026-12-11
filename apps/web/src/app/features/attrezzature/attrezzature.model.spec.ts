@@ -12,7 +12,14 @@ import {
 const oggi = new Date(2026, 11, 10, 9);
 
 function attrezzatura(extra: Partial<Attrezzatura> = {}): Attrezzatura {
-  return { ...NUOVA, id: 'a', version: 0, assignments: [], costsVisible: true, ...extra } as Attrezzatura;
+  return {
+    ...NUOVA,
+    id: 'a',
+    version: 0,
+    assignments: [],
+    costsVisible: true,
+    ...extra,
+  } as Attrezzatura;
 }
 
 describe('attrezzature.model', () => {

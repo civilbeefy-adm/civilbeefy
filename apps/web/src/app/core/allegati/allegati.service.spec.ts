@@ -4,15 +4,27 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { API_URL } from '../api/api-url';
 import { ProfiloService } from '../profilo/profilo.service';
 import { SincronizzazioneService } from '../sincronizzazione/sincronizzazione.service';
-import { AllegatoLocale, CaricamentoInAttesa, DbLocale, FileInCache, LOCAL_DB } from '../../db/db-locale';
-import { AllegatiService, AllegatoNonAmmessoError, DIMENSIONE_MASSIMA_BYTE, tipoDelFile } from './allegati.service';
+import {
+  AllegatoLocale,
+  CaricamentoInAttesa,
+  DbLocale,
+  FileInCache,
+  LOCAL_DB,
+} from '../../db/db-locale';
+import {
+  AllegatiService,
+  AllegatoNonAmmessoError,
+  DIMENSIONE_MASSIMA_BYTE,
+  tipoDelFile,
+} from './allegati.service';
 
 const TENANT = 'tenant-1';
 const REPORT = 'report-1';
 
 /** Tabella in memoria con le operazioni usate dal servizio (jsdom non ha IndexedDB). */
 function fakeTable<T extends { id: string }>(rows: Map<string, T>, sortKey?: keyof T) {
-  const sorted = () => [...rows.values()].sort((a, b) => String(a[sortKey!]).localeCompare(String(b[sortKey!])));
+  const sorted = () =>
+    [...rows.values()].sort((a, b) => String(a[sortKey!]).localeCompare(String(b[sortKey!])));
   return {
     get: async (id: string) => rows.get(id),
     put: async (row: T) => {
@@ -52,7 +64,8 @@ describe('AllegatiService', () => {
   let http: HttpTestingController;
   const realFetch = globalThis.fetch;
 
-  const photo = (name = 'foto.jpg', type = 'image/jpeg') => new File([new Uint8Array([1, 2, 3])], name, { type });
+  const photo = (name = 'foto.jpg', type = 'image/jpeg') =>
+    new File([new Uint8Array([1, 2, 3])], name, { type });
   const tick = () => new Promise((resolve) => setTimeout(resolve));
 
   beforeEach(() => {
@@ -94,8 +107,14 @@ describe('AllegatiService', () => {
   });
 
   it('rifiuta i tipi non ammessi e i file troppo grandi', () => {
-    expect(() => service.validate(photo('virus.exe', 'application/x-msdownload'))).toThrow(AllegatoNonAmmessoError);
-    const big = { name: 'a.pdf', type: 'application/pdf', size: DIMENSIONE_MASSIMA_BYTE + 1 } as File;
+    expect(() => service.validate(photo('virus.exe', 'application/x-msdownload'))).toThrow(
+      AllegatoNonAmmessoError,
+    );
+    const big = {
+      name: 'a.pdf',
+      type: 'application/pdf',
+      size: DIMENSIONE_MASSIMA_BYTE + 1,
+    } as File;
     expect(() => service.validate(big)).toThrow(AllegatoNonAmmessoError);
     expect(service.validate(photo())).toBe('image/jpeg');
   });
@@ -129,7 +148,12 @@ describe('AllegatiService', () => {
     await service.add('daily_reports', REPORT, photo());
     await tick();
     const request = http.expectOne('/api/attachments/upload-url');
-    expect(request.request.body).toMatchObject({ entityType: 'daily_reports', entityId: REPORT, mimeType: 'image/jpeg', sizeBytes: 3 });
+    expect(request.request.body).toMatchObject({
+      entityType: 'daily_reports',
+      entityId: REPORT,
+      mimeType: 'image/jpeg',
+      sizeBytes: 3,
+    });
     request.flush({ uploadUrl: 'https://archivio.example/put', expiresAt: '2026-01-01T00:00:00Z' });
     await tick();
     await tick();
@@ -149,7 +173,9 @@ describe('AllegatiService', () => {
   it('un rifiuto definitivo del server ferma il file senza bloccare gli altri', async () => {
     await service.add('daily_reports', REPORT, photo());
     await tick();
-    http.expectOne('/api/attachments/upload-url').flush({ detail: 'Tipo di file non ammesso' }, { status: 400, statusText: 'Bad Request' });
+    http
+      .expectOne('/api/attachments/upload-url')
+      .flush({ detail: 'Tipo di file non ammesso' }, { status: 400, statusText: 'Bad Request' });
     await tick();
 
     const only = [...uploads.values()][0];
@@ -158,7 +184,11 @@ describe('AllegatiService', () => {
   });
 
   it('rimuovere un allegato lo toglie da elenco, file e cache e accoda la cancellazione', async () => {
-    attachments.set('a1', { id: 'a1', entityType: 'daily_reports', entityId: REPORT } as AllegatoLocale);
+    attachments.set('a1', {
+      id: 'a1',
+      entityType: 'daily_reports',
+      entityId: REPORT,
+    } as AllegatoLocale);
     cache.set('a1', { id: 'a1', blob: new Blob(['x']), sizeBytes: 1, lastAccess: 1 });
 
     await service.remove('a1');
@@ -181,13 +211,25 @@ describe('AllegatiService', () => {
 
   it('la cache supera il limite: esce il file usato meno di recente', async () => {
     const MB = 1024 * 1024;
-    cache.set('vecchio', { id: 'vecchio', blob: new Blob(['x']), sizeBytes: 60 * MB, lastAccess: 1 });
-    cache.set('recente', { id: 'recente', blob: new Blob(['x']), sizeBytes: 60 * MB, lastAccess: 2 });
+    cache.set('vecchio', {
+      id: 'vecchio',
+      blob: new Blob(['x']),
+      sizeBytes: 60 * MB,
+      lastAccess: 1,
+    });
+    cache.set('recente', {
+      id: 'recente',
+      blob: new Blob(['x']),
+      sizeBytes: 60 * MB,
+      lastAccess: 2,
+    });
     globalThis.fetch = (async () => new Response('byte', { status: 200 })) as typeof fetch;
 
     const pending = service.fetchFile({ id: 'nuovo', mimeType: 'image/jpeg' } as AllegatoLocale);
     await tick();
-    http.expectOne('/api/attachments/nuovo/download-url').flush({ downloadUrl: 'https://archivio.example/get' });
+    http
+      .expectOne('/api/attachments/nuovo/download-url')
+      .flush({ downloadUrl: 'https://archivio.example/get' });
     await pending;
 
     expect([...cache.keys()].sort()).toEqual(['nuovo', 'recente']);
@@ -196,7 +238,9 @@ describe('AllegatiService', () => {
   it('offline e non in cache: errore comprensibile', async () => {
     const pending = service.fetchFile({ id: 'a9', mimeType: 'image/jpeg' } as AllegatoLocale);
     await tick();
-    http.expectOne('/api/attachments/a9/download-url').error(new ProgressEvent('error'), { status: 0 });
+    http
+      .expectOne('/api/attachments/a9/download-url')
+      .error(new ProgressEvent('error'), { status: 0 });
 
     await expect(pending).rejects.toThrow(/non disponibile/);
   });

@@ -44,7 +44,11 @@ export interface Attivita {
 
 /** Ordine delle attività sorelle: ordine manuale, poi inizio, poi nome (come il server). */
 export function ordineAttivita(a: Attivita, b: Attivita): number {
-  return (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.startDate.localeCompare(b.startDate) || a.name.localeCompare(b.name);
+  return (
+    (a.sortOrder ?? 0) - (b.sortOrder ?? 0) ||
+    a.startDate.localeCompare(b.startDate) ||
+    a.name.localeCompare(b.name)
+  );
 }
 
 /** Campi modificabili di un'attività (il cantiere si fissa alla creazione). */
@@ -95,7 +99,12 @@ export class GanttService {
 
   async save(a: Attivita, dati: DatiAttivita): Promise<void> {
     await this.db.site_tasks.update(a.id, { ...dati });
-    await this.sync.enqueue('site-tasks', 'update', { id: a.id, siteId: a.siteId, ...dati }, { baseVersion: a.version });
+    await this.sync.enqueue(
+      'site-tasks',
+      'update',
+      { id: a.id, siteId: a.siteId, ...dati },
+      { baseVersion: a.version },
+    );
     void this.sync.flush();
   }
 
@@ -118,20 +127,34 @@ export class GanttService {
     } catch {
       // Offline: si usa la copia locale.
     }
-    const locale = (await this.db.site_calendars.get(siteId)) as unknown as (Calendario & { version: number }) | undefined;
+    const locale = (await this.db.site_calendars.get(siteId)) as unknown as
+      (Calendario & { version: number }) | undefined;
     return locale
-      ? { workDays: locale.workDays, nationalHolidays: locale.nationalHolidays, closures: locale.closures, version: locale.version ?? 0 }
+      ? {
+          workDays: locale.workDays,
+          nationalHolidays: locale.nationalHolidays,
+          closures: locale.closures,
+          version: locale.version ?? 0,
+        }
       : { ...CALENDARIO_PREDEFINITO, version: 0 };
   }
 
   async saveCalendario(siteId: string, calendario: Calendario, versione: number): Promise<void> {
     await this.db.site_calendars.put({ id: siteId, siteId, ...calendario, version: versione });
-    await this.sync.enqueue('site-calendars', 'update', { id: siteId, ...calendario }, { baseVersion: versione });
+    await this.sync.enqueue(
+      'site-calendars',
+      'update',
+      { id: siteId, ...calendario },
+      { baseVersion: versione },
+    );
     void this.sync.flush();
   }
 
   private async fromLocal(siteId: string): Promise<Attivita[]> {
-    const righe = (await this.db.site_tasks.where('siteId').equals(siteId).toArray()) as unknown as Attivita[];
+    const righe = (await this.db.site_tasks
+      .where('siteId')
+      .equals(siteId)
+      .toArray()) as unknown as Attivita[];
     return righe.sort(ordineAttivita);
   }
 }
