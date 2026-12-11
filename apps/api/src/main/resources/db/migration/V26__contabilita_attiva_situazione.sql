@@ -72,6 +72,7 @@ CREATE INDEX site_statements_tenant_id_idx ON site_statements (tenant_id);
 
 -- Righe scritte a mano della situazione. Righe figlie: si riscrivono con la situazione, ma l'id viene dal client e
 -- resta lo stesso (serve agli allegati della riga). estimate_state: estimate (stima), provisional, final.
+-- regole: senza-sync (le righe a mano si riscrivono insieme alla situazione, che ha le colonne di sincronizzazione).
 CREATE TABLE site_statement_rows (
     id              UUID PRIMARY KEY,
     tenant_id       UUID           NOT NULL REFERENCES tenants (id) ON DELETE CASCADE,
