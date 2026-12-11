@@ -70,7 +70,7 @@ confronto sullo stesso periodo dell'anno prima: clienti per stato, nuovi e persi
 costi (generali e attribuiti, per categoria e per mese), licenze in scadenza entro 90 giorni e la tabella per
 cliente; *Clienti CSV* e *Costi CSV* esportano i dati (ogni esportazione va nel registro). I costi si
 inseriscono a mano in *Costi*: data, importo, categoria, descrizione e azienda facoltativa (vuota = costo
-generale). Ricavi, incassi, ritardi e contratti in scadenza arriveranno con i moduli Condizioni economiche e Contratto.
+generale). API: `GET /api/platform/dashboard?period=month|quarter|year&year=&n=`, `GET …/dashboard/export/clients.csv` e `costs.csv`, `GET /api/platform/costs`, `PUT`/`DELETE /api/platform/costs/{id}` (solo `platform:admin`, `DELETE` idempotente). Ricavi, incassi, margine, ritardi e contratti in scadenza non ci sono ancora: servirà collegare la dashboard alle condizioni economiche (1.5a, solo API) e ai contratti.
 
 **Altre operazioni**
 
