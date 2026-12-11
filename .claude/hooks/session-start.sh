@@ -69,9 +69,18 @@ else
   esac
 fi
 
-# --- 3. prima voce di roadmap non completata ---------------------------------
+# --- 3. lavagna dei task (ADR 0048) ------------------------------------------
+# Issue GitHub con etichette di stato: dice cosa è in corso e di chi e quali task liberi non
+# confliggono. Se GitHub non risponde o la lavagna non è stata creata, si ripiega sulla roadmap.
+lavagna=""
+if [ -x .github/scripts/task.sh ] && command -v gh > /dev/null 2>&1; then
+  lavagna="$(timeout 20 .github/scripts/task.sh stato --breve 2> /dev/null || true)"
+  [ -n "$lavagna" ] && echo "$lavagna"
+fi
+
+# --- 3b. (ripiego) prima voce di roadmap non completata ----------------------
 # Righe della tabella: | 1.4 | contenuto | V7 | ⬜ |. Si salta ✅ (fatta) e ⏸️ (attesa esterna).
-if [ -r docs/roadmap.md ]; then
+if [ -z "$lavagna" ] && [ -r docs/roadmap.md ]; then
   voci="$(awk -F'|' '
     NF >= 5 {
       pr = $2; testo = $3
@@ -109,4 +118,4 @@ if [ -d "$cartella" ]; then
   echo "Flyway: prossimo libero V$((massimo + 1)) (massimo attuale V$massimo, ADR 0013)"
 fi
 
-echo "Roadmap = fonte di verità: aggiorna la voce nella stessa PR. Ricettario e regole: CLAUDE.md"
+echo "Roadmap = fonte di verità: aggiorna la voce nella stessa PR. Task: /coordina. Regole: CLAUDE.md"
