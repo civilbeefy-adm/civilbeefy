@@ -21,6 +21,9 @@ Lo sviluppo non ha agenti fissi: lo fa la sessione principale con le regole per 
 per area (api ∥ web) con il piano come prompt. I test si lanciano dalla sessione principale con output su file. Il coordinamento tra
 utenti è la lavagna (ADR 0048), non un agente. Commit, push e PR li fa solo la sessione principale.
 
+Limite noto: `revisore` e `ricercatore-ci` hanno `Bash` (servono `git diff` e `gh api`), quindi la sola lettura è garantita da
+`disallowedTools` per Write/Edit e dal prompt, non da un filtro sui comandi.
+
 ## Conseguenze
 
 - Un agente nuovo si aggiunge solo con una misura di dove si spreca contesto o tempo.

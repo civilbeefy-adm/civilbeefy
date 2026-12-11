@@ -14,13 +14,17 @@ cd "${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2> /dev/null || pwd)}"
 base="${BASE_REF:-origin/main}"
 git rev-parse --verify --quiet "$base" > /dev/null 2>&1 || { echo "controlla-regole: $base non trovato, controllo saltato"; exit 0; }
 
+# Confronto dal punto in cui il branch si è staccato: se origin/main è avanzato, le sue modifiche non sono «righe aggiunte».
+base_visibile="$base"
+base="$(git merge-base "$base" HEAD 2> /dev/null || echo "$base")"
+
 errori=0
 avvisi=0
 err() { echo "ERRORE  $1"; errori=$((errori + 1)); }
 avv() { echo "AVVISO  $1"; avvisi=$((avvisi + 1)); }
 
 mapfile -t toccati < <({ git diff --name-only --diff-filter=AMR "$base" 2> /dev/null; git ls-files -o --exclude-standard; } | sort -u)
-[ "${#toccati[@]}" -gt 0 ] || { echo "controlla-regole: nessuna modifica rispetto a $base"; exit 0; }
+[ "${#toccati[@]}" -gt 0 ] || { echo "controlla-regole: nessuna modifica rispetto a $base_visibile"; exit 0; }
 
 nuovo() { ! git cat-file -e "$base:$1" 2> /dev/null; } # file assente in base
 aggiunte() { # righe aggiunte di un file (tutte se è nuovo), senza quelle con l'eccezione «regole: ok»
@@ -96,5 +100,5 @@ if printf '%s\n' "${toccati[@]}" | grep -qE '^apps/(api|web)/src/(main|app)/' &&
   avv "docs/roadmap.md non toccato: se la PR completa o avanza una voce, aggiornane lo stato"
 fi
 
-echo "controlla-regole: $errori errori, $avvisi avvisi (su ${#toccati[@]} file rispetto a $base)"
+echo "controlla-regole: $errori errori, $avvisi avvisi (su ${#toccati[@]} file rispetto a $base_visibile)"
 [ "$errori" -eq 0 ]

@@ -74,7 +74,7 @@ fi
 # confliggono. Se GitHub non risponde o la lavagna non è stata creata, si ripiega sulla roadmap.
 lavagna=""
 if [ -x .github/scripts/task.sh ] && command -v gh > /dev/null 2>&1; then
-  lavagna="$(timeout 20 .github/scripts/task.sh stato --breve 2> /dev/null || true)"
+  lavagna="$(timeout 12 .github/scripts/task.sh stato --breve 2> /dev/null || true)"
   [ -n "$lavagna" ] && echo "$lavagna"
 fi
 

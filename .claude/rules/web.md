@@ -39,3 +39,4 @@ _Regole caricate solo quando lavori su questi file; le regole generali sono in C
 - Gli ID delle entità sono UUID generati dal client (preferibilmente v7).
 
 Controllo meccanico prima di chiudere: `.github/scripts/controlla-regole.sh` (colori fissi, `type="date"`, `version()` Dexie, archivi nel browser).
+- Console di piattaforma (`/console`, `/api/platform/**`, ADR 0010): solo per gli amministratori della piattaforma (realm `piattaforma`, ruolo `platform-admin`, OTP obbligatoria). Mai dati di dominio delle aziende nella console; nessun token dei dipendenti verso `/api/platform`.

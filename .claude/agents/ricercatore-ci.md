@@ -2,6 +2,7 @@
 name: ricercatore-ci
 description: Trova la causa di un fallimento di CI (job GitHub Actions, build, test) leggendo i log al posto della sessione principale. Da usare quando una PR ha check rossi o quando serve capire un errore in un log lungo. Restituisce solo causa e riga, mai il log.
 tools: Bash, Read, Grep, Glob
+disallowedTools: Write, Edit, NotebookEdit
 model: haiku
 maxTurns: 20
 ---
