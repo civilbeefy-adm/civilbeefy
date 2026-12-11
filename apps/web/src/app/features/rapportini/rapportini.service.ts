@@ -5,6 +5,8 @@ import { API_URL } from '../../core/api/api-url';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { SincronizzazioneService } from '../../core/sincronizzazione/sincronizzazione.service';
 import { LOCAL_DB } from '../../db/db-locale';
+import { AllegatiService } from '../../core/allegati/allegati.service';
+import { uuidv7 } from '../../shared/uuid';
 
 export type Meteo = 'sunny' | 'cloudy' | 'rain' | 'snow' | 'wind' | 'fog';
 export type TipoGruppo = 'team' | 'person' | 'company';
@@ -70,6 +72,44 @@ export interface CantiereBreve {
   name: string;
 }
 
+export type StatoRacconto = 'recorded' | 'transcribing' | 'ready' | 'sorted' | 'failed';
+
+/** Testo proposto dall'IA per un gruppo del rapportino (voce 1.13b). */
+export interface ParteProposta {
+  kind: TipoGruppo;
+  key: string;
+  label: string;
+  text: string;
+  uncertain: boolean;
+}
+
+export interface PropostaSmistamento {
+  groups: ParteProposta[];
+  notes: string | null;
+  unassigned: string | null;
+}
+
+/** Racconto del capocantiere, a voce o scritto (voce 1.13b). */
+export interface Racconto {
+  id: string;
+  reportId: string;
+  siteId: string;
+  reportDate: string;
+  hasAudio: boolean;
+  durationSeconds: number | null;
+  text: string | null;
+  status: StatoRacconto;
+  error: string | null;
+  proposal: PropostaSmistamento | null;
+  createdBy: string | null;
+  createdByName: string | null;
+  createdAt: string;
+  version: number;
+}
+
+/** Entità dell'audio dei racconti (allegati). */
+export const ENTITA_AUDIO_RACCONTI = 'daily_report_dictations';
+
 /** Risposta di `GET /api/daily-reports/day`. */
 export interface GiornoRapportino {
   site: CantiereBreve;
@@ -78,6 +118,7 @@ export interface GiornoRapportino {
   groups: Gruppo[];
   works: Lavorazione[];
   unconfirmed: number;
+  dictations: Racconto[];
 }
 
 export interface Riepilogo {
@@ -96,6 +137,7 @@ export interface Archivio {
 
 const RAPPORTINI = 'daily-reports';
 const LAVORAZIONI = 'daily-report-works';
+const RACCONTI = 'daily-report-dictations';
 
 /**
  * Id derivato da un testo (UUID versione 8 da SHA-256): lo stesso rapportino (cantiere e giorno) o la stessa
@@ -187,6 +229,7 @@ export class RapportiniService {
   private readonly db = inject(LOCAL_DB);
   private readonly sync = inject(SincronizzazioneService);
   private readonly profile = inject(ProfiloService);
+  private readonly allegati = inject(AllegatiService);
 
   /** Rapportino di un cantiere in un giorno; `offline` è vero se i dati vengono solo dal dispositivo. */
   async giorno(
@@ -207,11 +250,15 @@ export class RapportiniService {
     const tenantId = await this.tenantId();
     const inCodaR = await this.sync.pendingByEntity(RAPPORTINI);
     const inCodaL = await this.sync.pendingByEntity(LAVORAZIONI);
+    const inCodaRac = await this.sync.pendingByEntity(RACCONTI);
     await this.db.transaction(
       'rw',
-      this.db.daily_reports,
-      this.db.daily_report_works,
-      this.db.daily_report_views,
+      [
+        this.db.daily_reports,
+        this.db.daily_report_works,
+        this.db.daily_report_views,
+        this.db.daily_report_dictations,
+      ],
       async () => {
         if (remoto.report && !inCodaR.has(remoto.report.id)) {
           await this.db.daily_reports.put({ ...remoto.report, tenantId });
@@ -228,6 +275,19 @@ export class RapportiniService {
         );
         await this.db.daily_report_works.bulkPut(
           remoto.works.filter((l) => !inCodaL.has(l.id)).map((l) => ({ ...l, tenantId })),
+        );
+        const raccontiLocali = await this.db.daily_report_dictations
+          .where('reportId')
+          .equals(reportId)
+          .primaryKeys();
+        const raccontiRemoti = new Set((remoto.dictations ?? []).map((r) => r.id));
+        await this.db.daily_report_dictations.bulkDelete(
+          raccontiLocali.filter((id) => !raccontiRemoti.has(id) && !inCodaRac.has(id)),
+        );
+        await this.db.daily_report_dictations.bulkPut(
+          (remoto.dictations ?? [])
+            .filter((r) => !inCodaRac.has(r.id))
+            .map((r) => ({ ...r, tenantId })),
         );
         await this.db.daily_report_views.put({
           key: chiave,
@@ -316,6 +376,114 @@ export class RapportiniService {
     void this.sync.flush();
   }
 
+  /**
+   * Nuovo racconto: scritto, oppure registrato (l'audio aspetta sul dispositivo con gli allegati e, quando arriva, il
+   * server lo fa trascrivere). Crea anche il rapportino sul server se non c'è.
+   */
+  async nuovoRacconto(
+    siteId: string,
+    date: string,
+    testo: string | null,
+    audio: { blob: Blob; secondi: number } | null,
+  ): Promise<Racconto> {
+    const reportId =
+      (await this.rapportinoLocale(siteId, date))?.id ?? (await this.idRapportino(siteId, date));
+    const me = await this.profile.load();
+    const r: Racconto = {
+      id: uuidv7(),
+      reportId,
+      siteId,
+      reportDate: date,
+      hasAudio: !!audio,
+      durationSeconds: audio ? Math.round(audio.secondi) : null,
+      text: testo?.trim() || null,
+      status: audio && !testo?.trim() ? 'recorded' : 'ready',
+      error: null,
+      proposal: null,
+      createdBy: null,
+      createdByName: me?.name ?? null,
+      createdAt: new Date().toISOString(),
+      version: 0,
+    };
+    await this.db.daily_report_dictations.put({ ...r, tenantId: me?.tenant?.id ?? '' });
+    await this.sync.enqueue(RACCONTI, 'update', {
+      id: r.id,
+      reportId,
+      siteId,
+      reportDate: date,
+      hasAudio: r.hasAudio,
+      durationSeconds: r.durationSeconds,
+      text: r.text,
+    });
+    if (audio) {
+      await this.allegati.add(
+        ENTITA_AUDIO_RACCONTI,
+        r.id,
+        new File([audio.blob], `racconto-${date}.wav`, { type: 'audio/wav' }),
+      );
+    }
+    void this.sync.flush();
+    return r;
+  }
+
+  /** Testo corretto a mano o «aggiunto al rapportino» (`sorted`). */
+  async aggiornaRacconto(r: Racconto, text: string | null, status?: 'sorted'): Promise<Racconto> {
+    const nuovo: Racconto = {
+      ...r,
+      text: text?.trim() || null,
+      status: status ?? (text?.trim() && r.status !== 'sorted' ? 'ready' : r.status),
+    };
+    await this.db.daily_report_dictations.put({ ...nuovo, tenantId: await this.tenantId() });
+    await this.sync.enqueue(RACCONTI, 'update', {
+      id: r.id,
+      reportId: r.reportId,
+      siteId: r.siteId,
+      reportDate: r.reportDate,
+      hasAudio: r.hasAudio,
+      durationSeconds: r.durationSeconds,
+      text: nuovo.text,
+      ...(status ? { status } : {}),
+    });
+    void this.sync.flush();
+    return nuovo;
+  }
+
+  async eliminaRacconto(r: Racconto): Promise<void> {
+    await this.db.daily_report_dictations.delete(r.id);
+    await this.sync.enqueue(RACCONTI, 'delete', { id: r.id });
+    void this.sync.flush();
+  }
+
+  /** «Smista tra le ditte» (serve la rete): la proposta dell'IA, senza scrivere nelle lavorazioni. */
+  async smista(r: Racconto, text: string): Promise<Racconto> {
+    await this.sync.flush();
+    const nuovo = await firstValueFrom(
+      this.http.post<Racconto>(`${this.apiUrl}/daily-report-dictations/${r.id}/sort`, { text }),
+    );
+    await this.db.daily_report_dictations.put({ ...nuovo, tenantId: await this.tenantId() });
+    return nuovo;
+  }
+
+  /** «Trascrivi di nuovo» (serve la rete). */
+  async trascrivi(r: Racconto): Promise<Racconto> {
+    await this.sync.flush();
+    await this.allegati.uploadPending();
+    const nuovo = await firstValueFrom(
+      this.http.post<Racconto>(`${this.apiUrl}/daily-report-dictations/${r.id}/transcribe`, {}),
+    );
+    await this.db.daily_report_dictations.put({ ...nuovo, tenantId: await this.tenantId() });
+    return nuovo;
+  }
+
+  /** L'audio del racconto, dal dispositivo (se non è ancora partito) o dal server. */
+  async audio(r: Racconto): Promise<Blob | null> {
+    const allegato = await this.db.attachments
+      .where('[entityType+entityId]')
+      .equals([ENTITA_AUDIO_RACCONTI, r.id])
+      .first();
+    return allegato ? this.allegati.fetchFile(allegato) : null;
+  }
+
   /** Archivio di un cantiere tra due giorni (compresi), dal più recente. */
   async archivio(
     siteId: string,
@@ -376,6 +544,12 @@ export class RapportiniService {
       .where('reportId')
       .equals(reportId)
       .toArray()) as unknown as Lavorazione[];
+    const dictations = (
+      (await this.db.daily_report_dictations
+        .where('reportId')
+        .equals(reportId)
+        .toArray()) as unknown as Racconto[]
+    ).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     return {
       site: (vista?.['site'] as CantiereBreve) ?? { id: siteId, code: '', name: '' },
       date,
@@ -383,6 +557,7 @@ export class RapportiniService {
       groups: (vista?.['groups'] as Gruppo[]) ?? [],
       works,
       unconfirmed: report?.status === 'closed' ? 0 : ((vista?.['unconfirmed'] as number) ?? 0),
+      dictations,
     };
   }
 }

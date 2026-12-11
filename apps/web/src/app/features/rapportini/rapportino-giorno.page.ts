@@ -14,12 +14,14 @@ import { openConfirm } from '../../shared/dialogo-conferma';
 import { Cantiere, CantieriService } from '../cantieri/cantieri.service';
 import { SceltaGiornoComponent, formatoOre } from '../maestranze/ore-comandi';
 import { giornoIso } from '../maestranze/ore.service';
+import { DatiDialogoRacconti, RaccontiDialog } from './racconti.dialog';
 import {
   GiornoRapportino,
   Gruppo,
   Lavorazione,
   METEO,
   Meteo,
+  PropostaSmistamento,
   RapportiniService,
   Rapportino,
   csvRapportino,
@@ -36,7 +38,8 @@ const FORMATO_CHIUSURA = new Intl.DateTimeFormat('it-IT', {
 /**
  * Rapportino del giorno (voce 1.13a), pensato prima per il telefono del capocantiere: presenti e ore presi dalle ore
  * del giorno e raggruppati per squadra e ditta, meteo, lavorazioni per gruppo, note, chiusura e riapertura.
- * Per dettare si usa il microfono della tastiera del telefono.
+ * Si può dettare con il microfono della tastiera oppure raccontare tutta la giornata in «Detta o scrivi tutto»
+ * (voce 1.13b): l'IA trascrive e propone come dividere il testo tra squadre e ditte.
  */
 @Component({
   selector: 'app-rapportino-giorno',
@@ -130,6 +133,26 @@ const FORMATO_CHIUSURA = new Intl.DateTimeFormat('it-IT', {
               </div>
               <a mat-button routerLink="/maestranze/personale">Vai alle ore</a>
             </div>
+          }
+
+          @if (!solaLettura()) {
+            <section class="racconta" aria-labelledby="t-racconta">
+              <button
+                mat-fab
+                type="button"
+                class="racconta-mic"
+                (click)="apriRacconti()"
+                aria-labelledby="t-racconta"
+                data-testid="open-dictation"
+              >
+                <mat-icon>mic</mat-icon>
+              </button>
+              <div class="racconta-testo">
+                <h2 id="t-racconta">Detta o scrivi tutto</h2>
+                <span>{{ statoRacconti() }}</span>
+              </div>
+              <button mat-button type="button" (click)="apriRacconti()">Apri</button>
+            </section>
           }
 
           <section class="blocco" aria-labelledby="t-meteo">
@@ -379,6 +402,28 @@ const FORMATO_CHIUSURA = new Intl.DateTimeFormat('it-IT', {
       height: 360px;
       border-radius: var(--mat-sys-corner-large);
       background: var(--mat-sys-surface-container);
+    }
+    .racconta {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      max-width: 880px;
+      padding: 16px 20px;
+      margin-bottom: 28px;
+      border-radius: var(--mat-sys-corner-extra-large);
+      background: var(--mat-sys-primary-container);
+      color: var(--mat-sys-on-primary-container);
+    }
+    .racconta-testo {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-width: 0;
+      font: var(--mat-sys-body-medium);
+    }
+    .racconta-testo h2 {
+      font: var(--mat-sys-title-medium);
+      margin: 0;
     }
     .blocco {
       max-width: 880px;
@@ -639,6 +684,16 @@ export class RapportinoGiornoPage implements OnInit {
       (cig ? ` · ${formatoOre(cig)} h cassa integrazione` : '')
     );
   });
+  protected readonly statoRacconti = computed(() => {
+    const r = this.dati()?.dictations ?? [];
+    const daFare = r.filter((x) => x.status !== 'sorted').length;
+    if (!r.length) {
+      return 'Racconta la giornata a voce: l\u2019IA la divide tra squadre e ditte';
+    }
+    return daFare
+      ? `${daFare === 1 ? '1 racconto' : daFare + ' racconti'} da aggiungere al rapportino`
+      : 'Racconti già aggiunti al rapportino';
+  });
   protected readonly chiusoIl = computed(() => {
     const at = this.report()?.closedAt;
     return at ? `Chiuso il ${FORMATO_CHIUSURA.format(new Date(at))}` : 'Chiuso';
@@ -790,6 +845,62 @@ export class RapportinoGiornoPage implements OnInit {
     if (siteId) {
       // Riaperto, i presenti tornano a venire dalle ore di adesso.
       await this.carica(siteId, this.giorno());
+    }
+  }
+
+  protected apriRacconti(): void {
+    const siteId = this.siteId();
+    const d = this.dati();
+    if (!siteId || !d) {
+      return;
+    }
+    const giorno = this.giorno();
+    const dati: DatiDialogoRacconti = {
+      siteId,
+      date: giorno,
+      racconti: d.dictations,
+      ricarica: async () => {
+        const { giorno: g } = await this.service.giorno(siteId, giorno);
+        if (g && this.siteId() === siteId && this.giorno() === giorno) {
+          this.dati.set(g);
+        }
+        return g?.dictations ?? [];
+      },
+      aggiungi: (p) => this.aggiungiProposta(p),
+    };
+    this.dialog
+      .open(RaccontiDialog, { data: dati, width: '720px', maxWidth: '100vw', autoFocus: false })
+      .afterClosed()
+      .subscribe(() => {
+        if (this.siteId() === siteId && this.giorno() === giorno) {
+          void this.carica(siteId, giorno);
+        }
+      });
+  }
+
+  /** Accoda ogni parte della proposta alle lavorazioni del suo gruppo, il resto alle note del giorno. */
+  private async aggiungiProposta(p: PropostaSmistamento): Promise<void> {
+    for (const parte of p.groups) {
+      const testo = parte.text.trim();
+      if (!testo) {
+        continue;
+      }
+      const g = this.gruppi().find((x) => x.kind === parte.kind && x.key === parte.key) ?? {
+        kind: parte.kind,
+        key: parte.key,
+        label: parte.label,
+        people: [],
+        hours: 0,
+        cigHours: 0,
+        suggestion: null,
+      };
+      const attuale = this.testoDi(g).trim();
+      await this.salvaLavorazione(g, attuale ? `${attuale}\n${testo}` : testo);
+    }
+    const extra = [p.notes, p.unassigned].map((x) => x?.trim()).filter((x) => !!x);
+    if (extra.length) {
+      const note = this.report()?.notes?.trim();
+      await this.salvaMeteo({ notes: [note, ...extra].filter((x) => !!x).join('\n') });
     }
   }
 

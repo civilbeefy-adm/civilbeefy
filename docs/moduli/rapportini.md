@@ -1,7 +1,7 @@
 # Modulo Rapportini
 
-> Stato: **confermato da Alex** l'8/12/2026 (tutte le proposte delle domande aperte), da rivedere con Jorge.
-> 1.13a fatta (ADR 0043). Voce **1.13** di [roadmap.md](../roadmap.md),
+> Stato: 1.13a **confermata da Alex** l'8/12/2026 e fatta (ADR 0043); 1.13b e 1.13c **confermate da Alex**
+> l'11/12/2026 e fatte (ADR 0047) (sezioni in fondo, con le risposte alle domande). Voce **1.13** di [roadmap.md](../roadmap.md),
 > divisa in tre parti: **1.13a** rapportino del giorno e archivio (minimo per le prove di fine dicembre 2026),
 > **1.13b** messaggi vocali e smistamento con IA, **1.13c** lista da fare. Fonte: Beta di Alex (modulo `rap`) e il suo
 > documento di specifica (`Jorge.md`, §5.6, §7 riga 2, §15.2 righe 4, 9, 27, 28, Appendice A «Rapportini»). È la
@@ -113,3 +113,147 @@ il cantiere con `AmbitiDati`. Dati delle persone (nomi, ore): 🔐 `/security-re
 1.13a: migrazione V17 con RLS, backend con test (isolamento tra aziende, `DELETE` ripetuto, stesso rapportino con
 due id, presenti calcolati dalle ore effettive, chiuso → 409, snapshot alla chiusura, ambito «assegnati», permessi),
 pagine con Dexie e outbox, esportazione CSV, schermate su PC e telefono in tema chiaro e scuro, documentazione.
+
+---
+
+# 1.13b Messaggi vocali e smistamento con IA
+
+> Stato: **confermato da Alex** l'11/12/2026 (domande V1–V4 in fondo). Fonte: Beta (azioni «Detta o
+> scrivi tutto», «■ Ferma», «Smista tra le ditte», «Aggiungi»), Jorge.md §3.2 (`dictation`: «registrazione audio
+> locale + trascrizione al ritorno della rete, da fare»), §5.6, §7 riga 2.
+
+**Scopo.** A fine giornata il capocantiere racconta a voce (o scrive) cosa è successo in cantiere, tutto insieme e
+senza pensare a chi l'ha fatto; l'IA divide il racconto nelle schede delle squadre e delle ditte presenti e mette nelle
+«Note del giorno» quello che non è di una ditta (visite della direzione lavori, prove, ordini di servizio). Il
+capocantiere controlla e aggiunge. Il vocale si registra anche senza rete.
+
+## Entità e campi
+Tabella `daily_report_dictations` (**prossima migrazione libera**, RLS, colonne di sincronizzazione), un racconto per
+riga: `report_id`, `attachment_id` (l'audio, nel modulo allegati già esistente; vuoto se il racconto è solo scritto),
+`duration_seconds`, `text` (scritto a mano oppure trascritto dall'IA, modificabile), `status` (`recorded` registrato
+in attesa di rete, `transcribing`, `ready` pronto da smistare, `sorted` smistato, `failed` non riuscito con il motivo in
+`error`), `proposal` (JSONB: la proposta dell'IA, un testo per ogni gruppo presente più le note del giorno),
+`created_by`. Più racconti nello stesso giorno sono righe diverse (mattina e sera, oppure due persone).
+
+## Come funziona
+1. Rapportino del giorno → «Detta o scrivi tutto»: finestra con un campo di testo grande e il pulsante del microfono.
+   Il microfono **registra l'audio sul dispositivo** (anche offline, salvato nel database locale come le foto dei
+   DDT) finché non si preme «■ Ferma». In alternativa si scrive (o si usa il microfono della tastiera, come oggi).
+2. Quando c'è rete l'audio parte da solo (outbox e allegati); il server lo fa **trascrivere dall'IA appena arriva**
+   (stesso schema della lettura automatica dei DDT, 1.14b) e lo stato diventa «pronto». Sul rapportino compare
+   «1 racconto pronto da smistare».
+3. «Smista tra le ditte»: il server manda all'IA il testo e l'elenco dei gruppi presenti quel giorno (es. «Squadra
+   Rossi (Bianchi, Verdi)», «Edil Sud srl») e riceve un testo per gruppo e le note del giorno, con un segno sui pezzi
+   incerti. Il capocantiere vede la proposta gruppo per gruppo, può modificarla e scriverci altro testo, poi preme «Aggiungi»: il testo si **aggiunge in
+   fondo** alle lavorazioni già scritte, non le sostituisce. Le scritture partono dalla outbox come sempre.
+4. Un rapportino chiuso non accetta né racconti né smistamenti (409, come le altre modifiche).
+
+## Ruoli e permessi
+Nessun permesso nuovo: registrare, trascrivere e smistare richiedono `rapportini-giorno:edit` e
+`attachments:write` (già nei modelli di Capocantiere, Manager e Proprietà), con l'ambito del cantiere (`AmbitiDati`).
+Endpoint: `PUT /api/daily-report-dictations/{id}` (upsert dalla outbox), `DELETE …/{id}` → `204` ripetibile,
+`POST /api/daily-report-dictations/{id}/transcribe` (rifai la trascrizione) e `POST …/{id}/sort` (smista; risponde con
+la proposta, non scrive nelle lavorazioni).
+
+## IA
+Modulo `ia/` (provider-agnostico): aggiungere l'audio come allegato (`audio/webm`, `audio/mp4` da iPhone) accanto alle
+immagini già gestite, e una risposta JSON per lo smistamento. Ogni chiamata registra tenant, utente, modello, token e
+costo (`QuotaIaService`). Dati personali: all'IA vanno la voce del capocantiere e i nomi dei presenti; si invia solo
+se il tenant ha la configurazione che lo consente (regola di CLAUDE.md), altrimenti il pulsante spiega perché non c'è.
+Senza chiave IA configurata: il racconto resta scritto o registrato, e la pagina dice «trascrizione non disponibile».
+
+## Offline
+Tabella Dexie `daily_report_dictations` (nuova `version()`, in `DatiLocaliService.clear()`). L'audio si registra e si
+salva offline; trascrizione e smistamento servono la rete (sono dell'IA) e si fanno quando torna. La proposta
+accettata diventa scritture normali delle lavorazioni, quindi offline-sicure.
+
+## Fuori scopo (1.13b)
+Dettatura «in diretta» del browser (non funziona offline e manda la voce a un servizio esterno), riconoscimento di chi
+parla, smistamento dei mezzi (arriva con le ore attrezzature 1.16c), traduzione.
+
+## Fatto quando (1.13b)
+Migrazione con RLS, backend con test (isolamento, `DELETE` ripetuto, rapportino chiuso → 409, smistamento con un
+provider IA finto, permessi e ambito), registrazione e coda offline nel frontend, schermate su PC e telefono in tema
+chiaro e scuro, privacy (`/privacy` e `docs/privacy-gdpr.md`: microfono e audio), documentazione.
+
+---
+
+# 1.13c Lista da fare
+
+> Stato: **confermato da Alex** l'11/12/2026 (domande L1–L5 in fondo). Fonte: Beta (pagina `rlista`,
+> schede `cardMan` e `cardSq`, azioni «+ Nuovo compito», «Invia al capocantiere», «Gira di nuovo», «Segna come da
+> fare», «Modifica», «Sposta a domani», «📍 Usa la mia posizione»), Jorge.md §5.6 e §15.2 righe 27 e 28.
+
+**Scopo.** Il capocantiere assegna i lavori del giorno (o di domani) alle squadre e agli operai, con le attrezzature
+da usare, una foto e la posizione; gli operai li trovano in cima a «Le mie ore» e, quando mandano le ore, dicono se
+sono fatti. Il Manager può preparare un compito e mandarlo al capocantiere, che lo gira alle squadre uguale o cambiato.
+
+## Entità e campi
+Tabella `todo_tasks` (**prossima migrazione libera**, RLS, sincronizzazione; nome diverso da `site_tasks`, che sono
+le attività del Gantt): `site_id`, `title` (descrizione breve), `details` (estesa, facoltativa), `due_date` (giorno in
+cui va fatto), `latitude`/`longitude` (facoltative: il punto del cantiere dove lavorare, preso dal telefono con «Usa la
+mia posizione»), `assignee_workers` e `assignee_teams` (JSONB: persone e squadre, la squadra è l'id del caposquadra),
+`equipment_ids` (JSONB: attrezzature dell'inventario del cantiere, 1.16a), `stage` (`to_site_manager` mandato dal
+Manager e ancora da girare, `assigned` alle squadre), `status` (`open` / `done`), `done_by`, `done_at`, `forwarded_from`
+(il compito del Manager da cui è stato girato). Foto: allegati del compito (modulo allegati).
+
+Tabella `todo_task_outcomes` (stessa migrazione): l'esito mandato da chi lavora, una riga per **compito e persona**
+(`task_id`, `worker_id`, `done` sì/no, `note`, foto come allegati): due operai offline non si sovrascrivono.
+
+## Schermate
+- **Lista da fare** (`/rapportini/lista`, capocantiere e Manager): cantiere e giorno con frecce ‹ ›; in alto le
+  schede arrivate dal Manager («Gira di nuovo», «Modifica», elimina, «Segna come fatto / da fare»); sotto i compiti del
+  giorno per squadra, con lo stato e gli esiti arrivati dagli operai («Modifica», elimina, «Sposta a domani»).
+  Compiti non fatti dei giorni prima: in evidenza come «non fatto ieri» finché non si spostano o si chiudono.
+- **Nuovo compito** (stessa scheda per Manager e capocantiere): titolo, descrizione estesa, giorno, squadre e operai
+  (a spunta, dall'elenco del cantiere), attrezzature (dall'inventario del cantiere), foto, «📍 Usa la mia posizione».
+  Il Manager preme «Invia al capocantiere»; il capocantiere «Assegna».
+- **Le mie ore** (operaio e caposquadra): in cima i compiti di oggi per lui o per la sua squadra, con foto, posizione
+  (link alla mappa) e attrezzature; per ognuno «Fatto» o «Non fatto» con una nota e una foto facoltative, che
+  partono insieme alle ore con «Invia al capocantiere».
+
+## Ruoli e permessi
+Nessun permesso nuovo. `rapportini-lista:edit` (Capocantiere, Manager, Proprietà) per creare, girare, modificare e
+spostare; ambito del cantiere come per i rapportini. L'operaio e il caposquadra leggono **solo i propri compiti** con
+`GET /api/todo-tasks/mine?date=` e scrivono il **proprio** esito con `PUT /api/todo-task-outcomes/{id}` col permesso
+che hanno già per le ore (`maestranze-ore:edit`), verificando che il compito sia assegnato a loro o alla loro squadra.
+Upsert `PUT /api/todo-tasks/{id}` e `DELETE …/{id}` → `204` ripetibile.
+
+## Offline
+Tabelle Dexie `todo_tasks` e `todo_task_outcomes` (nuova `version()`, in `DatiLocaliService.clear()`), scritture dalla
+outbox. L'operaio vede i compiti già scaricati e manda gli esiti anche senza rete. Conflitti: il compito vince
+l'ultima modifica; gli esiti sono righe per persona.
+
+## Fuori scopo (1.13c)
+Compiti ricorrenti, collegamento con le attività del Gantt e con l'avanzamento, mappa del cantiere con i punti,
+promemoria a orario, compiti ai subappaltatori (non hanno ancora un accesso).
+
+## Fatto quando (1.13c)
+Migrazione con RLS, backend con test (isolamento, `DELETE` ripetuto, l'operaio vede solo i suoi compiti e scrive solo
+il suo esito, ambito, giro dal Manager al capocantiere), pagine con Dexie e outbox, schermate su PC e telefono in tema
+chiaro e scuro, privacy (posizione), documentazione.
+
+---
+
+## Domande per Alex (1.13b e 1.13c): risposte dell'11/12/2026
+Alex ha risposto «ok a tutto» con tre correzioni, riportate sotto ogni domanda (**Deciso**).
+**V1. Vocale registrato sul telefono anche senza rete**, trascritto dall'IA quando torna la rete (invece della
+dettatura in diretta del browser, che offline non va). → **Proposta: sì.**
+**V2. L'audio si tiene?** → **Proposta: resta ascoltabile finché il rapportino è aperto e si cancella alla chiusura**;
+del racconto resta il testo. Meno dati personali (la voce) conservati.
+**V3. Lo smistamento dell'IA è solo una proposta**: il capocantiere controlla e preme «Aggiungi»; il testo va in fondo
+a quello già scritto. → **Proposta: sì.** **Deciso**: sì, e il testo proposto si può anche modificare e
+allungare prima di aggiungerlo.
+**V4. Fornitore dell'IA**: lo stesso già usato per i DDT (oggi Gemini, si cambia da un'impostazione).
+→ **Proposta: sì.**
+**L1. Chi assegna i compiti**: il capocantiere alle squadre e agli operai; il Manager (e la Proprietà) al
+capocantiere, che li gira. → **Proposta: sì, come nella Beta.**
+**L2. Compito dato a una squadra**: basta che uno della squadra lo segni fatto (di solito il caposquadra); tutti vedono
+chi l'ha segnato. → **Proposta: sì.** **Deciso**: per i compiti della squadra **solo il caposquadra**
+segna l'esito, per tutta la squadra; l'operaio segna solo i compiti dati a lui personalmente.
+**L3. Compiti non fatti**: restano in evidenza nei giorni dopo («non fatto ieri») finché il capocantiere non li
+sposta o li chiude. → **Proposta: sì.**
+**L4. Notifica sul telefono quando arriva un compito**: nella Beta non c'è, il compito compare in cima a «Le mie ore».
+→ **Proposta: no, per ora.** **Deciso**: **sì, notifica** a chi riceve il compito (operai, caposquadra,
+capocantiere quando glielo manda il Manager) e al capocantiere quando arriva un esito.
+**L5. Attrezzature del compito**: solo quelle nell'inventario del cantiere (1.16a). → **Proposta: sì.**

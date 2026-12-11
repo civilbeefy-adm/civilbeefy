@@ -73,10 +73,10 @@ public record RapportinoDto(UUID id, UUID siteId, LocalDate reportDate, String w
 
     /**
      * Risposta di {@code GET /api/daily-reports/day}: il rapportino (null se nessuno l'ha ancora iniziato), i gruppi
-     * dei presenti (dalle ore se aperto, dalla fotografia se chiuso), le lavorazioni e le ore non ancora confermate.
+     * dei presenti (dalle ore se aperto, dalla fotografia se chiuso), le lavorazioni, le ore non ancora confermate e i racconti (1.13b).
      */
     public record Giorno(Cantiere site, LocalDate date, RapportinoDto report, List<Gruppo> groups,
-                         List<Lavorazione> works, int unconfirmed) {
+                         List<Lavorazione> works, int unconfirmed, List<RaccontoDto> dictations) {
     }
 
     /** Un giorno dell'archivio: {@code status} è {@code open}, {@code closed} o {@code missing} (ore senza rapportino). */

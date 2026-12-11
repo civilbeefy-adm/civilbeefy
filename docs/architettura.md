@@ -61,6 +61,11 @@ Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md), con un file
   `daily_report_works` e `daily_report_views`, scritture dalla outbox verso `PUT /api/daily-reports/{id}` (meteo, note,
   chiusura e riapertura con `status`) e `PUT`/`DELETE /api/daily-report-works/{id}`. Nel backend il pacchetto
   `rapportini/` calcola i presenti da `work_hours` con query proprie e li fotografa in `snapshot` alla chiusura.
+  Racconti a voce (1.13b, ADR 0047): `racconti.dialog.ts` registra un WAV a 16 kHz (`registratore-wav.ts`) e lo
+  invia come allegato `daily_report_dictations`; nel backend `RaccontoService` trascrive all'evento
+  `AllegatoConfermato` e propone lo smistamento con il modulo `ia/`, e `RapportinoService` cancella l'audio alla
+  chiusura. Lista da fare (1.13c): `lista-da-fare.page.ts` e `compito.dialog.ts`, compiti in cima a «Le mie ore»,
+  tabelle Dexie `todo_tasks`, `todo_task_outcomes`, `todo_task_views`; `CompitoService` manda le notifiche.
 - **Materiali e DDT** (voce 1.14a, [modulo](moduli/materiali-ddt.md), ADR 0044): pagine `carica-ddt.page.ts`
   (telefono di chi scarica: foto, cantiere, invio), `ddt.page.ts` (elenco con «Da controllare»), `ddt-scheda.page.ts`
   (foto e righe con voce WBS, Duplica e quantità come operazioni; sola lettura per chi ha solo «Carica DDT») ed

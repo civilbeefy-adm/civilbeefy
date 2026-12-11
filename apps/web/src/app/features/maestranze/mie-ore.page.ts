@@ -4,9 +4,21 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { HttpErrorResponse } from '@angular/common/http';
+import { AllegatiService } from '../../core/allegati/allegati.service';
 import { ProfiloService } from '../../core/profilo/profilo.service';
+import {
+  CompitiService,
+  ENTITA_FOTO_COMPITI,
+  ENTITA_FOTO_ESITI,
+  MieiCompiti,
+  MioCompito,
+  idEsito,
+  linkMappa,
+} from '../rapportini/compiti.service';
+import { DatiDialogoFoto, FotoDialog } from '../rapportini/foto.dialog';
 import { AllegatiComponent } from '../allegati/allegati.component';
 import { ContaoreComponent, SceltaGiornoComponent, formatoOre } from './ore-comandi';
 import { OreService, RigaOre, VistaOre, giornoIso, oreDiverse } from './ore.service';
@@ -17,7 +29,9 @@ const FORMATO_ORA = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: 
 /**
  * «Le mie ore» (voce 1.12b), pensata per il telefono: giorno con le frecce, ore con − e +, lavorazione svolta,
  * stato dell'invio e «Invia al capocantiere». Le foto dell'attività (1.12d) si appendono alla riga del giorno.
- * Dopo la conferma del capocantiere la riga è in sola lettura.
+ * Dopo la conferma del capocantiere la riga è in sola lettura. In cima i compiti della lista da fare (voce 1.13c):
+ * chi li ha ricevuti segna «Fatto» o «Non fatto» con una nota e le foto; per i compiti della squadra lo segna solo
+ * il caposquadra.
  */
 @Component({
   selector: 'app-mie-ore',
@@ -60,6 +74,99 @@ const FORMATO_ORA = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: 
         </section>
       } @else {
         <app-scelta-giorno [(giorno)]="giorno" [massimo]="oggi" />
+
+        @if (compiti().length) {
+          <section class="compiti" aria-labelledby="t-compiti">
+            <h2 id="t-compiti">
+              {{ compiti().length === 1 ? 'Il compito' : 'I compiti' }} del giorno
+            </h2>
+            @for (m of compiti(); track m.task.id) {
+              <article
+                class="compito"
+                [class.fatto]="esitoDi(m)?.done"
+                [class.no]="esitoDi(m)?.done === false"
+              >
+                <h3>{{ m.task.title }}</h3>
+                @if (m.task.dueDate < giorno()) {
+                  <p class="ritardo">
+                    <mat-icon aria-hidden="true">history</mat-icon>Rimasto dai giorni prima
+                  </p>
+                }
+                @if (m.task.details) {
+                  <p class="dettagli">{{ m.task.details }}</p>
+                }
+                @if (m.task.equipment.length) {
+                  <p class="riga">
+                    <mat-icon aria-hidden="true">construction</mat-icon>{{ attrezzi(m) }}
+                  </p>
+                }
+                @if (mappa(m); as url) {
+                  <p class="riga">
+                    <mat-icon aria-hidden="true">location_on</mat-icon
+                    ><a [href]="url" target="_blank" rel="noopener">Apri la posizione</a>
+                  </p>
+                }
+                @if (perSquadra(m) && !m.canReport) {
+                  <p class="riga sotto">
+                    <mat-icon aria-hidden="true">groups</mat-icon>Compito della squadra: lo segna il
+                    caposquadra
+                  </p>
+                }
+                @if (esitoDi(m) ?? esitoSquadra(m); as e) {
+                  <p class="esito" role="status">
+                    <mat-icon aria-hidden="true">{{ e.done ? 'check_circle' : 'cancel' }}</mat-icon>
+                    {{ e.done ? 'Fatto' : 'Non fatto'
+                    }}{{ e.workerId !== io() ? ' (segnato da ' + e.workerName + ')' : ''
+                    }}{{ e.note ? ': ' + e.note : '' }}
+                  </p>
+                }
+                @if (m.canReport) {
+                  <mat-form-field subscriptSizing="dynamic" class="nota-esito">
+                    <mat-label>Nota (facoltativa)</mat-label>
+                    <input
+                      matInput
+                      maxlength="1000"
+                      [ngModel]="note()[m.task.id] ?? esitoDi(m)?.note ?? ''"
+                      (ngModelChange)="scriviNota(m, $event)"
+                      placeholder="Es. manca il materiale, finito alle 15"
+                    />
+                  </mat-form-field>
+                }
+                <div class="azioni-compito">
+                  <button mat-button type="button" (click)="fotoCompito(m)">
+                    <mat-icon>photo_library</mat-icon>Foto
+                  </button>
+                  @if (m.canReport && esitoDi(m)) {
+                    <button mat-button type="button" (click)="fotoEsito(m)">
+                      <mat-icon>add_a_photo</mat-icon>Foto del lavoro
+                    </button>
+                  }
+                  <span class="spazio"></span>
+                  @if (m.canReport) {
+                    <button
+                      mat-stroked-button
+                      type="button"
+                      [class.scelto]="esitoDi(m)?.done === false"
+                      [attr.aria-pressed]="esitoDi(m)?.done === false"
+                      (click)="segna(m, false)"
+                    >
+                      Non fatto
+                    </button>
+                    <button
+                      mat-flat-button
+                      type="button"
+                      [attr.aria-pressed]="!!esitoDi(m)?.done"
+                      (click)="segna(m, true)"
+                      data-testid="task-outcome-done"
+                    >
+                      <mat-icon>{{ esitoDi(m)?.done ? 'check_circle' : 'task_alt' }}</mat-icon>Fatto
+                    </button>
+                  }
+                </div>
+              </article>
+            }
+          </section>
+        }
 
         @if (!siteId()) {
           <section class="vuoto">
@@ -165,6 +272,87 @@ const FORMATO_ORA = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: 
   styles: `
     .stretta {
       max-width: 640px;
+    }
+    .compiti {
+      margin-bottom: 20px;
+    }
+    .compiti h2 {
+      font: var(--mat-sys-title-medium);
+      margin: 0 0 10px;
+    }
+    .compito {
+      padding: 14px 16px 8px;
+      margin-bottom: 10px;
+      border: 1px solid var(--mat-sys-outline-variant);
+      border-left: 4px solid var(--mat-sys-outline);
+      border-radius: var(--mat-sys-corner-large);
+      background: var(--mat-sys-surface);
+    }
+    .compito.fatto {
+      border-left-color: var(--mat-sys-primary);
+      background: var(--mat-sys-surface-container-low);
+    }
+    .compito.no {
+      border-left-color: var(--mat-sys-error);
+    }
+    .compito h3 {
+      font: var(--mat-sys-title-medium);
+      margin: 0 0 6px;
+    }
+    .compito p {
+      margin: 0 0 6px;
+      font: var(--mat-sys-body-medium);
+    }
+    .dettagli {
+      white-space: pre-line;
+    }
+    .riga,
+    .ritardo,
+    .esito {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .riga mat-icon,
+    .ritardo mat-icon,
+    .esito mat-icon {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+      color: var(--mat-sys-on-surface-variant);
+    }
+    .riga a {
+      color: var(--mat-sys-primary);
+    }
+    .ritardo {
+      color: var(--mat-sys-error);
+    }
+    .ritardo mat-icon {
+      color: inherit;
+    }
+    .compito.fatto .esito mat-icon {
+      color: var(--mat-sys-primary);
+    }
+    .compito.no .esito mat-icon {
+      color: var(--mat-sys-error);
+    }
+    .nota-esito {
+      width: 100%;
+      margin-top: 4px;
+    }
+    .azioni-compito {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 0;
+    }
+    .azioni-compito .spazio {
+      flex: 1;
+    }
+    .azioni-compito .scelto {
+      background: var(--mat-sys-error-container);
+      color: var(--mat-sys-on-error-container);
     }
     .avviso,
     .nota,
@@ -312,6 +500,14 @@ export class MieOrePage implements OnInit {
   private readonly service = inject(OreService);
   private readonly snack = inject(MatSnackBar);
   private readonly profilo = inject(ProfiloService);
+  private readonly compitiService = inject(CompitiService);
+  private readonly allegati = inject(AllegatiService);
+  private readonly dialog = inject(MatDialog);
+
+  protected readonly miei = signal<MieiCompiti | null>(null);
+  protected readonly note = signal<Record<string, string>>({});
+  protected readonly compiti = computed(() => this.miei()?.tasks ?? []);
+  protected readonly io = computed(() => this.miei()?.workerId ?? null);
 
   protected readonly oggi = giornoIso();
   protected readonly giorno = signal(this.oggi);
@@ -391,6 +587,10 @@ export class MieOrePage implements OnInit {
         this.attivita.set(r?.workerActivity ?? '');
       });
     });
+    effect(() => {
+      const g = this.giorno();
+      untracked(() => void this.caricaCompiti(g));
+    });
     // Un giorno fuori dagli ultimi sette si carica a parte.
     effect(() => {
       const g = this.giorno();
@@ -431,6 +631,111 @@ export class MieOrePage implements OnInit {
       );
     } finally {
       this.salvataggio.set(false);
+    }
+  }
+
+  protected esitoDi(m: MioCompito) {
+    return m.task.outcomes.find((e) => e.workerId === this.io());
+  }
+
+  /** Per chi non è caposquadra: l'esito che il caposquadra ha segnato per la squadra. */
+  protected esitoSquadra(m: MioCompito) {
+    return this.perSquadra(m) ? m.task.outcomes[0] : undefined;
+  }
+
+  protected perSquadra(m: MioCompito): boolean {
+    const io = this.io();
+    return !!io && !m.task.assigneeWorkers.includes(io);
+  }
+
+  protected attrezzi(m: MioCompito): string {
+    return m.task.equipment.map((a) => a.name).join(', ');
+  }
+
+  protected mappa(m: MioCompito): string | null {
+    return linkMappa(m.task);
+  }
+
+  protected scriviNota(m: MioCompito, testo: string): void {
+    this.note.update((n) => ({ ...n, [m.task.id]: testo }));
+  }
+
+  protected async segna(m: MioCompito, fatto: boolean): Promise<void> {
+    const me = this.vista()?.me;
+    const io = this.io();
+    if (!io) {
+      return;
+    }
+    const nota = this.note()[m.task.id] ?? this.esitoDi(m)?.note ?? null;
+    const nome = me ? `${me.firstName} ${me.lastName}`.trim() : '';
+    const e = await this.compitiService.esito(m.task, io, nome, fatto, nota);
+    this.miei.update((x) =>
+      x
+        ? {
+            ...x,
+            tasks: x.tasks.map((t) =>
+              t.task.id === m.task.id
+                ? {
+                    ...t,
+                    task: {
+                      ...t.task,
+                      outcomes: [...t.task.outcomes.filter((o) => o.id !== e.id), e],
+                    },
+                  }
+                : t,
+            ),
+          }
+        : x,
+    );
+    this.snack.open(fatto ? 'Segnato come fatto' : 'Segnato come non fatto', undefined, {
+      duration: 2500,
+    });
+  }
+
+  protected fotoCompito(m: MioCompito): void {
+    this.apriFoto({
+      titolo: 'Foto del compito',
+      sottotitolo: m.task.title,
+      entityType: ENTITA_FOTO_COMPITI,
+      entityId: m.task.id,
+    });
+  }
+
+  protected async fotoEsito(m: MioCompito): Promise<void> {
+    const io = this.io();
+    if (!io) {
+      return;
+    }
+    this.apriFoto({
+      titolo: 'Foto del lavoro fatto',
+      sottotitolo: m.task.title,
+      entityType: ENTITA_FOTO_ESITI,
+      entityId: await idEsito(m.task.id, io),
+    });
+  }
+
+  /** L'elenco degli allegati è uno solo: chiusa la finestra, tornano le foto delle ore del giorno. */
+  private apriFoto(data: DatiDialogoFoto): void {
+    this.dialog
+      .open(FotoDialog, { data, width: '560px', maxWidth: '100vw' })
+      .afterClosed()
+      .subscribe(() => {
+        const r = this.riga();
+        if (r) {
+          void this.allegati.load('work_hours', r.id);
+        }
+      });
+  }
+
+  private async caricaCompiti(giorno: string): Promise<void> {
+    try {
+      const { miei } = await this.compitiService.miei(giorno);
+      if (this.giorno() === giorno) {
+        this.miei.set(miei);
+        this.note.set({});
+      }
+    } catch {
+      // senza permesso o senza copia salvata: niente compiti
     }
   }
 

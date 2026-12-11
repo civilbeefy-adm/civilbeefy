@@ -117,8 +117,8 @@ civil-beefy:
       force-path-style: ${S3_FORCE_PATH_STYLE:true}
     max-size-bytes: ${ATTACHMENTS_MAX_SIZE_BYTES:26214400}
     # Verificato lato server alla richiesta di un URL di caricamento: il tipo dichiarato dal client
-    # non è attendibile da solo (ADR 0016 punto 7). Immagini e PDF per cominciare.
-    allowed-mime-types: ${ATTACHMENTS_ALLOWED_MIME_TYPES:image/jpeg,image/png,image/heic,image/webp,application/pdf}
+    # non è attendibile da solo (ADR 0016 punto 7). Immagini, PDF e audio WAV (racconti del rapportino, ADR 0047).
+    allowed-mime-types: ${ATTACHMENTS_ALLOWED_MIME_TYPES:image/jpeg,image/png,image/heic,image/webp,application/pdf,audio/wav}
     # Durata dell'URL firmato: "ordine di minuti" (ADR 0016).
     presigned-url-duration: ${ATTACHMENTS_PRESIGNED_URL_DURATION:PT10M}
   releases:

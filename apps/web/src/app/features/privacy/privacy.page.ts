@@ -157,9 +157,18 @@ export class PrivacyPage {
       name: 'Dati per l’uso offline (IndexedDB)',
       purpose:
         'Copia dei dati che consulti (es. le notifiche) e modifiche fatte senza connessione, in attesa di invio. ' +
-        'Comprende le foto e gli allegati scattati senza connessione e quelli aperti di recente (fino a 100 MB). ' +
+        'Comprende le foto e gli allegati scattati senza connessione e quelli aperti di recente (fino a 100 MB), ' +
+        'i racconti a voce del rapportino non ancora inviati e la lista da fare. ' +
         'Appartengono solo al tuo utente: vengono cancellati quando esci o se sullo stesso browser accede un altro utente.',
       duration: 'fino all’uscita',
+    },
+    {
+      name: 'Microfono e posizione (solo quando li usi)',
+      purpose:
+        'Il microfono serve solo mentre registri un racconto del rapportino; la posizione solo quando premi ' +
+        '«Usa la mia posizione» in un compito. Il dispositivo chiede il permesso la prima volta. L’audio è cancellato ' +
+        'dal server alla chiusura del rapportino; del racconto resta il testo.',
+      duration: 'audio fino alla chiusura del rapportino',
     },
     {
       name: 'File dell’applicazione (cache del browser)',
@@ -174,7 +183,8 @@ export class PrivacyPage {
     },
     {
       name: 'Disposizione del menu (localStorage, chiave civil-beefy.layout)',
-      purpose: 'Ricorda se il menu è laterale o superiore e se la barra laterale è ridotta alle icone.',
+      purpose:
+        'Ricorda se il menu è laterale o superiore e se la barra laterale è ridotta alle icone.',
       duration: 'fino a quando non la cambi',
     },
     {

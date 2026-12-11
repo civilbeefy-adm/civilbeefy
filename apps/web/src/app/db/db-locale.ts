@@ -124,6 +124,10 @@ export class DbLocale extends Dexie {
   equipment!: Table<AttrezzaturaLocale, string>;
   equipment_reports!: Table<SegnalazioneLocale, string>;
   material_movements!: Table<MovimentoLocale, string>;
+  todo_tasks!: Table<CompitoLocale, string>;
+  todo_task_outcomes!: Table<EsitoCompitoLocale, string>;
+  todo_task_views!: Table<VistaCompitiLocale, string>;
+  daily_report_dictations!: Table<RaccontoLocale, string>;
 
   // Nota: in Dexie si dichiarano solo chiave primaria e indici; i campi non indicizzati
   // (es. OutboxEntry.lastError) si aggiungono senza nuova versione.
@@ -186,6 +190,14 @@ export class DbLocale extends Dexie {
       equipment: 'id, tenantId, origin, siteId',
       equipment_reports: 'id, tenantId, equipmentId, siteId, status',
       material_movements: 'id, tenantId, siteId, materialId',
+    });
+    // Rapportini: lista da fare (voce 1.13c) con gli esiti e l'ultima risposta di ogni pagina, racconti a voce o
+    // scritti (voce 1.13b). L'audio dei racconti sta negli allegati in attesa (pendingUploads) finché non parte.
+    this.version(11).stores({
+      todo_tasks: 'id, tenantId, siteId',
+      todo_task_outcomes: 'id, tenantId, taskId',
+      todo_task_views: 'key',
+      daily_report_dictations: 'id, tenantId, reportId',
     });
   }
 }
@@ -321,5 +333,35 @@ export interface MovimentoLocale {
   id: string;
   tenantId?: string;
   siteId: string;
+  [campo: string]: unknown;
+}
+
+/** Compito della lista da fare nella copia locale: stessi campi di `GET /api/todo-tasks`. */
+export interface CompitoLocale {
+  id: string;
+  tenantId?: string;
+  siteId: string;
+  [campo: string]: unknown;
+}
+
+/** Esito di un compito mandato dal dispositivo e non ancora arrivato al server. */
+export interface EsitoCompitoLocale {
+  id: string;
+  tenantId?: string;
+  taskId: string;
+  [campo: string]: unknown;
+}
+
+/** Ultima risposta di una pagina della lista da fare (`list:…` o `mine:…`), per aprirla senza rete. */
+export interface VistaCompitiLocale {
+  key: string;
+  [campo: string]: unknown;
+}
+
+/** Racconto del rapportino nella copia locale: stessi campi di `RaccontoDto`. */
+export interface RaccontoLocale {
+  id: string;
+  tenantId?: string;
+  reportId: string;
   [campo: string]: unknown;
 }

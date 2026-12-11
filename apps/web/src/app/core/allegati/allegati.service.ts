@@ -16,7 +16,7 @@ const ENTITY = 'attachments';
  * resta del server, che li valida di nuovo (ADR 0016 punto 7).
  */
 export const DIMENSIONE_MASSIMA_BYTE = 25 * 1024 * 1024;
-export const TIPI_AMMESSI = ['image/jpeg', 'image/png', 'image/heic', 'image/webp', 'application/pdf'];
+export const TIPI_AMMESSI = ['image/jpeg', 'image/png', 'image/heic', 'image/webp', 'application/pdf', 'audio/wav'];
 
 /** Spazio massimo per i file scaricati o già caricati tenuti sul dispositivo (cache selettiva). */
 export const CACHE_MASSIMA_BYTE = 100 * 1024 * 1024;
@@ -29,6 +29,7 @@ const TIPO_DA_ESTENSIONE: Record<string, string> = {
   heic: 'image/heic',
   webp: 'image/webp',
   pdf: 'application/pdf',
+  wav: 'audio/wav',
 };
 
 /** Allegato come lo mostra la UI: metadati più stato sul dispositivo. */

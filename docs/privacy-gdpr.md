@@ -80,6 +80,16 @@ font (Inter e Archivo) e icone (Material Symbols) sono inclusi nell'app. Eccezio
 cliente su un altro dominio** (`BRAND_LOGO_URL`) fa arrivare a quel dominio l'IP di chi apre l'app:
 meglio ospitarlo sullo stesso sito.
 
+**Microfono e posizione (voci 1.13b e 1.13c, [ADR 0047](decisioni/0047-lista-da-fare-e-racconti-a-voce.md))**:
+nessun archivio nuovo oltre a IndexedDB (tabelle `todo_tasks`, `todo_task_outcomes`, `todo_task_views`,
+`daily_report_dictations`, svuotate all'uscita come le altre). Il microfono si usa solo durante la registrazione
+del racconto del rapportino (WAV registrato sul dispositivo, inviato come allegato); la posizione GPS solo con
+«Usa la mia posizione» in un compito (coordinate salvate sul compito). L'audio va al fornitore IA configurato solo
+se il tenant ha l'assistente IA abilitato, ed è **cancellato dallo storage alla chiusura del rapportino**: resta il
+testo. La voce è un dato personale: chi vende il servizio deve indicarlo nell'informativa ai dipendenti e nel
+contratto di trattamento con il fornitore IA. Il link «Apri la posizione» porta a OpenStreetMap solo quando
+l'utente lo tocca.
+
 **Passkey (facoltative)**: l'accesso con passkey non aggiunge cookie né archivi nel browser. La chiave
 **pubblica** è conservata da Keycloak insieme all'utente; la chiave **privata** non lascia il
 dispositivo (o il gestore di passkey dell'utente). Non si registrano dati biometrici: la verifica

@@ -1,6 +1,9 @@
 package it.civilbeefy.api.allegati;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
@@ -23,10 +26,12 @@ public class FileAllegatiService {
 
     private final AllegatoRepository allegati;
     private final ArchivioAllegati archivio;
+    private final Clock clock;
 
-    public FileAllegatiService(AllegatoRepository allegati, ArchivioAllegati archivio) {
+    public FileAllegatiService(AllegatoRepository allegati, ArchivioAllegati archivio, Clock clock) {
         this.allegati = allegati;
         this.archivio = archivio;
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
@@ -46,5 +51,23 @@ public class FileAllegatiService {
             file.add(new FileAllegato(a.getMimeType(), archivio.leggi(a.getStorageKey())));
         }
         return file;
+    }
+
+    /**
+     * Cancellazione logica di tutti gli allegati di alcuni record (es. l'audio dei racconti alla chiusura del
+     * rapportino, ADR 0047), anche di quelli ancora in caricamento. Chi chiama verifica i permessi sui record;
+     * l'oggetto nell'archivio lo toglie il processo di pulizia (ADR 0016).
+     */
+    @Transactional
+    public int cancella(String entityType, Collection<UUID> entityIds, String userId) {
+        if (entityIds.isEmpty()) {
+            return 0;
+        }
+        List<Allegato> lista = allegati.findByTenantIdAndEntityTypeAndEntityIdInAndDeletedAtIsNull(
+                ContestoTenant.require(), entityType, entityIds);
+        Instant at = clock.instant();
+        lista.forEach(a -> a.markDeleted(userId, at));
+        allegati.flush();
+        return lista.size();
     }
 }
