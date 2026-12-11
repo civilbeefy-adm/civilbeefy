@@ -43,7 +43,8 @@ export interface DatiDialogoDocumento {
   puoApprovare: boolean;
 }
 
-export type EsitoDialogoDocumento = { azione: 'salva'; dati: DatiDocumento } | { azione: 'elimina' };
+export type EsitoDialogoDocumento =
+  { azione: 'salva'; dati: DatiDocumento } | { azione: 'elimina' };
 
 /**
  * Scheda di un documento della contabilità attiva (voce 1.17c): SAL, fattura, lista in economia (collegata a un SAL),
@@ -559,7 +560,8 @@ export class DocumentoDialog {
       number: this.numero.trim(),
       docDate: this.dataDoc,
       amount: t === 'reserve' ? 0 : this.valoreImporto()!,
-      vatRate: incassabile(t) && this.iva() != null && `${this.iva()}` !== '' ? Number(this.iva()) : null,
+      vatRate:
+        incassabile(t) && this.iva() != null && `${this.iva()}` !== '' ? Number(this.iva()) : null,
       description: testo(this.descrizione),
       client: t === 'economy_list' ? null : testo(this.committente),
       salId: t === 'economy_list' ? this.salId : null,

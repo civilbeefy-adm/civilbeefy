@@ -222,7 +222,9 @@ export class ContabilitaService {
     const pending = await this.sync.pendingByEntity(ATTIVA);
     let offline = false;
     try {
-      const remote = await firstValueFrom(this.http.get<DocumentoAttivo[]>(`${this.api}/${ATTIVA}`));
+      const remote = await firstValueFrom(
+        this.http.get<DocumentoAttivo[]>(`${this.api}/${ATTIVA}`),
+      );
       await this.inLocale(this.db.active_documents, remote, pending);
     } catch {
       offline = true;

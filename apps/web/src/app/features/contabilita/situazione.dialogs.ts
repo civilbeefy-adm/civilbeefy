@@ -143,8 +143,8 @@ interface PeriodoTesto {
         @if (!perPeriodo()) {
           <p class="aiuto nota">
             Si usa la percentuale del cantiere:
-            {{ data.sgCantiere == null ? 'non impostata (0 %)' : data.sgCantiere + ' %' }}. La
-            cambi da «Dati del contratto» nei Costi industriali.
+            {{ data.sgCantiere == null ? 'non impostata (0 %)' : data.sgCantiere + ' %' }}. La cambi
+            da «Dati del contratto» nei Costi industriali.
           </p>
         } @else {
           @for (p of periodi(); track $index; let ultimo = $last) {
@@ -212,7 +212,8 @@ interface PeriodoTesto {
 })
 export class SituazioneParametriDialog {
   protected readonly data = inject<DatiDialogoParametri>(MAT_DIALOG_DATA);
-  private readonly ref = inject<MatDialogRef<SituazioneParametriDialog, EsitoParametri>>(MatDialogRef);
+  private readonly ref =
+    inject<MatDialogRef<SituazioneParametriDialog, EsitoParametri>>(MatDialogRef);
 
   protected asOf = this.data.asOf;
   protected quota: number | null = this.data.companySharePct;
@@ -335,11 +336,25 @@ export type EsitoRiga = { azione: 'salva'; riga: RigaSituazione } | { azione: 'e
           @if (def.campi.includes('calcolo')) {
             <mat-form-field subscriptSizing="dynamic">
               <mat-label>N°</mat-label>
-              <input matInput type="number" min="0" [ngModel]="qa()" (ngModelChange)="qa.set($event)" [disabled]="data.sola" />
+              <input
+                matInput
+                type="number"
+                min="0"
+                [ngModel]="qa()"
+                (ngModelChange)="qa.set($event)"
+                [disabled]="data.sola"
+              />
             </mat-form-field>
             <mat-form-field subscriptSizing="dynamic">
               <mat-label>n°</mat-label>
-              <input matInput type="number" min="0" [ngModel]="qb()" (ngModelChange)="qb.set($event)" [disabled]="data.sola" />
+              <input
+                matInput
+                type="number"
+                min="0"
+                [ngModel]="qb()"
+                (ngModelChange)="qb.set($event)"
+                [disabled]="data.sola"
+              />
             </mat-form-field>
             <mat-form-field subscriptSizing="dynamic">
               <mat-label>Giorni</mat-label>
@@ -405,7 +420,11 @@ export type EsitoRiga = { azione: 'salva'; riga: RigaSituazione } | { azione: 'e
               <mat-label>N. fattura</mat-label>
               <input matInput [(ngModel)]="fattura" maxlength="50" [disabled]="data.sola" />
             </mat-form-field>
-            <app-campo-data etichetta="Data fattura" [(valore)]="dataFattura" [disabilitato]="data.sola" />
+            <app-campo-data
+              etichetta="Data fattura"
+              [(valore)]="dataFattura"
+              [disabilitato]="data.sola"
+            />
           }
           @if (def.campi.includes('tipo')) {
             <mat-form-field subscriptSizing="dynamic">
@@ -424,7 +443,9 @@ export type EsitoRiga = { azione: 'salva'; riga: RigaSituazione } | { azione: 'e
         </div>
       </fieldset>
       <section class="blocco" aria-labelledby="allegati-riga">
-        <h3 id="allegati-riga">Allegati <span class="codice">· codice {{ data.codice }}</span></h3>
+        <h3 id="allegati-riga">
+          Allegati <span class="codice">· codice {{ data.codice }}</span>
+        </h3>
         <app-attachments [entityType]="entita" [entityId]="id" />
       </section>
     </mat-dialog-content>
@@ -483,7 +504,13 @@ export class RigaSituazioneDialog {
     const t = this.valoreTariffa();
     if (g === null || t === null) return null;
     return euroTesto(
-      importoStima({ quantityA: numeroONull(this.qa()), quantityB: numeroONull(this.qb()), days: g, dailyRate: t, amount: 0 }),
+      importoStima({
+        quantityA: numeroONull(this.qa()),
+        quantityB: numeroONull(this.qb()),
+        days: g,
+        dailyRate: t,
+        amount: 0,
+      }),
     );
   });
 
@@ -542,7 +569,9 @@ export interface DatiDialogoAllegatiVoce {
   template: `
     <h2 mat-dialog-title>{{ data.titolo }}</h2>
     <mat-dialog-content>
-      <p class="aiuto">Codice degli allegati: <strong>{{ data.codice }}</strong></p>
+      <p class="aiuto">
+        Codice degli allegati: <strong>{{ data.codice }}</strong>
+      </p>
       <app-attachments [entityType]="entita" [entityId]="data.entityId" />
     </mat-dialog-content>
     <mat-dialog-actions>

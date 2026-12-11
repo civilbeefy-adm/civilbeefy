@@ -23,7 +23,12 @@ const GRIGIO = '#EDEDED';
 const STIMA = '#FFF2CC';
 const TESTATA = '#D9E2F3';
 
-async function scrivi(righe: Row[], foglio: string, colonne: number[], nome: string): Promise<void> {
+async function scrivi(
+  righe: Row[],
+  foglio: string,
+  colonne: number[],
+  nome: string,
+): Promise<void> {
   const { default: writeXlsxFile } = await import('write-excel-file/browser');
   await writeXlsxFile(righe, {
     sheet: foglio,
@@ -35,7 +40,10 @@ function data(iso: string | null | undefined): Cell {
   return iso ? { value: new Date(`${iso}T00:00:00`), type: Date, format: 'dd/mm/yyyy' } : null;
 }
 
-function euro(v: number | null | undefined, stile: Partial<Exclude<Cell, null | undefined>> = {}): Cell {
+function euro(
+  v: number | null | undefined,
+  stile: Partial<Exclude<Cell, null | undefined>> = {},
+): Cell {
   return v == null ? null : { value: v, type: Number, format: EURO, ...(stile as object) };
 }
 
@@ -55,7 +63,15 @@ export async function esportaRiserve(
   const righe: Row[] = [
     [{ value: `Riserve · ${cantiere}`, fontWeight: 'bold', fontSize: 14 }],
     [],
-    intestazione(['N.', 'Data', 'Descrizione', 'Richiesto', 'Stato', 'Accordo bonario', 'Data accordo']),
+    intestazione([
+      'N.',
+      'Data',
+      'Descrizione',
+      'Richiesto',
+      'Stato',
+      'Accordo bonario',
+      'Data accordo',
+    ]),
   ];
   for (const r of riserve) {
     const a = accordoDi(r, documenti);
@@ -112,7 +128,11 @@ export async function esportaSituazione(
     [{ value: `Situazione a tutto il ${it(s.asOf)}`, fontWeight: 'bold', fontSize: 14 }],
     [`Commessa ${cod} · ${f.site.name}`],
     [`Committente: ${f.site.client ?? '—'}`],
-    [s.status === 'confirmed' ? 'Confermata e bloccata' : 'Bozza, numeri automatici al ' + it(f.computedAt.slice(0, 10))],
+    [
+      s.status === 'confirmed'
+        ? 'Confermata e bloccata'
+        : 'Bozza, numeri automatici al ' + it(f.computedAt.slice(0, 10)),
+    ],
     [],
     intestazione(['Contratto e avanzamento', '', 'Importo', '']),
     ['Importo contratto generale', null, euro(c.contratto, auto)],
@@ -126,7 +146,13 @@ export async function esportaSituazione(
     [],
     intestazione(['Voce', 'Allegati', 'Contabile', 'Rettificata']),
   ];
-  const voce = (titolo: string, codice: string, contabile: number, rettificata = contabile, stile = {}): Row => [
+  const voce = (
+    titolo: string,
+    codice: string,
+    contabile: number,
+    rettificata = contabile,
+    stile = {},
+  ): Row => [
     { value: titolo, ...stile },
     codice ? codiceVoce(cod, codice) : null,
     euro(contabile, stile),
@@ -147,14 +173,22 @@ export async function esportaSituazione(
           .filter(Boolean)
           .join(' · ');
         const v = importoStima(r);
-        return [{ value: `    ${testo}`, ...stile }, codiceRiga(cod, sezione, i), euro(v, stile), euro(v, stile)];
+        return [
+          { value: `    ${testo}`, ...stile },
+          codiceRiga(cod, sezione, i),
+          euro(v, stile),
+          euro(v, stile),
+        ];
       });
 
   righe.push([{ value: 'A · Attività e ricavi', fontWeight: 'bold' }]);
   righe.push(voce('A1 Lavori eseguiti e contabilizzati (SAL)', 'a1', c.a1, c.a1, auto));
   for (const r of f.a1Rows) {
     righe.push([
-      { value: `    SAL n. ${r.number} del ${it(r.date)}${r.economyLists ? ' con liste in economia' : ''}`, ...auto },
+      {
+        value: `    SAL n. ${r.number} del ${it(r.date)}${r.economyLists ? ' con liste in economia' : ''}`,
+        ...auto,
+      },
       null,
       euro(r.total, auto),
       euro(r.total, auto),
@@ -165,7 +199,12 @@ export async function esportaSituazione(
   }
   righe.push(voce('A4 Riserve, maggiori oneri, caro prezzi', 'a4', c.a4));
   for (const a of f.a4Rows) {
-    righe.push([{ value: `    Accordo bonario n. ${a.number} del ${it(a.date)}`, ...auto }, null, euro(a.amount, auto), euro(a.amount, auto)]);
+    righe.push([
+      { value: `    Accordo bonario n. ${a.number} del ${it(a.date)}`, ...auto },
+      null,
+      euro(a.amount, auto),
+      euro(a.amount, auto),
+    ]);
   }
   righe.push(...dettaglio('a4'), voce(SEZIONI.a5.titolo, 'a5', c.a5), ...dettaglio('a5'));
   righe.push(voce('TOT A', '', c.contabile.totA, c.rettificata.totA, grassetto), []);
@@ -179,7 +218,8 @@ export async function esportaSituazione(
   }
   righe.push(voce('TOT P', '', c.contabile.totP, c.rettificata.totP, grassetto), []);
 
-  const pct = (v: number | null): Cell => (v == null ? null : { value: v / 100, type: Number, format: PCT });
+  const pct = (v: number | null): Cell =>
+    v == null ? null : { value: v / 100, type: Number, format: PCT };
   righe.push(
     [
       { value: `C Spese generali (media ${c.contabile.sgPct.toFixed(2)} %)` },
@@ -189,7 +229,12 @@ export async function esportaSituazione(
     ],
     voce('TOT D Totale costi', '', c.contabile.totD, c.rettificata.totD, grassetto),
     voce('TOT E Utile o perdita', '', c.contabile.utile, c.rettificata.utile, grassetto),
-    ['Utile o perdita in % sui ricavi', null, pct(c.contabile.utilePct), pct(c.rettificata.utilePct)],
+    [
+      'Utile o perdita in % sui ricavi',
+      null,
+      pct(c.contabile.utilePct),
+      pct(c.rettificata.utilePct),
+    ],
     voce('Margine industriale (A − P)', '', c.contabile.margine, c.rettificata.margine),
     ['Margine industriale in %', null, pct(c.contabile.marginePct), pct(c.rettificata.marginePct)],
     ['Utile di gara', null, euro(c.utileGara), euro(c.utileGara)],

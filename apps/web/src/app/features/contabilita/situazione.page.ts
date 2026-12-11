@@ -1,4 +1,5 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -21,6 +22,7 @@ import {
   oggiIso,
 } from './contabilita.model';
 import { ContabilitaService } from './contabilita.service';
+import { StoricoSituazioniComponent } from './storico-situazioni.component';
 import { CHIAVE_CANTIERE_CONTABILITA } from './costi-industriali.page';
 import {
   AllegatiVoceDialog,
@@ -33,6 +35,7 @@ import {
   SituazioneParametriDialog,
 } from './situazione.dialogs';
 import {
+  CalcoloSituazione,
   DatiSituazione,
   ETICHETTE_STIMA,
   FigureSituazione,
@@ -63,6 +66,8 @@ const VOCI = ['a1', 'a2', 'a3', 'a4', 'a5', 'p1', 'p1e1', 'p1e2', 'p2', 'p3', 'p
 @Component({
   selector: 'app-contabilita-situazione',
   imports: [
+    NgTemplateOutlet,
+    StoricoSituazioniComponent,
     FormsModule,
     MatButtonModule,
     MatFormFieldModule,
@@ -131,63 +136,11 @@ const VOCI = ['a1', 'a2', 'a3', 'a4', 'a5', 'p1', 'p1e1', 'p1e2', 'p2', 'p3', 'p
           }
         </section>
       } @else {
-        <section class="storico" aria-labelledby="storico-titolo">
-          <h2 id="storico-titolo" class="nascosto">Storico delle situazioni</h2>
-          <div class="date" role="group" aria-label="Scegli la situazione">
-            @for (s of situazioni(); track s.id) {
-              <button
-                type="button"
-                class="data"
-                [class.scelta]="s.id === scelta()?.id"
-                [attr.aria-pressed]="s.id === scelta()?.id"
-                (click)="scegli(s)"
-                [attr.data-testid]="'statement-' + s.asOf"
-              >
-                <mat-icon aria-hidden="true">{{
-                  s.status === 'confirmed' ? 'lock' : 'edit_note'
-                }}</mat-icon>
-                <span class="quando">{{ dataIt(s.asOf) }}</span>
-                <span class="come">{{
-                  s.status === 'confirmed' ? utileDi(s) : 'Bozza'
-                }}</span>
-              </button>
-            }
-          </div>
-          @if (andamento().length > 1) {
-            <figure class="grafico">
-              <svg
-                [attr.viewBox]="'0 0 ' + grafico().w + ' ' + grafico().h"
-                preserveAspectRatio="none"
-                role="img"
-                [attr.aria-label]="grafico().descrizione"
-              >
-                <line
-                  class="zero"
-                  x1="0"
-                  [attr.x2]="grafico().w"
-                  [attr.y1]="grafico().zero"
-                  [attr.y2]="grafico().zero"
-                />
-                <polyline class="linea" [attr.points]="grafico().linea" />
-                @for (p of grafico().punti; track p.id) {
-                  <circle
-                    [class.negativo]="p.valore < 0"
-                    [attr.cx]="p.x"
-                    [attr.cy]="p.y"
-                    r="4"
-                  />
-                }
-              </svg>
-              <figcaption>
-                <span>Utile % delle situazioni confermate (colonna rettificata)</span>
-                <span class="estremi"
-                  >{{ dataIt(andamento()[0].asOf) }} →
-                  {{ dataIt(andamento()[andamento().length - 1].asOf) }}</span
-                >
-              </figcaption>
-            </figure>
-          }
-        </section>
+        <app-storico-situazioni
+          [situazioni]="situazioni()"
+          [sceltaId]="scelta()?.id"
+          (scegli)="scegli($event)"
+        />
 
         @if (scelta(); as s) {
           <section class="scheda" aria-labelledby="scheda-titolo">
@@ -208,8 +161,8 @@ const VOCI = ['a1', 'a2', 'a3', 'a4', 'a5', 'p1', 'p1e1', 'p1e2', 'p2', 'p3', 'p
                     >
                     @if (figure(); as f) {
                       <span
-                        >Numeri automatici aggiornati il
-                        {{ quando(f.computedAt) }}{{ figureOffline() ? ' (offline)' : '' }}</span
+                        >Numeri automatici aggiornati il {{ quando(f.computedAt)
+                        }}{{ figureOffline() ? ' (offline)' : '' }}</span
                       >
                     }
                   }
@@ -337,7 +290,9 @@ const VOCI = ['a1', 'a2', 'a3', 'a4', 'a5', 'p1', 'p1e1', 'p1e2', 'p2', 'p3', 'p
                         [value]="c.avanzamento * 100"
                         aria-label="Avanzamento dei lavori sulla quota impresa"
                       />
-                      <span class="nota">Lavori eseguiti sulla quota impresa: pesa sulle rettifiche</span>
+                      <span class="nota"
+                        >Lavori eseguiti sulla quota impresa: pesa sulle rettifiche</span
+                      >
                     </div>
                   </section>
 
@@ -351,7 +306,9 @@ const VOCI = ['a1', 'a2', 'a3', 'a4', 'a5', 'p1', 'p1e1', 'p1e2', 'p2', 'p3', 'p
                             c[col.chiave].utile < 0 ? 'Perdita' : 'Utile'
                           }}</span>
                           <span class="cifra">{{ euro(c[col.chiave].utile) }}</span>
-                          <span class="pct">{{ percentuale(c[col.chiave].utilePct) }} sui ricavi</span>
+                          <span class="pct"
+                            >{{ percentuale(c[col.chiave].utilePct) }} sui ricavi</span
+                          >
                           <span class="margine"
                             >Margine industriale {{ euro(c[col.chiave].margine) }} ·
                             {{ percentuale(c[col.chiave].marginePct) }}</span
@@ -361,7 +318,9 @@ const VOCI = ['a1', 'a2', 'a3', 'a4', 'a5', 'p1', 'p1e1', 'p1e2', 'p2', 'p3', 'p
                     </div>
                     <p class="gara">
                       Utile di gara:
-                      <strong>{{ c.utileGara == null ? 'non indicato' : euro(c.utileGara) }}</strong>
+                      <strong>{{
+                        c.utileGara == null ? 'non indicato' : euro(c.utileGara)
+                      }}</strong>
                       @if (c.utileGara != null) {
                         · scarto {{ euro(c.rettificata.utile - c.utileGara) }}
                       }
@@ -375,7 +334,12 @@ const VOCI = ['a1', 'a2', 'a3', 'a4', 'a5', 'p1', 'p1e1', 'p1e2', 'p2', 'p3', 'p
                   <span><span class="chip stima">Stima</span>da verificare</span>
                 </div>
 
-                <div class="tabella" role="region" aria-label="Sintesi della situazione" tabindex="0">
+                <div
+                  class="tabella"
+                  role="region"
+                  aria-label="Sintesi della situazione"
+                  tabindex="0"
+                >
                   <table class="sintesi">
                     <thead>
                       <tr>
@@ -389,14 +353,23 @@ const VOCI = ['a1', 'a2', 'a3', 'a4', 'a5', 'p1', 'p1e1', 'p1e2', 'p2', 'p3', 'p
                         <th scope="rowgroup" colspan="3">A · Attività e ricavi</th>
                       </tr>
                       <ng-container
-                        *ngTemplateOutlet="voceAuto; context: { voce: 'a1', titolo: 'A1 Lavori eseguiti e contabilizzati', valore: c.a1 }"
+                        *ngTemplateOutlet="
+                          voceAuto;
+                          context: {
+                            voce: 'a1',
+                            titolo: 'A1 Lavori eseguiti e contabilizzati',
+                            valore: c.a1,
+                          }
+                        "
                       />
                       @for (r of figure()!.a1Rows; track r.id) {
                         <tr class="det auto">
                           <td>
                             SAL n. {{ r.number }} del {{ dataIt(r.date) }}
                             @if (r.economyLists) {
-                              <span class="sotto">con liste in economia {{ euro(r.economyLists) }}</span>
+                              <span class="sotto"
+                                >con liste in economia {{ euro(r.economyLists) }}</span
+                              >
                             }
                           </td>
                           <td class="n">{{ euro(r.total) }}</td>
@@ -404,10 +377,23 @@ const VOCI = ['a1', 'a2', 'a3', 'a4', 'a5', 'p1', 'p1e1', 'p1e2', 'p2', 'p3', 'p
                         </tr>
                       }
                       @for (sez of ['a2', 'a3']; track sez) {
-                        <ng-container *ngTemplateOutlet="voceMano; context: { sez: sez, valore: c[$any(sez)] }" />
+                        <ng-container
+                          *ngTemplateOutlet="
+                            voceMano;
+                            context: { sez: sez, valore: valoreSez(c, sez) }
+                          "
+                        />
                       }
                       <ng-container
-                        *ngTemplateOutlet="voceAuto; context: { voce: 'a4', titolo: 'A4 Riserve, maggiori oneri, caro prezzi', valore: c.a4, mano: 'a4' }"
+                        *ngTemplateOutlet="
+                          voceAuto;
+                          context: {
+                            voce: 'a4',
+                            titolo: 'A4 Riserve, maggiori oneri, caro prezzi',
+                            valore: c.a4,
+                            mano: 'a4',
+                          }
+                        "
                       />
                       @for (a of figure()!.a4Rows; track a.id) {
                         <tr class="det auto">
@@ -426,7 +412,9 @@ const VOCI = ['a1', 'a2', 'a3', 'a4', 'a5', 'p1', 'p1e1', 'p1e2', 'p2', 'p3', 'p
                         </tr>
                       }
                       <ng-container *ngTemplateOutlet="righeMano; context: { sez: 'a4' }" />
-                      <ng-container *ngTemplateOutlet="voceMano; context: { sez: 'a5', valore: c.a5 }" />
+                      <ng-container
+                        *ngTemplateOutlet="voceMano; context: { sez: 'a5', valore: c.a5 }"
+                      />
                       <tr class="totale">
                         <th scope="row">TOT A</th>
                         <td class="n">{{ euro(c.contabile.totA) }}</td>
@@ -437,7 +425,10 @@ const VOCI = ['a1', 'a2', 'a3', 'a4', 'a5', 'p1', 'p1e1', 'p1e2', 'p2', 'p3', 'p
                         <th scope="rowgroup" colspan="3">P · Passività e costi</th>
                       </tr>
                       <ng-container
-                        *ngTemplateOutlet="voceAuto; context: { voce: 'p1', titolo: 'P1 Costi industriali', valore: c.p1 }"
+                        *ngTemplateOutlet="
+                          voceAuto;
+                          context: { voce: 'p1', titolo: 'P1 Costi industriali', valore: c.p1 }
+                        "
                       />
                       @for (cat of categorie; track cat) {
                         @if (figure()!.p1ByCategory[cat]) {
@@ -449,13 +440,24 @@ const VOCI = ['a1', 'a2', 'a3', 'a4', 'a5', 'p1', 'p1e1', 'p1e2', 'p2', 'p3', 'p
                         }
                       }
                       <ng-container
-                        *ngTemplateOutlet="voceMano; context: { sez: 'p1e1', valore: null, rettifica: c.rettificaE1 }"
+                        *ngTemplateOutlet="
+                          voceMano;
+                          context: { sez: 'p1e1', valore: null, rettifica: c.rettificaE1 }
+                        "
                       />
                       <ng-container
-                        *ngTemplateOutlet="voceMano; context: { sez: 'p1e2', valore: null, rettifica: c.rettificaE2 }"
+                        *ngTemplateOutlet="
+                          voceMano;
+                          context: { sez: 'p1e2', valore: null, rettifica: c.rettificaE2 }
+                        "
                       />
                       @for (sez of ['p2', 'p3', 'p4']; track sez) {
-                        <ng-container *ngTemplateOutlet="voceMano; context: { sez: sez, valore: c[$any(sez)] }" />
+                        <ng-container
+                          *ngTemplateOutlet="
+                            voceMano;
+                            context: { sez: sez, valore: valoreSez(c, sez) }
+                          "
+                        />
                       }
                       <tr class="totale">
                         <th scope="row">TOT P</th>
@@ -515,14 +517,19 @@ const VOCI = ['a1', 'a2', 'a3', 'a4', 'a5', 'p1', 'p1e1', 'p1e2', 'p2', 'p3', 'p
             }
           </section>
 
-          <ng-template #voceAuto let-voce="voce" let-titolo="titolo" let-valore="valore" let-mano="mano">
+          <ng-template
+            #voceAuto
+            let-voce="voce"
+            let-titolo="titolo"
+            let-valore="valore"
+            let-mano="mano"
+          >
             <tr class="voce">
               <th scope="row">
                 <span class="nome">{{ titolo }}</span>
                 <span class="tipo auto"
-                  ><mat-icon aria-hidden="true">auto_mode</mat-icon>{{
-                    mano ? 'automatico più righe a mano' : 'automatico'
-                  }}</span
+                  ><mat-icon aria-hidden="true">auto_mode</mat-icon
+                  >{{ mano ? 'automatico più righe a mano' : 'automatico' }}</span
                 >
                 <span class="strumenti">
                   <button
@@ -553,14 +560,14 @@ const VOCI = ['a1', 'a2', 'a3', 'a4', 'a5', 'p1', 'p1e1', 'p1e2', 'p2', 'p3', 'p
           <ng-template #voceMano let-sez="sez" let-valore="valore" let-rettifica="rettifica">
             <tr class="voce">
               <th scope="row">
-                <span class="nome">{{ sezioni[$any(sez)].titolo }}</span>
+                <span class="nome">{{ titoloSez(sez) }}</span>
                 <span class="tipo"><mat-icon aria-hidden="true">edit</mat-icon>a mano</span>
                 <span class="strumenti">
                   <button
                     mat-icon-button
-                    (click)="allegatiVoce(sez, sezioni[$any(sez)].titolo)"
+                    (click)="allegatiVoce(sez, titoloSez(sez))"
                     [matTooltip]="'Allegati · ' + codiceVoce(codice(), sez)"
-                    [attr.aria-label]="'Allegati di ' + sezioni[$any(sez)].titolo"
+                    [attr.aria-label]="'Allegati di ' + titoloSez(sez)"
                   >
                     <mat-icon>attach_file</mat-icon>
                   </button>
@@ -569,7 +576,7 @@ const VOCI = ['a1', 'a2', 'a3', 'a4', 'a5', 'p1', 'p1e1', 'p1e2', 'p2', 'p3', 'p
                       mat-icon-button
                       (click)="apriRiga(sez)"
                       matTooltip="Aggiungi una riga"
-                      [attr.aria-label]="'Aggiungi una riga a ' + sezioni[$any(sez)].titolo"
+                      [attr.aria-label]="'Aggiungi una riga a ' + titoloSez(sez)"
                       [attr.data-testid]="'add-row-' + sez"
                     >
                       <mat-icon>add</mat-icon>
@@ -585,7 +592,12 @@ const VOCI = ['a1', 'a2', 'a3', 'a4', 'a5', 'p1', 'p1e1', 'p1e2', 'p2', 'p3', 'p
                 <td class="n">{{ euro(rettifica) }}</td>
               }
             </tr>
-            <ng-container *ngTemplateOutlet="righeMano; context: { sez: sez, rettifica: rettifica !== undefined }" />
+            <ng-container
+              *ngTemplateOutlet="
+                righeMano;
+                context: { sez: sez, rettifica: rettifica !== undefined }
+              "
+            />
           </ng-template>
 
           <ng-template #righeMano let-sez="sez" let-rettifica="rettifica">
@@ -666,112 +678,6 @@ const VOCI = ['a1', 'a2', 'a3', 'a4', 'a5', 'p1', 'p1e1', 'p1e2', 'p2', 'p3', 'p
       width: 340px;
       max-width: 100%;
       margin-bottom: 20px;
-    }
-    .storico {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: stretch;
-      gap: 16px 24px;
-      margin-bottom: 24px;
-    }
-    .date {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      flex: 1 1 360px;
-      align-content: flex-start;
-    }
-    .data {
-      display: grid;
-      grid-template-columns: auto auto;
-      grid-template-areas: 'icona quando' 'icona come';
-      column-gap: 8px;
-      align-items: center;
-      min-height: 52px;
-      padding: 6px 14px 6px 10px;
-      border: 1px solid var(--mat-sys-outline-variant);
-      border-radius: var(--mat-sys-corner-medium);
-      background: var(--mat-sys-surface);
-      color: inherit;
-      font: inherit;
-      text-align: left;
-      cursor: pointer;
-      transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    .data:hover {
-      background: var(--mat-sys-surface-container-low);
-    }
-    .data:focus-visible {
-      outline: 2px solid var(--mat-sys-primary);
-      outline-offset: 2px;
-    }
-    .data.scelta {
-      border-color: var(--mat-sys-primary);
-      background: var(--mat-sys-primary-container);
-      color: var(--mat-sys-on-primary-container);
-    }
-    .data mat-icon {
-      grid-area: icona;
-      font-size: 20px;
-      width: 20px;
-      height: 20px;
-    }
-    .quando {
-      grid-area: quando;
-      font: var(--mat-sys-title-small);
-      font-variant-numeric: tabular-nums;
-    }
-    .come {
-      grid-area: come;
-      font: var(--mat-sys-label-small);
-      font-variant-numeric: tabular-nums;
-      opacity: 0.85;
-    }
-    .grafico {
-      flex: 0 1 340px;
-      margin: 0;
-      padding: 10px 14px;
-      border: 1px solid var(--mat-sys-outline-variant);
-      border-radius: var(--mat-sys-corner-medium);
-      background: var(--mat-sys-surface);
-    }
-    .grafico svg {
-      display: block;
-      width: 100%;
-      height: 64px;
-      overflow: visible;
-    }
-    .grafico .zero {
-      stroke: var(--mat-sys-outline-variant);
-      stroke-dasharray: 3 3;
-      vector-effect: non-scaling-stroke;
-    }
-    .grafico .linea {
-      fill: none;
-      stroke: var(--mat-sys-primary);
-      stroke-width: 2;
-      vector-effect: non-scaling-stroke;
-    }
-    .grafico circle {
-      fill: var(--mat-sys-primary);
-      stroke: var(--mat-sys-surface);
-      stroke-width: 2;
-      vector-effect: non-scaling-stroke;
-    }
-    .grafico circle.negativo {
-      fill: var(--mat-sys-error);
-    }
-    .grafico figcaption {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 4px 12px;
-      margin-top: 6px;
-      font: var(--mat-sys-label-small);
-      color: var(--mat-sys-on-surface-variant);
-    }
-    .estremi {
-      font-variant-numeric: tabular-nums;
     }
     .testata {
       display: flex;
@@ -922,11 +828,6 @@ const VOCI = ['a1', 'a2', 'a3', 'a4', 'a5', 'p1', 'p1e1', 'p1e2', 'p2', 'p3', 'p
       font: var(--mat-sys-body-small);
       font-variant-numeric: tabular-nums;
       opacity: 0.85;
-    }
-    .col.perdita .esito,
-    .col.perdita .cifra,
-    .col.perdita .pct {
-      color: var(--mat-sys-error);
     }
     .col.perdita {
       background: var(--mat-sys-error-container);
@@ -1156,9 +1057,6 @@ const VOCI = ['a1', 'a2', 'a3', 'a4', 'a5', 'p1', 'p1e1', 'p1e2', 'p2', 'p3', 'p
       .scheletro span {
         animation: none;
       }
-      .data {
-        transition: none;
-      }
     }
     .vuoto {
       display: flex;
@@ -1193,18 +1091,6 @@ const VOCI = ['a1', 'a2', 'a3', 'a4', 'a5', 'p1', 'p1e1', 'p1e2', 'p2', 'p3', 'p
       .quadro {
         grid-template-columns: minmax(0, 1fr);
       }
-      .grafico {
-        flex-basis: 100%;
-      }
-      .date {
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        scrollbar-width: none;
-        padding-bottom: 2px;
-      }
-      .data {
-        flex: 0 0 auto;
-      }
       .sintesi th,
       .sintesi td {
         padding: 8px 10px;
@@ -1234,6 +1120,14 @@ export class SituazionePage implements OnInit {
   protected readonly codiceVoce = codiceVoce;
   protected readonly importoStima = importoStima;
   protected readonly sezioni = SEZIONI;
+
+  protected titoloSez(sez: string): string {
+    return SEZIONI[sez as SezioneRiga].titolo;
+  }
+
+  protected valoreSez(c: CalcoloSituazione, sez: string): number {
+    return (c as unknown as Record<string, number>)[sez] ?? 0;
+  }
   protected readonly etichetteStima = ETICHETTE_STIMA;
   protected readonly etichetteCategoria = ETICHETTE_CATEGORIA;
   protected readonly categorie = CATEGORIE;
@@ -1266,31 +1160,6 @@ export class SituazionePage implements OnInit {
   protected readonly puoScrivere = computed(
     () => this.modifica && this.scelta()?.status === 'draft',
   );
-
-  protected readonly andamento = computed(() => andamentoUtile(this.situazioni()));
-
-  /** Piccolo grafico dell'utile %: una linea con un punto per situazione confermata, la linea dello zero tratteggiata. */
-  protected readonly grafico = computed(() => {
-    const dati = this.andamento();
-    const w = 300;
-    const h = 64;
-    const valori = dati.map((d) => d.pct ?? 0);
-    const max = Math.max(1, ...valori);
-    const min = Math.min(0, ...valori);
-    const y = (v: number) => 6 + ((max - v) / (max - min || 1)) * (h - 12);
-    const x = (i: number) => (dati.length === 1 ? w / 2 : 6 + (i * (w - 12)) / (dati.length - 1));
-    const punti = dati.map((d, i) => ({ id: d.id, x: x(i), y: y(d.pct ?? 0), valore: d.pct ?? 0 }));
-    return {
-      w,
-      h,
-      zero: y(0),
-      punti,
-      linea: punti.map((p) => `${p.x},${p.y}`).join(' '),
-      descrizione:
-        'Andamento dell’utile %: ' +
-        dati.map((d) => `${dataIt(d.asOf)} ${percentuale(d.pct)}`).join(', '),
-    };
-  });
 
   async ngOnInit(): Promise<void> {
     try {
@@ -1358,10 +1227,6 @@ export class SituazionePage implements OnInit {
     return this.scelta()?.rows.filter((r) => r.section === sez) ?? [];
   }
 
-  protected utileDi(s: Situazione): string {
-    return s.snapshot ? `utile ${percentuale(calcolaSituazione(s, s.snapshot).rettificata.utilePct)}` : '';
-  }
-
   protected periodiSg(s: Situazione): string {
     return s.overheadPeriods
       .map((p) => `${p.label || (p.toYear ? 'fino al ' + p.toYear : 'dopo')} ${percentuale(p.pct)}`)
@@ -1379,7 +1244,13 @@ export class SituazionePage implements OnInit {
 
   // ---- Modifiche ------------------------------------------------------------------------------------------------
 
-  private async salva(dati: DatiSituazione, messaggio: string, esistente = this.scelta()): Promise<void> {
+  private async salva(
+    dati: DatiSituazione,
+    messaggio: string,
+    corrente = this.scelta(),
+    nuova = false,
+  ): Promise<void> {
+    const esistente = nuova ? null : (corrente ?? null);
     const s = await this.service.salvaSituazione(esistente, dati, esistente?.id ?? uuidv7());
     this.situazioni.update((tutte) =>
       [...tutte.filter((x) => x.id !== s.id), s].sort((a, b) => b.asOf.localeCompare(a.asOf)),
@@ -1412,7 +1283,7 @@ export class SituazionePage implements OnInit {
       status: 'draft',
       rows: [],
     };
-    await this.salva(dati, 'Situazione creata', null);
+    await this.salva(dati, 'Situazione creata', undefined, true);
   }
 
   protected async modificaParametri(): Promise<void> {
@@ -1477,7 +1348,11 @@ export class SituazionePage implements OnInit {
     const id = s?.itemIds[voce];
     if (!s || !id) return;
     this.dialog.open<AllegatiVoceDialog, DatiDialogoAllegatiVoce>(AllegatiVoceDialog, {
-      data: { titolo: `Allegati · ${titolo}`, codice: codiceVoce(this.codice(), voce), entityId: id },
+      data: {
+        titolo: `Allegati · ${titolo}`,
+        codice: codiceVoce(this.codice(), voce),
+        entityId: id,
+      },
       width: '640px',
       maxWidth: '96vw',
     });
@@ -1494,7 +1369,10 @@ export class SituazionePage implements OnInit {
       confirm: 'Conferma e blocca',
     });
     if (!ok) return;
-    await this.salva({ ...datiSituazione(s), status: 'confirmed' }, 'Situazione confermata e bloccata');
+    await this.salva(
+      { ...datiSituazione(s), status: 'confirmed' },
+      'Situazione confermata e bloccata',
+    );
   }
 
   protected async sblocca(): Promise<void> {

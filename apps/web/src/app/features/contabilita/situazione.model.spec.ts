@@ -74,7 +74,11 @@ describe('contabilità attiva', () => {
   });
 
   it('propone il numero successivo e calcola le scadenze in giorni', () => {
-    const docs = [doc({ number: '3' }), doc({ number: '12/2026' }), doc({ kind: 'invoice', number: '40' })];
+    const docs = [
+      doc({ number: '3' }),
+      doc({ number: '12/2026' }),
+      doc({ kind: 'invoice', number: '40' }),
+    ];
     expect(prossimoNumeroDocumento(docs, 's1', 'sal')).toBe('13');
     expect(prossimoNumeroDocumento(docs, 's2', 'sal')).toBe('1');
     expect(piuGiorni('2026-12-31', 60)).toBe('2027-03-01');
@@ -178,8 +182,12 @@ describe('situazione del cantiere', () => {
   });
 
   it('calcola le stime, i codici degli allegati e l’andamento dell’utile', () => {
-    expect(importoStima({ quantityA: 2, quantityB: 3, days: 4, dailyRate: 10.5, amount: 0 })).toBe(252);
-    expect(importoStima({ quantityA: null, quantityB: null, days: null, dailyRate: null, amount: 7 })).toBe(7);
+    expect(importoStima({ quantityA: 2, quantityB: 3, days: 4, dailyRate: 10.5, amount: 0 })).toBe(
+      252,
+    );
+    expect(
+      importoStima({ quantityA: null, quantityB: null, days: null, dailyRate: null, amount: 7 }),
+    ).toBe(7);
     expect(codiceRiga('23-032', 'a2', 0)).toBe('23-032_a2a');
     expect(codiceRiga('23-032', 'p4', 27)).toBe('23-032_p4ab');
     expect(codiceVoce('23-032', 'p1')).toBe('23-032_P1');

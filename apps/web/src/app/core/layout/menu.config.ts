@@ -165,6 +165,7 @@ export const MENU: VoceMenu[] = [
       voce('Costi industriali', '/contabilita/costi', 'contabilita-costi'),
       voce('Contabilità attiva', '/contabilita/attiva', 'contabilita-attiva'),
       voce('Contabilità passiva', '/contabilita/passiva', 'contabilita-passiva'),
+      voce('Situazione cantiere', '/contabilita/situazione', 'contabilita-situazione'),
     ],
   },
   {

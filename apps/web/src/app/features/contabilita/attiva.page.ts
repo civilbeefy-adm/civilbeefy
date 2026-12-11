@@ -58,7 +58,11 @@ import { DatiDialogoDocumento, DocumentoDialog, EsitoDialogoDocumento } from './
             <button mat-stroked-button (click)="esportaRiserve()" [disabled]="riserve() === 0">
               <mat-icon>download</mat-icon>Esporta le riserve in Excel
             </button>
-            <button mat-stroked-button (click)="apri(undefined, 'reserve')" data-testid="new-reserve">
+            <button
+              mat-stroked-button
+              (click)="apri(undefined, 'reserve')"
+              data-testid="new-reserve"
+            >
               <mat-icon>gavel</mat-icon>Nuova riserva
             </button>
           }
@@ -70,8 +74,8 @@ import { DatiDialogoDocumento, DocumentoDialog, EsitoDialogoDocumento } from './
 
       @if (offline()) {
         <p class="avviso-rete" role="status">
-          <mat-icon aria-hidden="true">cloud_off</mat-icon>Sei offline: vedi i documenti
-          dell'ultimo aggiornamento. Le modifiche partono quando torna la rete.
+          <mat-icon aria-hidden="true">cloud_off</mat-icon>Sei offline: vedi i documenti dell'ultimo
+          aggiornamento. Le modifiche partono quando torna la rete.
         </p>
       }
 
@@ -129,7 +133,9 @@ import { DatiDialogoDocumento, DocumentoDialog, EsitoDialogoDocumento } from './
             </div>
             @if (totali().scaduto > 0) {
               <div class="scaduti">
-                <span class="etichetta"><mat-icon aria-hidden="true">schedule</mat-icon>Scaduto</span>
+                <span class="etichetta"
+                  ><mat-icon aria-hidden="true">schedule</mat-icon>Scaduto</span
+                >
                 <span class="valore">{{ euro(totali().scaduto) }}</span>
                 <span class="nota">oltre la scadenza</span>
               </div>
@@ -182,7 +188,8 @@ import { DatiDialogoDocumento, DocumentoDialog, EsitoDialogoDocumento } from './
                   <span class="testo">
                     <span class="titolo">{{ etichette[d.kind] }} n. {{ d.number }}</span>
                     <span class="sotto"
-                      >del {{ dataIt(d.docDate) }}{{ d.description ? ' · ' + d.description : '' }}</span
+                      >del {{ dataIt(d.docDate)
+                      }}{{ d.description ? ' · ' + d.description : '' }}</span
                     >
                   </span>
                   <span class="stato-col">
@@ -201,8 +208,11 @@ import { DatiDialogoDocumento, DocumentoDialog, EsitoDialogoDocumento } from './
                       }
                       @case ('da-incassare') {
                         <span class="chip"
-                          ><mat-icon aria-hidden="true">schedule</mat-icon>{{
-                            d.dueDate ? 'Da incassare entro il ' + dataIt(d.dueDate) : 'Da incassare'
+                          ><mat-icon aria-hidden="true">schedule</mat-icon
+                          >{{
+                            d.dueDate
+                              ? 'Da incassare entro il ' + dataIt(d.dueDate)
+                              : 'Da incassare'
                           }}</span
                         >
                       }
@@ -711,7 +721,12 @@ export class AttivaPage implements OnInit {
     };
     const ref = this.dialog.open<DocumentoDialog, DatiDialogoDocumento, EsitoDialogoDocumento>(
       DocumentoDialog,
-      { data, width: '820px', maxWidth: '96vw', autoFocus: documento ? 'dialog' : 'first-tabbable' },
+      {
+        data,
+        width: '820px',
+        maxWidth: '96vw',
+        autoFocus: documento ? 'dialog' : 'first-tabbable',
+      },
     );
     const esito = await firstValueFrom(ref.afterClosed());
     if (!esito) return;
