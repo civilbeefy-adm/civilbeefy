@@ -28,7 +28,7 @@ _Regole caricate solo quando lavori su questi file; le regole generali sono in C
    `WHERE deleted_at IS NULL`: altrimenti l'elenco riordina anche i tombstone e un record cancellato
    impedisce di reinserire lo stesso dato.
 
-Ogni modifica passa da una migrazione Flyway nuova, mai da una già applicata (ADR 0013, `.github/scripts/controlla-migrazioni.sh`). Numero: prenotalo con `task.sh prendi <id> --migrazione` (lavagna, ADR 0048).
+Ogni modifica passa da una migrazione Flyway nuova, mai da una già applicata (ADR 0013, `.github/scripts/controlla-migrazioni.sh`). Numero: prenotalo con `task.sh prendi <id> --migrazione` (lavagna, ADR 0051).
 
 Ogni tabella di dominio ha `tenant_id NOT NULL` e la RLS attiva; nessuna query bypassa il tenant e l'applicazione non usa ruoli superuser.
 

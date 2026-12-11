@@ -1,6 +1,6 @@
 name: CI Regole
 
-# Controlli meccanici delle regole di CLAUDE.md sulle righe aggiunte dalla PR (ADR 0049):
+# Controlli meccanici delle regole di CLAUDE.md sulle righe aggiunte dalla PR (ADR 0052):
 # tabelle senza RLS, colori fissi, <input type="date">, version() Dexie modificate, segreti.
 # Costo zero: è uno script di shell, nessun modello.
 

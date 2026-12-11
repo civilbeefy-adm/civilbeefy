@@ -14,7 +14,7 @@ Trasformi una voce di `docs/roadmap.md` in qualcosa che si può sviluppare senza
 L'id del task (lavagna) e, in fase 2, l'esplicita conferma della scheda da parte dell'utente.
 
 ## Fase 1 — Analisi (si chiude con una validazione umana)
-1. Leggi la voce in `docs/roadmap.md`, la scheda esistente in `docs/moduli/` (se c'è), `docs/moduli/_modello.md` e le schede dei moduli da cui dipende. Per capire come è fatto un modulo simile guarda l'entità già costruita più vicina (es. `attrezzature`), non tutto il repository.
+1. Leggi la voce in `docs/roadmap.md`, la sezione del modulo in `docs/riferimenti/prototipo-beta-inventario.md` (comportamento del prototipo di Alex; per i dettagli cerca nel prototipo solo la sezione che serve, senza rileggerlo tutto), la scheda esistente in `docs/moduli/` (se c'è), `docs/moduli/_modello.md` e le schede dei moduli da cui dipende. Per capire come è fatto un modulo simile guarda l'entità già costruita più vicina (es. `attrezzature`), non tutto il repository.
 2. Compila/aggiorna la scheda con il modello: scopo, entità e campi, ruoli e permessi, schermate, offline, fuori scopo, note e dipendenze, «fatto quando». Stato `bozza` finché l'utente non conferma.
 3. Consegna **domande aperte** (massimo 8, numerate, con la tua proposta predefinita per ciascuna): è ciò che l'utente deve validare. Non decidere al suo posto regole di business, prezzi, permessi dei ruoli.
 4. Compila nel corpo della issue della lavagna i campi `tocca:`, `caldi:`, `dipende:` solo se la sessione principale te lo chiede (lei esegue `gh api`; tu proponi i valori).

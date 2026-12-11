@@ -20,7 +20,7 @@ sostituito, perché lo usano configurazioni, token e installazioni esistenti.
   pull request aperta, lavagna dei task (in corso, liberi compatibili) e primo numero Flyway libero: parti da
   quelle righe invece di ricostruire lo stato con `git log` e letture di file.
 - Il repository del progetto è `<owner>/civil-beefy`, privato. Se il repository non esiste ancora, crealo solo quando l'utente lo chiede esplicitamente nel task.
-- Più sessioni in parallelo: lo stato dei task sta nella lavagna (issue GitHub, `/coordina`, `.github/scripts/task.sh`, ADR 0048). Prendi un task prima di lavorarci, uno alla volta; `CLAUDE_UTENTE` dice chi sei.
+- Più sessioni in parallelo: lo stato dei task sta nella lavagna (issue GitHub, `/coordina`, `.github/scripts/task.sh`, ADR 0051). Prendi un task prima di lavorarci, uno alla volta; `CLAUDE_UTENTE` dice chi sei.
 - Le modifiche si fanno su branch dedicati (`feat/…`, `fix/…`, `chore/…`), non direttamente su `main`.
 - La CI deve passare prima di proporre la merge; nessuna installazione in produzione senza approvazione umana. Il resto (workflow, deploy, variabili) è in `.claude/rules/infra.md`, che si carica quando tocchi quei file.
 - Le regole per area stanno in `.claude/rules/` (db, api, api-test, web, keycloak, infra, desktop-android) e si caricano da sole quando leggi o modifichi file di quell'area: qui restano solo quelle valide sempre.
@@ -32,6 +32,7 @@ Questo repository è la **base** senza dominio: nessuna entità applicativa, sol
 piattaforma, sincronizzazione, notifiche, allegati e assistente. Il lavoro da fare, diviso in pull request, è
 in `docs/roadmap.md`: è la fonte di verità, va aggiornata nella stessa PR che completa una voce.
 Ogni modulo ha un file in `docs/moduli/` (modello: `_modello.md`): si conferma prima del codice.
+Il prototipo di Alex (comportamento di ogni modulo, ruoli, regole di calcolo) è riassunto in `docs/riferimenti/prototipo-beta-inventario.md`: è la fonte delle schede, non un requisito.
 
 ## Mappa del codice
 
@@ -91,7 +92,7 @@ cd apps/web && npm run build -- --configuration production
 - **Log lunghi**: mai l'output intero in contesto. Scarica su file e usa `grep` per l'errore
   specifico (es. `Caused by:`, `\[ERROR\]`); per un log CI già troppo grande per un tool, salvalo
   su file e filtralo con `grep`/`sed`, non rileggerlo per intero.
-- **Agenti di progetto** (`.claude/agents/`, ADR 0050): `ricercatore-ci` (log di CI → causa in 15 righe, modello leggero), `revisore` (sola lettura, giudizio sulla diff; modalità sicurezza per le 🔐), `analista-progettista` (scheda modulo e piano, prima del codice). Un agente riparte da zero: usalo solo dove isola rumore o dà un parere indipendente, non per lavoro che puoi fare direttamente.
+- **Agenti di progetto** (`.claude/agents/`, ADR 0053): `ricercatore-ci` (log di CI → causa in 15 righe, modello leggero), `revisore` (sola lettura, giudizio sulla diff; modalità sicurezza per le 🔐), `analista-progettista` (scheda modulo e piano, prima del codice). Un agente riparte da zero: usalo solo dove isola rumore o dà un parere indipendente, non per lavoro che puoi fare direttamente.
 - Dopo aver aperto la PR, **iscriviti alla sua attività** per correggere i fallimenti della CI
   quando arrivano, senza attendere né ricontrollare a vuoto.
 
@@ -106,7 +107,7 @@ cd apps/web && npm run build -- --configuration production
 - Le feature flag tecniche e gli entitlement commerciali sono concetti distinti: non usare un flag per decidere cosa include un piano.
 - Le licenze offline sono token firmati. La chiave privata non sta mai nel repository né nell'app distribuita.
 - Gli ID delle entità sono UUID generati dal client (preferibilmente v7).
-- Prima di concludere un task: build e test del modulo toccato devono passare, e `.github/scripts/controlla-regole.sh` senza errori (controlli meccanici a costo zero, ADR 0049).
+- Prima di concludere un task: build e test del modulo toccato devono passare, e `.github/scripts/controlla-regole.sh` senza errori (controlli meccanici a costo zero, ADR 0052).
 - Aggiorna sempre la documentazione nello stesso branch del codice: README (avvio e comandi), docs/architettura.md, un ADR in docs/decisioni/ per le scelte nuove, i README dei moduli in infra/ e apps/.
 - Commit con Conventional Commits in italiano o inglese, coerente con lo storico.
 - Creare repository e fare `push` è consentito solo se il task lo chiede. Non fare push diretti su `main`: usa un branch e una pull request.

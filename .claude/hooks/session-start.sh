@@ -69,7 +69,7 @@ else
   esac
 fi
 
-# --- 3. lavagna dei task (ADR 0048) ------------------------------------------
+# --- 3. lavagna dei task (ADR 0051) ------------------------------------------
 # Issue GitHub con etichette di stato: dice cosa è in corso e di chi e quali task liberi non
 # confliggono. Se GitHub non risponde o la lavagna non è stata creata, si ripiega sulla roadmap.
 lavagna=""

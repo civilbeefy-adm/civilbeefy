@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Controlli meccanici delle regole di CLAUDE.md sulle sole righe aggiunte rispetto a origin/main (ADR 0049).
+# Controlli meccanici delle regole di CLAUDE.md sulle sole righe aggiunte rispetto a origin/main (ADR 0052).
 # Costo in token: zero. Cerca ciò che un grep sa trovare (tabelle senza RLS, colori fissi, <input type="date">,
 # version() Dexie modificate…), così la revisione con il modello si occupa solo del giudizio.
 #
