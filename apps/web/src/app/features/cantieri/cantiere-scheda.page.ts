@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -24,6 +24,7 @@ import {
   NOMINE,
   StatoCantiere,
 } from './cantieri.service';
+import { datiMancanti } from './cantieri.completezza';
 import { SemaforoBadge } from './semaforo-badge.component';
 import { SOGLIE, calcolaSemaforo } from './semaforo';
 
@@ -87,6 +88,17 @@ function quota(valore: number, massimo: number): number {
             }
           </div>
         </header>
+
+        @if (mancanti().length > 0 && puoModificare('cantieri-dati')) {
+          <aside class="da-completare" role="status" data-testid="site-incomplete">
+            <mat-icon aria-hidden="true">edit_note</mat-icon>
+            <div>
+              <strong>Cantiere da completare.</strong>
+              Mancano ancora: {{ mancanti().join(', ') }}. Inseriscili nella scheda «Dati e
+              semaforo» e premi «Salva dati».
+            </div>
+          </aside>
+        }
 
         <section class="andamento" aria-label="Andamento del cantiere">
           <div class="blocco">
@@ -469,6 +481,20 @@ function quota(valore: number, massimo: number): number {
     </div>
   `,
   styles: `
+    .da-completare {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      margin-bottom: 20px;
+      padding: 12px 16px;
+      border-radius: var(--mat-sys-corner-medium);
+      background: var(--mat-sys-tertiary-container);
+      color: var(--mat-sys-on-tertiary-container);
+      font: var(--mat-sys-body-medium);
+    }
+    .da-completare mat-icon {
+      flex: none;
+    }
     .briciole {
       display: flex;
       align-items: center;
@@ -765,6 +791,11 @@ export class CantiereSchedaPage implements OnInit {
   ] as const;
 
   readonly cantiere = signal<Cantiere | null>(null);
+  /** Dati utili ancora vuoti, sul cantiere salvato (non sulle modifiche in corso). */
+  readonly mancanti = computed(() => {
+    const c = this.cantiere();
+    return c ? datiMancanti(c) : [];
+  });
   readonly caricamento = signal(true);
   readonly contatti = signal<Contatto[]>([]);
   scheda = 0;

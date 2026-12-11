@@ -26,9 +26,9 @@ quelli con ambito «assegnati» solo i cantieri di cui sono `manager_id` (nessun
 su un ruolo dai Ruoli dell'azienda).
 
 ## Schermate
-- **Elenco** (`/cantieri`): ricerca, filtro per stato, semaforo, ordine dai più critici.
+- **Elenco** (`/cantieri`): ricerca, filtro per stato, semaforo per riga, ordine dai più critici; senza barra di sintesi. «Nuovo cantiere» apre un dialogo con il solo **nome** (obbligatorio): il cantiere si crea solo alla conferma, con codice provvisorio `C-nnn`; le righe con dati mancanti mostrano «Da completare».
 - **Scheda** (`/cantieri/:id`): tre schede, *Dati e semaforo*, *Nomine*, *Contatti esterni*, ciascuna visibile e
-  modificabile secondo il suo permesso. Il semaforo si ricalcola mentre si modificano i dati.
+  modificabile secondo il suo permesso. Il semaforo si ricalcola mentre si modificano i dati. Finché mancano committente, indirizzo, importo, data di consegna o fine prevista, la scheda mostra un richiamo «Cantiere da completare» (scompare dopo «Salva dati»).
 
 ## Offline
 Tabella Dexie `sites` (cancellata all'uscita). L'elenco si legge dal server e, senza rete, dalla copia locale; le

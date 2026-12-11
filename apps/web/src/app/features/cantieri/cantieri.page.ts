@@ -1,8 +1,9 @@
+import { firstValueFrom } from 'rxjs';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -10,14 +11,10 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { euro } from '../../shared/euro';
+import { datiMancanti, datiNuovoCantiere, prossimoCodice } from './cantieri.completezza';
 import { testoScostamento, testoTempi } from './cantieri.format';
-import {
-  Cantiere,
-  CantieriService,
-  DatiCantiere,
-  ETICHETTE_STATO,
-  StatoCantiere,
-} from './cantieri.service';
+import { Cantiere, CantieriService, ETICHETTE_STATO, StatoCantiere } from './cantieri.service';
+import { NuovoCantiereDialog } from './nuovo-cantiere.dialog';
 import { SemaforoBadge } from './semaforo-badge.component';
 import { Livello, calcolaSemaforo } from './semaforo';
 
@@ -25,22 +22,13 @@ type Gravita = Livello | 'chiuso';
 
 const ORDINE_GRAVITA: Record<Gravita, number> = { critico: 0, attenzione: 1, ok: 2, chiuso: 3 };
 
-/** Filtri della barra di sintesi: ogni voce conta i cantieri del suo semaforo e li seleziona. */
-const SINTESI: readonly { chiave: Gravita; etichetta: string; icona: string }[] = [
-  { chiave: 'critico', etichetta: 'Critici', icona: 'error' },
-  { chiave: 'attenzione', etichetta: 'Attenzione', icona: 'warning' },
-  { chiave: 'ok', etichetta: 'In regola', icona: 'check_circle' },
-  { chiave: 'chiuso', etichetta: 'Chiusi', icona: 'lock' },
-];
-
-/** Elenco dei cantieri: sintesi per semaforo, ricerca e righe che aprono la scheda (voce 1.9). */
+/** Elenco dei cantieri: ricerca, filtro per stato e righe che aprono la scheda (voce 1.9). */
 @Component({
   selector: 'app-cantieri',
   imports: [
     FormsModule,
     RouterLink,
     MatButtonModule,
-    MatButtonToggleModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
@@ -62,24 +50,6 @@ const SINTESI: readonly { chiave: Gravita; etichetta: string; icona: string }[] 
       </div>
 
       @if (righe().length > 0) {
-        <mat-button-toggle-group
-          class="sintesi"
-          aria-label="Filtra per semaforo"
-          hideSingleSelectionIndicator
-          [value]="semaforo()"
-          (change)="semaforo.set($event.value ?? '')"
-        >
-          <mat-button-toggle value="">
-            <span class="conta">{{ righe().length }}</span> Tutti
-          </mat-button-toggle>
-          @for (s of sintesi; track s.chiave) {
-            <mat-button-toggle [value]="s.chiave" [disabled]="conteggi()[s.chiave] === 0">
-              <mat-icon [class]="'ico ' + s.chiave" aria-hidden="true">{{ s.icona }}</mat-icon>
-              <span class="conta">{{ conteggi()[s.chiave] }}</span> {{ s.etichetta }}
-            </mat-button-toggle>
-          }
-        </mat-button-toggle-group>
-
         <div class="filtri">
           <mat-form-field subscriptSizing="dynamic" class="cerca">
             <mat-label>Cerca per codice, nome o committente</mat-label>
@@ -117,8 +87,8 @@ const SINTESI: readonly { chiave: Gravita; etichetta: string; icona: string }[] 
           <h2>Nessun cantiere visibile</h2>
           @if (puoCreare()) {
             <p>
-              Crea il primo cantiere: potrai aggiungere importi, scadenze, nomine e contatti dalla
-              sua scheda.
+              Crea il primo cantiere con il solo nome: importi, scadenze, nomine e contatti si
+              aggiungono dopo, dalla sua scheda.
             </p>
             <button mat-flat-button (click)="nuovo()" [disabled]="creando()">
               <mat-icon>add</mat-icon>Crea il primo cantiere
@@ -171,6 +141,11 @@ const SINTESI: readonly { chiave: Gravita; etichetta: string; icona: string }[] 
                 }
               </span>
               <span class="col-importo num">{{ euro(r.c.amount) }}</span>
+              @if (daCompletare(r.c)) {
+                <span class="nota da-completare"
+                  ><mat-icon aria-hidden="true">edit_note</mat-icon>Da completare</span
+                >
+              }
               @if (r.c.status === 'suspended') {
                 <span class="nota"
                   ><mat-icon aria-hidden="true">pause_circle</mat-icon>Sospeso</span
@@ -183,37 +158,6 @@ const SINTESI: readonly { chiave: Gravita; etichetta: string; icona: string }[] 
     </div>
   `,
   styles: `
-    .sintesi {
-      display: flex;
-      flex-wrap: wrap;
-      width: fit-content;
-      max-width: 100%;
-      margin-bottom: 16px;
-    }
-    .sintesi mat-button-toggle {
-      flex: 0 0 auto;
-    }
-    .conta {
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
-      margin-right: 4px;
-    }
-    .ico {
-      font-size: 18px;
-      width: 18px;
-      height: 18px;
-      margin-right: 6px;
-      vertical-align: -4px;
-    }
-    .ico.critico {
-      color: var(--mat-sys-error);
-    }
-    .ico.attenzione {
-      color: var(--mat-sys-on-tertiary-container);
-    }
-    .ico.ok {
-      color: var(--mat-sys-primary);
-    }
     .filtri {
       display: flex;
       flex-wrap: wrap;
@@ -404,11 +348,6 @@ const SINTESI: readonly { chiave: Gravita; etichetta: string; icona: string }[] 
       .intestazione {
         display: none;
       }
-      .sintesi {
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        scrollbar-width: none;
-      }
       .titolo {
         white-space: normal;
         display: -webkit-box;
@@ -454,9 +393,9 @@ export class CantieriPage implements OnInit {
   private readonly service = inject(CantieriService);
   private readonly profile = inject(ProfiloService);
   private readonly router = inject(Router);
+  private readonly dialog = inject(MatDialog);
 
   readonly euro = euro;
-  readonly sintesi = SINTESI;
   readonly stati = (Object.keys(ETICHETTE_STATO) as StatoCantiere[]).map((chiave) => ({
     chiave,
     etichetta: ETICHETTE_STATO[chiave],
@@ -464,7 +403,6 @@ export class CantieriPage implements OnInit {
 
   readonly ricerca = signal('');
   readonly stato = signal('');
-  readonly semaforo = signal<string>('');
   readonly caricamento = signal(true);
   readonly creando = signal(false);
   private readonly cantieri = signal<Cantiere[]>([]);
@@ -480,21 +418,11 @@ export class CantieriPage implements OnInit {
       ),
   );
 
-  readonly conteggi = computed(() => {
-    const n: Record<Gravita, number> = { critico: 0, attenzione: 0, ok: 0, chiuso: 0 };
-    for (const r of this.righe()) {
-      n[r.esito.complessivo]++;
-    }
-    return n;
-  });
-
   readonly visibili = computed(() => {
     const q = this.ricerca().trim().toLowerCase();
     const s = this.stato();
-    const g = this.semaforo();
     return this.righe().filter(
-      ({ c, esito }) =>
-        (!g || esito.complessivo === g) &&
+      ({ c }) =>
         (!s || c.status === s) &&
         (!q || [c.code, c.name, c.client ?? ''].some((v) => v.toLowerCase().includes(q))),
     );
@@ -515,7 +443,6 @@ export class CantieriPage implements OnInit {
   azzera(): void {
     this.ricerca.set('');
     this.stato.set('');
-    this.semaforo.set('');
   }
 
   async ngOnInit(): Promise<void> {
@@ -526,34 +453,23 @@ export class CantieriPage implements OnInit {
     }
   }
 
-  /** Crea una bozza con un codice provvisorio e apre la scheda per completarla. */
+  /** Chiede il solo nome; il cantiere si crea quando l'utente conferma, poi si apre la scheda per completarlo. */
   async nuovo(): Promise<void> {
+    const nome = await firstValueFrom(
+      this.dialog.open(NuovoCantiereDialog, { autoFocus: 'first-tabbable' }).afterClosed(),
+    );
+    if (!nome) return;
     this.creando.set(true);
     try {
-      const n = this.cantieri().length + 1;
-      const dati: DatiCantiere = {
-        code: `C-${String(n).padStart(3, '0')}`,
-        name: 'Nuovo cantiere',
-        client: null,
-        cig: null,
-        cup: null,
-        address: null,
-        amount: 0,
-        bidCost: 0,
-        deliveryDate: null,
-        endDate: null,
-        status: 'running',
-        progress: 0,
-        managerId: null,
-        costsManual: 0,
-        invoicedManual: 0,
-        collectedManual: 0,
-        thresholds: {},
-      };
-      const creato = await this.service.create(dati);
+      const codice = prossimoCodice(this.cantieri().map((c) => c.code));
+      const creato = await this.service.create(datiNuovoCantiere(nome, codice));
       await this.router.navigate(['/cantieri', creato.id]);
     } finally {
       this.creando.set(false);
     }
+  }
+
+  daCompletare(c: Cantiere): boolean {
+    return datiMancanti(c).length > 0;
   }
 }
