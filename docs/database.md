@@ -10,7 +10,7 @@ volume Docker `db-data`.
 | `keycloak` | Keycloak 26 | identità: realm, utenti, ruoli, client, sessioni. Non è uno schema di `civil_beefy` |
 
 Lo schema di `civil_beefy` è `public` ed è creato e aggiornato solo da Flyway
-(`apps/api/src/main/resources/db/migration/`, la baseline è `V1`, oggi si arriva a `V26`: elenco in `apps/api/src/main/resources/db/migration/`). Lo storico delle migrazioni
+(`apps/api/src/main/resources/db/migration/`; la baseline è `V1`, oggi si arriva a `V26`). Lo storico delle migrazioni
 è nella tabella `flyway_schema_history`, che l'applicazione non può leggere.
 
 ## Utenti del database
@@ -51,6 +51,10 @@ quando Flyway gira. Per questo `db-init` deve completarsi prima dell'avvio dell'
 | `notification_recipients` | destinatari di ogni notifica, con stato di lettura e presa visione | il proprio tenant |
 | `email_deliveries` | coda di invio delle email delle notifiche | il proprio tenant; il processo di invio con il ruolo `email-dispatcher` |
 | `ai_usage` | chiamate all'assistente AI: tenant, utente, modello, token, costo stimato; serve per la quota mensile | il proprio tenant |
+| `tenant_roles`, `tenant_role_permissions`, `user_roles` | ruoli dell'azienda, permessi di ciascun ruolo e ruoli assegnati agli utenti (ADR 0035); il livello nella gerarchia è in `tenant_roles` (V19); `V8` aggiunge le versioni del modello per il riconciliatore | il proprio tenant |
+| `audit_ruoli` | registro delle modifiche ai ruoli dell'azienda | il proprio tenant |
+| `platform_notifications` | avvisi per la console, scritti quando un utente dell'azienda cambia i propri dati | solo console di piattaforma |
+| `dashboard_preferences` | disposizione dei blocchi della Dashboard per utente (ordine, visibilità, dimensione) | il proprio tenant |
 | `attachments` | metadati degli allegati (entità e record collegati, chiave di archiviazione, impronta SHA-256). I file stanno nel bucket S3, non qui | il proprio tenant |
 
 Le tabelle di dominio hanno `tenant_id NOT NULL` e la **Row Level Security** attiva e forzata
@@ -58,6 +62,21 @@ Le tabelle di dominio hanno `tenant_id NOT NULL` e la **Row Level Security** att
 nella sessione (`app.tenant_id`). Se il tenant non è impostato non passa nessuna riga.
 Le tabelle sincronizzabili hanno anche `deleted_at` (cancellazione logica), `version`,
 `created_by` e `updated_by`.
+
+## Tabelle di dominio (cantieri e moduli)
+
+Create dalle migrazioni `V10`–`V26`; tutte con `tenant_id`, RLS forzata e colonne di sincronizzazione.
+Le schede dei moduli in [moduli/](moduli/) spiegano le regole; qui solo cosa contiene ogni tabella.
+
+| Modulo | Tabelle | Contenuto |
+|--------|---------|-----------|
+| Cantieri (`V10`) | `sites` | anagrafica, soglie del semaforo, nomine e contatti esterni (colonne JSONB); `manager_id` è il responsabile |
+| Gantt (`V11`–`V14`) | `site_tasks`, `site_calendars`, `site_baselines` | attività del cantiere in gerarchia con ordine manuale, calendario lavorativo, baseline (fotografia del piano) |
+| Maestranze (`V15`–`V16`) | `workers`, `work_hours` | personale (dipendenti, subappaltatori, cottimo) e ore per persona, cantiere e giorno (campi dell'operaio e del capocantiere separati) |
+| Rapportini (`V17`, `V23`, `V24`) | `daily_reports`, `daily_report_works`, `todo_tasks`, `todo_task_outcomes`, `daily_report_dictations` | rapportino del giorno e lavorazioni, lista da fare e suoi esiti, racconti a voce trascritti dall'IA |
+| Materiali e DDT (`V18`) | `materials`, `delivery_notes`, `material_movements` | elenco materiali unico per azienda, documenti di trasporto, movimenti per cantiere |
+| Attrezzature (`V21`–`V22`) | `equipment`, `equipment_assignments`, `equipment_reports` | parco, noleggi e acquisti; distribuzione sui cantieri; segnalazioni di guasti e manutenzioni |
+| Contabilità (`V25`–`V26`) | `site_costs`, `subcontract_sals`, `subcontract_sal_splits`, `subcontract_sal_delivery_notes`, `active_documents`, `site_statements`, `site_statement_rows` | costi industriali, SAL dei subappaltatori con ripartizioni e DDT collegati, documenti della contabilità attiva, situazione «a tutto il…» e sue righe |
 
 Cosa **non** c'è nel database: password degli utenti dell'azienda (sono in Keycloak), file
 degli allegati (nel bucket S3), pacchetti dell'app desktop e Android (nel bucket dei rilasci).
