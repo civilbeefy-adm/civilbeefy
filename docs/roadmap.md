@@ -37,7 +37,8 @@ il numero reale è il prossimo libero segnalato dall'hook `SessionStart`
 | 0.2 | Installazione pulita e accesso alla console ([console-piattaforma.md](console-piattaforma.md#guida-rapida-allaccesso)) | — | ✅ |
 | 0.3 | Primo tenant e prima licenza dalla console di piattaforma; privilegi di `civil_beefy_app` ([database.md](database.md)) | — | ⬜ |
 | 0.4 | ESLint e Prettier nella CI web, budget sulla dimensione del bundle | — | ⬜ |
-| 0.5 | Documentazione, ripartenza pulita: indice [docs/README.md](README.md), README breve, [mappa dei moduli](mappa-moduli.md), [guida per chi sviluppa](sviluppo.md), indice degli ADR, stati delle schede allineati al codice. Poi: controllo automatico e agente che tengono allineati i documenti | — | 🟨 |
+| 0.5 | Documentazione, ripartenza pulita: indice [docs/README.md](README.md), README breve, [mappa dei moduli](mappa-moduli.md), [guida per chi sviluppa](sviluppo.md), indice degli ADR, stati delle schede allineati al codice. Poi: controllo automatico e agente che tengono allineati i documenti | — | ✅ |
+| 0.6 | Documentazione: [database.md](database.md) con le tabelle di dominio fino a `V26` e sintesi «in una pagina» in [architettura.md](architettura.md); restano l'unione dei documenti di deploy e il controllo di allineamento (`controlla-doc.sh`) | — | 🟨 |
 
 ## Fase 1 — Funzionalità dell'applicativo (verticale: imprese edili e di cantiere)
 
