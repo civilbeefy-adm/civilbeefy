@@ -1,4 +1,4 @@
-# ADR 0048 — Lavagna dei task per sessioni parallele
+# ADR 0051 — Lavagna dei task per sessioni parallele
 
 - Stato: accettata
 - Data: 2026-12-11
@@ -19,6 +19,9 @@ voce non completata. In più il «prossimo numero Flyway libero» è lo stesso p
   ramo come blocco perché in sessione si può fare push solo sul branch assegnato.
 - **Conflitti**: ogni issue dichiara `tocca:` (moduli), `caldi:` (file condivisi: `db-locale.ts`, `ModelliRuolo`, `menu.config`, `app.routes`, realm) e `dipende:`.
   Stesso modulo o dipendenza con un task in corso = conflitto (si sceglie altro); zone calde comuni = avviso.
+- **Numeri prenotati**: `prendi --migrazione` e `prendi --adr` riservano il prossimo numero Flyway e il prossimo numero di ADR con le etichette
+  `flyway-V<n>` e `adr-<nnnn>` (massimo tra cartella, `origin/main` e prenotazioni; in caso di scontro vince la issue con il numero più basso).
+  Senza, due sessioni scelgono lo stesso numero: è successo con gli ADR 0048-0050.
 - **Un solo task in corso per utente**; l'utente si riconosce da `CLAUDE_UTENTE` (non servono account GitHub diversi).
 - Strumento: `.github/scripts/task.sh` (solo `gh api` REST); skill `/coordina`; l'hook `SessionStart` stampa la lavagna in 3-4 righe.
 

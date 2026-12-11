@@ -1,4 +1,4 @@
-# ADR 0049 — Regole per area e controlli meccanici
+# ADR 0052 — Regole per area e controlli meccanici
 
 - Stato: accettata
 - Data: 2026-12-11

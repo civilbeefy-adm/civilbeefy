@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Lavagna dei task (ADR 0048): una issue GitHub per voce aperta della roadmap, con etichette di stato.
+# Lavagna dei task (ADR 0051): una issue GitHub per voce aperta della roadmap, con etichette di stato.
 # Serve a due sessioni Claude che lavorano in parallelo su task diversi senza pestarsi i piedi.
 #
 #   task.sh stato [--breve]             lavagna: in corso, liberi compatibili, numeri Flyway prenotati
-#   task.sh prendi <id> [--migrazione] [--forza]
+#   task.sh prendi <id> [--migrazione] [--adr] [--forza]
 #                                       prende un task libero (id = numero della roadmap, es. 1.17a)
 #   task.sh revisione <id> [<pr>]       il task passa «in revisione» (PR aperta)
 #   task.sh rilascia <id>               lascia il task (abbandono): torna libero
@@ -33,7 +33,7 @@ richiede_utente() {
 
 # --- lettura: tutte le issue aperte con etichetta `task`, normalizzate --------------------------------
 # Campi: n, id (dal titolo «[1.17a] …»), titolo, stato (libero|in-corso|in-revisione), utente,
-# flyway (etichetta flyway-V25), tocca / caldi / dipende (righe «tocca: a, b» nel corpo della issue).
+# flyway (etichetta flyway-V25), adr (etichetta adr-0051), tocca / caldi / dipende (righe «tocca: a, b» nel corpo della issue).
 JQ_NORMALIZZA='
   def lista($k): ((.body // "") | gsub("\r"; "") | split("\n") | map(select(startswith($k + ":"))) | (first // ""))
     | ltrimstr($k + ":") | split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(. != ""));
@@ -44,6 +44,7 @@ JQ_NORMALIZZA='
             elif any(.labels[]; .name == "in-corso") then "in-corso" else "libero" end),
     utente: ([.labels[].name | select(startswith("claude-"))] | (first // "")),
     flyway: ([.labels[].name | select(startswith("flyway-V")) | ltrimstr("flyway-")] | (first // "")),
+    adr: ([.labels[].name | select(startswith("adr-")) | ltrimstr("adr-")] | (first // "")),
     tocca: lista("tocca"), caldi: lista("caldi"), dipende: lista("dipende")
   })'
 
@@ -90,6 +91,15 @@ commenti_di() { # tutti i commenti di una issue (paginati), in un solo array JSO
   jq -s 'add // []' <<< "$tutto"
 }
 
+massimo_adr() { # massimo tra docs/decisioni locale, origin/main e numeri prenotati nelle etichette
+  local locale remoto prenotati="$1"
+  timeout 20 git fetch -q origin main 2> /dev/null || true
+  mx() { sed -n 's#.*/\?\([0-9]\{4\}\)-[^/]*\.md$#\1#p' | sort -n | tail -1; }
+  locale="$(find docs/decisioni -maxdepth 1 -name '[0-9][0-9][0-9][0-9]-*.md' 2> /dev/null | mx)"
+  remoto="$(git ls-tree -r --name-only origin/main -- docs/decisioni 2> /dev/null | mx)"
+  printf '%s\n' "$((10#${locale:-0}))" "$((10#${remoto:-0}))" "$((10#${prenotati:-0}))" | sort -n | tail -1
+}
+
 # --- stato ------------------------------------------------------------------------------------------
 cmd_stato() {
   local json occupati compat id riga n=0 altri=0 prenotati
@@ -114,7 +124,9 @@ cmd_stato() {
   echo "Liberi compatibili: ${compat:-nessuno}$([ "$altri" -gt 0 ] && echo " (+$altri in conflitto con i task in corso)")"
   prenotati="$(jq -r 'map(select(.flyway != "")) | map("\(.flyway) (\(.id))") | join(", ")' <<< "$json")"
   [ -n "$prenotati" ] && echo "Flyway prenotati: $prenotati"
-  [ "$breve" = 1 ] || echo "Per prendere un task: .github/scripts/task.sh prendi <id> [--migrazione]"
+  prenotati="$(jq -r 'map(select(.adr != "")) | map("ADR \(.adr) (\(.id))") | join(", ")' <<< "$json")"
+  [ -n "$prenotati" ] && echo "$prenotati"
+  [ "$breve" = 1 ] || echo "Per prendere un task: .github/scripts/task.sh prendi <id> [--migrazione] [--adr]"
   return 0
 }
 
@@ -128,7 +140,7 @@ togli_etichette() { # <n> <json>: toglie stato, utente e prenotazione Flyway di 
   # i nomi delle etichette non hanno spazi
   # shellcheck disable=SC2046
   for e in in-corso in-revisione $(jq -r --argjson n "$1" '.[] | select(.n == $n)
-      | [.utente, (if .flyway != "" then "flyway-" + .flyway else "" end)] | .[] | select(. != "")' <<< "$2"); do
+      | [.utente, (if .flyway != "" then "flyway-" + .flyway else "" end), (if .adr != "" then "adr-" + .adr else "" end)] | .[] | select(. != "")' <<< "$2"); do
     gh api -X DELETE "$api/issues/$1/labels/$e" > /dev/null 2>&1
   done
   return 0
@@ -136,14 +148,15 @@ togli_etichette() { # <n> <json>: toglie stato, utente e prenotazione Flyway di 
 
 # --- prendi -----------------------------------------------------------------------------------------
 cmd_prendi() {
-  local id="" migr=0 a json n stato tuoi c elenco commenti vincitore branch riga num
+  local id="" migr=0 adr=0 num_adr altro a json n stato tuoi c elenco commenti vincitore branch riga num
   for a in "$@"; do
     case "$a" in
       --migrazione) migr=1 ;;
+      --adr) adr=1 ;;
       *) id="$a" ;;
     esac
   done
-  [ -n "$id" ] || die "uso: task.sh prendi <id> [--migrazione] [--forza]"
+  [ -n "$id" ] || die "uso: task.sh prendi <id> [--migrazione] [--adr] [--forza]"
   richiede_utente
   json="$(carica)" || die "GitHub non raggiungibile"
   n="$(numero_di "$json" "$id")"
@@ -176,19 +189,33 @@ cmd_prendi() {
     etichette+=(-f "labels[]=flyway-V$num")
     echo "Flyway prenotato: V$num"
   fi
+  if [ "$adr" = 1 ]; then
+    num_adr="$(massimo_adr "$(jq -r '[.[] | .adr | select(. != "") | tonumber] | max // 0' <<< "$json")")"
+    num_adr="$(printf '%04d' $((10#$num_adr + 1)))"
+    etichette+=(-f "labels[]=adr-$num_adr")
+    echo "ADR prenotato: $num_adr"
+  fi
   if ! gh api -X POST "$api/issues/$n/labels" "${etichette[@]}" > /dev/null; then
     # senza etichette il task risulterebbe libero con un claim orfano che farebbe perdere ogni tentativo successivo
     gh api -X DELETE "$api/issues/comments/$c" > /dev/null 2>&1
     die "etichette non scritte: claim ritirato, riprova"
   fi
   if [ "$migr" = 1 ]; then # prenotazione non atomica: se un'altra issue ha lo stesso numero e un numero di issue più basso, passo al successivo
-    local altro
     altro="$(carica | jq -r --arg v "V$num" --argjson n "$n" '[.[] | select(.flyway == $v and .n < $n)] | length')"
     if [ "${altro:-0}" != 0 ]; then
       gh api -X DELETE "$api/issues/$n/labels/flyway-V$num" > /dev/null 2>&1
       num=$((num + 1))
       gh api -X POST "$api/issues/$n/labels" -f "labels[]=flyway-V$num" > /dev/null
       echo "Flyway già prenotato da un'altra sessione: prenotato V$num"
+    fi
+  fi
+  if [ "$adr" = 1 ]; then # stessa verifica del numero Flyway: vince la issue con il numero più basso
+    altro="$(carica | jq -r --arg v "$num_adr" --argjson n "$n" '[.[] | select(.adr == $v and .n < $n)] | length')"
+    if [ "${altro:-0}" != 0 ]; then
+      gh api -X DELETE "$api/issues/$n/labels/adr-$num_adr" > /dev/null 2>&1
+      num_adr="$(printf '%04d' $((10#$num_adr + 1)))"
+      gh api -X POST "$api/issues/$n/labels" -f "labels[]=adr-$num_adr" > /dev/null
+      echo "ADR già prenotato da un'altra sessione: prenotato $num_adr"
     fi
   fi
   echo "Preso $id (issue #$n) come $utente."
