@@ -70,7 +70,7 @@ configurazione di `gantt.locale.ts`.
 
 ## Offline
 Tabelle Dexie `site_tasks`, `site_calendars` e `site_baselines` (cancellate all'uscita). Letture dal server o dalla copia locale; scritture dalla outbox
-(`PUT`/`DELETE /api/site-tasks/{id}`), idempotenti. L'ultima scrittura vince.
+(`PUT`/`DELETE /api/site-tasks/{id}` e `/api/site-baselines/{id}`, `PUT /api/site-calendars/{siteId}`), idempotenti. L'ultima scrittura vince.
 
 ## Fuori scope (per ora)
 Confronto tra più baseline insieme, esportazione a più pagine (il PDF è una pagina sola, proporzionata al diagramma),
