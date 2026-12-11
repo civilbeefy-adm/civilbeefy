@@ -6,15 +6,12 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTabsModule } from '@angular/material/tabs';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { CampoDataComponent } from '../../shared/campo-data.component';
 import { openConfirm } from '../../shared/dialogo-conferma';
-import { euro } from '../../shared/euro';
-import { dataLeggibile, testoScostamento, testoTempi } from './cantieri.format';
 import {
   Cantiere,
   CantieriService,
@@ -33,7 +30,7 @@ function quota(valore: number, massimo: number): number {
   return massimo > 0 ? Math.max(0, Math.min(100, (valore / massimo) * 100)) : 0;
 }
 
-/** Scheda di un cantiere: andamento in evidenza, poi dati, nomine e contatti. Ogni sezione ha il suo permesso. */
+/** Scheda di un cantiere: dati, nomine e contatti. Ogni sezione ha il suo permesso. */
 @Component({
   selector: 'app-cantiere-scheda',
   imports: [
@@ -43,7 +40,6 @@ function quota(valore: number, massimo: number): number {
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
-    MatProgressBarModule,
     MatSelectModule,
     MatTabsModule,
     CampoDataComponent,
@@ -101,74 +97,6 @@ function quota(valore: number, massimo: number): number {
             </div>
           </aside>
         }
-
-        <section class="andamento" aria-label="Andamento del cantiere">
-          <div class="blocco">
-            <h2>Avanzamento e tempi</h2>
-            <p class="valore num">{{ dati.progress || 0 }}<small>%</small></p>
-            <mat-progress-bar
-              mode="determinate"
-              [value]="dati.progress || 0"
-              aria-label="Avanzamento lavori"
-            />
-            <p class="dettaglio">
-              {{ date().consegna }} <mat-icon aria-hidden="true">arrow_right_alt</mat-icon>
-              {{ date().fine }}
-            </p>
-            <app-semaforo-badge [livello]="esito()?.tempi ?? 'ok'" [etichetta]="tempi()" />
-          </div>
-          <div class="blocco">
-            <h2>Costi</h2>
-            <p class="valore num">{{ euro(num(dati.costsManual)) }}</p>
-            <div class="barre">
-              <div class="barra">
-                <span>Sostenuti</span>
-                <mat-progress-bar
-                  mode="determinate"
-                  [value]="quota(num(dati.costsManual), massimoCosti())"
-                  aria-label="Costi sostenuti"
-                />
-              </div>
-              <div class="barra">
-                <span>Attesi all'avanzamento</span>
-                <mat-progress-bar
-                  class="riferimento"
-                  mode="determinate"
-                  [value]="quota(costiAttesi(), massimoCosti())"
-                  aria-label="Costi attesi"
-                />
-              </div>
-            </div>
-            <p class="dettaglio num">Attesi {{ euro(costiAttesi()) }}</p>
-            <app-semaforo-badge [livello]="esito()?.costi ?? 'ok'" [etichetta]="costi()" />
-          </div>
-          <div class="blocco">
-            <h2>Fatturazione</h2>
-            <p class="valore num">{{ euro(num(dati.invoicedManual)) }}</p>
-            <div class="barre">
-              <div class="barra">
-                <span>Fatturato</span>
-                <mat-progress-bar
-                  mode="determinate"
-                  [value]="quota(num(dati.invoicedManual), num(dati.amount))"
-                  aria-label="Fatturato"
-                />
-              </div>
-              <div class="barra">
-                <span>Incassato</span>
-                <mat-progress-bar
-                  class="riferimento"
-                  mode="determinate"
-                  [value]="quota(num(dati.collectedManual), num(dati.amount))"
-                  aria-label="Incassato"
-                />
-              </div>
-            </div>
-            <p class="dettaglio num">
-              Incassato {{ euro(num(dati.collectedManual)) }} su {{ euro(num(dati.amount)) }}
-            </p>
-          </div>
-        </section>
 
         <mat-tab-group animationDuration="0ms" [(selectedIndex)]="scheda">
           @if (vede('cantieri-dati')) {
@@ -564,79 +492,6 @@ function quota(valore: number, massimo: number): number {
       color: var(--mat-sys-on-surface-variant);
     }
 
-    .andamento {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      margin-bottom: 8px;
-      border: 1px solid var(--mat-sys-outline-variant);
-      border-radius: var(--mat-sys-corner-large);
-      background: var(--mat-sys-surface);
-    }
-    .blocco {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      padding: 20px 24px;
-      align-items: flex-start;
-    }
-    .blocco + .blocco {
-      border-left: 1px solid var(--mat-sys-outline-variant);
-    }
-    .blocco h2 {
-      margin: 0;
-      font: var(--mat-sys-label-large);
-      color: var(--mat-sys-on-surface-variant);
-    }
-    .valore {
-      margin: 0;
-      font: var(--mat-sys-headline-small);
-    }
-    .valore small {
-      font: var(--mat-sys-title-medium);
-      margin-left: 2px;
-      color: var(--mat-sys-on-surface-variant);
-    }
-    .blocco > mat-progress-bar,
-    .barre,
-    .barra mat-progress-bar {
-      width: 100%;
-    }
-    mat-progress-bar {
-      border-radius: var(--mat-sys-corner-full);
-    }
-    .riferimento {
-      --mat-progress-bar-active-indicator-color: var(--mat-sys-outline);
-      --mdc-linear-progress-active-indicator-color: var(--mat-sys-outline);
-    }
-    .barre {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .barra {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      font: var(--mat-sys-label-small);
-      color: var(--mat-sys-on-surface-variant);
-    }
-    .dettaglio {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      margin: 0;
-      font: var(--mat-sys-body-small);
-      color: var(--mat-sys-on-surface-variant);
-    }
-    .dettaglio mat-icon {
-      font-size: 18px;
-      width: 18px;
-      height: 18px;
-    }
-    .num {
-      font-variant-numeric: tabular-nums;
-    }
-
     .form {
       max-width: 960px;
       padding: 24px 0 8px;
@@ -742,13 +597,6 @@ function quota(valore: number, massimo: number): number {
     }
 
     @media (max-width: 900px) {
-      .andamento {
-        grid-template-columns: 1fr;
-      }
-      .blocco + .blocco {
-        border-left: 0;
-        border-top: 1px solid var(--mat-sys-outline-variant);
-      }
       .griglia > .s3,
       .griglia > .s4 {
         grid-column: span 6;
@@ -778,7 +626,6 @@ export class CantiereSchedaPage implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly snack = inject(MatSnackBar);
 
-  readonly euro = euro;
   readonly quota = quota;
   readonly nomine = NOMINE;
   readonly stati = (Object.keys(ETICHETTE_STATO) as StatoCantiere[]).map((chiave) => ({
@@ -847,38 +694,6 @@ export class CantiereSchedaPage implements OnInit {
 
   etichettaStato(s: StatoCantiere): string {
     return ETICHETTE_STATO[s] ?? s;
-  }
-
-  num(v: unknown): number {
-    const n = Number(v);
-    return Number.isFinite(n) ? n : 0;
-  }
-
-  /** Costi che, in proporzione all'avanzamento, ci si aspetta di aver sostenuto. */
-  costiAttesi(): number {
-    return (this.num(this.dati.bidCost) * this.num(this.dati.progress)) / 100;
-  }
-
-  massimoCosti(): number {
-    return Math.max(this.num(this.dati.costsManual), this.costiAttesi());
-  }
-
-  date(): { consegna: string; fine: string } {
-    return {
-      consegna: dataLeggibile(this.dati.deliveryDate) ?? 'Consegna non indicata',
-      fine: dataLeggibile(this.dati.endDate) ?? 'Fine non indicata',
-    };
-  }
-
-  tempi(): string {
-    const e = this.esito();
-    return e ? testoTempi(this.dati.status, this.dati.endDate, e) : '';
-  }
-
-  costi(): string {
-    const e = this.esito();
-    const s = e ? testoScostamento(e) : null;
-    return s ? `Costi ${s} sul previsto` : 'Costi non ancora valutabili';
   }
 
   soglia(chiave: keyof typeof SOGLIE): number {
