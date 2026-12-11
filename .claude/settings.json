@@ -43,7 +43,8 @@
       "Bash(sed -n*)",
       "Bash(shellcheck*)",
       "Bash(.github/scripts/controlla-migrazioni.sh*)",
-      "Bash(.github/scripts/task.sh*)"
+      "Bash(.github/scripts/task.sh*)",
+      "Bash(.github/scripts/controlla-regole.sh*)"
     ],
     "deny": [
       "Bash(rm -rf *)",
