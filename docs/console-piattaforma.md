@@ -72,6 +72,8 @@ cliente; *Clienti CSV* e *Costi CSV* esportano i dati (ogni esportazione va nel 
 inseriscono a mano in *Costi*: data, importo, categoria, descrizione e azienda facoltativa (vuota = costo
 generale). API: `GET /api/platform/dashboard?period=month|quarter|year&year=&n=`, `GET …/dashboard/export/clients.csv` e `costs.csv`, `GET /api/platform/costs`, `PUT`/`DELETE /api/platform/costs/{id}` (solo `platform:admin`, `DELETE` idempotente). Ricavi, incassi, margine, ritardi e contratti in scadenza non ci sono ancora: servirà collegare la dashboard alle condizioni economiche (1.5a, solo API) e ai contratti.
 
+**Preventivo costi** — voce *Preventivo* nella barra della console, dopo *Costi* ([modulo](moduli/preventivo-costi.md), [ADR 0041](decisioni/0041-preventivo-costi-console.md)). Stima dei costi mensili di esercizio per scenario (server con Docker o Kubernetes, database in Docker o gestito) con confronto delle quattro combinazioni; calcolo solo nel browser, senza API né dati salvati.
+
 **Altre operazioni**
 
 | Cosa | Dove |
