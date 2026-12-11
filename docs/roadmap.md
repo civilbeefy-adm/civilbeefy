@@ -9,6 +9,8 @@ Se una voce non sta in una sessione di lavoro, va spezzata qui prima di comincia
 
 ## Come avviare una sessione di lavoro
 
+0. **Lavagna**: all'inizio `/coordina` (o `.github/scripts/task.sh stato`) mostra i task in corso e quelli liberi che non
+   confliggono; `task.sh prendi <id>` lo prende ([ADR 0048](decisioni/0048-lavagna-dei-task.md)). `CLAUDE_UTENTE` identifica l'utente.
 1. Una **sessione nuova per ogni pull request**.
 2. Prompt di partenza con il numero della voce, ad esempio: «Voce 1.2 della roadmap, modulo
    `docs/moduli/clienti.md`. Segui il ricettario in CLAUDE.md.»
@@ -19,7 +21,7 @@ Se una voce non sta in una sessione di lavoro, va spezzata qui prima di comincia
 
 ## Legenda
 
-Stato: ⬜ da fare · 🟨 in corso · ✅ fatto · ⏸️ in attesa di una decisione esterna.
+Stato: ⬜ da fare · 🟨 iniziata o parziale (chi la sta lavorando adesso lo dice la lavagna, non questa colonna) · ✅ fatto · ⏸️ in attesa di una decisione esterna.
 
 🔐 = passa da `/security-review`. La colonna *Migr.* è il numero Flyway **previsto**, un promemoria:
 il numero reale è il prossimo libero segnalato dall'hook `SessionStart`
