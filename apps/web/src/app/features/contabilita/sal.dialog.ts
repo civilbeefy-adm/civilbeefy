@@ -123,10 +123,11 @@ interface PosaTesto {
 
       <fieldset [disabled]="sola()">
         <div class="griglia">
-          <mat-form-field class="largo">
+          <mat-form-field class="largo" subscriptSizing="dynamic">
             <mat-label>Ditta</mat-label>
             <input
               matInput
+              [disabled]="sola()"
               [ngModel]="ditta()"
               (ngModelChange)="cambiaDitta($event)"
               [matAutocomplete]="ditteAuto"
@@ -148,6 +149,7 @@ interface PosaTesto {
             <mat-label>Numero del SAL</mat-label>
             <input
               matInput
+              [disabled]="sola()"
               type="number"
               min="1"
               step="1"
@@ -165,10 +167,11 @@ interface PosaTesto {
             testid="sal-date"
           />
 
-          <mat-form-field>
-            <mat-label>Importo progressivo a tutto il SAL (€)</mat-label>
+          <mat-form-field subscriptSizing="dynamic">
+            <mat-label>Progressivo a tutto il SAL (€)</mat-label>
             <input
               matInput
+              [disabled]="sola()"
               inputmode="decimal"
               [ngModel]="progressivo()"
               (ngModelChange)="cambiaProgressivo($event)"
@@ -180,10 +183,11 @@ interface PosaTesto {
               <mat-hint>{{ suggerimentoProgressivo() }}</mat-hint>
             }
           </mat-form-field>
-          <mat-form-field>
+          <mat-form-field subscriptSizing="dynamic">
             <mat-label>Importo di questo SAL (€)</mat-label>
             <input
               matInput
+              [disabled]="sola()"
               inputmode="decimal"
               [ngModel]="importo()"
               (ngModelChange)="cambiaImporto($event)"
@@ -197,13 +201,14 @@ interface PosaTesto {
                 >Proposto {{ euro(proposto()!) }}: progressivo meno il SAL precedente</mat-hint
               >
             } @else {
-              <mat-hint>Puoi scrivere un'operazione, es. 12500+3200</mat-hint>
+              <mat-hint>Anche un'operazione, es. 12500+3200</mat-hint>
             }
           </mat-form-field>
-          <mat-form-field>
+          <mat-form-field subscriptSizing="dynamic">
             <mat-label>Ritenute (€)</mat-label>
             <input
               matInput
+              [disabled]="sola()"
               inputmode="decimal"
               [ngModel]="ritenute()"
               (ngModelChange)="ritenute.set($event)"
@@ -217,7 +222,13 @@ interface PosaTesto {
           </mat-form-field>
           <mat-form-field class="pieno">
             <mat-label>Descrizione dei lavori</mat-label>
-            <textarea matInput rows="2" [(ngModel)]="descrizione" maxlength="2000"></textarea>
+            <textarea
+              matInput
+              [disabled]="sola()"
+              rows="2"
+              [(ngModel)]="descrizione"
+              maxlength="2000"
+            ></textarea>
           </mat-form-field>
         </div>
 
@@ -259,6 +270,7 @@ interface PosaTesto {
                   <mat-label>Importo (€)</mat-label>
                   <input
                     matInput
+                    [disabled]="sola()"
                     inputmode="decimal"
                     [ngModel]="r.testo"
                     (ngModelChange)="aggiornaRiga(i, { testo: $event })"
@@ -322,6 +334,7 @@ interface PosaTesto {
                   <mat-label>Voce di posa</mat-label>
                   <input
                     matInput
+                    [disabled]="sola()"
                     [ngModel]="p.description"
                     (ngModelChange)="aggiornaPosa(i, { description: $event })"
                   />
@@ -330,6 +343,7 @@ interface PosaTesto {
                   <mat-label>Importo (€)</mat-label>
                   <input
                     matInput
+                    [disabled]="sola()"
                     inputmode="decimal"
                     [ngModel]="p.testo"
                     (ngModelChange)="aggiornaPosa(i, { testo: $event })"
@@ -504,7 +518,8 @@ interface PosaTesto {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       column-gap: 16px;
-      row-gap: 4px;
+      row-gap: 12px;
+      align-items: start;
     }
     .largo {
       grid-column: span 3;
