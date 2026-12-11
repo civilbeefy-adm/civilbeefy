@@ -11,7 +11,7 @@
 #   task.sh semina [--prova]            crea le issue mancanti dalle voci aperte di docs/roadmap.md
 #
 # Solo `gh api` (REST): `gh issue` e GraphQL non funzionano in sessione. Chi agisce si riconosce dalla
-# variabile d'ambiente CLAUDE_UTENTE (claude-1, claude-2…): niente account GitHub diversi richiesti.
+# variabile d'ambiente CLAUDE_UTENTE (claude-jorge, claude-toro…): niente account GitHub diversi richiesti.
 #
 # Il blocco è atomico: chi prende un task scrive un commento «claim»; vince il primo commento (id più
 # basso) dopo l'ultimo «rilascio». Chi perde ritira il proprio e sceglie un altro task.
@@ -28,7 +28,7 @@ forza_comando=0
 
 die() { echo "task.sh: $*" >&2; exit 1; }
 richiede_utente() {
-  [[ "$utente" =~ ^claude-[a-z0-9]+$ ]] || die "imposta CLAUDE_UTENTE (claude-1, claude-2…) nelle variabili d'ambiente dell'utente"
+  [[ "$utente" =~ ^claude-[a-z0-9]+$ ]] || die "imposta CLAUDE_UTENTE (claude-jorge, claude-toro…) nelle variabili d'ambiente dell'utente"
 }
 
 # --- lettura: tutte le issue aperte con etichetta `task`, normalizzate --------------------------------
@@ -255,7 +255,7 @@ cmd_semina() {
   [ "${1:-}" = "--prova" ] && prova=1
   [ -r docs/roadmap.md ] || die "docs/roadmap.md non trovato"
   if [ "$prova" = 0 ]; then
-    for e in "task:0e8a16" "in-corso:fbca04" "in-revisione:1d76db" "claude-1:5319e7" "claude-2:d93f0b"; do
+    for e in "task:0e8a16" "in-corso:fbca04" "in-revisione:1d76db" "claude-jorge:5319e7" "claude-toro:d93f0b"; do
       gh api -X POST "$api/labels" -f name="${e%%:*}" -f color="${e##*:}" > /dev/null 2>&1 || true
     done
   fi

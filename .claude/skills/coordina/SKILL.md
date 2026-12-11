@@ -6,8 +6,8 @@ description: Sceglie e prende un task libero dalla lavagna (issue GitHub) senza 
 # /coordina — lavagna dei task (ADR 0048)
 
 Due sessioni Claude lavorano su **task diversi**. Lo stato sta nelle issue GitHub (etichette `in-corso`,
-`in-revisione`, `claude-1`/`claude-2`); lo strumento è `.github/scripts/task.sh` (solo `gh api`).
-Richiede la variabile d'ambiente `CLAUDE_UTENTE` (`claude-1`, `claude-2`…), diversa per ogni utente.
+`in-revisione`, `claude-jorge`/`claude-toro`); lo strumento è `.github/scripts/task.sh` (solo `gh api`).
+Richiede la variabile d'ambiente `CLAUDE_UTENTE` (`claude-jorge`, `claude-toro`…), diversa per ogni utente.
 
 ## All'inizio
 
