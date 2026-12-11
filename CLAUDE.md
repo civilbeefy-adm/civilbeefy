@@ -93,7 +93,7 @@ cd apps/web && npm run build -- --configuration production
 - **Log lunghi**: mai l'output intero in contesto. Scarica su file e usa `grep` per l'errore
   specifico (es. `Caused by:`, `\[ERROR\]`); per un log CI già troppo grande per un tool, salvalo
   su file e filtralo con `grep`/`sed`, non rileggerlo per intero.
-- **Agenti di progetto** (`.claude/agents/`, ADR 0053): `ricercatore-ci` (log di CI → causa in 15 righe, modello leggero), `revisore` (sola lettura, giudizio sulla diff; modalità sicurezza per le 🔐), `analista-progettista` (scheda modulo e piano, prima del codice). Un agente riparte da zero: usalo solo dove isola rumore o dà un parere indipendente, non per lavoro che puoi fare direttamente.
+- **Agenti di progetto** (`.claude/agents/`, ADR 0053): `ricercatore-ci` (log di CI → causa in 15 righe, modello leggero), `revisore` (sola lettura, giudizio sulla diff; modalità sicurezza per le 🔐), `analista-progettista` (scheda modulo e piano, prima del codice), `doc-allineatore` (a fine sviluppo aggiorna `docs/` secondo la diff). Un agente riparte da zero: usalo solo dove isola rumore o dà un parere indipendente, non per lavoro che puoi fare direttamente.
 - Dopo aver aperto la PR, **iscriviti alla sua attività** per correggere i fallimenti della CI
   quando arrivano, senza attendere né ricontrollare a vuoto.
 
