@@ -69,7 +69,6 @@ Civil Beefy usa **solo cookie tecnici**: secondo le Linee guida del Garante (pro
 | `oidc.*` | sessionStorage | web app | token di accesso | chiusura della scheda o uscita |
 | `oidc.*` (stato del login) | localStorage | web app | dati temporanei della procedura di accesso | rimossi a fine accesso |
 | database `civil-beefy` | IndexedDB | web app | copia offline delle notifiche e dei dati di dominio, modifiche in attesa; foto e allegati scattati senza connessione (in attesa di invio) e file aperti di recente (cache, max 100 MB) | **cancellato all'uscita** o se accede un altro utente |
-| cache del service worker | Cache Storage | web app | file dell'applicazione, senza dati personali | fino all'aggiornamento |
 | `civil-beefy.tema` | localStorage | web app e app installate | modalità chiara/scura scelta dall'utente | fino a quando non la cambia |
 | `civil-beefy.layout` | localStorage | web app e app installate | disposizione del menu (laterale o superiore) e barra laterale ridotta o estesa, scelte dall'utente | fino a quando non la cambia |
 | `attrezzature.cantiere`, `materiali.usato.cantiere`, `contabilita.cantiere` | localStorage | web app e app installate | ultimo cantiere scelto nelle pagine Attrezzature, Materiale usato e Contabilità (solo l'identificativo del cantiere) | fino a quando non lo cambia |

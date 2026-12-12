@@ -12,7 +12,7 @@ stato di ciascuno in [roadmap.md](roadmap.md). Le nuove entità si aggiungono co
 
 | Domanda | Risposta in breve | Dettaglio |
 |---------|-------------------|-----------|
-| Cosa gira? | Client Angular (web/PWA, desktop e Android con Tauri) → API Spring Boot → PostgreSQL; identità in Keycloak | [Panoramica](#panoramica) |
+| Cosa gira? | Client Angular (web, desktop e Android con Tauri) → API Spring Boot → PostgreSQL; identità in Keycloak | [Panoramica](#panoramica) |
 | Come si separano le aziende? | `tenant_id` dal token, Row Level Security su ogni tabella, utente del database senza superuser | [Multi-tenant](#multi-tenant) |
 | Chi può fare cosa? | Ruoli per azienda → permessi controllati nel backend; il piano (entitlement) decide le funzioni | [Identità e profilazione](#identità-e-profilazione), [Licenze ed entitlement](#licenze-ed-entitlement) |
 | E senza rete? | Dati locali in Dexie e coda di scritture (outbox) inviata alla sincronizzazione | [Offline e sincronizzazione](#offline-e-sincronizzazione) |
@@ -35,7 +35,7 @@ Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md), con un file
 
 ```
 ┌────────────── Client (stesso codice Angular) ──────────────┐
-│  Web/PWA      Desktop (Tauri)      Android (Tauri)         │
+│  Web          Desktop (Tauri)      Android (Tauri)         │
 │        IndexedDB (Dexie): dati locali + outbox             │
 └───────────────┬───────────────────────────────┬────────────┘
                 │ login OIDC (code + PKCE)      │ HTTPS + JWT
@@ -135,7 +135,7 @@ Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md), con un file
   Selettore nella barra superiore, nella console e nella pagina di accesso.
 - **Telefoni**: sotto i 700px le tabelle `mat-table` diventano elenchi di schede (CSS in `styles.scss`;
   `TabelleResponsiveService` copia le intestazioni in `data-label`); dialoghi a tutta larghezza.
-  - **Web**: PWA con service worker (`@angular/pwa`), installabile e utilizzabile offline.
+  - **Web**: nessun service worker ([ADR 0057](decisioni/0057-web-senza-service-worker.md)): ogni caricamento prende l'ultima versione, l'uso offline è delle app.
   - **Desktop**: la stessa build incapsulata da **Tauri 2** (`apps/desktop`), installer Windows.
   - **Android**: la stessa build e lo stesso progetto Tauri, pacchettizzati come APK firmato
     ([ADR 0011](decisioni/0011-app-android.md)) e distribuito dalla pagina `/app-desktop` del
@@ -150,7 +150,7 @@ Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md), con un file
   ogni controllo vale solo se ripetuto nel backend.
 - **Configurazione a runtime**: URL dell'API e del provider di identità arrivano da `config.json`
   caricato all'avvio (in Docker è generato dalle variabili d'ambiente del container). La stessa
-  build serve quindi qualsiasi installazione o cliente; il service worker conserva l'ultima
+  build serve quindi qualsiasi installazione o cliente; le app desktop e Android conservano l'ultima
   configurazione per l'avvio offline.
 
 ## App desktop
