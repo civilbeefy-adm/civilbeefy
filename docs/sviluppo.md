@@ -66,7 +66,7 @@ e menu laterale. Scelta e alternative: [ADR 0006](decisioni/0006-interfaccia-ang
 
 - **Logo e colori del prodotto**: `apps/web/public/branding/logo.svg` e palette generata dal
   colore principale `#0B5C8E` e di accento `#F2B300`, il giallo del logo (procedura in [apps/web/README.md](../apps/web/README.md)). Il simbolo a celle
-  esagonali è usato anche come icona della scheda del browser, della PWA e dell'app desktop.
+  esagonali è usato anche come icona della scheda del browser e dell'app desktop.
 - **Marchio di un cliente** senza ricompilare: `branding` in `config.json` (nome, logo, colore
   principale e di accento) o, con Docker, `BRAND_NAME`, `BRAND_LOGO_URL`, `BRAND_PRIMARY_COLOR`,
   `BRAND_ACCENT_COLOR`. Vale anche per le **pagine di accesso** (Keycloak sullo stesso dominio legge lo

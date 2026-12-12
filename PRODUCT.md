@@ -25,7 +25,7 @@ Un'unica installazione serve più aziende (Row Level Security), con app web, des
 Sessioni lunghe in ufficio su schermi larghi con tabelle e moduli; uso rapido in cantiere da telefono. Accesso con Keycloak (OIDC). Menu in tre varianti provvisorie (A fisarmonica laterale, B barra con tendine, C icone con pannello): la A è la preferita, conferma definitiva in attesa.
 
 ## Capabilities and Constraints
-- Frontend Angular + Angular Material, PWA, Dexie offline; desktop e Android con Tauri.
+- Frontend Angular + Angular Material, Dexie offline; desktop e Android con Tauri.
 - Interfaccia: solo componenti Angular Material; colori, forme e tipografia solo da `var(--mat-sys-…)`, mai colori fissi; l'accento giallo (`--mat-sys-tertiary`) solo come riempimento, mai come colore del testo; font e icone inclusi nell'app, nessun CDN esterno.
 - Il marchio del cliente deve potersi applicare ovunque (tema da config).
 - Italiano come lingua dell'interfaccia.

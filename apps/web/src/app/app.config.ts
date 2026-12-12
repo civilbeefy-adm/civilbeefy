@@ -4,20 +4,17 @@ import {
   ApplicationConfig,
   LOCALE_ID,
   inject,
-  isDevMode,
   provideAppInitializer,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { MatIconRegistry } from '@angular/material/icon';
-import { provideServiceWorker } from '@angular/service-worker';
 import { routes } from './app.routes';
 import { authInterceptor } from './core/autenticazione/autenticazione.interceptor';
 import { AutenticazioneService } from './core/autenticazione/autenticazione.service';
 import { ConfigurazioneAppService } from './core/configurazione/configurazione-app';
 import { BrandingService } from './core/branding/branding.service';
-import { isPackagedDesktopApp } from './core/platform';
 import { DatiLocaliService } from './core/privacy/dati-locali.service';
 
 // Date e numeri in italiano.
@@ -52,10 +49,5 @@ export const appConfig: ApplicationConfig = {
     }),
     provideRouter(routes, withComponentInputBinding()),
     provideHttpClient(withInterceptors([authInterceptor])),
-    provideServiceWorker('ngsw-worker.js', {
-      // Nell'app desktop i file sono già locali: niente service worker.
-      enabled: !isDevMode() && !isPackagedDesktopApp(),
-      registrationStrategy: 'registerWhenStable:30000',
-    }),
   ],
 };

@@ -1,7 +1,7 @@
 # Civil Beefy
 
 **Civil Beefy** è un'applicazione aziendale per le imprese di costruzione: cantieri, maestranze e ore, rapportini, materiali,
-attrezzature, contabilità e Gantt. Un'unica base di codice per **web** (PWA), **desktop** (Tauri, Windows) e **Android** (Tauri, APK),
+attrezzature, contabilità e Gantt. Un'unica base di codice per **web**, **desktop** (Tauri, Windows) e **Android** (Tauri, APK),
 con funzionamento **offline** e sincronizzazione verso un backend **Spring Boot** su **PostgreSQL**; accesso con **Keycloak** (OIDC);
 un'unica installazione serve più aziende (multi-tenant, Row Level Security).
 
@@ -58,7 +58,7 @@ flowchart TD
 civil-beefy/
 ├── apps/
 │   ├── api/       # Spring Boot (Java 21, Maven): monolite modulare, un pacchetto per modulo
-│   ├── web/       # Angular + Angular Material, PWA, Dexie (offline), oidc-client-ts
+│   ├── web/       # Angular + Angular Material, Dexie (offline), oidc-client-ts
 │   └── desktop/   # Tauri 2: app Windows e Android che incapsulano la build web
 ├── infra/
 │   ├── docker/    # compose per lo sviluppo locale, Dockerfile web, nginx

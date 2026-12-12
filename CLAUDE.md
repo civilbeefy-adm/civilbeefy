@@ -6,7 +6,7 @@ sostituito, perché lo usano configurazioni, token e installazioni esistenti.
 
 ## Stack
 - Backend: Spring Boot (Java 21, Maven) in apps/api, PostgreSQL, Flyway per le migrazioni.
-- Frontend: Angular con Angular Material (layout per PC), PWA per il web, Dexie per il database locale in apps/web.
+- Frontend: Angular con Angular Material (layout per PC), web senza service worker (ADR 0057), Dexie per il database locale in apps/web.
 - Identità: Keycloak 26 (OIDC), realm versionato in infra/keycloak/realm; utenti demo solo in infra/keycloak/dev. Frontend con oidc-client-ts (Authorization Code + PKCE).
 - Infrastruttura locale: infra/docker/compose.yml (compatibile con Docker e Podman).
 - Infrastruttura cloud: un server Linux (VPS) creato dal pannello del fornitore e configurato dal workflow Prepara server. Terraform è stato rimosso (ADR 0007, superata).

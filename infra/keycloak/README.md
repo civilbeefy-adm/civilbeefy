@@ -75,7 +75,7 @@ Client del realm:
 
 | Client | Uso | Redirect / origini |
 |--------|-----|--------------------|
-| `civil-beefy-web` | web app e PWA | `${CIVIL_BEEFY_WEB_URL}` (variabile d'ambiente) |
+| `civil-beefy-web` | web app | `${CIVIL_BEEFY_WEB_URL}` (variabile d'ambiente) |
 | `civil-beefy-desktop` | app desktop Tauri | fissi: `http://tauri.localhost`, `tauri://localhost` (uguali per ogni installazione) |
 
 Entrambi sono pubblici con PKCE e hanno gli stessi mapper:

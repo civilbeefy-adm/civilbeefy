@@ -1,6 +1,6 @@
 # Web app (Angular 22 + Angular Material)
 
-Interfaccia unica per browser (PWA) e app desktop (Tauri). Avvio, build e test: vedi il
+Interfaccia unica per browser e app desktop (Tauri). Avvio, build e test: vedi il
 [README principale](../../README.md). Scelte grafiche: [ADR 0006](../../docs/decisioni/0006-interfaccia-angular-material.md).
 
 ## Struttura
@@ -72,16 +72,13 @@ sessione separata da quella dell'app e chiamate solo con il token degli amminist
 (`ConsoleApiService`; `authInterceptor` non manda mai il token dei dipendenti a `/api/platform`).
 Solo online e solo nel browser (non nell'app desktop).
 
-## Service worker (PWA)
+## Nessun service worker nel web
 
-`ngsw-config.json` → `navigationUrls`: il service worker risponde con la web app (anche offline)
-alle navigazioni dell'utente, **tranne** `/sso/**` (Keycloak, sullo stesso dominio in produzione),
-`/api/**` e `/downloads/**`. Senza queste esclusioni il clic su «Accedi» tornava alla pagina di
-accesso: il service worker serviva la web app al posto della pagina di login di Keycloak. Un nuovo
-percorso servito da un altro servizio dietro lo stesso dominio va aggiunto qui.
-
-Un aggiornamento arriva ai browser che hanno già l'app quando il service worker, a pagina aperta e
-inattiva per qualche secondo, scarica la nuova versione: vale dalla successiva apertura.
+Il web non tiene l'app in cache (ADR 0057): ogni caricamento prende l'ultima versione dal server, e l'uso
+offline è delle app Desktop e Android (che hanno i file sul dispositivo). nginx serve `index.html` e il
+manifest con `Cache-Control: no-cache`. `public/ngsw-worker.js` è un service worker di sola rimozione: serve ai
+browser che hanno ancora quello vecchio, che al controllo successivo si annulla e svuota le cache. Non va
+cancellato finché possono esistere quei browser.
 
 ## Privacy e dati sul dispositivo
 
