@@ -1,6 +1,6 @@
 # Modulo Personale: HR, corsi, ferie e richieste
 
-> Stato: **bozza** da confermare con Alex. Voce **1.20** di [roadmap.md](../roadmap.md) 🔐, divisa in cinque parti
+> Stato: **confermata** da Alex il 12/12/2026 (risposte in fondo). Voce **1.20** di [roadmap.md](../roadmap.md) 🔐, divisa in cinque parti
 > (una PR ciascuna): **1.20a** scheda HR, **1.20b** corsi e attestati, **1.20c** ferie, permessi e malattia,
 > **1.20d** richieste di personale, **1.20e** import ed export da Excel. Fonte: [inventario del
 > prototipo](../riferimenti/prototipo-beta-inventario.md) (scheda HR e corsi ~5480, ferie e malattia ~5140, richieste di
@@ -84,9 +84,14 @@ cottimo (la verifica dei corsi dei subappaltatori serve in cantiere). Stato: val
 scaduto.
 
 **1.20c** `leave_requests`: `worker_id`, `kind` (`vacation` ferie, `permit` permesso, `sickness` malattia),
-`start_date`, `end_date`, `hours` (permesso a ore), `note`, `status` (`requested`, `approved`, `rejected`,
-`cancelled`; la malattia nasce `approved`: è una comunicazione), `sickness_protocol` (cifrato), `decided_by`,
-`decided_at`, `decision_note`. La persona viene dall'utente collegato (`workers.user_id`), come per le ore.
+`start_date`, `end_date`, `hours` (permesso a ore), `note`, `status` (`requested`, `site_ok`, `approved`,
+`rejected`, `cancelled`; la malattia nasce `approved`: è una comunicazione), `sickness_protocol` (cifrato),
+`site_ok_by`, `site_ok_at` (ok del capocantiere), `decided_by`, `decided_at`, `decision_note`. Approvazione in due
+passi (domanda 4): le ferie e i permessi di operai e caposquadra passano prima dal capocantiere di un loro cantiere
+(`requested` → `site_ok`, oppure `rejected` con nota), poi dalla conferma di Manager, Amministrativo o Proprietà
+(`site_ok` → `approved` o `rejected`). Chi conferma vede se manca l'ok del capocantiere e può decidere comunque
+(persona senza cantiere, capocantiere assente); le richieste del capocantiere e dell'ufficio vanno direttamente alla
+conferma. La persona viene dall'utente collegato (`workers.user_id`), come per le ore.
 
 **1.20d** `staff_requests`: `site_id`, `qualification`, `quantity`, `start_date`, `end_date`, `note`, `status`
 (`open`, `answered`, `rejected`, `cancelled`), `requested_by`, `answered_by`, `answered_at`, `answer_note`, persone
@@ -100,7 +105,8 @@ come l'import degli utenti), le righe vanno all'API una a una con `PUT` idempote
 
 Voci di menu nuove in `VociMenu`: `maestranze-hr` («Scheda HR») e `maestranze-corsi` («Corsi e attestati»).
 Esistenti, oggi solo interfaccia: `maestranze-ferie` (area LAVORO) e `maestranze-richieste` (COORDINAMENTO).
-Permessi nuovi senza voce: `leave:approve` (approva ferie e permessi) e `staff-requests:approve` (risponde alle
+Permessi nuovi senza voce: `leave:site-ok` (ok del capocantiere alle ferie degli operai dei suoi cantieri),
+`leave:approve` (conferma ferie e permessi) e `staff-requests:approve` (risponde alle
 richieste di personale). Nuove versioni dei modelli in `ModelliRuolo`; il ruolo di sistema ha tutto il catalogo,
 quindi vede anche i dati HR: va dato solo a persone fidate (da scrivere nella guida).
 
@@ -109,7 +115,8 @@ quindi vede anche i dati HR: va dato solo a persone fidate (da scrivere nella gu
 | Scheda HR (1.20a) | modifica | modifica | solo scadenze | — | — |
 | Corsi e attestati (1.20b) | modifica | modifica | modifica | vede | — |
 | Le mie ferie e malattie (1.20c) | sì | sì | sì | sì | sì |
-| Approva ferie e permessi (1.20c) | sì | sì | sì | vede gli assenti dei suoi cantieri | — |
+| Ok alle ferie degli operai (1.20c) | — | — | — | sì (suoi cantieri) | — |
+| Conferma ferie e permessi (1.20c) | sì | sì | sì | vede gli assenti dei suoi cantieri | — |
 | Richieste di personale (1.20d) | risponde | — | crea e risponde | crea (suoi cantieri) | — |
 | Import ed export Excel (1.20e) | sì | sì | — | — | — |
 
@@ -125,7 +132,8 @@ decisione commerciale).
 - **Corsi e attestati** (1.20b): tabella persone × corsi con il colore della scadenza, filtro per cantiere e per corso;
   scheda della persona con i corsi, «Aggiungi corso», attestato da foto o PDF; pagina «Elenco dei corsi».
 - **Ferie e malattia** (1.20c): sul telefono «Le mie richieste» (nuova ferie o permesso, comunica malattia con il
-  protocollo, stato); su PC «Da approvare» con approva o rifiuta e calendario delle assenze del mese. Nelle ore del
+  protocollo, stato); per il capocantiere «Da vedere» con ok o rifiuta; su PC «Da
+  confermare» con conferma o rifiuta (con l'indicazione dell'ok del capocantiere) e calendario delle assenze del mese. Nelle ore del
   capocantiere la persona assente ha l'etichetta «Ferie» o «Assente».
 - **Richieste di personale** (1.20d): elenco per stato e cantiere; «Nuova richiesta» (cantiere, qualifica, quante
   persone, dal… al…); «Rispondi» con le persone dall'Elenco personale e «Impegna sul cantiere».
@@ -172,10 +180,12 @@ ripetuto, permessi di ogni ruolo della tabella, campi delicati assenti dalle ris
 frontend con rotta e guard, Dexie dove previsto, documentazione (questa scheda, [roadmap](../roadmap.md),
 [privacy-gdpr.md](../privacy-gdpr.md), `docs/database.md`). In più: 1.20a cifratura verificata nel database (il
 valore salvato non è in chiaro), IBAN mascherato, «Elimina dati HR» che azzera i campi, ADR; 1.20c l'operaio vede
-solo le sue richieste e il capocantiere non vede il motivo delle assenze; 1.20d persone e cantiere della stessa
+solo le sue richieste, il capocantiere dà l'ok solo alle persone dei suoi cantieri e il capocantiere non vede il motivo delle assenze; 1.20d persone e cantiere della stessa
 azienda; 1.20e righe sbagliate scartate senza fermare l'import.
 
-## Domande aperte per Alex, con la risposta proposta
+## Decisioni confermate da Alex (12/12/2026)
+
+Tutte le risposte proposte sono confermate, con una modifica alla 4.
 
 1. **Chi vede la scheda HR completa** (IBAN, codice fiscale, documenti, idoneità)? → Solo Proprietà e Amministrativo.
    Il Manager vede le scadenze, non i dati; il Capocantiere vede corsi e «idoneità valida o scaduta».
@@ -184,8 +194,9 @@ azienda; 1.20e righe sbagliate scartate senza fermare l'import.
    le vede anche il capocantiere delle persone sui suoi cantieri, perché servono a non mandarle in pericolo.
 3. **Malattia: serve caricare il certificato?** → No. L'operaio scrive le date e il numero di protocollo INPS; nessun
    file. Nemmeno per le ferie servono allegati.
-4. **Chi approva ferie e permessi?** → Manager, Amministrativo e Proprietà. Il capocantiere vede chi manca sui suoi
-   cantieri (per la malattia solo «assente», senza motivo) ma non approva.
+4. **Chi approva ferie e permessi?** → In due passi: il capocantiere dà il suo ok alle ferie e ai permessi degli
+   operai dei suoi cantieri, poi conferma Manager, Amministrativo o Proprietà. Per la malattia il capocantiere vede
+   solo «assente», senza motivo.
 5. **Richieste di personale: chi chiede e chi risponde?** → Chiede il capocantiere per i suoi cantieri (anche il
    Manager); risponde il Manager o la Proprietà indicando le persone, e da lì con un clic le impegna sul cantiere.
 6. **Dati che il prototipo aveva e che proponiamo di non tenere**: casellario giudiziario, note libere nella scheda
