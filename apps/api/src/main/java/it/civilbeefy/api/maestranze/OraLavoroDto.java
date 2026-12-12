@@ -4,24 +4,38 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-/** Ore del giorno come le vede il client (voci 1.12b-c). Nessun costo orario: quello resta nell'elenco personale. */
+/**
+ * Ore del giorno come le vede il client (voci 1.12b-c, 1.12e). Nessun costo orario: quello resta nell'elenco
+ * personale. Cassa integrazione: {@code workerCig*} è la proposta dell'operaio, {@code cigHours}/{@code cigReason}
+ * la scelta del capocantiere (vuota = vale la proposta), {@code effectiveCig*} quella che conta e
+ * {@code cigDiffers} se le due sono diverse (in giallo).
+ */
 public record OraLavoroDto(UUID id, UUID workerId, UUID siteId, LocalDate workDate, BigDecimal workerHours,
-                           String workerActivity, Instant workerSentAt, BigDecimal managerHours,
-                           String managerActivity, BigDecimal cigHours, String confirmedBy, Instant confirmedAt,
-                           String enteredBy, BigDecimal effectiveHours, boolean differs, long version) {
+                           String workerActivity, BigDecimal workerCigHours, String workerCigReason,
+                           Instant workerSentAt, BigDecimal managerHours, String managerActivity,
+                           BigDecimal cigHours, String cigReason, String confirmedBy, Instant confirmedAt,
+                           String enteredBy, BigDecimal effectiveHours, boolean differs,
+                           BigDecimal effectiveCigHours, String effectiveCigReason, boolean cigDiffers,
+                           long version) {
+
+    /** Motivi della cassa integrazione: pioggia, neve o gelo, vento forte, caldo eccessivo, altro. */
+    static final String MOTIVI_CIG = "rain|snow_frost|wind|heat|other";
 
     /**
      * Corpo di {@code PUT /api/work-hours/{id}}. {@code role} dice chi scrive: {@code worker} (l'operaio, o il
-     * caposquadra per lui) scrive solo i campi {@code worker*}; {@code manager} (il capocantiere) solo
-     * {@code manager*}, {@code cigHours} e {@code confirmed}. Gli altri campi vengono ignorati.
+     * caposquadra per lui) scrive solo i campi {@code worker*} (compresa la cassa integrazione proposta);
+     * {@code manager} (il capocantiere) solo {@code manager*}, {@code cigHours}, {@code cigReason} e
+     * {@code confirmed}. Gli altri campi vengono ignorati. Con ore di cassa integrazione il motivo è obbligatorio.
      */
     public record Input(
             @NotNull @Pattern(regexp = "worker|manager") String role,
@@ -30,11 +44,32 @@ public record OraLavoroDto(UUID id, UUID workerId, UUID siteId, LocalDate workDa
             @NotNull LocalDate workDate,
             @DecimalMin("0") @DecimalMax("24") BigDecimal workerHours,
             @Size(max = 2000) String workerActivity,
+            @DecimalMin("0") @DecimalMax("24") BigDecimal workerCigHours,
+            @Pattern(regexp = MOTIVI_CIG) String workerCigReason,
             boolean send,
             @DecimalMin("0") @DecimalMax("24") BigDecimal managerHours,
             @Size(max = 2000) String managerActivity,
             @DecimalMin("0") @DecimalMax("24") BigDecimal cigHours,
+            @Pattern(regexp = MOTIVI_CIG) String cigReason,
             boolean confirmed) {
+
+        @AssertTrue(message = "Indica il motivo della cassa integrazione")
+        public boolean isMotivoCigIndicato() {
+            return "manager".equals(role)
+                    ? !OraLavoro.positive(cigHours) || cigReason != null
+                    : !OraLavoro.positive(workerCigHours) || workerCigReason != null;
+        }
+
+        @AssertTrue(message = "Ore lavorate e cassa integrazione insieme non superano 24")
+        public boolean isGiornoNonSuperato() {
+            BigDecimal ore = "manager".equals(role) ? managerHours : workerHours;
+            BigDecimal cig = "manager".equals(role) ? cigHours : workerCigHours;
+            return zero(ore).add(zero(cig)).compareTo(BigDecimal.valueOf(24)) <= 0;
+        }
+
+        private static BigDecimal zero(BigDecimal n) {
+            return n == null ? BigDecimal.ZERO : n;
+        }
     }
 
     /** Persona come la vedono le pagine delle ore: senza costo, telefono né utente collegato. */
@@ -62,9 +97,13 @@ public record OraLavoroDto(UUID id, UUID workerId, UUID siteId, LocalDate workDa
         BigDecimal effettive = o.oreEffettive();
         boolean diverse = o.getManagerHours() != null && o.getWorkerHours() != null
                 && o.getManagerHours().compareTo(o.getWorkerHours()) != 0;
+        boolean cigDiversa = o.getCigHours() != null && o.getWorkerCigHours() != null
+                && (o.getCigHours().compareTo(o.getWorkerCigHours()) != 0
+                        || !Objects.equals(o.getCigReason(), o.getWorkerCigReason()));
         return new OraLavoroDto(o.getId(), o.getWorkerId(), o.getSiteId(), o.getWorkDate(), o.getWorkerHours(),
-                o.getWorkerActivity(), o.getWorkerSentAt(), o.getManagerHours(), o.getManagerActivity(),
-                o.getCigHours(), o.getConfirmedBy(), o.getConfirmedAt(), o.getEnteredBy(), effettive, diverse,
-                o.getVersion());
+                o.getWorkerActivity(), o.getWorkerCigHours(), o.getWorkerCigReason(), o.getWorkerSentAt(),
+                o.getManagerHours(), o.getManagerActivity(), o.getCigHours(), o.getCigReason(), o.getConfirmedBy(),
+                o.getConfirmedAt(), o.getEnteredBy(), effettive, diverse, o.cigEffettiva(), o.motivoCigEffettivo(),
+                cigDiversa, o.getVersion());
     }
 }

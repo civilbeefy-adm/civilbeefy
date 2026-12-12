@@ -1,6 +1,8 @@
 import {
   RigaOre,
   VistaOre,
+  cigDiversa,
+  cigEffettiva,
   csvOre,
   giornoIso,
   idRiga,
@@ -63,6 +65,7 @@ describe('ore del giorno', () => {
       workerHours: 8,
       managerHours: 7.5,
       cigHours: 0.5,
+      cigReason: 'rain',
       workerActivity: 'Getto "solaio"',
       managerActivity: null,
       confirmedAt: 'x',
@@ -70,7 +73,19 @@ describe('ore del giorno', () => {
     const [intestazione, linea] = csvOre(vista, [riga]).split('\r\n');
     expect(intestazione.split(';')).toContain('Ore effettive');
     expect(linea).toBe(
-      '2026-12-08;"Ponte";"Rossi Mario";"Muratore";Ditta;"";8;7,5;7,5;0,5;"Getto ""solaio""";Sì',
+      '2026-12-08;"Ponte";"Rossi Mario";"Muratore";Ditta;"";8;7,5;7,5;0,5;"Pioggia";"Getto ""solaio""";Sì',
     );
+  });
+
+  it('fa contare la cassa integrazione del capocantiere, altrimenti la proposta, e la segna in giallo se diversa', () => {
+    const proposta = { workerCigHours: 4, workerCigReason: 'rain' as const };
+    expect(cigEffettiva({ ...proposta, cigHours: null, cigReason: null })).toEqual({
+      ore: 4,
+      motivo: 'rain',
+    });
+    expect(cigDiversa({ ...proposta, cigHours: null, cigReason: null })).toBe(false);
+    expect(cigDiversa({ ...proposta, cigHours: 4, cigReason: 'rain' })).toBe(false);
+    expect(cigDiversa({ ...proposta, cigHours: 4, cigReason: 'wind' })).toBe(true);
+    expect(cigEffettiva({ ...proposta, cigHours: 0, cigReason: null }).ore).toBe(0);
   });
 });

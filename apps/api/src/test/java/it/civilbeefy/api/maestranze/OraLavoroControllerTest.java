@@ -30,8 +30,8 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Ore del giorno (voci 1.12b-d): chi scrive cosa, conferma e giallo, squadra, cassa integrazione, isolamento tra
- * aziende, idempotenza e controllo di riga delle foto.
+ * Ore del giorno (voci 1.12b-e): chi scrive cosa, conferma e giallo, squadra, cassa integrazione (anche proposta
+ * dall'operaio, con il motivo), isolamento tra aziende, idempotenza e controllo di riga delle foto.
  */
 @AutoConfigureMockMvc
 class OraLavoroControllerTest extends TestIntegrazioneBase {
@@ -132,7 +132,7 @@ class OraLavoroControllerTest extends TestIntegrazioneBase {
     private String capocantiereScrive(UUID persona, String oreLavoro, String cig, boolean conferma) {
         return """
                 {"role":"manager","workerId":"%s","siteId":"%s","workDate":"%s","managerHours":%s,"cigHours":%s,
-                 "confirmed":%s}
+                 "cigReason":"rain","confirmed":%s}
                 """.formatted(persona, sito, oggi, oreLavoro, cig, conferma);
     }
 
@@ -198,6 +198,56 @@ class OraLavoroControllerTest extends TestIntegrazioneBase {
                 .andExpect(jsonPath("$.id").value(primo.toString()))
                 .andExpect(jsonPath("$.cigHours").value(2))
                 .andExpect(jsonPath("$.workerHours").value(8));
+    }
+
+    /** Proposta dell'operaio o del caposquadra con il motivo; il capocantiere la conferma o la cambia (in giallo). */
+    @Test
+    void workerProposesCigWithReasonAndManagerConfirmsOrChangesIt() throws Exception {
+        String proposta = """
+                {"role":"worker","workerId":"%s","siteId":"%s","workDate":"%s","workerHours":4,
+                 "workerCigHours":4,"workerCigReason":%s,"send":true}
+                """;
+        UUID id = UUID.randomUUID();
+        ore(operaio("u-mario"), id, proposta.formatted(mario, sito, oggi, "null")).andExpect(status().isBadRequest());
+        ore(operaio("u-mario"), id, proposta.formatted(mario, sito, oggi, "\"hail\"")).andExpect(status().isBadRequest());
+        ore(operaio("u-mario"), id, """
+                {"role":"worker","workerId":"%s","siteId":"%s","workDate":"%s","workerHours":20,
+                 "workerCigHours":6,"workerCigReason":"rain","send":true}
+                """.formatted(mario, sito, oggi)).andExpect(status().isBadRequest());
+
+        ore(operaio("u-mario"), id, proposta.formatted(mario, sito, oggi, "\"rain\""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.workerCigHours").value(4))
+                .andExpect(jsonPath("$.workerCigReason").value("rain"))
+                .andExpect(jsonPath("$.cigHours").doesNotExist())
+                .andExpect(jsonPath("$.effectiveCigHours").value(4))
+                .andExpect(jsonPath("$.effectiveCigReason").value("rain"))
+                .andExpect(jsonPath("$.cigDiffers").value(false));
+
+        // Il capocantiere corregge solo le ore: la proposta resta quella che conta.
+        ore(capocantiere(tenantA), id, """
+                {"role":"manager","workerId":"%s","siteId":"%s","workDate":"%s","managerHours":4,"confirmed":true}
+                """.formatted(mario, sito, oggi))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.effectiveCigHours").value(4))
+                .andExpect(jsonPath("$.cigDiffers").value(false));
+
+        // Il capocantiere cambia il motivo: conta il suo, in giallo.
+        ore(capocantiere(tenantA), id, """
+                {"role":"manager","workerId":"%s","siteId":"%s","workDate":"%s","managerHours":4,"cigHours":4,
+                 "cigReason":"wind","confirmed":true}
+                """.formatted(mario, sito, oggi))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.effectiveCigReason").value("wind"))
+                .andExpect(jsonPath("$.workerCigReason").value("rain"))
+                .andExpect(jsonPath("$.cigDiffers").value(true));
+
+        // Il caposquadra propone la cassa integrazione per la sua squadra, non per altri.
+        ore(caposquadra(), UUID.randomUUID(), proposta.formatted(capo, sito, oggi, "\"snow_frost\""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.effectiveCigReason").value("snow_frost"));
+        ore(caposquadra(), UUID.randomUUID(), proposta.formatted(luca, sito, oggi, "\"snow_frost\""))
+                .andExpect(status().isForbidden());
     }
 
     @Test

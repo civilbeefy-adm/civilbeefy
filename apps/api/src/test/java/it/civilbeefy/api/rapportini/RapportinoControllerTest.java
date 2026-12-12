@@ -115,7 +115,7 @@ class RapportinoControllerTest extends TestIntegrazioneBase {
         mvc.perform(put("/api/work-hours/" + UUID.randomUUID()).with(capocantiere(tenantA))
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"role":"manager","workerId":"%s","siteId":"%s","workDate":"%s","managerHours":%s,
-                         "cigHours":%s,"managerActivity":"%s","confirmed":%s}
+                         "cigHours":%s,"cigReason":"rain","managerActivity":"%s","confirmed":%s}
                         """.formatted(persona, sito, ieri, oreLavoro, cig, attivita, conferma)))
                 .andExpect(status().isOk());
     }

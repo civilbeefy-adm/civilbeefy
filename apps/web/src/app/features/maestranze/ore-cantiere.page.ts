@@ -14,13 +14,18 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { openConfirm } from '../../shared/dialogo-conferma';
 import { Cantiere, CantieriService } from '../cantieri/cantieri.service';
-import { SceltaGiornoComponent, formatoOre } from './ore-comandi';
+import { SceltaGiornoComponent, formatoOre, motivoMancante, oltreLaGiornata } from './ore-comandi';
 import {
+  MOTIVI_CIG,
+  MotivoCig,
   OreService,
   PersonaOre,
   RigaOre,
   VistaOre,
+  cigDiversa,
+  cigEffettiva,
   csvOre,
+  etichettaMotivo,
   giornoIso,
   lunedi,
   nomePersona,
@@ -120,7 +125,7 @@ interface Riga {
             >
               <mat-button-toggle value="">Tutti</mat-button-toggle>
               <mat-button-toggle value="daConfermare">Da confermare</mat-button-toggle>
-              <mat-button-toggle value="diverse">Ore diverse</mat-button-toggle>
+              <mat-button-toggle value="diverse">In giallo</mat-button-toggle>
             </mat-button-toggle-group>
             @if (modo() === 'personale') {
               <mat-button-toggle-group
@@ -246,7 +251,11 @@ interface Riga {
                       />
                     </mat-form-field>
                   </span>
-                  <span class="col-input" role="cell">
+                  <span
+                    class="col-input col-cig"
+                    role="cell"
+                    [class.giallo]="!!r.ore && cigDiversa(r.ore)"
+                  >
                     <mat-form-field subscriptSizing="dynamic" appearance="outline" class="numero">
                       <input
                         matInput
@@ -256,11 +265,37 @@ interface Riga {
                         max="24"
                         step="0.5"
                         [attr.aria-label]="'Cassa integrazione di ' + nome(r.persona)"
-                        placeholder="0"
-                        [ngModel]="r.ore?.cigHours || null"
-                        (change)="salva(r, { cigHours: numero($event) ?? 0 })"
+                        [placeholder]="
+                          r.ore?.workerCigHours != null ? formato(r.ore!.workerCigHours) : '0'
+                        "
+                        [ngModel]="bozzeCig()[r.persona.id] ?? r.ore?.cigHours"
+                        (change)="salva(r, { cigHours: numero($event) })"
                       />
                     </mat-form-field>
+                    @if (cigDaMostrare(r) > 0) {
+                      <mat-form-field subscriptSizing="dynamic" appearance="outline" class="motivo">
+                        <mat-select
+                          [attr.aria-label]="
+                            'Motivo della cassa integrazione di ' + nome(r.persona)
+                          "
+                          [placeholder]="motivo(r.ore?.workerCigReason) || 'Motivo'"
+                          [value]="r.ore?.cigHours != null ? r.ore!.cigReason : null"
+                          (selectionChange)="salva(r, { cigReason: $event.value })"
+                        >
+                          @for (m of motivi; track m.valore) {
+                            <mat-option [value]="m.valore">{{ m.etichetta }}</mat-option>
+                          }
+                        </mat-select>
+                      </mat-form-field>
+                    }
+                    @if (bozzeCig()[r.persona.id] != null) {
+                      <span class="sotto manca">Scegli il motivo</span>
+                    } @else if (r.ore && cigDiversa(r.ore)) {
+                      <span class="sotto"
+                        >proposta {{ formato(r.ore.workerCigHours) }} h ·
+                        {{ motivo(r.ore.workerCigReason) }}</span
+                      >
+                    }
                   </span>
                   <span class="col-stato" role="cell">
                     @if (r.ore?.confirmedAt) {
@@ -304,7 +339,8 @@ interface Riga {
             <p class="legenda">
               <span class="campione giallo" aria-hidden="true"></span>In giallo le ore dell'operaio
               diverse da quelle del capocantiere: contano quelle del capocantiere. Un campo vuoto
-              conferma le ore dell'operaio.
+              conferma le ore dell'operaio; lo stesso vale per la cassa integrazione proposta, con
+              il suo motivo.
             </p>
           }
         } @else {
@@ -395,7 +431,7 @@ interface Riga {
     .riga,
     .totale {
       display: grid;
-      grid-template-columns: minmax(0, 2fr) minmax(140px, 1.5fr) 112px 112px minmax(220px, 1fr);
+      grid-template-columns: minmax(0, 2fr) minmax(140px, 1.5fr) 112px 168px minmax(220px, 1fr);
       align-items: center;
       column-gap: 16px;
       padding: 0 20px;
@@ -456,6 +492,20 @@ interface Riga {
     }
     .numero {
       width: 96px;
+    }
+    .col-cig {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 6px 10px;
+      margin-left: -10px;
+      border-radius: var(--mat-sys-corner-small);
+    }
+    .motivo {
+      width: 148px;
+    }
+    .manca {
+      color: var(--mat-sys-error);
     }
     .col-stato {
       display: flex;
@@ -595,6 +645,11 @@ export class OreCantierePage implements OnInit {
   protected readonly formato = formatoOre;
   protected readonly nome = nomePersona;
   protected readonly diverse = oreDiverse;
+  protected readonly cigDiversa = cigDiversa;
+  protected readonly motivo = etichettaMotivo;
+  protected readonly motivi = MOTIVI_CIG;
+  /** Ore di cassa integrazione scritte senza motivo: restano qui finché il motivo non è scelto. */
+  protected readonly bozzeCig = signal<Record<string, number>>({});
   protected readonly effettive = oreEffettive;
 
   /** Persone del tipo della pagina (la ditta, oppure subappalto e cottimo). */
@@ -617,7 +672,7 @@ export class OreCantierePage implements OnInit {
     if (this.filtro() === 'daConfermare') {
       elenco = elenco.filter((r) => r.ore && !r.ore.confirmedAt && oreEffettive(r.ore) != null);
     } else if (this.filtro() === 'diverse') {
-      elenco = elenco.filter((r) => r.ore && oreDiverse(r.ore));
+      elenco = elenco.filter((r) => r.ore && (oreDiverse(r.ore) || cigDiversa(r.ore)));
     }
     if (this.modo() !== 'personale' || this.ordine() === 'persone') {
       return elenco;
@@ -635,7 +690,7 @@ export class OreCantierePage implements OnInit {
     return {
       operaio: somma((r) => r.workerHours),
       effettive: somma((r) => oreEffettive(r)),
-      cig: somma((r) => r.cigHours),
+      cig: somma((r) => cigEffettiva(r).ore),
     };
   });
   protected readonly aggiungibili = computed(() => {
@@ -712,24 +767,63 @@ export class OreCantierePage implements OnInit {
     return Number.isFinite(n) ? Math.min(24, Math.max(0, n)) : null;
   }
 
+  /** Ore di cassa integrazione da mostrare nella cella: in attesa del motivo, del capocantiere o proposte. */
+  protected cigDaMostrare(r: Riga): number {
+    return this.bozzeCig()[r.persona.id] ?? (r.ore ? (cigEffettiva(r.ore).ore ?? 0) : 0);
+  }
+
   protected async salva(
     r: Riga,
-    cambio: Partial<{ managerHours: number | null; cigHours: number; confirmed: boolean }>,
+    cambio: Partial<{
+      managerHours: number | null;
+      cigHours: number | null;
+      cigReason: MotivoCig;
+      confirmed: boolean;
+    }>,
   ): Promise<void> {
     const siteId = this.siteId();
     if (!siteId) {
       return;
     }
     const prima = r.ore;
+    const id = r.persona.id;
+    // Cassa integrazione vuota = vale la proposta dell'operaio. Scegliendo solo il motivo si tengono le ore già
+    // scritte (o quelle proposte); senza motivo le ore restano in attesa, perché il server le rifiuterebbe.
+    const cig =
+      'cigHours' in cambio
+        ? (cambio.cigHours ?? null)
+        : (this.bozzeCig()[id] ??
+          prima?.cigHours ??
+          (cambio.cigReason ? (prima?.workerCigHours ?? null) : null));
+    const motivoCig =
+      cambio.cigReason ??
+      (prima?.cigHours != null ? prima.cigReason : null) ??
+      prima?.workerCigReason ??
+      null;
+    this.bozzeCig.update((b) => {
+      const resto = { ...b };
+      delete resto[id];
+      return resto;
+    });
+    if (motivoMancante(cig, motivoCig)) {
+      this.bozzeCig.update((b) => ({ ...b, [id]: cig! }));
+      return;
+    }
+    const managerHours =
+      'managerHours' in cambio ? (cambio.managerHours ?? null) : (prima?.managerHours ?? null);
+    if (oltreLaGiornata(managerHours, cig)) {
+      this.snack.open('Ore lavorate e cassa integrazione insieme non superano 24', 'OK');
+      return;
+    }
     const riga = await this.service.salvaCapocantiere(
       r.persona.id,
       prima?.siteId ?? siteId,
       this.giorno(),
       {
-        managerHours:
-          'managerHours' in cambio ? (cambio.managerHours ?? null) : (prima?.managerHours ?? null),
+        managerHours,
         managerActivity: prima?.managerActivity ?? null,
-        cigHours: cambio.cigHours ?? prima?.cigHours ?? 0,
+        cigHours: cig,
+        cigReason: cig ? motivoCig : null,
         confirmed: cambio.confirmed ?? !!prima?.confirmedAt,
       },
     );
@@ -747,6 +841,7 @@ export class OreCantierePage implements OnInit {
             managerHours: r.ore!.managerHours,
             managerActivity: r.ore!.managerActivity,
             cigHours: r.ore!.cigHours,
+            cigReason: r.ore!.cigReason,
             confirmed: true,
           }),
         );

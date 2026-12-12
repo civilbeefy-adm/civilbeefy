@@ -1,8 +1,9 @@
 import { Component, computed, input, model } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatChipsModule } from '@angular/material/chips';
 import { MatIconModule } from '@angular/material/icon';
 import { CampoDataComponent } from '../../shared/campo-data.component';
-import { giornoIso } from './ore.service';
+import { MOTIVI_CIG, MotivoCig, giornoIso } from './ore.service';
 
 const FORMATO_GIORNO = new Intl.DateTimeFormat('it-IT', {
   weekday: 'long',
@@ -173,4 +174,106 @@ export class ContaoreComponent {
   protected cambia(delta: number): void {
     this.valore.set(Math.min(24, Math.max(0, (this.valore() ?? 0) + delta)));
   }
+}
+
+/**
+ * Cassa integrazione proposta dall'operaio o dal caposquadra (voce 1.12e): ore con − e + e, se sono più di zero,
+ * il motivo da scegliere (obbligatorio). Il motivo mancante è segnalato con il testo, non solo con il colore.
+ */
+@Component({
+  selector: 'app-cassa-integrazione',
+  imports: [ContaoreComponent, MatChipsModule, MatIconModule],
+  template: `
+    <div class="cig" role="group" [attr.aria-label]="etichetta()">
+      <div class="testa">
+        <span class="titolo"
+          ><mat-icon aria-hidden="true">umbrella</mat-icon>{{ etichetta() }}</span
+        >
+        <app-contaore
+          [etichetta]="etichetta()"
+          [disabilitato]="disabilitato()"
+          [valore]="ore()"
+          (valoreChange)="ore.set($event)"
+        />
+      </div>
+      @if ((ore() ?? 0) > 0) {
+        <mat-chip-listbox
+          class="motivi"
+          [attr.aria-label]="'Motivo di ' + etichetta().toLowerCase()"
+          [disabled]="disabilitato()"
+          [value]="motivo()"
+          (change)="motivo.set($event.value ?? null)"
+        >
+          @for (m of motivi; track m.valore) {
+            <mat-chip-option [value]="m.valore"
+              ><mat-icon matChipAvatar aria-hidden="true">{{ m.icona }}</mat-icon
+              >{{ m.etichetta }}</mat-chip-option
+            >
+          }
+        </mat-chip-listbox>
+        @if (!motivo()) {
+          <p class="manca" role="status">
+            <mat-icon aria-hidden="true">error_outline</mat-icon>Scegli il motivo
+          </p>
+        }
+      }
+    </div>
+  `,
+  styles: `
+    .cig {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .testa {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .titolo {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font: var(--mat-sys-title-small);
+    }
+    .titolo mat-icon {
+      color: var(--mat-sys-on-surface-variant);
+    }
+    .manca {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0;
+      font: var(--mat-sys-body-small);
+      color: var(--mat-sys-error);
+    }
+    .manca mat-icon {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+    }
+  `,
+})
+export class CassaIntegrazioneComponent {
+  readonly ore = model<number | null>(0);
+  readonly motivo = model<MotivoCig | null>(null);
+  readonly etichetta = input('Cassa integrazione');
+  readonly disabilitato = input(false);
+
+  protected readonly motivi = MOTIVI_CIG;
+}
+
+/** Vero se ci sono ore di cassa integrazione senza motivo: non si salva finché non è scelto. */
+export function motivoMancante(ore: number | null | undefined, motivo: MotivoCig | null): boolean {
+  return (ore ?? 0) > 0 && !motivo;
+}
+
+/** Vero se ore lavorate e cassa integrazione insieme superano 24: il server le rifiuterebbe. */
+export function oltreLaGiornata(
+  ore: number | null | undefined,
+  cig: number | null | undefined,
+): boolean {
+  return (ore ?? 0) + (cig ?? 0) > 24;
 }

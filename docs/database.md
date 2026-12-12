@@ -72,7 +72,7 @@ Le schede dei moduli in [moduli/](moduli/) spiegano le regole; qui solo cosa con
 |--------|---------|-----------|
 | Cantieri (`V10`) | `sites` | anagrafica, soglie del semaforo, nomine e contatti esterni (colonne JSONB); `manager_id` è il responsabile |
 | Gantt (`V11`–`V14`) | `site_tasks`, `site_calendars`, `site_baselines` | attività del cantiere in gerarchia con ordine manuale, calendario lavorativo, baseline (fotografia del piano) |
-| Maestranze (`V15`–`V16`) | `workers`, `work_hours` | personale (dipendenti, subappaltatori, cottimo) e ore per persona, cantiere e giorno (campi dell'operaio e del capocantiere separati) |
+| Maestranze (`V15`–`V16`, `V28`) | `workers`, `work_hours` | personale (dipendenti, subappaltatori, cottimo) e ore per persona, cantiere e giorno (campi dell'operaio e del capocantiere separati, anche per la cassa integrazione con il motivo, V28) |
 | Rapportini (`V17`, `V23`, `V24`) | `daily_reports`, `daily_report_works`, `todo_tasks`, `todo_task_outcomes`, `daily_report_dictations` | rapportino del giorno e lavorazioni, lista da fare e suoi esiti, racconti a voce trascritti dall'IA |
 | Materiali e DDT (`V18`) | `materials`, `delivery_notes`, `material_movements` | elenco materiali unico per azienda, documenti di trasporto (con le righe nella colonna JSONB `lines`), movimenti di carico e scarico per cantiere |
 | Attrezzature (`V21`–`V22`) | `equipment`, `equipment_assignments`, `equipment_reports` | parco, noleggi e acquisti; distribuzione sui cantieri; segnalazioni di guasti e manutenzioni |

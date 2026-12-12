@@ -49,8 +49,17 @@ public class OraLavoro {
     @Column(name = "manager_activity")
     private String managerActivity;
 
-    @Column(name = "cig_hours", nullable = false)
-    private BigDecimal cigHours = BigDecimal.ZERO;
+    @Column(name = "cig_hours")
+    private BigDecimal cigHours;
+
+    @Column(name = "cig_reason")
+    private String cigReason;
+
+    @Column(name = "worker_cig_hours")
+    private BigDecimal workerCigHours;
+
+    @Column(name = "worker_cig_reason")
+    private String workerCigReason;
 
     @Column(name = "confirmed_by")
     private String confirmedBy;
@@ -96,20 +105,30 @@ public class OraLavoro {
         this.updatedAt = at;
     }
 
-    /** Ore e lavorazione dell'operaio (scritte da lui o dal suo caposquadra); {@code invia} le manda al capocantiere. */
-    void scriviOperaio(BigDecimal ore, String attivita, boolean invia, String utente, Instant at) {
+    /**
+     * Ore, lavorazione e cassa integrazione proposta dall'operaio (scritte da lui o dal suo caposquadra);
+     * {@code invia} le manda al capocantiere. Il motivo resta solo se ci sono ore di cassa integrazione.
+     */
+    void scriviOperaio(BigDecimal ore, String attivita, BigDecimal cig, String motivoCig, boolean invia,
+                       String utente, Instant at) {
         this.workerHours = ore;
         this.workerActivity = vuotoANull(attivita);
+        this.workerCigHours = cig;
+        this.workerCigReason = positive(cig) ? motivoCig : null;
         this.workerSentAt = invia ? at : null;
         tocca(utente, at);
     }
 
-    /** Correzione e conferma del capocantiere; le ore di cassa integrazione sono solo conteggiate. */
-    void scriviCapocantiere(BigDecimal ore, String attivita, BigDecimal cig, boolean conferma, String utente,
-                            Instant at) {
+    /**
+     * Correzione e conferma del capocantiere. Cassa integrazione vuota = vale la proposta dell'operaio; le ore di
+     * cassa integrazione sono per ora solo conteggiate, senza costo.
+     */
+    void scriviCapocantiere(BigDecimal ore, String attivita, BigDecimal cig, String motivoCig, boolean conferma,
+                            String utente, Instant at) {
         this.managerHours = ore;
         this.managerActivity = vuotoANull(attivita);
-        this.cigHours = cig == null ? BigDecimal.ZERO : cig;
+        this.cigHours = cig;
+        this.cigReason = positive(cig) ? motivoCig : null;
         if (conferma && confirmedAt == null) {
             this.confirmedAt = at;
             this.confirmedBy = utente;
@@ -142,6 +161,20 @@ public class OraLavoro {
         return managerHours != null ? managerHours : workerHours;
     }
 
+    /** Cassa integrazione che conta: quella del capocantiere se l'ha scritta, altrimenti la proposta dell'operaio. */
+    public BigDecimal cigEffettiva() {
+        return cigHours != null ? cigHours : workerCigHours;
+    }
+
+    /** Motivo della cassa integrazione che conta (vuoto se non ce n'è). */
+    public String motivoCigEffettivo() {
+        return cigHours != null ? cigReason : workerCigReason;
+    }
+
+    static boolean positive(BigDecimal n) {
+        return n != null && n.signum() > 0;
+    }
+
     public boolean isDeleted() {
         return deletedAt != null;
     }
@@ -165,6 +198,9 @@ public class OraLavoro {
     public BigDecimal getManagerHours() { return managerHours; }
     public String getManagerActivity() { return managerActivity; }
     public BigDecimal getCigHours() { return cigHours; }
+    public String getCigReason() { return cigReason; }
+    public BigDecimal getWorkerCigHours() { return workerCigHours; }
+    public String getWorkerCigReason() { return workerCigReason; }
     public String getConfirmedBy() { return confirmedBy; }
     public Instant getConfirmedAt() { return confirmedAt; }
     public String getEnteredBy() { return enteredBy; }

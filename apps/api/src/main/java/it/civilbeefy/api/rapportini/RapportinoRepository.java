@@ -30,17 +30,22 @@ public interface RapportinoRepository extends JpaRepository<Rapportino, UUID> {
             + "and id = :siteId and deleted_at is null", nativeQuery = true)
     Optional<CantiereBreve> cantiere(UUID tenantId, UUID siteId);
 
-    /** Ore del giorno con la persona: solo le righe con ore effettive o cassa integrazione. */
+    /**
+     * Ore del giorno con la persona: solo le righe con ore effettive o cassa integrazione (quella del capocantiere,
+     * altrimenti la proposta dell'operaio, voce 1.12e).
+     */
     @Query(value = """
             select cast(w.id as text) as workerId, w.first_name as firstName, w.last_name as lastName,
                    w.qualification as qualification, w.kind as kind, w.company_name as companyName,
                    w.team_leader as teamLeader, cast(w.team_leader_id as text) as teamLeaderId,
-                   coalesce(h.manager_hours, h.worker_hours) as hours, h.cig_hours as cigHours,
+                   coalesce(h.manager_hours, h.worker_hours) as hours,
+                   coalesce(h.cig_hours, h.worker_cig_hours, 0) as cigHours,
                    h.confirmed_at is not null as confirmed,
                    coalesce(h.manager_activity, h.worker_activity) as activity
             from work_hours h join workers w on w.id = h.worker_id and w.tenant_id = h.tenant_id
             where h.tenant_id = :tenantId and h.site_id = :siteId and h.work_date = :date and h.deleted_at is null
-              and (coalesce(h.manager_hours, h.worker_hours, 0) > 0 or h.cig_hours > 0)
+              and (coalesce(h.manager_hours, h.worker_hours, 0) > 0
+                   or coalesce(h.cig_hours, h.worker_cig_hours, 0) > 0)
             order by w.last_name, w.first_name
             """, nativeQuery = true)
     List<OraPresente> presenti(UUID tenantId, UUID siteId, LocalDate date);
@@ -51,7 +56,8 @@ public interface RapportinoRepository extends JpaRepository<Rapportino, UUID> {
                    coalesce(sum(coalesce(h.manager_hours, h.worker_hours, 0)), 0) as hours
             from work_hours h
             where h.tenant_id = :tenantId and h.site_id = :siteId and h.work_date between :from and :to
-              and h.deleted_at is null and (coalesce(h.manager_hours, h.worker_hours, 0) > 0 or h.cig_hours > 0)
+              and h.deleted_at is null and (coalesce(h.manager_hours, h.worker_hours, 0) > 0
+                   or coalesce(h.cig_hours, h.worker_cig_hours, 0) > 0)
             group by h.work_date
             """, nativeQuery = true)
     List<OreGiorno> orePerGiorno(UUID tenantId, UUID siteId, LocalDate from, LocalDate to);
