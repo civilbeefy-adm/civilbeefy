@@ -82,11 +82,28 @@ campo vince l'ultima modifica. Indicatore «Sei offline – N elementi in attesa
 4. Per le foto, Operaio, Caposquadra, Capocantiere e Manager ricevono `attachments:read/write`
    (nuove versioni dei modelli di ruolo, ADR 0042).
 
+## Decisioni del 12/12/2026 (confronto con la Beta, risposte di Alex)
+Dal confronto punto per punto con la Beta (modulo `mae`) mancano sei gruppi di funzioni, tutti da fare prima delle
+prove di fine dicembre, ciascuno con una voce di roadmap (1.12e-1.12l):
+1. Cassa integrazione: la propongono anche operaio e caposquadra (anche per tutta la squadra), con il motivo scelto
+   da un elenco (pioggia, neve o gelo, vento forte, caldo eccessivo, altro); il capocantiere conferma, in giallo se
+   diversa. Per ora **senza costo**, ma il dato va predisposto per un costo in una revisione vicina (1.12e).
+2. Ore del subappalto e del cottimo: **entrambe** le strade, le invia la persona (se ha un utente collegato) oppure le
+   scrive il capocantiere (1.12f).
+3. Mezzi di subappaltatori e cottimisti: **collegati ad Attrezzature**, non un elenco a parte in Maestranze (1.12g).
+4. Costo nel riepilogo della settimana: lo vedono Manager, Amministrativo, Proprietà **e Capocantiere** (1.12h).
+5. Amministrativo: gestisce l'elenco personale e i costi (`maestranze-elenco:edit`, 1.12h). Chiude la domanda aperta
+   in «Ruoli e permessi».
+6. Elenco personale: import ed export in Excel, «In cantiere dal», filtri «In questo cantiere» e «In altri cantieri»
+   (1.12i). Dettatura a voce della lavorazione se fattibile con gli strumenti disponibili, altrimenti si decide con
+   Jorge (1.12l).
+In più rispetto alla Beta su GitHub: foto delle attività nelle ore, funzionamento offline, filtro «Non attivi».
+
 ## Fuori scopo (per ora)
-Scheda completa HR (contratto, IBAN, scadenze, vestiario), corsi e attestati letti con IA, import da Excel,
-ferie e malattia, richieste di personale, mezzi a nolo a caldo nelle ore dei subappaltatori (arrivano con
-Attrezzature), dettatura vocale, invio delle ore da parte dei subappaltatori stessi, pull da `sync/changes`,
-scelta dell'utente collegato da un elenco (oggi si scrive l'identificativo, come il responsabile del cantiere).
+Scheda completa HR (contratto, IBAN, scadenze, vestiario), corsi e attestati letti con IA, ferie e malattia,
+richieste di personale (voce 1.20), pull da `sync/changes`, scelta dell'utente collegato da un elenco (oggi si scrive
+l'identificativo, come il responsabile del cantiere). Import da Excel, mezzi dei subappaltatori, dettatura e invio
+delle ore da parte dei subappaltatori non sono più fuori scopo: voci 1.12f-1.12l.
 
 ## Note e dipendenze
 Dipende da Cantieri (1.9): `site_id` è una chiave esterna verso `sites`, senza dipendenze Java tra i pacchetti
