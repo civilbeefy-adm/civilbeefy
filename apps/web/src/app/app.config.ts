@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
 import { MatIconRegistry } from '@angular/material/icon';
 import { routes } from './app.routes';
 import { authInterceptor } from './core/autenticazione/autenticazione.interceptor';
@@ -24,6 +25,8 @@ export const appConfig: ApplicationConfig = {
   providers: [
     { provide: LOCALE_ID, useValue: 'it' },
     provideBrowserGlobalErrorListeners(),
+    // Campi con solo il contorno in tutta l'app: più leggeri dei campi pieni grigi.
+    { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: { appearance: 'outline' } },
     // Prima del routing: configurazione dell'installazione, poi sessione OIDC.
     provideAppInitializer(async () => {
       // inject() va chiamato prima del primo await: dopo si è fuori dal contesto di injection.
