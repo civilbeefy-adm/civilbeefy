@@ -256,6 +256,7 @@ jobs:
           name: civil-beefy-android-apk
           path: apps/desktop/src-tauri/gen/android/app/build/outputs/apk/**/release/*.apk
           if-no-files-found: error
+          retention-days: 3
 
       # La chiave non deve sopravvivere al job nemmeno sui runner self-hosted. L'impronta non è
       # un segreto (è un hash, non invertibile), ma non ha motivo di restare in giro.
