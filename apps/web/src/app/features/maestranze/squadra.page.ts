@@ -7,23 +7,43 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { AllegatiComponent } from '../allegati/allegati.component';
-import { ContaoreComponent, SceltaGiornoComponent, formatoOre } from './ore-comandi';
-import { OreService, RigaOre, VistaOre, giornoIso, nomePersona, oreDiverse } from './ore.service';
+import {
+  CassaIntegrazioneComponent,
+  ContaoreComponent,
+  SceltaGiornoComponent,
+  formatoOre,
+  motivoMancante,
+  oltreLaGiornata,
+} from './ore-comandi';
+import {
+  MotivoCig,
+  OreService,
+  RigaOre,
+  VistaOre,
+  cigDiversa,
+  etichettaMotivo,
+  giornoIso,
+  nomePersona,
+  oreDiverse,
+} from './ore.service';
 
 interface Bozza {
   ore: number | null;
   attivita: string;
+  cig: number | null;
+  motivoCig: MotivoCig | null;
   modificata: boolean;
 }
 
 /**
- * «La mia squadra» del caposquadra (voce 1.12c): mette le sue ore e la lavorazione a tutta la squadra, corregge
- * persona per persona e invia al capocantiere. Le righe confermate restano in sola lettura.
+ * «La mia squadra» del caposquadra (voce 1.12c): mette le sue ore, la lavorazione e la cassa integrazione con il
+ * motivo (voce 1.12e) a tutta la squadra, corregge persona per persona e invia al capocantiere. Le righe confermate restano in sola lettura.
  */
 @Component({
   selector: 'app-squadra',
   imports: [
     AllegatiComponent,
+    CassaIntegrazioneComponent,
     ContaoreComponent,
     FormsModule,
     MatButtonModule,
@@ -71,10 +91,18 @@ interface Bozza {
               <mat-label>Lavorazione svolta</mat-label>
               <input matInput maxlength="2000" [(ngModel)]="attivitaTutti" />
             </mat-form-field>
+          </div>
+          <app-cassa-integrazione
+            etichetta="Cassa integrazione per tutti"
+            [(ore)]="cigTutti"
+            [(motivo)]="motivoTutti"
+          />
+          <div class="azione-tutti">
             <button
               mat-stroked-button
               type="button"
               (click)="applicaATutti()"
+              [disabled]="senzaMotivo(cigTutti(), motivoTutti())"
               data-testid="apply-all"
             >
               <mat-icon>done_all</mat-icon>Metti a tutti
@@ -134,8 +162,21 @@ interface Bozza {
                     {{ formato(r.workerHours) }} h.
                   </p>
                 }
-                @if (r && r.cigHours > 0) {
-                  <p class="nota">Cassa integrazione: {{ formato(r.cigHours) }} h</p>
+                <app-cassa-integrazione
+                  [etichetta]="'Cassa integrazione di ' + nome(p)"
+                  [disabilitato]="!!r?.confirmedAt"
+                  [ore]="b.cig"
+                  (oreChange)="modifica(p.id, { cig: $event })"
+                  [motivo]="b.motivoCig"
+                  (motivoChange)="modifica(p.id, { motivoCig: $event })"
+                />
+                @if (r && cigDiversa(r)) {
+                  <p class="giallo">
+                    Il capocantiere ha segnato {{ formato(r.cigHours) }} h di cassa integrazione{{
+                      r.cigHours ? ' (' + motivo(r.cigReason) + ')' : ''
+                    }}
+                    invece di {{ formato(r.workerCigHours) }} h ({{ motivo(r.workerCigReason) }}).
+                  </p>
                 }
                 <p class="nota">{{ stato(r, b).testo }}</p>
                 @if (r) {
@@ -147,11 +188,11 @@ interface Bozza {
         </mat-accordion>
 
         <div class="invio">
-          <span>{{ daInviare().length }} da inviare</span>
+          <span>{{ daInviare().length }} da inviare{{ blocco() ? ' · ' + blocco() : '' }}</span>
           <button
             mat-flat-button
             type="button"
-            [disabled]="daInviare().length === 0 || salvataggio()"
+            [disabled]="daInviare().length === 0 || salvataggio() || !!blocco()"
             (click)="invia()"
             data-testid="send-team"
           >
@@ -214,6 +255,17 @@ interface Bozza {
     }
     .campo {
       flex: 1 1 220px;
+    }
+    .tutti app-cassa-integrazione,
+    .dettaglio app-cassa-integrazione {
+      display: block;
+      flex: 1 1 100%;
+      margin-top: 12px;
+    }
+    .azione-tutti {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 8px;
     }
     .nome {
       font: var(--mat-sys-title-small);
@@ -281,10 +333,15 @@ export class SquadraPage {
   protected readonly salvataggio = signal(false);
   protected readonly oreTutti = signal<number | null>(8);
   protected readonly attivitaTutti = signal('');
+  protected readonly cigTutti = signal<number | null>(0);
+  protected readonly motivoTutti = signal<MotivoCig | null>(null);
   private readonly bozze = signal<Record<string, Bozza>>({});
   protected readonly formato = formatoOre;
   protected readonly nome = nomePersona;
   protected readonly diverse = oreDiverse;
+  protected readonly cigDiversa = cigDiversa;
+  protected readonly motivo = etichettaMotivo;
+  protected readonly senzaMotivo = motivoMancante;
 
   protected readonly persone = computed(() => this.vista()?.people ?? []);
   /** Persone con ore modificate qui oppure salvate ma non ancora inviate (escluse le confermate). */
@@ -295,6 +352,19 @@ export class SquadraPage {
       return !r?.confirmedAt && (p.siteId || r) && (b?.modificata || (r && !r.workerSentAt));
     }),
   );
+  /**
+   * Perché non si può inviare: qualcuno ha cassa integrazione senza motivo, o più di 24 ore tra lavoro e cassa
+   * integrazione (il server le rifiuterebbe). Vuoto se si può.
+   */
+  protected readonly blocco = computed(() => {
+    const bozze = this.daInviare().map((p) => this.bozza(p.id));
+    if (bozze.some((b) => motivoMancante(b.cig, b.motivoCig))) {
+      return 'manca il motivo della cassa integrazione';
+    }
+    return bozze.some((b) => oltreLaGiornata(b.ore, b.cig))
+      ? 'ore lavorate e cassa integrazione oltre 24'
+      : '';
+  });
 
   constructor() {
     effect(() => {
@@ -313,6 +383,8 @@ export class SquadraPage {
       this.bozze()[workerId] ?? {
         ore: r ? (r.workerHours ?? r.managerHours) : null,
         attivita: r?.workerActivity ?? '',
+        cig: r?.workerCigHours ?? 0,
+        motivoCig: r?.workerCigReason ?? null,
         modificata: false,
       }
     );
@@ -328,7 +400,12 @@ export class SquadraPage {
   protected applicaATutti(): void {
     for (const p of this.persone()) {
       if ((p.siteId || this.riga(p.id)) && !this.riga(p.id)?.confirmedAt) {
-        this.modifica(p.id, { ore: this.oreTutti(), attivita: this.attivitaTutti() });
+        this.modifica(p.id, {
+          ore: this.oreTutti(),
+          attivita: this.attivitaTutti(),
+          cig: this.cigTutti(),
+          motivoCig: this.cigTutti() ? this.motivoTutti() : null,
+        });
       }
     }
   }
@@ -364,6 +441,8 @@ export class SquadraPage {
           await this.service.salvaOperaio(p.id, siteId, this.giorno(), {
             workerHours: b.ore ?? 0,
             workerActivity: b.attivita,
+            workerCigHours: b.cig || null,
+            workerCigReason: b.motivoCig,
             send: true,
           }),
         );

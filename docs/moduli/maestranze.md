@@ -2,7 +2,8 @@
 
 > Stato: **bozza** da confermare con Jorge (scritta da Alex con Claude). Voce **1.12** di [roadmap.md](../roadmap.md),
 > divisa in quattro parti: **1.12a** elenco personale ✅, **1.12b** ore del giorno e conferma ✅, **1.12c** squadre e
-> cassa integrazione ✅, **1.12d** foto delle attività ✅ (1.12b-d in un'unica PR impilata su 1.12a, ADR 0042). Fonte: Beta di Alex (modulo `mae`) e il suo documento di
+> cassa integrazione ✅, **1.12d** foto delle attività ✅ (1.12b-d in un'unica PR impilata su 1.12a, ADR 0042);
+> **1.12e** cassa integrazione proposta da operaio e caposquadra, con il motivo ✅. Fonte: Beta di Alex (modulo `mae`) e il suo documento di
 > specifica (`Jorge.md`, §5.4, §8.1, §15.2). È la priorità n. 1 per le prove di fine dicembre 2026.
 
 **Scopo.** In cantiere, ogni giorno, l'operaio (dal telefono) segna le sue ore e cosa ha fatto, il caposquadra le
@@ -24,11 +25,20 @@ stesso su due dispositivi offline; il server unisce comunque per chiave naturale
 non si sovrascrivono mai a vicenda:
 - `worker_hours`, `worker_activity`, `worker_sent_at` (scritti dall'operaio o dal caposquadra per lui);
 - `manager_hours`, `manager_activity` (scritti dal capocantiere);
-- `cig_hours` (ore di cassa integrazione, es. pioggia: 4 h lavoro + 4 h CIG);
+- `worker_cig_hours`, `worker_cig_reason` (cassa integrazione **proposta** dall'operaio o dal caposquadra per lui,
+  1.12e, **V28**);
+- `cig_hours`, `cig_reason` (cassa integrazione del capocantiere, es. pioggia: 4 h lavoro + 4 h CIG; vuota = vale
+  la proposta). Motivi: `rain` pioggia, `snow_frost` neve o gelo, `wind` vento forte, `heat` caldo eccessivo,
+  `other` altro; con ore di cassa integrazione il motivo è obbligatorio e ore lavorate + cassa integrazione non
+  superano 24;
 - `confirmed_by`, `confirmed_at`; `entered_by` (chi ha inserito per ultimo).
 
 **Ore effettive** = `manager_hours` se presenti, altrimenti `worker_hours`. Se le due sono diverse, quelle
 dell'operaio restano visibili **in giallo**. Costo = ore effettive × `hourly_cost` (servirà poi ai Costi industriali).
+**Cassa integrazione effettiva** = quella del capocantiere se l'ha scritta, altrimenti la proposta (anche nel
+rapportino del giorno); se ore o motivo sono diversi, la proposta resta visibile in giallo. Per ora è **senza
+costo**; resta separata dalle ore lavorate, così un costo orario della cassa integrazione (revisione vicina) si
+moltiplicherà direttamente per le ore effettive.
 
 ## Ruoli e permessi
 Nessun permesso nuovo: le voci di menu esistono già in `VociMenu` (`maestranze-ore`, `maestranze-squadra`,
@@ -56,12 +66,14 @@ Nessun permesso nuovo: le voci di menu esistono già in `VociMenu` (`maestranze-
   etichetta «Caposquadra», tipo e ditta, cantiere (o «Disponibile»), costo orario. Scheda in sola lettura →
   «Modifica» (o «Elimina» con conferma), «Aggiungi persona», selezione multipla con «Impegna sul cantiere» e
   «Rilascia», nomina del caposquadra dalla scheda. Su telefono le righe vanno su due livelli.
-- **Le mie ore** (1.12b, telefono): giorno con frecce ‹ ›, ore con pulsanti + e −, lavorazione svolta (testo), stato
-  dell'invio (orologio / spunta), pulsante «Invia al capocantiere».
-- **La mia squadra** (1.12c, caposquadra): elenco della squadra, «Metti le mie ore e attività a tutta la squadra»,
-  poi correzione persona per persona, «Invia al capocantiere».
+- **Le mie ore** (1.12b, telefono): giorno con frecce ‹ ›, ore con pulsanti + e −, lavorazione svolta (testo),
+  cassa integrazione con + e − e il motivo da scegliere (1.12e; senza motivo non si invia), stato dell'invio
+  (orologio / spunta), pulsante «Invia al capocantiere».
+- **La mia squadra** (1.12c, caposquadra): elenco della squadra, «Metti le mie ore e attività a tutta la squadra»
+  (anche la cassa integrazione con il motivo, 1.12e), poi correzione persona per persona, «Invia al capocantiere».
 - **Personale della ditta** (1.12b, capocantiere): tabella del giorno o della settimana con ore operaio e ore
-  capocantiere affiancate, giallo dove differiscono, «Conferma le ore del giorno», cassa integrazione (1.12c),
+  capocantiere affiancate, giallo dove differiscono, «Conferma le ore del giorno», cassa integrazione (1.12c; dalla
+  1.12e la proposta dell'operaio compare nel campo vuoto, il capocantiere la conferma o scrive ore e motivo suoi),
   filtri, ordine per persone o per squadre. Su PC si scrive da tastiera.
 - **Subappalto e cottimo** (1.12b): stessa tabella, con «Aggiungi dall'elenco» per la giornata.
 - Esporta in Excel delle ore (CSV).
@@ -78,7 +90,8 @@ campo vince l'ultima modifica. Indicatore «Sei offline – N elementi in attesa
    Cambiarlo dopo vuol dire una tabella di assegnazioni al posto della colonna.
 2. Dopo la conferma del capocantiere, l'operaio può ancora cambiare le sue ore? → **No** (409); il capocantiere può
    riaprire la riga.
-3. Le ore di cassa integrazione hanno un costo per l'impresa? → **No, solo conteggiate**.
+3. Le ore di cassa integrazione hanno un costo per l'impresa? → **No, solo conteggiate** (per ora: dati
+   predisposti per un costo orario, 1.12e).
 4. Per le foto, Operaio, Caposquadra, Capocantiere e Manager ricevono `attachments:read/write`
    (nuove versioni dei modelli di ruolo, ADR 0042).
 
@@ -117,3 +130,5 @@ della stessa azienda, ditta obbligatoria per subappalto, utente collegato una vo
 Dexie, documentazione. 1.12b-d: migrazione V16 con RLS, test (`OraLavoroControllerTest`: chi scrive cosa, conferma
 e giallo, squadra, cassa integrazione, stessa riga con due id, tipi visibili al capocantiere, isolamento tra aziende,
 `DELETE` ripetuto, foto con controllo di riga), pagine con Dexie e outbox, esportazione CSV, documentazione.
+1.12e: migrazione V28, test (proposta con motivo obbligatorio e valido, al massimo 24 ore, conferma o modifica del
+capocantiere in giallo, caposquadra solo per la sua squadra), motivo nel CSV, documentazione.

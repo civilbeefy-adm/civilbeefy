@@ -21,10 +21,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Ore del giorno (voci 1.12b-c). Chi può scrivere cosa:
+ * Ore del giorno (voci 1.12b-c, 1.12e). Chi può scrivere cosa:
  * <ul>
  *   <li>operaio ({@code maestranze-ore:edit}): solo le righe della persona collegata al suo utente, sul cantiere su
- *       cui è impegnata, e solo finché il capocantiere non le ha confermate;</li>
+ *       cui è impegnata (ore, lavorazione e cassa integrazione proposta con il motivo), e solo finché il capocantiere non le ha confermate;</li>
  *   <li>caposquadra ({@code maestranze-squadra:edit}): come l'operaio, per sé e per la sua squadra;</li>
  *   <li>capocantiere ({@code maestranze-personale:edit} per la ditta, {@code maestranze-subappalto:edit} per
  *       subappalto e cottimo): correzione, cassa integrazione e conferma, sui cantieri del suo ambito.</li>
@@ -151,10 +151,11 @@ public class OraLavoroService {
         OraLavoro riga = esistente.orElseGet(() -> new OraLavoro(id, tenantId, input.workerId(), input.siteId(),
                 input.workDate(), utente, at));
         if (capocantiere) {
-            riga.scriviCapocantiere(input.managerHours(), input.managerActivity(), input.cigHours(), input.confirmed(),
-                    utente, at);
+            riga.scriviCapocantiere(input.managerHours(), input.managerActivity(), input.cigHours(), input.cigReason(),
+                    input.confirmed(), utente, at);
         } else {
-            riga.scriviOperaio(input.workerHours(), input.workerActivity(), input.send(), utente, at);
+            riga.scriviOperaio(input.workerHours(), input.workerActivity(), input.workerCigHours(),
+                    input.workerCigReason(), input.send(), utente, at);
         }
         return OraLavoroDto.from(repository.saveAndFlush(riga));
     }

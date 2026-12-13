@@ -20,8 +20,24 @@ import {
 } from '../rapportini/compiti.service';
 import { DatiDialogoFoto, FotoDialog } from '../rapportini/foto.dialog';
 import { AllegatiComponent } from '../allegati/allegati.component';
-import { ContaoreComponent, SceltaGiornoComponent, formatoOre } from './ore-comandi';
-import { OreService, RigaOre, VistaOre, giornoIso, oreDiverse } from './ore.service';
+import {
+  CassaIntegrazioneComponent,
+  ContaoreComponent,
+  SceltaGiornoComponent,
+  formatoOre,
+  motivoMancante,
+  oltreLaGiornata,
+} from './ore-comandi';
+import {
+  MotivoCig,
+  OreService,
+  RigaOre,
+  VistaOre,
+  cigDiversa,
+  etichettaMotivo,
+  giornoIso,
+  oreDiverse,
+} from './ore.service';
 
 const FORMATO_BREVE = new Intl.DateTimeFormat('it-IT', { weekday: 'short', day: 'numeric' });
 const FORMATO_ORA = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit' });
@@ -37,6 +53,7 @@ const FORMATO_ORA = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: 
   selector: 'app-mie-ore',
   imports: [
     AllegatiComponent,
+    CassaIntegrazioneComponent,
     ContaoreComponent,
     FormsModule,
     MatButtonModule,
@@ -192,10 +209,27 @@ const FORMATO_ORA = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: 
                   di {{ formato(r.workerHours) }} h: contano le sue.
                 </p>
               }
-              @if (r.cigHours > 0) {
-                <p class="nota">
-                  <mat-icon aria-hidden="true">umbrella</mat-icon>Cassa integrazione:
-                  {{ formato(r.cigHours) }} h
+            }
+
+            <app-cassa-integrazione
+              class="cig"
+              [disabilitato]="confermata()"
+              [(ore)]="cig"
+              [(motivo)]="motivoCig"
+            />
+
+            @if (riga(); as r) {
+              @if (cigCambiata()) {
+                <p class="giallo" role="note">
+                  <mat-icon aria-hidden="true">edit_note</mat-icon>
+                  <span
+                    >Il capocantiere ha segnato
+                    <strong
+                      >{{ formato(r.cigHours) }} h di cassa integrazione{{
+                        r.cigHours ? ' (' + motivo(r.cigReason) + ')' : ''
+                      }}</strong
+                    >: conta la sua.</span
+                  >
                 </p>
               }
             }
@@ -214,20 +248,32 @@ const FORMATO_ORA = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: 
               ></textarea>
             </mat-form-field>
 
+            @if (troppe()) {
+              <p class="manca" role="alert">
+                <mat-icon aria-hidden="true">error_outline</mat-icon>Ore lavorate e cassa
+                integrazione insieme non superano 24
+              </p>
+            }
+
             <p class="stato" [class.ok]="stato().ok" role="status">
               <mat-icon aria-hidden="true">{{ stato().icona }}</mat-icon>{{ stato().testo }}
             </p>
 
             @if (!confermata()) {
               <div class="azioni">
-                <button mat-button type="button" (click)="salva(false)" [disabled]="salvataggio()">
+                <button
+                  mat-button
+                  type="button"
+                  (click)="salva(false)"
+                  [disabled]="salvataggio() || senzaMotivo() || troppe()"
+                >
                   Salva senza inviare
                 </button>
                 <button
                   mat-flat-button
                   type="button"
                   (click)="salva(true)"
-                  [disabled]="salvataggio() || !ore()"
+                  [disabled]="salvataggio() || (!ore() && !cig()) || senzaMotivo() || troppe()"
                   data-testid="send-hours"
                 >
                   <mat-icon>send</mat-icon>Invia al capocantiere
@@ -409,6 +455,18 @@ const FORMATO_ORA = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: 
     .attivita {
       width: 100%;
     }
+    .cig {
+      padding-top: 12px;
+      border-top: 1px solid var(--mat-sys-outline-variant);
+    }
+    .manca {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0;
+      font: var(--mat-sys-body-medium);
+      color: var(--mat-sys-error);
+    }
     .stato.ok {
       color: var(--mat-sys-primary);
     }
@@ -517,7 +575,12 @@ export class MieOrePage implements OnInit {
   protected readonly salvataggio = signal(false);
   protected readonly ore = signal<number | null>(8);
   protected readonly attivita = signal('');
+  protected readonly cig = signal<number | null>(0);
+  protected readonly motivoCig = signal<MotivoCig | null>(null);
+  protected readonly senzaMotivo = computed(() => motivoMancante(this.cig(), this.motivoCig()));
+  protected readonly troppe = computed(() => oltreLaGiornata(this.ore(), this.cig()));
   protected readonly formato = formatoOre;
+  protected readonly motivo = etichettaMotivo;
 
   /** Cantiere del giorno: quello della riga se c'è, altrimenti quello su cui la persona è impegnata. */
   protected readonly siteId = computed(
@@ -534,6 +597,13 @@ export class MieOrePage implements OnInit {
   protected readonly diverse = computed(() => {
     const r = this.riga();
     return !!r && oreDiverse(r);
+  });
+  /** Il capocantiere ha cambiato la cassa integrazione proposta, o l'ha segnata lui. */
+  protected readonly cigCambiata = computed(() => {
+    const r = this.riga();
+    return (
+      !!r && (cigDiversa(r) || (r.cigHours != null && r.workerCigHours == null && r.cigHours > 0))
+    );
   });
   protected readonly stato = computed(() => {
     const r = this.riga();
@@ -585,6 +655,8 @@ export class MieOrePage implements OnInit {
       untracked(() => {
         this.ore.set(r ? (r.workerHours ?? r.managerHours ?? 0) : 8);
         this.attivita.set(r?.workerActivity ?? '');
+        this.cig.set(r?.workerCigHours ?? 0);
+        this.motivoCig.set(r?.workerCigReason ?? null);
       });
     });
     effect(() => {
@@ -618,6 +690,8 @@ export class MieOrePage implements OnInit {
       const riga = await this.service.salvaOperaio(v.me.id, siteId, this.giorno(), {
         workerHours: this.ore(),
         workerActivity: this.attivita(),
+        workerCigHours: this.cig() || null,
+        workerCigReason: this.motivoCig(),
         send: invia,
       });
       this.vista.set({ ...v, rows: [...v.rows.filter((r) => r.id !== riga.id), riga] });

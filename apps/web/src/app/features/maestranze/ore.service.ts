@@ -29,16 +29,57 @@ export interface RigaOre {
   workDate: string;
   workerHours: number | null;
   workerActivity: string | null;
+  /** Cassa integrazione proposta dall'operaio (o dal caposquadra per lui), con il motivo. */
+  workerCigHours: number | null;
+  workerCigReason: MotivoCig | null;
   workerSentAt: string | null;
   managerHours: number | null;
   managerActivity: string | null;
-  cigHours: number;
+  /** Cassa integrazione del capocantiere: vuota = vale la proposta dell'operaio. */
+  cigHours: number | null;
+  cigReason: MotivoCig | null;
   confirmedBy: string | null;
   confirmedAt: string | null;
   enteredBy: string | null;
   effectiveHours: number | null;
   differs: boolean;
+  effectiveCigHours: number | null;
+  effectiveCigReason: MotivoCig | null;
+  cigDiffers: boolean;
   version: number;
+}
+
+/** Motivi della cassa integrazione (voce 1.12e). */
+export type MotivoCig = 'rain' | 'snow_frost' | 'wind' | 'heat' | 'other';
+
+export const MOTIVI_CIG: readonly { valore: MotivoCig; etichetta: string; icona: string }[] = [
+  { valore: 'rain', etichetta: 'Pioggia', icona: 'rainy' },
+  { valore: 'snow_frost', etichetta: 'Neve o gelo', icona: 'ac_unit' },
+  { valore: 'wind', etichetta: 'Vento forte', icona: 'air' },
+  { valore: 'heat', etichetta: 'Caldo eccessivo', icona: 'thermostat' },
+  { valore: 'other', etichetta: 'Altro', icona: 'more_horiz' },
+];
+
+export function etichettaMotivo(m: MotivoCig | null | undefined): string {
+  return MOTIVI_CIG.find((x) => x.valore === m)?.etichetta ?? '';
+}
+
+type CampiCig = Pick<RigaOre, 'cigHours' | 'cigReason' | 'workerCigHours' | 'workerCigReason'>;
+
+/** Cassa integrazione che conta: quella del capocantiere se l'ha scritta, altrimenti la proposta. */
+export function cigEffettiva(r: CampiCig): { ore: number | null; motivo: MotivoCig | null } {
+  return r.cigHours != null
+    ? { ore: r.cigHours, motivo: r.cigReason }
+    : { ore: r.workerCigHours, motivo: r.workerCigReason };
+}
+
+/** Vero se capocantiere e operaio hanno segnato cassa integrazione diversa (ore o motivo): va in giallo. */
+export function cigDiversa(r: CampiCig): boolean {
+  return (
+    r.cigHours != null &&
+    r.workerCigHours != null &&
+    (r.cigHours !== r.workerCigHours || r.cigReason !== r.workerCigReason)
+  );
 }
 
 export interface CantiereOre {
@@ -61,14 +102,17 @@ export type Ambito = { tipo: 'mine' } | { tipo: 'team' } | { tipo: 'site'; siteI
 export interface DatiOperaio {
   workerHours: number | null;
   workerActivity: string | null;
+  workerCigHours: number | null;
+  workerCigReason: MotivoCig | null;
   send: boolean;
 }
 
-/** Valori del capocantiere: correzione, cassa integrazione, conferma. */
+/** Valori del capocantiere: correzione, cassa integrazione (vuota = vale la proposta), conferma. */
 export interface DatiCapocantiere {
   managerHours: number | null;
   managerActivity: string | null;
-  cigHours: number;
+  cigHours: number | null;
+  cigReason: MotivoCig | null;
   confirmed: boolean;
 }
 
@@ -133,6 +177,7 @@ export function csvOre(vista: VistaOre, righe: RigaOre[]): string {
     'Ore capocantiere',
     'Ore effettive',
     'Cassa integrazione',
+    'Motivo cassa integrazione',
     'Lavorazione',
     'Confermata',
   ];
@@ -148,7 +193,8 @@ export function csvOre(vista: VistaOre, righe: RigaOre[]): string {
       num(r.workerHours),
       num(r.managerHours),
       num(oreEffettive(r)),
-      num(r.cigHours),
+      num(cigEffettiva(r).ore),
+      testo(etichettaMotivo(cigEffettiva(r).motivo)),
       testo(r.managerActivity ?? r.workerActivity),
       r.confirmedAt ? 'Sì' : 'No',
     ].join(';');
@@ -157,7 +203,7 @@ export function csvOre(vista: VistaOre, righe: RigaOre[]): string {
 }
 
 /**
- * Ore del giorno (voci 1.12b-d). Le letture vengono dal server e, offline, dalla copia locale (righe in
+ * Ore del giorno (voci 1.12b-e). Le letture vengono dal server e, offline, dalla copia locale (righe in
  * `work_hours`, persone e cantieri in `work_hours_views`); le scritture passano solo dalla outbox
  * (`PUT /api/work-hours/{id}` con il ruolo di chi scrive).
  */
@@ -229,6 +275,8 @@ export class OreService {
       ...riga,
       workerHours: dati.workerHours,
       workerActivity: dati.workerActivity?.trim() || null,
+      workerCigHours: dati.workerCigHours,
+      workerCigReason: dati.workerCigHours ? dati.workerCigReason : null,
       workerSentAt: dati.send ? new Date().toISOString() : null,
     };
     return this.accoda(aggiornata, { role: 'worker', ...dati });
@@ -247,6 +295,7 @@ export class OreService {
       managerHours: dati.managerHours,
       managerActivity: dati.managerActivity?.trim() || null,
       cigHours: dati.cigHours,
+      cigReason: dati.cigHours ? dati.cigReason : null,
       confirmedAt: dati.confirmed ? (riga.confirmedAt ?? new Date().toISOString()) : null,
     };
     return this.accoda(aggiornata, { role: 'manager', ...dati });
@@ -264,6 +313,9 @@ export class OreService {
       ...riga,
       effectiveHours: oreEffettive(riga),
       differs: oreDiverse(riga),
+      effectiveCigHours: cigEffettiva(riga).ore,
+      effectiveCigReason: cigEffettiva(riga).motivo,
+      cigDiffers: cigDiversa(riga),
     };
     await this.db.work_hours.put({ ...completa });
     await this.sync.enqueue(ENTITA, 'update', {
@@ -293,15 +345,21 @@ export class OreService {
       workDate,
       workerHours: null,
       workerActivity: null,
+      workerCigHours: null,
+      workerCigReason: null,
       workerSentAt: null,
       managerHours: null,
       managerActivity: null,
-      cigHours: 0,
+      cigHours: null,
+      cigReason: null,
       confirmedBy: null,
       confirmedAt: null,
       enteredBy: null,
       effectiveHours: null,
       differs: false,
+      effectiveCigHours: null,
+      effectiveCigReason: null,
+      cigDiffers: false,
       version: 0,
     };
   }
