@@ -33,7 +33,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class EconomiaPiattaformaService {
 
-    private static final ZoneId FUSO = ZoneId.of("Europe/Rome");
+    static final ZoneId FUSO = ZoneId.of("Europe/Rome");
     private static final int MESI_MASSIMI_RIEPILOGO = 36;
 
     private final PiattaformaService piattaforma;
@@ -130,23 +130,25 @@ public class EconomiaPiattaformaService {
      * quelle che ci sono già non si toccano). Restituisce quante ne ha create.
      */
     public int generaMese(AmministratorePiattaforma admin) {
-        return piattaforma.asPlatform(() -> {
-            LocalDate today = oggi();
-            int created = 0;
-            for (Map<String, Object> t : jdbc.queryForList("""
-                    SELECT t.id, (SELECT l.max_users FROM licenses l WHERE l.tenant_id = t.id
-                                  ORDER BY l.valid_from DESC LIMIT 1) AS users
-                    FROM tenants t WHERE t.status = 'active' ORDER BY t.created_at""")) {
-                UUID tenantId = (UUID) t.get("id");
-                Number users = (Number) t.get("users");
-                if (users != null && economia.genera(tenantId, users.intValue(), today).isPresent()) {
-                    created++;
-                    piattaforma.audit(tenantId, admin, "due.generate",
-                            Map.of("periodMonth", today.withDayOfMonth(1).toString(), "users", users.intValue()));
-                }
+        return piattaforma.asPlatform(() -> generaScadenze(admin, oggi()));
+    }
+
+    /** Come {@link #generaMese}, dentro una transazione {@code platform-admin} già aperta (anche dal processo giornaliero). */
+    int generaScadenze(AmministratorePiattaforma admin, LocalDate today) {
+        int created = 0;
+        for (Map<String, Object> t : jdbc.queryForList("""
+                SELECT t.id, (SELECT l.max_users FROM licenses l WHERE l.tenant_id = t.id
+                              ORDER BY l.valid_from DESC LIMIT 1) AS users
+                FROM tenants t WHERE t.status = 'active' ORDER BY t.created_at""")) {
+            UUID tenantId = (UUID) t.get("id");
+            Number users = (Number) t.get("users");
+            if (users != null && economia.genera(tenantId, users.intValue(), today).isPresent()) {
+                created++;
+                piattaforma.audit(tenantId, admin, "due.generate",
+                        Map.of("periodMonth", today.withDayOfMonth(1).toString(), "users", users.intValue()));
             }
-            return created;
-        });
+        }
+        return created;
     }
 
     /** Dati per la dashboard: per mese e per azienda ricavi attesi, incassi e ritardi; {@code from}/{@code to} come AAAA-MM. */

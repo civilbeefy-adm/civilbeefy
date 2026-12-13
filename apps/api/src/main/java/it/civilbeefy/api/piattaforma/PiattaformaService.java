@@ -1,5 +1,6 @@
 package it.civilbeefy.api.piattaforma;
 
+import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -19,6 +20,7 @@ import it.civilbeefy.api.accesso.RuoliAziendaService;
 import it.civilbeefy.api.allegati.ArchivioAllegati;
 import it.civilbeefy.api.contratti.ContrattoService;
 import it.civilbeefy.api.condiviso.PaginaDto;
+import it.civilbeefy.api.economia.EconomiaService;
 import it.civilbeefy.api.identita.AmministrazioneIdentitaException;
 import it.civilbeefy.api.piattaforma.AnagraficaDtos.ConfermaEliminazione;
 import it.civilbeefy.api.piattaforma.AnagraficaDtos.ContattoDto;
@@ -374,6 +376,9 @@ public class PiattaformaService {
                     case ARCHIVED -> "tenant.archive";
                     default -> "tenant.activate";
                 };
+                if (tenant.getStatus() == StatoTenant.SUSPENDED && status == StatoTenant.ACTIVE) {
+                    registraRiattivazione(id);
+                }
                 tenant.setStatus(status);
             }
             tenants.saveAndFlush(tenant);
@@ -657,6 +662,43 @@ public class PiattaformaService {
     }
 
     // --- Dettagli ---------------------------------------------------------------------------------
+
+    /**
+     * Riattivazione dopo una sospensione (voce 1.5b): il ritardo per la sospensione automatica si conta di nuovo da
+     * qui, così l'azienda non torna sospesa al processo successivo. La riattivazione resta sempre manuale.
+     */
+    private void registraRiattivazione(UUID id) {
+        jdbc.update("""
+                INSERT INTO tenant_billing_state (tenant_id, auto_suspend_days, reactivated_at) VALUES (?, ?, ?)
+                ON CONFLICT (tenant_id) DO UPDATE SET reactivated_at = EXCLUDED.reactivated_at
+                """, id, EconomiaService.SOGLIA_SOSPENSIONE_PREDEFINITA, Timestamp.from(clock.instant()));
+    }
+
+    /**
+     * Sospensione automatica per mancato pagamento (voce 1.5b): la stessa operazione della sospensione manuale, con
+     * autore «sistema» nel registro. Da chiamare dentro {@link #asPlatform}; {@code false} se l'azienda non è attiva.
+     * Dopo la transazione serve {@link #dimenticaAccesso}.
+     */
+    boolean sospendiPerPagamento(UUID id, Map<String, Object> details) {
+        Tenant tenant = requireTenant(id);
+        if (tenant.getStatus() != StatoTenant.ACTIVE) {
+            return false;
+        }
+        Map<String, Object> all = new LinkedHashMap<>();
+        all.put("status", Map.of("from", code(StatoTenant.ACTIVE), "to", code(StatoTenant.SUSPENDED)));
+        all.putAll(details);
+        tenant.setStatus(StatoTenant.SUSPENDED);
+        tenants.saveAndFlush(tenant);
+        audit(id, SISTEMA, "tenant.suspend", all);
+        return true;
+    }
+
+    /** Autore delle operazioni del processo giornaliero nel registro. */
+    static final AmministratorePiattaforma SISTEMA = new AmministratorePiattaforma(EconomiaService.SISTEMA, "sistema", null);
+
+    void dimenticaAccesso(UUID id) {
+        tenantAccess.evict(id);
+    }
 
     <T> T asPlatform(java.util.function.Supplier<T> work) {
         return ContestoWorker.callAs(WORKER, () -> tx.execute(status -> work.get()));

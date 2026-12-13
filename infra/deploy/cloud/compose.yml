@@ -203,6 +203,8 @@ services:
       SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH: "true"
       SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE: "true"
       MAIL_FROM: ${MAIL_FROM:-Civil Beefy <noreply@localhost>}
+      # Riepilogo giornaliero dei pagamenti agli amministratori della piattaforma (voce 1.5b); vuoto = nessuna email.
+      CIVIL_BEEFY_PLATFORM_ALERT_EMAILS: ${CIVIL_BEEFY_PLATFORM_ALERT_EMAILS:-}
       LICENSE_PUBLIC_KEY: ${LICENSE_PUBLIC_KEY:-}
       AI_PROVIDER: ${AI_PROVIDER:-none}
       AI_API_KEY: ${AI_API_KEY:-}
