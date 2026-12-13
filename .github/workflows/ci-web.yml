@@ -38,11 +38,6 @@ jobs:
       # Angular 22 esegue i test con Vitest + jsdom: non serve un browser (niente --browsers=ChromeHeadless, che vale per Karma).
       - name: Test
         run: npm test -- --watch=false
-      - name: Pubblica la build
-        uses: actions/upload-artifact@v7
-        with:
-          name: civil-beefy-web-dist
-          path: apps/web/dist/
       # Elenco licenze delle dipendenze di produzione, pubblicato come artifact (non committato:
       # cambia a ogni aggiornamento di dipendenza, lo rigenera la CI).
       - name: Elenco licenze delle dipendenze
@@ -52,6 +47,7 @@ jobs:
         with:
           name: licenze-web
           path: apps/web/licenze-web.csv
+          retention-days: 7
 
   # Verifica che l'immagine web si costruisca (amd64 e arm64): non viene pubblicata.
   # La pubblica release-images.yml a ogni push su main.

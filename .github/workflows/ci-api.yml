@@ -45,11 +45,6 @@ jobs:
       # I test di integrazione usano Testcontainers (PostgreSQL 17): Docker è già presente sui runner ubuntu.
       - name: Build e test
         run: ./mvnw -B verify
-      - name: Pubblica il JAR
-        uses: actions/upload-artifact@v7
-        with:
-          name: civil-beefy-api-jar
-          path: apps/api/target/*.jar
       # Catena di fornitura: scansiona il jar (dipendenze dirette e transitive incluse) e fallisce
       # la CI sulle vulnerabilità HIGH/CRITICAL con una correzione disponibile. Dependabot
       # (.github/dependabot.yml) le aggiorna.
@@ -70,3 +65,4 @@ jobs:
         with:
           name: licenze-api
           path: apps/api/target/generated-sources/license/THIRD-PARTY.txt
+          retention-days: 7
