@@ -13,7 +13,8 @@ name: CI Android
 #   ANDROID_KEY_PASSWORD      password della chiave
 # Come generarli: apps/desktop/README.md, "APK Android".
 #
-# Sulle pull request verifica la build, come CI Desktop. Su main lo richiama "Pubblica APK", che
+# Sulle pull request verifica la build, come CI Desktop; se i secret non ci sono (profilo
+# "debug", step "profilo") costruisce l'APK di debug e non lo pubblica. Su main lo richiama "Pubblica APK", che
 # carica l'APK nello storage S3 dei rilasci (ADR 0024): niente build doppia.
 # I secret non arrivano alle pull request dai fork: il repository è privato e non ne ha, ma se un
 # giorno ne avesse, questo job andrebbe limitato alle PR interne.
@@ -91,6 +92,22 @@ jobs:
           printf '%s' "$ANDROID_KEYSTORE_BASE64$ANDROID_KEYSTORE_PASSWORD$ANDROID_KEY_ALIAS$ANDROID_KEY_PASSWORD" \
             | sha256sum | cut -d ' ' -f1 > android-signing-fingerprint.txt
 
+      # Senza secret di firma una pull request costruisce comunque l'APK, ma di debug (firmato con
+      # la chiave di debug di Android, non installabile come rilascio e mai pubblicato): verifica
+      # che il contenitore compili. Ogni altro evento (main, avvio a mano, richiamo da "Pubblica
+      # APK") senza secret resta un errore: un rilascio non firmato non deve uscire per sbaglio.
+      - id: profilo
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ANDROID_KEYSTORE_BASE64:-}" ] && [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            echo "value=debug" >> "$GITHUB_OUTPUT"
+            echo "::notice::Secret di firma assenti: la pull request costruisce l'APK di debug (non si pubblica)."
+          else
+            echo "value=release" >> "$GITHUB_OUTPUT"
+          fi
+
       # La chiave si calcola UNA volta, qui, e si passa alla cache come valore fisso. Se hashFiles
       # stesse dentro `key:` di actions/cache, verrebbe rivalutata nello step "Post" di fine job,
       # quando apps/web/** e apps/desktop/** contengono node_modules, target/ e gli output di
@@ -102,6 +119,7 @@ jobs:
           echo "value=android-apk-${{ hashFiles('apps/web/**', 'apps/desktop/**', '.github/workflows/android.yml', 'android-signing-fingerprint.txt') }}" >> "$GITHUB_OUTPUT"
 
       - id: cache
+        if: steps.profilo.outputs.value == 'release'
         uses: actions/cache@v6
         with:
           path: apps/desktop/src-tauri/gen/android/app/build/outputs/apk/**/release/*.apk
@@ -198,7 +216,7 @@ jobs:
       # key.properties e keystore vivono solo nella macchina della build e non finiscono
       # negli artifact: stanno sotto src-tauri/gen/android/, che .gitignore esclude.
       - name: Chiave di firma
-        if: steps.cache.outputs.cache-hit != 'true'
+        if: steps.profilo.outputs.value == 'release' && steps.cache.outputs.cache-hit != 'true'
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -228,10 +246,18 @@ jobs:
       - name: Build APK
         if: steps.cache.outputs.cache-hit != 'true'
         working-directory: apps/desktop
-        run: npm run tauri -- android build --apk --target aarch64
+        env:
+          PROFILO: ${{ steps.profilo.outputs.value }}
+        run: |
+          set -euo pipefail
+          if [ "$PROFILO" = "debug" ]; then
+            npm run tauri -- android build --apk --debug --target aarch64
+          else
+            npm run tauri -- android build --apk --target aarch64
+          fi
 
       - name: Verifica che l'APK sia firmato
-        if: steps.cache.outputs.cache-hit != 'true'
+        if: steps.profilo.outputs.value == 'release' && steps.cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           # -print -quit invece di "| head -1": con pipefail la pipe chiusa farebbe fallire find.
@@ -251,6 +277,7 @@ jobs:
           echo "APK firmato."
 
       - name: Pubblica l'APK
+        if: steps.profilo.outputs.value == 'release'
         uses: actions/upload-artifact@v7
         with:
           name: civil-beefy-android-apk

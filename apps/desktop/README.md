@@ -203,6 +203,11 @@ Il workflow **CI Android** (`.github/workflows/android.yml`) gira sulle pull req
 `apps/web` o `apps/desktop` e a mano (*Actions → CI Android → Run workflow*); su `main` lo richiama
 **Pubblica APK**. Pubblica l'artifact `civil-beefy-android-apk`.
 
+Sulle pull request, se i secret di firma non ci sono, il workflow costruisce l'APK di **debug** per
+verificare che il contenitore compili e non lo pubblica: l'artifact `civil-beefy-android-apk` esiste
+solo per le build di rilascio firmate (su `main`, a mano, richiamate da Pubblica APK), che senza
+secret falliscono.
+
 ```bash
 gh run download --repo civilbeefy-adm/civilbeefy --name civil-beefy-android-apk
 ```
