@@ -58,3 +58,4 @@ Il numero si prenota con `.github/scripts/task.sh prendi <id> --adr`. L'indice s
 | 0055 | [PowerSync come motore di sincronizzazione offline](0055-powersync.md) | rifiutata |
 | 0056 | [Dati dell'azienda modificabili dalla Proprietà, con avviso alla console](0056-dati-azienda-dalla-proprieta.md) | accettata |
 | 0057 | [Il web non è più una PWA offline: l'offline resta alle app](0057-web-senza-service-worker.md) | accettata |
+| 0058 | [Processo giornaliero dei pagamenti e coda email della piattaforma](0058-processo-giornaliero-pagamenti.md) | accettata |

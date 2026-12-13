@@ -22,6 +22,9 @@ civil-beefy:
     jwt:
       # Mai contattato: nei test i JWT sono simulati.
       issuer-uri: http://localhost:0/realms/piattaforma
+    economics:
+      # Processo giornaliero spento nei test (lavora su tutte le aziende del database condiviso): i test chiamano esegui().
+      daily-cron: "-"
   attachments:
     s3:
       # Mai contattato: generare un URL firmato è una firma locale, nessuna chiamata di rete.
