@@ -10,7 +10,7 @@ volume Docker `db-data`.
 | `keycloak` | Keycloak 26 | identità: realm, utenti, ruoli, client, sessioni. Non è uno schema di `civil_beefy` |
 
 Lo schema di `civil_beefy` è `public` ed è creato e aggiornato solo da Flyway
-(`apps/api/src/main/resources/db/migration/`; la baseline è `V1`, oggi si arriva a `V27`). Lo storico delle migrazioni
+(`apps/api/src/main/resources/db/migration/`; la baseline è `V1`, oggi si arriva a `V29`). Lo storico delle migrazioni
 è nella tabella `flyway_schema_history`, che l'applicazione non può leggere.
 
 ## Utenti del database
@@ -45,6 +45,7 @@ quando Flyway gira. Per questo `db-init` deve completarsi prima dell'avvio dell'
 | `tenant_payment_receipts` | incassi (lordi) e storni (importo negativo con `reverses_id` e motivo); immutabile | come `tenant_pricing` |
 | `tenant_billing_state` | soglia di sospensione automatica per ritardo e date di sospensione/riattivazione | come `tenant_pricing` |
 | `tenant_economic_holders` | ragione sociale e P.IVA delle aziende eliminate che hanno dati economici, per leggere lo storico | come `tenant_pricing` |
+| `platform_email_outbox` | coda delle email agli amministratori della piattaforma (riepilogo giornaliero dei pagamenti, V29): destinatario, oggetto, testo, stato e tentativi, chiave anti-doppione; senza `tenant_id` ([ADR 0058](decisioni/0058-processo-giornaliero-pagamenti.md)) | solo piattaforma: scrittura `platform-admin`, invio `email-dispatcher`; nessuna policy per le aziende |
 | `app_users` | rubrica degli utenti di ogni azienda, ricavata dai claim del token a ogni accesso | il proprio tenant |
 | `audit_utenti` | registro delle operazioni dell'amministratore dell'azienda sugli utenti (mai password) | il proprio tenant |
 | `notifications` | notifiche e comunicazioni ai dipendenti | il proprio tenant |
