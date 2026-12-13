@@ -27,6 +27,9 @@ public interface PersonaRepository extends JpaRepository<Persona, UUID> {
 
     boolean existsByTenantIdAndUserIdAndDeletedAtIsNullAndIdNot(UUID tenantId, String userId, UUID id);
 
+    /** Esiste (anche cancellata) una persona collegata all'utente: una cancellazione voluta non si ripristina. */
+    boolean existsByTenantIdAndUserId(UUID tenantId, String userId);
+
     boolean existsByTenantIdAndIdAndTeamLeaderTrueAndDeletedAtIsNull(UUID tenantId, UUID id);
 
     /** Il cantiere esiste in questa azienda e non è cancellato (senza dipendere dal modulo cantieri). */

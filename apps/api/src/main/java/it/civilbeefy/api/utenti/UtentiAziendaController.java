@@ -64,6 +64,13 @@ public class UtentiAziendaController {
         return suggerimenti.suggerisci(jwt.getSubject(), input);
     }
 
+    /** Crea le schede persona mancanti degli utenti operaio e caposquadra (idempotente). */
+    @PostMapping("/allinea-persone")
+    @PreAuthorize("hasAnyAuthority('users:manage', 'maestranze-elenco:edit')")
+    public java.util.Map<String, Integer> allineaPersone(@AuthenticationPrincipal Jwt jwt) {
+        return java.util.Map.of("create", service.allineaPersone(jwt.getSubject()));
+    }
+
     @PutMapping("/{id}")
     public UtenteTenant update(@PathVariable String id, @Valid @RequestBody AggiornamentoInput update,
                                @AuthenticationPrincipal Jwt jwt, Authentication auth) {

@@ -17,13 +17,20 @@ import { euro } from '../../shared/euro';
 import { UtentiService } from '../utenti/utenti.service';
 import { CantieriService } from '../cantieri/cantieri.service';
 import { DatiDialogoPersona, EsitoDialogoPersona, Opzione, PersonaDialog } from './persona.dialog';
-import { Gruppo, conteggi, filtra } from './personale.filtri';
-import { ETICHETTE_TIPO, Persona, PersonaleService, nomeCompleto } from './personale.service';
+import { Gruppo, conteggi, filtra, statoImpegno, testoImpegno } from './personale.filtri';
+import {
+  ETICHETTE_TIPO,
+  Persona,
+  PersonaleService,
+  nomeCompleto,
+  oggiIso,
+} from './personale.service';
 
 const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
   { chiave: 'company', etichetta: 'Ditta' },
   { chiave: 'subcontract', etichetta: 'Subappalto' },
   { chiave: 'piecework', etichetta: 'Cottimo' },
+  { chiave: 'impegnati', etichetta: 'Impegnati' },
   { chiave: 'disponibili', etichetta: 'Disponibili' },
   { chiave: 'inattivi', etichetta: 'Non attivi' },
 ];
@@ -207,6 +214,9 @@ const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
                   Non attiva
                 } @else if (p.siteId) {
                   {{ nomeCantiere(p.siteId) }}
+                  <span class="sotto" [class.scaduto]="stato(p) === 'scaduto'">{{
+                    impegno(p)
+                  }}</span>
                 } @else {
                   <mat-icon aria-hidden="true">event_available</mat-icon>Disponibile
                 }
@@ -383,6 +393,10 @@ const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
       text-overflow: ellipsis;
       white-space: nowrap;
     }
+    .sotto.scaduto {
+      color: var(--mat-sys-error);
+      font-weight: 500;
+    }
     .num,
     .col-costo {
       font-variant-numeric: tabular-nums;
@@ -539,6 +553,16 @@ export class PersonalePage implements OnInit {
     return this.profile.hasPermission('maestranze-elenco:edit');
   }
 
+  readonly oggi = oggiIso();
+
+  stato(p: Persona) {
+    return statoImpegno(p, this.oggi);
+  }
+
+  impegno(p: Persona): string {
+    return testoImpegno(p, this.oggi);
+  }
+
   nomeCantiere(id: string): string {
     return this.cantieri().find((c) => c.id === id)?.etichetta ?? 'Cantiere non visibile';
   }
@@ -559,6 +583,9 @@ export class PersonalePage implements OnInit {
 
   async ngOnInit(): Promise<void> {
     try {
+      if (this.puoModificare()) {
+        await this.service.allineaDagliUtenti();
+      }
       const [persone, cantieri, utenti] = await Promise.all([
         this.service.load(),
         this.caricaCantieri(),
@@ -596,7 +623,11 @@ export class PersonalePage implements OnInit {
     }
     return (await this.cantieriService.load())
       .filter((c) => c.status !== 'closed')
-      .map((c) => ({ id: c.id, etichetta: `${c.code ? c.code + ' · ' : ''}${c.name}` }));
+      .map((c) => ({
+        id: c.id,
+        etichetta: `${c.code ? c.code + ' · ' : ''}${c.name}`,
+        fine: c.endDate,
+      }));
   }
 
   async apri(persona?: Persona): Promise<void> {
@@ -645,7 +676,8 @@ export class PersonalePage implements OnInit {
 
   async impegna(siteId: string | null): Promise<void> {
     const scelte = this.selezionate().filter((p) => p.active);
-    await this.service.assegnaCantiere(scelte, siteId);
+    const fine = this.cantieri().find((c) => c.id === siteId)?.fine ?? null;
+    await this.service.assegnaCantiere(scelte, siteId, fine);
     this.selezione.set([]);
     this.persone.set(await this.service.load());
     const una = scelte.length === 1;

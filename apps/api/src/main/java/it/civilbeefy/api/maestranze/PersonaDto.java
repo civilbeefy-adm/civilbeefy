@@ -1,6 +1,7 @@
 package it.civilbeefy.api.maestranze;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.UUID;
 
 import jakarta.validation.constraints.AssertTrue;
@@ -15,8 +16,8 @@ import jakarta.validation.constraints.Size;
 /** Persona dell'elenco come la vede il client (voce 1.12a). */
 public record PersonaDto(UUID id, String kind, String firstName, String lastName, String qualification,
                          String companyName, BigDecimal hourlyCost, String phone, String email, boolean active,
-                         UUID siteId, boolean teamLeader, UUID teamLeaderId, String userId, String notes,
-                         long version) {
+                         UUID siteId, LocalDate siteFrom, LocalDate siteUntil, boolean teamLeader,
+                         UUID teamLeaderId, String userId, String notes, long version) {
 
     public record Input(
             @NotNull @Pattern(regexp = "company|subcontract|piecework") String kind,
@@ -29,6 +30,8 @@ public record PersonaDto(UUID id, String kind, String firstName, String lastName
             @Email @Size(max = 200) String email,
             boolean active,
             UUID siteId,
+            LocalDate siteFrom,
+            LocalDate siteUntil,
             boolean teamLeader,
             UUID teamLeaderId,
             @Size(max = 100) String userId,
@@ -39,11 +42,16 @@ public record PersonaDto(UUID id, String kind, String firstName, String lastName
         public boolean isDittaIndicata() {
             return "company".equals(kind) || (companyName != null && !companyName.isBlank());
         }
+
+        @AssertTrue(message = "La data di fine non precede l'inizio")
+        public boolean isDateImpegnoCoerenti() {
+            return siteFrom == null || siteUntil == null || !siteUntil.isBefore(siteFrom);
+        }
     }
 
     static PersonaDto from(Persona p) {
         return new PersonaDto(p.getId(), p.getKind(), p.getFirstName(), p.getLastName(), p.getQualification(),
                 p.getCompanyName(), p.getHourlyCost(), p.getPhone(), p.getEmail(), p.isActive(), p.getSiteId(),
-                p.isTeamLeader(), p.getTeamLeaderId(), p.getUserId(), p.getNotes(), p.getVersion());
+                p.getSiteFrom(), p.getSiteUntil(), p.isTeamLeader(), p.getTeamLeaderId(), p.getUserId(), p.getNotes(), p.getVersion());
     }
 }

@@ -9,6 +9,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { CampoDataComponent } from '../../shared/campo-data.component';
 import { euro } from '../../shared/euro';
 import {
   DatiPersona,
@@ -17,11 +18,15 @@ import {
   TipoPersona,
   datiDi,
   nomeCompleto,
+  oggiIso,
 } from './personale.service';
+import { testoImpegno } from './personale.filtri';
 
 export interface Opzione {
   id: string;
   etichetta: string;
+  /** Fine prevista (cantieri), usata per precompilare «Fino al». */
+  fine?: string | null;
 }
 
 export interface DatiDialogoPersona {
@@ -47,6 +52,8 @@ const VUOTA: DatiPersona = {
   email: null,
   active: true,
   siteId: null,
+  siteFrom: null,
+  siteUntil: null,
   teamLeader: false,
   teamLeaderId: null,
   userId: null,
@@ -57,6 +64,7 @@ const VUOTA: DatiPersona = {
 @Component({
   selector: 'app-persona-dialog',
   imports: [
+    CampoDataComponent,
     FormsModule,
     MatButtonModule,
     MatButtonToggleModule,
@@ -88,6 +96,10 @@ const VUOTA: DatiPersona = {
           <dd>
             {{ etichetta(data.cantieri, d.siteId) || (d.active ? 'Disponibile' : 'Non attivo') }}
           </dd>
+          @if (d.active && d.siteId) {
+            <dt>Impegno</dt>
+            <dd>{{ impegno() }}</dd>
+          }
           <dt>Squadra</dt>
           <dd>
             @if (d.teamLeader) {
@@ -219,7 +231,12 @@ const VUOTA: DatiPersona = {
           >
           <mat-form-field>
             <mat-label>Cantiere su cui è impegnata</mat-label>
-            <mat-select name="siteId" [(ngModel)]="d.siteId" [disabled]="!d.active">
+            <mat-select
+              name="siteId"
+              [ngModel]="d.siteId"
+              (ngModelChange)="cambiaCantiere($event)"
+              [disabled]="!d.active"
+            >
               <mat-option [value]="null">Nessuno (disponibile)</mat-option>
               @for (c of data.cantieri; track c.id) {
                 <mat-option [value]="c.id">{{ c.etichetta }}</mat-option>
@@ -227,6 +244,20 @@ const VUOTA: DatiPersona = {
             </mat-select>
             <mat-hint>Una persona sta su un solo cantiere alla volta</mat-hint>
           </mat-form-field>
+          @if (d.active && d.siteId) {
+            <div class="due">
+              <app-campo-data
+                etichetta="In cantiere dal"
+                [valore]="d.siteFrom ?? ''"
+                (valoreChange)="d.siteFrom = $event || null"
+              />
+              <app-campo-data
+                etichetta="Fino al"
+                [valore]="d.siteUntil ?? ''"
+                (valoreChange)="d.siteUntil = $event || null"
+              />
+            </div>
+          }
           <mat-checkbox name="teamLeader" [(ngModel)]="d.teamLeader">È caposquadra</mat-checkbox>
           @if (!d.teamLeader) {
             <mat-form-field>
@@ -384,6 +415,19 @@ export class PersonaDialog {
     );
   }
 
+  protected impegno(): string {
+    return testoImpegno({ ...this.d, id: '', version: 0 }, oggiIso());
+  }
+
+  /** Cambiando cantiere «Dal» è oggi e «Fino al» la fine prevista del cantiere (modificabili). */
+  protected cambiaCantiere(siteId: string | null): void {
+    this.d.siteId = siteId;
+    this.d.siteFrom = siteId ? oggiIso() : null;
+    this.d.siteUntil = siteId
+      ? (this.data.cantieri.find((c) => c.id === siteId)?.fine ?? null)
+      : null;
+  }
+
   protected salva(): void {
     if (!this.valido()) {
       return;
@@ -395,6 +439,8 @@ export class PersonaDialog {
         ...d,
         companyName: d.kind === 'company' ? null : d.companyName,
         siteId: d.active ? d.siteId : null,
+        siteFrom: d.active && d.siteId ? d.siteFrom : null,
+        siteUntil: d.active && d.siteId ? d.siteUntil : null,
         teamLeaderId: d.teamLeader ? null : d.teamLeaderId,
         hourlyCost: Number(d.hourlyCost),
       },

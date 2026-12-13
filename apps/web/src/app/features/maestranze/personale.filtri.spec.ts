@@ -1,4 +1,4 @@
-import { conteggi, filtra } from './personale.filtri';
+import { conteggi, filtra, statoImpegno, testoImpegno } from './personale.filtri';
 import { Persona } from './personale.service';
 
 function persona(campi: Partial<Persona>): Persona {
@@ -14,6 +14,8 @@ function persona(campi: Partial<Persona>): Persona {
     email: null,
     active: true,
     siteId: null,
+    siteFrom: null,
+    siteUntil: null,
     teamLeader: false,
     teamLeaderId: null,
     userId: null,
@@ -38,6 +40,7 @@ describe("filtri dell'elenco personale", () => {
       subcontract: 1,
       piecework: 0,
       disponibili: 1,
+      impegnati: 2,
       inattivi: 1,
     });
   });
@@ -60,5 +63,23 @@ describe("filtri dell'elenco personale", () => {
     expect(
       filtra(persone, { gruppo: 'disponibili', ricerca: '', cantiere: '' }).map((p) => p.lastName),
     ).toEqual(['Bianchi']);
+  });
+});
+
+describe('impegno sul cantiere', () => {
+  const base = persona({ siteId: 's1', siteFrom: '2026-12-01', siteUntil: '2027-03-31' });
+
+  it('distingue libero, in corso, senza fine e scaduto', () => {
+    expect(statoImpegno(persona({}), '2026-12-13')).toBe('libero');
+    expect(statoImpegno(base, '2026-12-13')).toBe('in-corso');
+    expect(statoImpegno({ ...base, siteUntil: null }, '2026-12-13')).toBe('senza-fine');
+    expect(statoImpegno(base, '2027-04-01')).toBe('scaduto');
+    expect(statoImpegno({ ...base, active: false }, '2026-12-13')).toBe('libero');
+  });
+
+  it('scrive il testo con le date in italiano', () => {
+    expect(testoImpegno(base, '2026-12-13')).toBe('dal 01/12/2026 · fino al 31/03/2027');
+    expect(testoImpegno(base, '2027-04-01')).toContain('scaduto il 31/03/2027');
+    expect(testoImpegno({ ...base, siteUntil: null }, '2026-12-13')).toContain('data da definire');
   });
 });
