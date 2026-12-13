@@ -11,6 +11,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
+import it.civilbeefy.api.economia.EconomiaDtos.StatoFatturazioneDto;
 import it.civilbeefy.api.economia.EconomiaService;
 import it.civilbeefy.api.economia.EconomiaService.Arretrato;
 import it.civilbeefy.api.economia.EconomiaService.DaIncassare;
@@ -28,7 +29,8 @@ import org.springframework.stereotype.Component;
  *   <li>sospende le aziende attive con un arretrato oltre la soglia ({@code tenant_billing_state}), autore «sistema»
  *       in {@code platform_audit}; la riattivazione resta manuale;</li>
  *   <li>accoda in {@code platform_email_outbox} un solo riepilogo agli amministratori della piattaforma, solo se ci
- *       sono scadenze entro 7 giorni, nuovi ritardi, preavvisi o sospensioni.</li>
+ *       sono scadenze entro 7 giorni, nuovi ritardi, preavvisi o sospensioni; cancella le email inviate da più di
+ *       {@value #GIORNI_CONSERVAZIONE_EMAIL} giorni.</li>
  * </ol>
  * Più istanze dell'API: un lock di transazione fa lavorare una sola istanza; la chiave del riepilogo evita doppioni.
  */
@@ -36,6 +38,8 @@ import org.springframework.stereotype.Component;
 public class ProcessoEconomiaGiornaliero {
 
     static final int GIORNI_AVVISO = 7;
+    /** Conservazione delle email della piattaforma già inviate o fallite (privacy-gdpr.md). */
+    static final int GIORNI_CONSERVAZIONE_EMAIL = 90;
     private static final Logger log = LoggerFactory.getLogger(ProcessoEconomiaGiornaliero.class);
     private static final DateTimeFormatter DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final DateTimeFormatter MESE = DateTimeFormatter.ofPattern("MM/yyyy");
@@ -101,7 +105,7 @@ public class ProcessoEconomiaGiornaliero {
                     continue;
                 }
                 String line = nome(names, a.tenantId()) + ": " + euro(a.amount()) + " in ritardo dal " + DATA.format(a.oldestDueOn());
-                if (!today.isBefore(suspendOn)) {
+                if (!today.isBefore(suspendOn) && confermaSospensione(a, today)) {
                     Map<String, Object> details = Map.of("reason", "payment-overdue", "overdueAmount", a.amount(),
                             "overdueSince", a.oldestDueOn().toString());
                     if (piattaforma.sospendiPerPagamento(a.tenantId(), details)) {
@@ -116,11 +120,27 @@ public class ProcessoEconomiaGiornaliero {
             List<String> upcoming = righe(economia.daIncassare(today, today.plusDays(GIORNI_AVVISO)), names);
             List<String> newlyLate = righe(economia.daIncassare(today.minusDays(1), today.minusDays(1)), names);
             int emails = accoda(today, suspendedLines, warnings, newlyLate, upcoming);
+            jdbc.update("DELETE FROM platform_email_outbox WHERE status <> 'pending' AND created_at < now() - make_interval(days => ?)",
+                    GIORNI_CONSERVAZIONE_EMAIL);
             return new Esito(true, created, List.copyOf(suspended), emails);
         });
         // Dopo il commit: la cache degli accessi non deve più vedere attive le aziende sospese.
         esito.sospese().forEach(piattaforma::dimenticaAccesso);
         return esito;
+    }
+
+    /**
+     * Dopo il lock sulla riga dell'azienda rilegge stato, soglia e riattivazione: se un amministratore l'ha appena
+     * riattivata o ha cambiato la soglia, la sospensione non scatta.
+     */
+    private boolean confermaSospensione(Arretrato a, LocalDate today) {
+        if (!"active".equals(piattaforma.bloccaAzienda(a.tenantId()))) {
+            return false;
+        }
+        StatoFatturazioneDto billing = economia.statoFatturazione(a.tenantId());
+        LocalDate suspendOn = new Arretrato(a.tenantId(), a.oldestDueOn(), a.amount(), billing.autoSuspendDays(),
+                billing.reactivatedAt()).sospensioneIl(EconomiaPiattaformaService.FUSO);
+        return suspendOn != null && !today.isBefore(suspendOn);
     }
 
     private static List<String> righe(List<DaIncassare> dues, Map<UUID, String> names) {

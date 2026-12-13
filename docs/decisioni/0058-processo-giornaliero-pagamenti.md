@@ -36,6 +36,9 @@ appartengono a nessuna azienda e non stanno nella rubrica `app_users`.
 - Un giorno saltato (API ferma alle 6:15) non perde la scadenza del mese né la sospensione: il giro dopo le recupera.
   Si perde solo la riga «nuovi ritardi» di quel giorno; il ritardo resta visibile nella console.
 - La coda della piattaforma contiene indirizzi degli amministratori e importi: nessuna azienda la vede (RLS) e non
-  passa dai log.
+  passa dai log. Le email inviate o fallite si cancellano dopo 90 giorni, nello stesso processo.
+- Prima di sospendere, il processo blocca la riga dell'azienda e rilegge soglia e riattivazione: una riattivazione
+  fatta dalla console nello stesso momento non viene annullata.
+- Nei test il processo pianificato è spento (`daily-cron: "-"`): i test chiamano `esegui()` con il giorno voluto.
 - Gli avvisi in console all'amministratore che riattiva un'azienda ancora in arretrato sono della voce 1.5c
   (schermate), che legge `billing` e `summary` della scheda Economia.

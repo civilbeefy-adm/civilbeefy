@@ -677,7 +677,7 @@ public class PiattaformaService {
     /**
      * Sospensione automatica per mancato pagamento (voce 1.5b): la stessa operazione della sospensione manuale, con
      * autore «sistema» nel registro. Da chiamare dentro {@link #asPlatform}; {@code false} se l'azienda non è attiva.
-     * Dopo la transazione serve {@link #dimenticaAccesso}.
+     * Prima serve {@link #bloccaAzienda}; dopo la transazione, {@link #dimenticaAccesso}.
      */
     boolean sospendiPerPagamento(UUID id, Map<String, Object> details) {
         Tenant tenant = requireTenant(id);
@@ -695,6 +695,15 @@ public class PiattaformaService {
 
     /** Autore delle operazioni del processo giornaliero nel registro. */
     static final AmministratorePiattaforma SISTEMA = new AmministratorePiattaforma(EconomiaService.SISTEMA, "sistema", null);
+
+    /**
+     * Blocca la riga dell'azienda fino alla fine della transazione e ne restituisce lo stato aggiornato: una
+     * riattivazione dalla console nello stesso momento o è già confermata (e si vede) o aspetta.
+     */
+    String bloccaAzienda(UUID id) {
+        return jdbc.query("SELECT status FROM tenants WHERE id = ? FOR UPDATE", (rs, n) -> rs.getString(1), id)
+                .stream().findFirst().orElse(null);
+    }
 
     void dimenticaAccesso(UUID id) {
         tenantAccess.evict(id);
