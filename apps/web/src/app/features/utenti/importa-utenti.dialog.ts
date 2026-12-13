@@ -23,6 +23,7 @@ import {
   formaCella,
   leggiFile,
   mappaturaCompleta,
+  riconosciColonne,
   valoriDistinti,
   valoriRuoloInviabili,
 } from './importa-utenti.logica';
@@ -138,12 +139,8 @@ function lettera(i: number): string {
         @case ('colonne') {
           <p class="muted">
             File: <strong>{{ nomeFile() }}</strong>, {{ corpo().length }} righe. Indica quale
-            colonna contiene ogni dato.
-            @if (assistenteDisponibile()) {
-              L'associazione la propone l'assistente: controllala e correggila dove serve.
-            } @else {
-              Il tuo piano non include l'assistente: associa le colonne a mano.
-            }
+            colonna contiene ogni dato. Non sono riuscito a riconoscere tutte le colonne da solo:
+            completa l'associazione qui sotto.
           </p>
           <div class="griglia">
             @if (fogli().length > 1) {
@@ -900,9 +897,10 @@ export class ImportaUtentiDialog {
       this.fogli.set(fogli);
       this.indiceFoglio.set(0);
       this.primaRigaTitoli.set(true);
-      // L'assistente associa le colonne; se ci riesce si va dritti all'anteprima, altrimenti si associa a mano.
+      // Le colonne si riconoscono da sole (assistente, se nel piano, altrimenti dai dati): se il riconoscimento
+      // è completo si va dritti all'anteprima, altrimenti si associa a mano.
       await this.ripartiDaiTitoli();
-      if (this.suggerimentoApplicato() && mappaturaCompleta(this.mappatura())) {
+      if (mappaturaCompleta(this.mappatura()) && this.corpo().length <= RIGHE_MASSIME) {
         this.aAnteprima();
       } else {
         this.passo.set('colonne');
@@ -926,6 +924,20 @@ export class ImportaUtentiDialog {
     this.suggerimentoApplicato.set(false);
     if (this.assistenteDisponibile()) {
       await this.suggerisci();
+    }
+    if (!mappaturaCompleta(this.mappatura())) {
+      this.riconosciInLocale();
+    }
+  }
+
+  /** Senza assistente (o se non risponde) le colonne si riconoscono dai titoli e dalla forma dei dati, nel browser. */
+  private riconosciInLocale(): void {
+    const titoli = this.primaRigaTitoli() ? (this.tutteLeRighe()[0] ?? []) : null;
+    const r = riconosciColonne(this.corpo(), titoli, this.data.roles);
+    this.mappatura.set(r.mappatura);
+    this.associazione.set(r.associazione);
+    if (mappaturaCompleta(r.mappatura)) {
+      this.esitoAssistente.set(null);
     }
   }
 
