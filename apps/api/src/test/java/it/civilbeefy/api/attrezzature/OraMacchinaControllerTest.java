@@ -179,4 +179,35 @@ class OraMacchinaControllerTest extends TestIntegrazioneBase {
                 .andExpect(jsonPath("$.categories[3].total").value(650.0))
                 .andExpect(jsonPath("$.categories[3].rows.length()").value(2));
     }
+
+    @Test
+    void aMachineWorksOnOneSitePerDayAndPastHoursStayEditableAfterItLeaves() throws Exception {
+        UUID altroSito = cantiere(tenantA);
+        UUID id = UUID.randomUUID();
+        ore(admin(tenantA), id, escavatore, "8", "register").andExpect(status().isOk());
+        // Lo scarico e lo carico su un altro cantiere: le ore del 10/12 restano sul primo e si correggono ancora.
+        ContestoTenant.runAs(tenantA, () -> jdbc.update(
+                "UPDATE equipment_assignments SET site_id = ? WHERE equipment_id = ?", altroSito, escavatore));
+        ore(admin(tenantA), id, escavatore, "7", "register").andExpect(status().isOk());
+        ore(admin(tenantA), UUID.randomUUID(), escavatore, "7", "report").andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id.toString()));
+        mvc.perform(put("/api/equipment-hours/" + UUID.randomUUID()).with(admin(tenantA))
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"equipmentId":"%s","siteId":"%s","workDate":"%s","hours":5}
+                        """.formatted(escavatore, altroSito, GIORNO))).andExpect(status().isConflict());
+        // Ore nuove su un giorno senza ore: il mezzo non è più su questo cantiere.
+        mvc.perform(put("/api/equipment-hours/" + UUID.randomUUID()).with(admin(tenantA))
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"equipmentId":"%s","siteId":"%s","workDate":"2026-12-11","hours":5}
+                        """.formatted(escavatore, sito))).andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void noNewHoursAfterTheRentalIsReturned() throws Exception {
+        UUID nolo = attrezzatura("""
+                {"name":"Gru a noleggio","origin":"rented","detailed":true,"quantity":1,"siteId":"%s",
+                 "rentalFrom":"2026-12-01","returnedOn":"2026-12-09","rentalRate":100,"rentalRateUnit":"day"}
+                """.formatted(sito));
+        ore(admin(tenantA), UUID.randomUUID(), nolo, "8", "report").andExpect(status().isUnprocessableEntity());
+    }
 }

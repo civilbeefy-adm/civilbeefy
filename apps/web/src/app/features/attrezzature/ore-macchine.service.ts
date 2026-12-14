@@ -39,7 +39,16 @@ export class OreMacchineService {
       return { ore: await this.locali(siteId, dal, al), offline: true };
     }
     const tenantId = (await this.profile.load())?.tenant?.id ?? '';
-    const toPut = remote.filter((r) => !pending.has(r.id)).map((r) => ({ ...r, tenantId }));
+    // Una riga per mezzo e giorno: finché la riga locale di quel mezzo e giorno è in coda, vale quella (il server
+    // l'unirà alla sua); così non compaiono due righe per lo stesso mezzo nello stesso giorno.
+    const inCoda = new Set(
+      (await this.periodo(siteId, dal, al).toArray())
+        .filter((o) => pending.has(o.id))
+        .map((o) => `${o.equipmentId}|${o.workDate}`),
+    );
+    const toPut = remote
+      .filter((r) => !pending.has(r.id) && !inCoda.has(`${r.equipmentId}|${r.workDate}`))
+      .map((r) => ({ ...r, tenantId }));
     await this.db.transaction('rw', this.db.equipment_hours, async () => {
       // Solo il cantiere e il periodo letti: le altre settimane restano in copia per l'uso offline.
       const keep = new Set([...pending.keys(), ...toPut.map((r) => r.id)]);
@@ -79,6 +88,14 @@ export class OreMacchineService {
     await this.sync.enqueue(ORE, prima ? 'update' : 'create', corpo);
     void this.sync.flush();
     return riga;
+  }
+
+  /**
+   * Manda subito la coda al server. Serve prima di rileggere le ore: se il server ha unito l'invio a una riga già
+   * esistente (stesso mezzo e giorno da un altro dispositivo), la rilettura porta l'id giusto, e «Togli» lo cancella.
+   */
+  async invia(): Promise<void> {
+    await this.sync.flush().catch(() => 0);
   }
 
   async cancella(o: OraMacchina): Promise<void> {

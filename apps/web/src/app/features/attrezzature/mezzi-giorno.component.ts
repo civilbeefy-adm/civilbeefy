@@ -247,6 +247,7 @@ export class MezziGiornoComponent {
     this.ore.update((l) => [...l.filter((o) => o.id !== riga.id), riga]);
     this.nuovoMezzo = null;
     this.nuoveOre = 8;
+    void this.riallinea();
   }
 
   protected async cambiaOre(o: OraMacchina, evento: Event): Promise<void> {
@@ -261,11 +262,18 @@ export class MezziGiornoComponent {
     }
     const riga = await this.service.segna(this.ore(), { ...o, hours: ore, source: 'report' });
     this.ore.update((l) => l.map((x) => (x.id === riga.id ? riga : x)));
+    void this.riallinea();
   }
 
   protected async togli(o: OraMacchina): Promise<void> {
     await this.service.cancella(o);
     this.ore.update((l) => l.filter((x) => x.id !== o.id));
+  }
+
+  /** Dopo un salvataggio: invia la coda e rilegge, per avere le righe come le ha il server. */
+  private async riallinea(): Promise<void> {
+    await this.service.invia();
+    await this.carica(this.siteId(), this.giorno());
   }
 
   private async carica(siteId: string, giorno: string): Promise<void> {

@@ -52,36 +52,44 @@ public class OraMacchinaService {
                 siteId, dal, al).stream().map(OraMacchinaDto::from).toList();
     }
 
-    /** Upsert idempotente, compatibile con il reinvio dalla outbox. */
+    /**
+     * Upsert idempotente, compatibile con il reinvio dalla outbox. La riga del mezzo resta bloccata fino alla fine:
+     * due invii simultanei per lo stesso mezzo e giorno si mettono in fila e vale l'ultimo.
+     */
     @Transactional
     public OraMacchinaDto upsert(UUID id, OraMacchinaDto.Input input, String utente) {
         UUID tenantId = ContestoTenant.require();
         controllaCantiere(tenantId, input.siteId(), utente, HttpStatus.UNPROCESSABLE_ENTITY);
-        Attrezzatura mezzo = attrezzature.findByIdAndTenantId(input.equipmentId(), tenantId)
-                .filter(a -> !a.isDeleted())
+        Attrezzatura mezzo = attrezzature.bloccaPerCarico(input.equipmentId(), tenantId)
+                .filter(a -> !a.isDeleted() && a.isDetailed())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
-                        "Attrezzatura non trovata"));
-        if (!mezzo.isDetailed() || !sulCantiere(tenantId, mezzo, input.siteId())) {
+                        "Le ore si segnano solo per i mezzi con scheda"));
+        Instant at = clock.instant();
+        Optional<OraMacchina> perId = repository.findByIdAndTenantId(id, tenantId);
+        if (perId.isPresent() && perId.get().isDeleted()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Queste ore sono già state cancellate");
+        }
+        if (perId.isPresent() && (!perId.get().getEquipmentId().equals(input.equipmentId())
+                || !perId.get().getWorkDate().equals(input.workDate()))) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    "Mezzo e giorno non si cambiano: cancella le ore e segnale di nuovo");
+        }
+        Optional<OraMacchina> esistente = perId.isPresent() ? perId
+                : repository.findFirstByTenantIdAndEquipmentIdAndWorkDateAndDeletedAtIsNull(tenantId,
+                        input.equipmentId(), input.workDate());
+        if (esistente.isPresent() && !esistente.get().getSiteId().equals(input.siteId())) {
+            // Un mezzo lavora su un cantiere al giorno: le ore di un altro cantiere non si spostano da qui.
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Questo mezzo ha già ore su un altro cantiere in quel giorno");
+        }
+        // Le ore già segnate si correggono anche se il mezzo nel frattempo ha cambiato cantiere; quelle nuove solo
+        // se il mezzo sta su questo cantiere e non è stato venduto o restituito prima di quel giorno.
+        if (esistente.isEmpty() && !segnabile(tenantId, mezzo, input.siteId(), input.workDate())) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
                     "Le ore si segnano solo per i mezzi con scheda che stanno su questo cantiere");
         }
-        Instant at = clock.instant();
-        Optional<OraMacchina> perId = repository.findByIdAndTenantId(id, tenantId);
-        OraMacchina riga;
-        if (perId.isPresent()) {
-            riga = perId.get();
-            if (riga.isDeleted()) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Queste ore sono già state cancellate");
-            }
-            if (!riga.getEquipmentId().equals(input.equipmentId()) || !riga.getWorkDate().equals(input.workDate())) {
-                throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
-                        "Mezzo e giorno non si cambiano: cancella le ore e segnale di nuovo");
-            }
-        } else {
-            riga = repository.findFirstByTenantIdAndEquipmentIdAndWorkDateAndDeletedAtIsNull(tenantId,
-                            input.equipmentId(), input.workDate())
-                    .orElseGet(() -> new OraMacchina(id, tenantId, input.equipmentId(), input.workDate(), utente, at));
-        }
+        OraMacchina riga = esistente.orElseGet(
+                () -> new OraMacchina(id, tenantId, input.equipmentId(), input.workDate(), utente, at));
         riga.segna(input.siteId(), input.hours(), input.source() == null ? "register" : input.source(),
                 input.notes(), utente, at);
         return OraMacchinaDto.from(repository.saveAndFlush(riga));
@@ -105,8 +113,15 @@ public class OraMacchinaService {
         }
     }
 
-    /** Di proprietà: caricato sul cantiere; a noleggio o acquistato: registrato per quel cantiere. */
-    private boolean sulCantiere(UUID tenantId, Attrezzatura mezzo, UUID siteId) {
+    /**
+     * Di proprietà: caricato sul cantiere; a noleggio o acquistato: registrato per quel cantiere. In entrambi i casi
+     * non dopo la vendita o la restituzione.
+     */
+    private boolean segnabile(UUID tenantId, Attrezzatura mezzo, UUID siteId, LocalDate giorno) {
+        LocalDate fine = mezzo.getSoldOn() != null ? mezzo.getSoldOn() : mezzo.getReturnedOn();
+        if (fine != null && giorno.isAfter(fine)) {
+            return false;
+        }
         return mezzo.isProprieta()
                 ? assegnazioni.findFirstByTenantIdAndEquipmentIdAndSiteIdAndDeletedAtIsNull(tenantId, mezzo.getId(),
                         siteId).isPresent()

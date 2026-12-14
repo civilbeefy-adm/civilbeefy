@@ -257,6 +257,7 @@ public class CostiIndustrialiService {
                 FROM equipment_hours h
                 JOIN equipment e ON e.id = h.equipment_id AND e.tenant_id = h.tenant_id
                 WHERE h.tenant_id = ? AND h.site_id = ? AND h.deleted_at IS NULL AND e.origin = 'owned'
+                  AND e.deleted_at IS NULL
                   AND (?::date IS NULL OR h.work_date >= ?) AND (?::date IS NULL OR h.work_date <= ?)
                 GROUP BY e.id, e.name, e.hourly_cost
                 ORDER BY e.name

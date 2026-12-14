@@ -139,7 +139,7 @@ function spostaGiorni(iso: string, giorni: number): string {
                   </th>
                   @for (g of giorni(); track g) {
                     <td [class.oggi]="g === oggi">
-                      @if (puoScrivere()) {
+                      @if (puoScrivere() && (r.presente || oraDi(r.id, g))) {
                         <input
                           class="cella"
                           type="number"
@@ -334,6 +334,8 @@ export class OreAttrezzaturePage implements OnInit {
       .sort((a, b) => a.name.localeCompare(b.name, 'it'))
       .map((m) => ({
         id: m.id,
+        /** Ancora sul cantiere: si possono segnare ore nuove; altrimenti solo correggere quelle già segnate. */
+        presente: ids.has(m.id),
         nome: m.serial ? `${m.name} (${m.serial})` : m.name,
         origine:
           m.origin === 'owned'
@@ -360,11 +362,14 @@ export class OreAttrezzaturePage implements OnInit {
 
   async ngOnInit(): Promise<void> {
     await this.profilo.load();
-    const [cantieri, { attrezzature }] = await Promise.all([
+    const [cantieri, mezzi] = await Promise.all([
       this.cantieriService.load(),
-      this.attrezzature.load(),
+      this.attrezzature
+        .load()
+        .then((r) => r.attrezzature)
+        .catch(() => [] as Attrezzatura[]),
     ]);
-    this.mezzi.set(attrezzature);
+    this.mezzi.set(mezzi);
     const aperti = cantieri.filter((c) => c.status !== 'closed');
     this.cantieri.set(aperti);
     if (aperti.length) {
@@ -431,6 +436,8 @@ export class OreAttrezzaturePage implements OnInit {
     });
     campo.value = String(ore);
     this.ore.update((l) => [...l.filter((o) => o.id !== riga.id), riga]);
+    await this.service.invia();
+    void this.carica(siteId, this.lunedi());
   }
 
   private async carica(siteId: string, lunedi: string): Promise<void> {
