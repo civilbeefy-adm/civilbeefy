@@ -124,10 +124,10 @@ Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md), con un file
   rotta, permesso, funzionalità di piano, figli) da cui `filtraMenu` ricava le voci consentite (i gruppi
   rimasti vuoti spariscono) e `rotteSegnaposto` le rotte «In arrivo» dei moduli non ancora esistenti, con
   `permissionGuard`/`featureGuard`. La visibilità usa solo permessi (due per ogni voce con pagina, `<voce>:view` e `<voce>:edit`,
-  da `VociMenu` nel backend, più quelli già esistenti; `roles:manage` apre anche le API dei ruoli), mai il nome del ruolo; il backend resta la protezione. Due
+  da `VociMenu` nel backend, più quelli già esistenti; `roles:manage` apre anche le API dei ruoli), mai il nome del ruolo; il backend resta la protezione. Tre
   disposizioni a scelta dell'utente (`LayoutService`, `SelettoreLayoutComponent` nella barra superiore, preferenza
-  in `localStorage` `civil-beefy.layout`): barra laterale chiara con ricerca rapida, riducibile alle icone, oppure
-  barra orizzontale con tendine. Il profilo sta solo nel menu utente in alto a destra.
+  in `localStorage` `civil-beefy.layout`): barra laterale chiara con ricerca rapida, riducibile alle icone, barra
+  orizzontale con tendine, oppure pannello tonale a tre stati (aperto, icone, chiuso; `MenuPannelloComponent`, ADR 0061). Il profilo sta solo nel menu utente in alto a destra.
 - **Marchio**: tema Material 3 di prodotto; nome, logo e colore principale personalizzabili per
   installazione da `config.json` (`BrandingService`). Font e icone inclusi nell'app.
   Il logo di prodotto (`LogoComponent`) è disegnato in SVG con le variabili di sistema: marchio

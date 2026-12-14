@@ -1,7 +1,13 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, computed, signal } from '@angular/core';
 
-/** Le due disposizioni del menu: barra laterale (D) oppure barra orizzontale con tendine (B). */
-export type DisposizioneMenu = 'laterale' | 'superiore';
+/**
+ * Le tre disposizioni del menu: barra laterale (D), barra orizzontale con tendine (B) oppure pannello
+ * tonale a tre stati (ADR 0061).
+ */
+export type DisposizioneMenu = 'laterale' | 'superiore' | 'pannello';
+
+/** Stato del pannello: aperto, ridotto alle icone o chiuso in un pulsante tondo. */
+export type StatoPannello = 'aperto' | 'ridotto' | 'chiuso';
 
 /** Chiave (localStorage) della preferenza: archivio tecnico, elencato in /privacy. */
 export const LAYOUT_STORAGE_KEY = 'civil-beefy.layout';
@@ -9,6 +15,7 @@ export const LAYOUT_STORAGE_KEY = 'civil-beefy.layout';
 interface Preferenza {
   disposizione: DisposizioneMenu;
   ridotto: boolean;
+  chiuso: boolean;
 }
 
 /**
@@ -22,6 +29,12 @@ export class LayoutService {
   readonly disposizione = signal<DisposizioneMenu>(this.iniziale.disposizione);
   /** Barra laterale ridotta alle icone (vale solo per la disposizione laterale). */
   readonly ridotto = signal(this.iniziale.ridotto);
+  /** Pannello chiuso a pulsante tondo (vale solo per la disposizione «pannello»). */
+  readonly chiuso = signal(this.iniziale.chiuso);
+  /** Stato del pannello, ricavato da `ridotto` e `chiuso`. */
+  readonly statoPannello = computed<StatoPannello>(() =>
+    this.chiuso() ? 'chiuso' : this.ridotto() ? 'ridotto' : 'aperto',
+  );
 
   scegli(disposizione: DisposizioneMenu): void {
     this.disposizione.set(disposizione);
@@ -33,9 +46,19 @@ export class LayoutService {
     this.salva();
   }
 
+  impostaPannello(stato: StatoPannello): void {
+    this.chiuso.set(stato === 'chiuso');
+    if (stato !== 'chiuso') this.ridotto.set(stato === 'ridotto');
+    this.salva();
+  }
+
   private salva(): void {
     try {
-      const valore: Preferenza = { disposizione: this.disposizione(), ridotto: this.ridotto() };
+      const valore: Preferenza = {
+        disposizione: this.disposizione(),
+        ridotto: this.ridotto(),
+        chiuso: this.chiuso(),
+      };
       localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(valore));
     } catch {
       // Archivio non disponibile: la scelta vale solo per questa sessione.
@@ -43,14 +66,18 @@ export class LayoutService {
   }
 
   private leggi(): Preferenza {
-    const predefinita: Preferenza = { disposizione: 'laterale', ridotto: false };
+    const predefinita: Preferenza = { disposizione: 'laterale', ridotto: false, chiuso: false };
     try {
       const grezzo = localStorage.getItem(LAYOUT_STORAGE_KEY);
       if (!grezzo) return predefinita;
       const v = JSON.parse(grezzo) as Partial<Preferenza>;
       return {
-        disposizione: v.disposizione === 'superiore' ? 'superiore' : 'laterale',
+        disposizione:
+          v.disposizione === 'superiore' || v.disposizione === 'pannello'
+            ? v.disposizione
+            : 'laterale',
         ridotto: v.ridotto === true,
+        chiuso: v.chiuso === true,
       };
     } catch {
       return predefinita;

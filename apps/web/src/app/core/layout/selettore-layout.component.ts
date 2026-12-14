@@ -16,6 +16,12 @@ const SCELTE: { valore: DisposizioneMenu; etichetta: string; icona: string; aiut
     icona: 'web_asset',
     aiuto: 'Menu in una barra orizzontale sotto la testata',
   },
+  {
+    valore: 'pannello',
+    etichetta: 'Pannello',
+    icona: 'left_panel_open',
+    aiuto: 'Menu in un pannello a colori, apribile, ridotto alle icone o chiuso',
+  },
 ];
 
 /**

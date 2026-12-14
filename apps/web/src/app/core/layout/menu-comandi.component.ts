@@ -7,7 +7,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { VoceMenu } from './menu.config';
-import { contieneRotta, vociNavigabili } from './menu.filter';
+import { contieneRotta, idVoce, vociNavigabili } from './menu.filter';
 import { apriRicercaMenu } from './palette-comandi.dialog';
 
 /**
@@ -399,9 +399,7 @@ export class MenuComandiComponent {
     this.scelte.update((s) => ({ ...s, [v.etichetta]: !this.aperto(v) }));
   }
 
-  protected idDi(v: VoceMenu): string {
-    return v.etichetta.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-  }
+  protected readonly idDi = idVoce;
 
   /** Scorciatoia Ctrl+K (Cmd+K su Mac) da qualunque punto della pagina. */
   @HostListener('document:keydown', ['$event'])

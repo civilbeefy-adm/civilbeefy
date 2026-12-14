@@ -61,3 +61,4 @@ Il numero si prenota con `.github/scripts/task.sh prendi <id> --adr`. L'indice s
 | 0058 | [Processo giornaliero dei pagamenti e coda email della piattaforma](0058-processo-giornaliero-pagamenti.md) | accettata |
 | 0059 | [Restyling dell'interfaccia: Material denso, non una nuova libreria](0059-restyling-material-denso.md) | accettata |
 | 0060 | [La squadra di cantiere è un'entità](0060-squadra-di-cantiere.md) | accettata |
+| 0061 | [Menu «pannello»: terza disposizione del menu](0061-menu-pannello-terza-disposizione.md) | accettata |
