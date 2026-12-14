@@ -1,5 +1,6 @@
 package it.civilbeefy.api.maestranze;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.List;
 import java.util.UUID;
@@ -13,6 +14,9 @@ import org.springframework.web.server.ResponseStatusException;
 /** Elenco personale dell'azienda (voce 1.12a): ogni operazione è filtrata per tenant. */
 @Service
 public class PersonaService {
+
+    static final String RUOLO_OPERAIO = "operaio";
+    static final String RUOLO_CAPOSQUADRA = "caposquadra";
 
     private final PersonaRepository repository;
     private final Clock clock;
@@ -58,6 +62,33 @@ public class PersonaService {
         Persona p = repository.findByIdAndTenantId(id, tenantId).orElseGet(() -> new Persona(id, tenantId, utente, at));
         p.aggiorna(input, utente, at);
         return PersonaDto.from(repository.saveAndFlush(p));
+    }
+
+    /**
+     * Crea la scheda persona di un utente con ruolo operaio o caposquadra (la crea una sola volta: se esiste già
+     * una scheda collegata all'utente, anche cancellata, non fa nulla). Costo orario 0, da completare dall'ufficio.
+     * Ritorna vero se l'ha creata.
+     */
+    @Transactional
+    public boolean creaDaUtente(String userId, String username, String nome, String cognome, String email,
+                                boolean attivo, java.util.Collection<String> ruoli, String utente) {
+        boolean capo = ruoli.contains(RUOLO_CAPOSQUADRA);
+        if (!capo && !ruoli.contains(RUOLO_OPERAIO)) {
+            return false;
+        }
+        UUID tenantId = ContestoTenant.require();
+        if (repository.existsByTenantIdAndUserId(tenantId, userId)) {
+            return false;
+        }
+        var at = clock.instant();
+        String n = nome == null || nome.isBlank() ? username : nome;
+        String c = cognome == null || cognome.isBlank() ? username : cognome;
+        Persona p = new Persona(UUID.randomUUID(), tenantId, utente, at);
+        p.aggiorna(new PersonaDto.Input("company", n, c, capo ? "Caposquadra" : "Operaio", null, BigDecimal.ZERO,
+                null, email == null || email.isBlank() ? null : email, attivo, null, null, null, capo, null, userId,
+                null), utente, at);
+        repository.saveAndFlush(p);
+        return true;
     }
 
     /** Cancellazione logica, idempotente: 204 anche se non esiste (non si rivela). */

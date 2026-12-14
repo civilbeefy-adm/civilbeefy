@@ -14,9 +14,17 @@ Tutto funziona anche senza rete. Si parte dall'**elenco del personale** (1.12a),
 Tabella `workers` (**V15**, elenco personale; RLS, colonne di sincronizzazione): `kind` (`company` ditta /
 `subcontract` subappalto / `piecework` cottimo), `first_name`, `last_name`, `qualification`, `company_name` (la ditta,
 obbligatoria per subappalto e cottimo, vuota per la ditta), `hourly_cost`, `phone`, `email`, `active`, `site_id`
-(cantiere su cui è impegnata, vuoto = disponibile; una persona non attiva non è impegnata), `team_leader` (è
+(cantiere su cui è impegnata, vuoto = disponibile; una persona non attiva non è impegnata), `site_from` e
+`site_until` (da quando e fino a quando è impegnata, **V29**, facoltative, vuote se disponibile; la fine non precede
+l'inizio), `team_leader` (è
 caposquadra), `team_leader_id` (il suo caposquadra, che deve avere `team_leader`), `user_id` (utente collegato, claim
 `sub`, unico tra le persone attive: così l'operaio che entra vedrà le *sue* ore), `notes`.
+**Utenti operaio e caposquadra**: quando si crea o si modifica un utente con ruolo `operaio` o `caposquadra`
+(invito, import da file, cambio ruoli) la sua scheda persona nasce da sola, collegata all'utente (`user_id`), con
+qualifica «Operaio»/«Caposquadra», costo orario 0 (da completare) e ditta come tipo. Si crea una volta sola: se la scheda
+esiste già, anche cancellata, non viene ricreata. Per gli utenti già presenti, `POST /api/users/allinea-persone`
+(`users:manage` o `maestranze-elenco:edit`, idempotente) crea le schede mancanti; l'elenco lo chiama all'apertura.
+Un errore nella creazione della scheda non blocca mai l'utente.
 Cantiere e caposquadra si verificano nel servizio sulla stessa azienda, perché le chiavi esterne non applicano la RLS.
 
 Tabella `work_hours` (**V16**, ore del giorno; RLS, sincronizzazione): una riga per **persona, cantiere e giorno**
@@ -63,7 +71,10 @@ Nessun permesso nuovo: le voci di menu esistono già in `VociMenu` (`maestranze-
 ## Schermate
 - **Elenco personale** (1.12a, `/maestranze/elenco`): filtri Tutti / Ditta / Subappalto / Cottimo / Disponibili /
   Non attivi con i conteggi, ricerca per nome, qualifica o ditta, filtro per cantiere; riga con nome, qualifica,
-  etichetta «Caposquadra», tipo e ditta, cantiere (o «Disponibile»), costo orario. Scheda in sola lettura →
+  etichetta «Caposquadra», tipo e ditta, cantiere (o «Disponibile») con sotto «dal … · fino al …» («fino a data da
+  definire» se manca la fine, «scaduto il …» in rosso se è passata: la persona resta impegnata finché l'ufficio non la
+  rilascia), costo orario. Filtro «Impegnati». Impegnando o cambiando cantiere, «dal» è oggi e «fino al» la fine
+  prevista del cantiere, modificabili dalla scheda. Scheda in sola lettura →
   «Modifica» (o «Elimina» con conferma), «Aggiungi persona», selezione multipla con «Impegna sul cantiere» e
   «Rilascia», nomina del caposquadra dalla scheda. Su telefono le righe vanno su due livelli.
 - **Le mie ore** (1.12b, telefono): giorno con frecce ‹ ›, ore con pulsanti + e −, lavorazione svolta (testo),

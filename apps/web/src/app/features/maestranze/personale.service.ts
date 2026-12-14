@@ -28,6 +28,9 @@ export interface Persona {
   email: string | null;
   active: boolean;
   siteId: string | null;
+  /** Inizio e fine dell'impegno sul cantiere (`yyyy-MM-dd`), vuote se non indicate. */
+  siteFrom: string | null;
+  siteUntil: string | null;
   teamLeader: boolean;
   teamLeaderId: string | null;
   userId: string | null;
@@ -40,6 +43,13 @@ export type DatiPersona = Omit<Persona, 'id' | 'version'>;
 
 export function nomeCompleto(p: Pick<Persona, 'firstName' | 'lastName'>): string {
   return `${p.lastName} ${p.firstName}`.trim();
+}
+
+/** Data di oggi come `yyyy-MM-dd` (ora locale). */
+export function oggiIso(): string {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
 /** Dati togliendo id, versione e azienda della copia locale: ciò che si invia al server. */
@@ -88,6 +98,20 @@ export class PersonaleService {
     return this.fromLocal();
   }
 
+  /**
+   * Chiede al server di creare le schede degli utenti operaio e caposquadra che ancora non ne hanno una (solo
+   * online, idempotente). Un errore non blocca l'elenco.
+   */
+  async allineaDagliUtenti(): Promise<void> {
+    try {
+      await firstValueFrom(
+        this.http.post(`${this.apiUrl.replace(/\/workers$/, '')}/users/allinea-persone`, {}),
+      );
+    } catch {
+      // offline o senza permesso: l'elenco si apre comunque
+    }
+  }
+
   /** Aggiunge una persona: id UUID v7 dal client, scrittura in outbox. */
   async create(dati: DatiPersona): Promise<Persona> {
     const persona: Persona = { ...dati, id: uuidv7(), version: 0 };
@@ -103,10 +127,24 @@ export class PersonaleService {
     void this.sync.flush();
   }
 
-  /** Impegna sul cantiere (o rilascia, con `siteId` nullo) più persone insieme. */
-  async assegnaCantiere(persone: Persona[], siteId: string | null): Promise<void> {
+  /**
+   * Impegna sul cantiere (o rilascia, con `siteId` nullo) più persone insieme. «Dal» è oggi (resta com'è per
+   * chi è già su quel cantiere), «fino al» la fine prevista del cantiere, se c'è.
+   */
+  async assegnaCantiere(
+    persone: Persona[],
+    siteId: string | null,
+    fine: string | null = null,
+    oggi: string = oggiIso(),
+  ): Promise<void> {
     for (const p of persone) {
-      await this.save(p, { ...datiDi(p), siteId });
+      const giaLi = siteId !== null && p.siteId === siteId;
+      await this.save(p, {
+        ...datiDi(p),
+        siteId,
+        siteFrom: siteId ? (giaLi ? p.siteFrom : oggi) : null,
+        siteUntil: siteId ? (giaLi ? p.siteUntil : fine) : null,
+      });
     }
   }
 

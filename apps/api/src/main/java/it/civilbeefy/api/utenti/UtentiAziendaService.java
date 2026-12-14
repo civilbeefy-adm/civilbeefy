@@ -19,11 +19,14 @@ import it.civilbeefy.api.identita.AmministrazioneIdentitaException;
 import it.civilbeefy.api.identita.NuovoUtenteTenant;
 import it.civilbeefy.api.identita.UtenteTenant;
 import it.civilbeefy.api.licenze.AbilitazioniService;
+import it.civilbeefy.api.maestranze.PersonaService;
 import it.civilbeefy.api.tenant.ContestoTenant;
 import it.civilbeefy.api.utenti.UtentiAziendaDtos.AggiornamentoInput;
 import it.civilbeefy.api.utenti.UtentiAziendaDtos.EsitoInvito;
 import it.civilbeefy.api.utenti.UtentiAziendaDtos.InvitoInput;
 import it.civilbeefy.api.utenti.UtentiAziendaDtos.RuoloDisponibile;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -54,10 +57,12 @@ public class UtentiAziendaService {
     private final TransactionTemplate tx;
     private final ObjectMapper json;
     private final GestioneRuoliService ruoli;
+    private final PersonaService persone;
 
     public UtentiAziendaService(AmministrazioneIdentita identity, AbilitazioniService entitlements,
                                 JdbcTemplate jdbc, TransactionTemplate tx, ObjectMapper json,
-                                GestioneRuoliService ruoli) {
+                                GestioneRuoliService ruoli, PersonaService persone) {
+        this.persone = persone;
         this.identity = identity;
         this.entitlements = entitlements;
         this.jdbc = jdbc;
@@ -121,6 +126,7 @@ public class UtentiAziendaService {
             throw e;
         }
         UtenteTenant user = conRuoli(created, new ArrayList<>(codici));
+        creaPersona(user, user.roles(), attore.id());
         record(tenantId, attore.id(), actorName, "user.invite", Map.of("userId", user.id(), "username", user.username(),
                 "roles", input.roles()));
         // L'utente esiste già: se la posta non parte non è un errore dell'operazione, ma un invito da reinviare.
@@ -201,7 +207,45 @@ public class UtentiAziendaService {
             // I ruoli hanno già il loro registro (audit_ruoli e audit_utenti, una riga per ruolo): qui solo lo stato.
             record(tenantId, attore.id(), actorName, update.enabled() ? "user.enable" : "user.disable", details);
         }
-        return conRuoli(user, ruoli.ruoliPerUtente().getOrDefault(userId, List.of()));
+        List<String> ruoliOra = ruoli.ruoliPerUtente().getOrDefault(userId, List.of());
+        if (nuoviRuoli != null) {
+            creaPersona(user, ruoliOra, attore.id());
+        }
+        return conRuoli(user, ruoliOra);
+    }
+
+    private static final Logger LOG = LoggerFactory.getLogger(UtentiAziendaService.class);
+
+    /**
+     * Gli utenti operaio e caposquadra compaiono nell'elenco personale di Maestranze (voce 1.12a). Un errore qui non
+     * deve mai impedire di creare o modificare l'utente: si registra e basta (la riga si recupera con l'allineamento).
+     */
+    private void creaPersona(UtenteTenant u, List<String> codici, String attoreId) {
+        try {
+            persone.creaDaUtente(u.id(), u.username(), u.firstName(), u.lastName(), u.email(), u.enabled(), codici,
+                    attoreId);
+        } catch (RuntimeException e) {
+            LOG.warn("Scheda persona non creata per l'utente {}: {}", u.id(), e.toString());
+        }
+    }
+
+    /** Crea le schede mancanti per gli utenti operaio e caposquadra già presenti (idempotente). Ritorna quante. */
+    public int allineaPersone(String attoreId) {
+        UUID tenantId = ContestoTenant.require();
+        Map<String, List<String>> perUtente = ruoli.ruoliPerUtente();
+        int create = 0;
+        for (UtenteTenant u : identity.listUsers(tenantId)) {
+            List<String> codici = perUtente.getOrDefault(u.id(), List.of());
+            try {
+                if (persone.creaDaUtente(u.id(), u.username(), u.firstName(), u.lastName(), u.email(), u.enabled(),
+                        codici, attoreId)) {
+                    create++;
+                }
+            } catch (RuntimeException e) {
+                LOG.warn("Scheda persona non creata per l'utente {}: {}", u.id(), e.toString());
+            }
+        }
+        return create;
     }
 
     private void record(UUID tenantId, String actorId, String actorName, String action, Map<String, Object> details) {

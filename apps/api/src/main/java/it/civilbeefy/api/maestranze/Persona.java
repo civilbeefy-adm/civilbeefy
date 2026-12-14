@@ -2,6 +2,7 @@ package it.civilbeefy.api.maestranze;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
 import jakarta.persistence.Column;
@@ -49,6 +50,12 @@ public class Persona {
 
     @Column(name = "site_id")
     private UUID siteId;
+
+    @Column(name = "site_from")
+    private LocalDate siteFrom;
+
+    @Column(name = "site_until")
+    private LocalDate siteUntil;
 
     @Column(name = "team_leader", nullable = false)
     private boolean teamLeader;
@@ -105,6 +112,9 @@ public class Persona {
         this.active = d.active();
         // Una persona non attiva non è impegnata su nessun cantiere.
         this.siteId = d.active() ? d.siteId() : null;
+        // Le date dell'impegno hanno senso solo con un cantiere.
+        this.siteFrom = this.siteId == null ? null : d.siteFrom();
+        this.siteUntil = this.siteId == null ? null : d.siteUntil();
         this.teamLeader = d.teamLeader();
         this.teamLeaderId = d.teamLeaderId();
         this.userId = vuotoANull(d.userId());
@@ -144,6 +154,8 @@ public class Persona {
     public String getEmail() { return email; }
     public boolean isActive() { return active; }
     public UUID getSiteId() { return siteId; }
+    public LocalDate getSiteFrom() { return siteFrom; }
+    public LocalDate getSiteUntil() { return siteUntil; }
     public boolean isTeamLeader() { return teamLeader; }
     public UUID getTeamLeaderId() { return teamLeaderId; }
     public String getUserId() { return userId; }

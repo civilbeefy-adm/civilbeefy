@@ -145,6 +145,47 @@ class PersonaControllerTest extends TestIntegrazioneBase {
     }
 
     @Test
+    void siteDatesAreStoredCheckedAndClearedOnRelease() throws Exception {
+        UUID sito = cantiere(tenantA);
+        UUID id = UUID.randomUUID();
+        salva(tenantA, id, corpo("Rossi", ",\"siteId\":\"" + sito + "\",\"siteFrom\":\"2026-12-01\",\"siteUntil\":\"2027-03-31\""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.siteFrom").value("2026-12-01"))
+                .andExpect(jsonPath("$.siteUntil").value("2027-03-31"));
+        salva(tenantA, UUID.randomUUID(), corpo("Neri", ",\"siteId\":\"" + sito + "\",\"siteFrom\":\"2027-03-31\",\"siteUntil\":\"2026-12-01\""))
+                .andExpect(status().isBadRequest());
+        salva(tenantA, id, corpo("Rossi", ",\"siteFrom\":\"2026-12-01\",\"siteUntil\":\"2027-03-31\""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.siteFrom").doesNotExist())
+                .andExpect(jsonPath("$.siteUntil").doesNotExist());
+    }
+
+    @Autowired
+    PersonaService personaService;
+
+    @Test
+    void workerUsersGetAPersonCardOnce() throws Exception {
+        boolean prima = ContestoTenant.callAs(tenantA, () -> personaService.creaDaUtente("u-op", "mario", "Mario", "Rossi",
+                "mario@example.com", true, java.util.List.of("operaio"), "admin"));
+        boolean seconda = ContestoTenant.callAs(tenantA, () -> personaService.creaDaUtente("u-op", "mario", "Mario", "Rossi",
+                "mario@example.com", true, java.util.List.of("operaio"), "admin"));
+        boolean manager = ContestoTenant.callAs(tenantA, () -> personaService.creaDaUtente("u-man", "anna", "Anna", "Verdi",
+                null, true, java.util.List.of("manager"), "admin"));
+        boolean capo = ContestoTenant.callAs(tenantA, () -> personaService.creaDaUtente("u-capo", "gino", "Gino", "Neri",
+                null, true, java.util.List.of("caposquadra"), "admin"));
+        org.junit.jupiter.api.Assertions.assertTrue(prima);
+        org.junit.jupiter.api.Assertions.assertFalse(seconda);
+        org.junit.jupiter.api.Assertions.assertFalse(manager);
+        org.junit.jupiter.api.Assertions.assertTrue(capo);
+        mvc.perform(get("/api/workers").with(admin(tenantA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[?(@.userId=='u-capo')].teamLeader").value(true))
+                .andExpect(jsonPath("$[?(@.userId=='u-op')].qualification").value("Operaio"));
+        mvc.perform(get("/api/workers").with(admin(tenantB))).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
     void subcontractRequiresTheCompanyName() throws Exception {
         String senzaDitta = """
                 {"kind":"subcontract","firstName":"Luca","lastName":"Gialli","hourlyCost":30,"active":true}
