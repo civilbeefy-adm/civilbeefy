@@ -26,6 +26,11 @@ laterale chiara (D) e alla barra orizzontale (B) dell'[ADR 0039](0039-menu-d-chi
   scelta (due bordi con molle diverse, ferma con `prefers-reduced-motion`) e si raccorda alla barra chiara
   sul **bordo sinistro**, che riporta il nome del gruppo. Etichette, sottomenu e larghezza si animano tra i
   tre stati. Il logo (`app-logo` con `soloSimbolo`) chiude il pannello nel pulsante tondo e lo riapre.
+- I sottomenu hanno una linea verticale con un puntino per voce; quello della pagina attiva si accende
+  (giallo del marchio, come riempimento). La voce cliccata si accende **subito**, senza attendere la fine
+  della navigazione (torna all'indirizzo vero a navigazione finita, annullata o fallita), e un gruppo toccato
+  richiama la goccia anche prima di scegliere una pagina: l'interfaccia risponde al clic, non al caricamento
+  della rotta.
 - Non sono stati riportati l'effetto «dock» e il pulsante primario («Nuovo») della libreria.
 - Prima di rivendere o distribuire il codice della libreria originale va chiarita la licenza con chi l'ha
   condivisa (non c'è un file di licenza); qui è riusato solo lo schema, il codice è nuovo.
