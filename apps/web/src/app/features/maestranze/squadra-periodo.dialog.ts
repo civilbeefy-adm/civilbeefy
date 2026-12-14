@@ -84,7 +84,7 @@ export type EsitoPeriodo =
                 }
               </mat-select>
               @if (data.persone.length === 0) {
-                <mat-hint>Nessun'altra persona della ditta disponibile.</mat-hint>
+                <mat-hint>Nessuna persona libera: chi è già in una squadra non compare.</mat-hint>
               }
             </mat-form-field>
             <div class="due">

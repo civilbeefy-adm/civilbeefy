@@ -3,7 +3,8 @@ export interface Squadra {
   id: string;
   siteId: string;
   name: string;
-  leaderId: string;
+  /** Nullo finché non si sceglie chi guida la squadra (voce 1.12p). */
+  leaderId: string | null;
   active: boolean;
   notes: string | null;
   version: number;
@@ -117,4 +118,19 @@ const FORMATO_DATA = new Intl.DateTimeFormat('it-IT', {
 export function dataItaliana(iso: string): string {
   const [a, m, g] = iso.split('-').map(Number);
   return FORMATO_DATA.format(new Date(a, m - 1, g, 12));
+}
+
+/**
+ * Le persone della ditta attive e libere: nessun periodo in corso o futuro in una squadra, questa o un'altra (una
+ * persona sta in una sola squadra al giorno). Sono le sole che si propongono quando si aggiunge qualcuno a una squadra.
+ */
+export function personeLibere<T extends { id: string; kind: string; active: boolean }>(
+  persone: T[],
+  membri: MembroSquadra[],
+  oggi: string,
+): T[] {
+  const occupate = new Set(
+    membri.filter((m) => statoPeriodo(m, oggi) !== 'chiuso').map((m) => m.workerId),
+  );
+  return persone.filter((p) => p.kind === 'company' && p.active && !occupate.has(p.id));
 }

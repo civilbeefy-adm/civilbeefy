@@ -248,7 +248,7 @@ public class CompitoService {
 
     /**
      * Persone e squadre esistono nell'azienda; una squadra è una squadra di cantiere attiva dello stesso cantiere del
-     * compito (voce 1.12o: non più il caposquadra). Le attrezzature pure.
+     * compito e con un caposquadra, che ne segna l'esito (voce 1.12o: non più il caposquadra). Le attrezzature pure.
      */
     private void verificaDestinatari(UUID tenantId, CompitoDto.Input input) {
         Set<UUID> ids = new HashSet<>(input.assigneeWorkers());
@@ -260,7 +260,7 @@ public class CompitoService {
                 : repository.squadre(tenantId, squadreIndicate).stream()
                         .collect(Collectors.toMap(q -> UUID.fromString(q.getId()), Function.identity()));
         if (!trovate.keySet().containsAll(ids) || !squadre.keySet().containsAll(squadreIndicate)
-                || squadre.values().stream().anyMatch(q -> !q.getActive()
+                || squadre.values().stream().anyMatch(q -> !q.getActive() || q.getLeaderId() == null
                         || !UUID.fromString(q.getSiteId()).equals(input.siteId()))) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Persona o squadra non trovata");
         }
@@ -274,7 +274,7 @@ public class CompitoService {
     private boolean tuttiFatti(UUID tenantId, Compito c) {
         Set<UUID> attesi = new HashSet<>(c.getAssigneeWorkers());
         if (!c.getAssigneeTeams().isEmpty()) {
-            repository.squadre(tenantId, c.getAssigneeTeams())
+            repository.squadre(tenantId, c.getAssigneeTeams()).stream().filter(q -> q.getLeaderId() != null)
                     .forEach(q -> attesi.add(UUID.fromString(q.getLeaderId())));
         }
         Set<UUID> fatti = esiti.findByTenantIdAndTaskIdInAndDeletedAtIsNull(tenantId, List.of(c.getId())).stream()

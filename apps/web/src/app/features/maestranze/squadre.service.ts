@@ -70,6 +70,18 @@ export class SquadreService {
     return squadra;
   }
 
+  /**
+   * Sceglie chi guida la squadra. Il server lo mette in squadra come caposquadra (o lo promuove se già c'è) e fa
+   * uscire il vecchio caposquadra: si invia subito, così la tabella dei membri è già aggiornata alla ricarica.
+   */
+  async impostaCaposquadra(s: Squadra, personaId: string): Promise<void> {
+    await this.salvaSquadra(
+      { siteId: s.siteId, name: s.name, leaderId: personaId, active: s.active, notes: s.notes },
+      s,
+    );
+    await this.sync.flush();
+  }
+
   /** Cancella la squadra e, come il server, anche i suoi periodi. */
   async eliminaSquadra(s: Squadra): Promise<void> {
     await this.db.squads.delete(s.id);

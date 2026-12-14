@@ -13,7 +13,8 @@ public record SquadraDto(UUID id, UUID siteId, String name, UUID leaderId, boole
     public record Input(
             @NotNull UUID siteId,
             @NotBlank @Size(max = 100) String name,
-            @NotNull UUID leaderId,
+            /** Facoltativo: la squadra nasce senza caposquadra e lo si imposta dopo (voce 1.12p, ADR 0063). */
+            UUID leaderId,
             boolean active,
             @Size(max = 2000) String notes) {
     }

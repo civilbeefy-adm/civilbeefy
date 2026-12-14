@@ -328,6 +328,14 @@ html,
   --mat-tab-label-text-weight: 600;
 }
 
+// L'etichetta del primo campo di un popup sporge di qualche pixel sopra il bordo: dopo il titolo il contenuto parte
+// a 0 e, scorrendo (overflow), la taglierebbe. Qualche pixel di respiro in alto vale per tutte le finestre.
+// (`html` in testa: gli stili di Material per «contenuto dopo il titolo» hanno la stessa specificità e arrivano dopo.)
+html .mat-mdc-dialog-container .mat-mdc-dialog-title + .mat-mdc-dialog-content,
+html .mat-mdc-dialog-container .mat-mdc-dialog-content {
+  padding-top: 8px;
+}
+
 // Un'unica altezza (40px) per campi, pulsanti e gruppi di bottoni: le barre dei filtri restano allineate.
 // Dopo il blocco comune, così la console (che sta sotto `.console`) tiene le sue misure più compatte.
 html {

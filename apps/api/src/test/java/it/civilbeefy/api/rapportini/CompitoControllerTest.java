@@ -380,4 +380,15 @@ class CompitoControllerTest extends TestIntegrazioneBase {
         assertThat(notificheDi("u-capo")).containsExactly("Nuovo compito: Scavo plinti lato nord");
         assertThat(notificheDi("u-mario")).isEmpty();
     }
+
+    @Test
+    void aSquadWithoutALeaderCannotBeAssignedATask() throws Exception {
+        // L'esito di una squadra lo segna il suo caposquadra: senza, il compito non si assegna alla squadra.
+        UUID senzaCapo = UUID.randomUUID();
+        mvc.perform(put("/api/squads/" + senzaCapo).with(admin(tenantA)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"siteId\":\"%s\",\"name\":\"Squadra nuova\",\"leaderId\":null,\"active\":true}"
+                        .formatted(sito))).andExpect(status().isOk());
+        compito(capocantiere(tenantA), UUID.randomUUID(), sito, ",\"assigneeTeams\":[\"%s\"]".formatted(senzaCapo))
+                .andExpect(status().isUnprocessableEntity());
+    }
 }

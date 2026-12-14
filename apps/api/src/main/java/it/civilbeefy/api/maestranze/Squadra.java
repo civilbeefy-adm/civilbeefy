@@ -29,7 +29,7 @@ public class Squadra {
     @Column(nullable = false)
     private String name;
 
-    @Column(name = "leader_id", nullable = false)
+    @Column(name = "leader_id")
     private UUID leaderId;
 
     @Column(nullable = false)

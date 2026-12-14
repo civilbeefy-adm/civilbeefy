@@ -83,7 +83,7 @@ public record OraLavoroDto(UUID id, UUID workerId, UUID siteId, LocalDate workDa
          * cantiere salvato nella scheda e non ha squadra.
          */
         static PersonaOre from(Persona p, AppartenenzeSquadra.Squadra s) {
-            UUID capo = s != null && !s.leaderId().equals(p.getId()) ? s.leaderId() : null;
+            UUID capo = s != null && !p.getId().equals(s.leaderId()) ? s.leaderId() : null;
             return new PersonaOre(p.getId(), p.getKind(), p.getFirstName(), p.getLastName(), p.getQualification(),
                     p.getCompanyName(), p.isActive(), s != null ? s.siteId() : p.getSiteId(), p.isTeamLeader(), capo,
                     s != null ? s.squadId() : null, s != null ? s.nome() : null);
