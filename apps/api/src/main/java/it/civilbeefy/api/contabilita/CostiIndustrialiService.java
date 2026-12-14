@@ -29,7 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>le ditte di subappalto e cottimo con almeno un SAL confermato sul cantiere contano per i SAL, non per le ore;</li>
  *   <li>i DDT compresi in un SAL confermato di fornitura e posa non contano nei materiali (sono già nel SAL).</li>
  * </ol>
- * I mezzi di proprietà valgono zero finché non ci sono le ore attrezzature (1.16c, domanda C4).
+ * I mezzi di proprietà costano ore × costo orario (ore attrezzature, 1.16c); i noleggi restano a canone.
  */
 @Service
 public class CostiIndustrialiService {
@@ -247,12 +247,31 @@ public class CostiIndustrialiService {
         if (!senzaCosto.isEmpty()) {
             avvisi.add("Attrezzature senza costo: " + String.join(", ", senzaCosto));
         }
-        Integer proprieta = jdbc.queryForObject("""
-                SELECT count(*) FROM equipment_assignments
-                WHERE tenant_id = ? AND site_id = ? AND deleted_at IS NULL
-                """, Integer.class, tenantId, siteId);
-        if (proprieta != null && proprieta > 0) {
-            avvisi.add("Ore dei mezzi di proprietà non ancora registrate: per ora valgono zero");
+        // Mezzi di proprietà: ore segnate (rapportino o registro, una riga per mezzo e giorno) × costo orario. Le ore
+        // dei noleggi non costano: il noleggio è già a canone (voce 1.16c, decisione di Alex del 14/12/2026).
+        Date dal = from == null ? null : Date.valueOf(from);
+        Date al = to == null ? null : Date.valueOf(to);
+        List<String> senzaCostoOrario = new ArrayList<>();
+        jdbc.query("""
+                SELECT e.id, e.name, e.hourly_cost, sum(h.hours) AS ore
+                FROM equipment_hours h
+                JOIN equipment e ON e.id = h.equipment_id AND e.tenant_id = h.tenant_id
+                WHERE h.tenant_id = ? AND h.site_id = ? AND h.deleted_at IS NULL AND e.origin = 'owned'
+                  AND (?::date IS NULL OR h.work_date >= ?) AND (?::date IS NULL OR h.work_date <= ?)
+                GROUP BY e.id, e.name, e.hourly_cost
+                ORDER BY e.name
+                """, rs -> {
+                    BigDecimal ore = rs.getBigDecimal("ore");
+                    BigDecimal costo = rs.getBigDecimal("hourly_cost");
+                    if (costo == null || costo.signum() == 0) {
+                        senzaCostoOrario.add(rs.getString("name"));
+                        costo = BigDecimal.ZERO;
+                    }
+                    righe.get("equipment").add(new CostiIndustrialiDto.Riga("hours", rs.getObject("id", UUID.class),
+                            rs.getString("name"), null, ore, "h", costo, euro(ore.multiply(costo))));
+                }, tenantId, siteId, dal, dal, al, al);
+        if (!senzaCostoOrario.isEmpty()) {
+            avvisi.add("Mezzi di proprietà con ore ma senza costo orario: " + String.join(", ", senzaCostoOrario));
         }
     }
 

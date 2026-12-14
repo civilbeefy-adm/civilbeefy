@@ -123,6 +123,7 @@ export class DbLocale extends Dexie {
   delivery_note_views!: Table<VistaDdtLocale, string>;
   equipment!: Table<AttrezzaturaLocale, string>;
   equipment_reports!: Table<SegnalazioneLocale, string>;
+  equipment_hours!: Table<OraMacchinaLocale, string>;
   material_movements!: Table<MovimentoLocale, string>;
   todo_tasks!: Table<CompitoLocale, string>;
   todo_task_outcomes!: Table<EsitoCompitoLocale, string>;
@@ -225,6 +226,10 @@ export class DbLocale extends Dexie {
     this.version(14).stores({
       active_documents: 'id, tenantId, siteId',
       site_statements: 'id, tenantId, siteId',
+    });
+    // Attrezzature (voce 1.16c): ore delle macchine, una riga per mezzo e giorno (dal rapportino o dal registro).
+    this.version(15).stores({
+      equipment_hours: 'id, tenantId, [siteId+workDate], equipmentId',
     });
   }
 }
@@ -372,6 +377,16 @@ export interface SegnalazioneLocale {
   id: string;
   tenantId?: string;
   equipmentId: string;
+  [campo: string]: unknown;
+}
+
+/** Ore di un mezzo in un giorno nella copia locale: stessi campi di `GET /api/equipment-hours`. */
+export interface OraMacchinaLocale {
+  id: string;
+  tenantId?: string;
+  equipmentId: string;
+  siteId: string;
+  workDate: string;
   [campo: string]: unknown;
 }
 

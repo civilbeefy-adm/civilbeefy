@@ -4,6 +4,9 @@ import {
   categorie,
   giorniA,
   libere,
+  mezziConOre,
+  settimanaDi,
+  totaleOre,
   maturato,
   scadenze,
   testoScadenza,
@@ -76,3 +79,46 @@ describe('attrezzature.model', () => {
     ).toEqual(['Casseri', 'Movimento terra']);
   });
 });
+
+describe('ore delle macchine (1.16c)', () => {
+  const sito = 's1';
+
+  it('propone solo i mezzi con scheda presenti sul cantiere, non dismessi', () => {
+    const lista = [
+      attrezzatura({ id: 'scavo', detailed: true, assignments: [carico('scavo', sito)] }),
+      attrezzatura({ id: 'altrove', detailed: true, assignments: [carico('altrove', 's2')] }),
+      attrezzatura({ id: 'puntelli', quantity: 40, assignments: [carico('puntelli', sito)] }),
+      attrezzatura({ id: 'gru', origin: 'rented', detailed: true, siteId: sito }),
+      attrezzatura({
+        id: 'resa',
+        origin: 'rented',
+        detailed: true,
+        siteId: sito,
+        returnedOn: '2026-12-01',
+      }),
+    ];
+    expect(mezziConOre(lista, sito).map((a) => a.id)).toEqual(['scavo', 'gru']);
+  });
+
+  it('la settimana va dal lunedì alla domenica, anche a cavallo del mese', () => {
+    expect(settimanaDi('2026-12-31')).toEqual([
+      '2026-12-28',
+      '2026-12-29',
+      '2026-12-30',
+      '2026-12-31',
+      '2027-01-01',
+      '2027-01-02',
+      '2027-01-03',
+    ]);
+    expect(settimanaDi('2026-12-14')[0]).toBe('2026-12-14');
+    expect(settimanaDi('2026-12-20')[0]).toBe('2026-12-14');
+  });
+
+  it('somma le ore ai centesimi', () => {
+    expect(totaleOre([{ hours: 7.5 }, { hours: 0.25 }, { hours: 0.1 }])).toBe(7.85);
+  });
+});
+
+function carico(equipmentId: string, siteId: string) {
+  return { id: `${equipmentId}-${siteId}`, equipmentId, siteId, quantity: 1, version: 0 };
+}

@@ -1,0 +1,182 @@
+package it.civilbeefy.api.attrezzature;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.Set;
+import java.util.UUID;
+
+import it.civilbeefy.api.DatiDiTest;
+import it.civilbeefy.api.JwtDiTest;
+import it.civilbeefy.api.TestIntegrazioneBase;
+import it.civilbeefy.api.accesso.RuoliAziendaService;
+import it.civilbeefy.api.licenze.LicenzaRepository;
+import it.civilbeefy.api.tenant.ContestoTenant;
+import it.civilbeefy.api.tenant.TenantRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * Ore delle macchine (voce 1.16c): una riga per mezzo e giorno tra rapportino e registro, solo mezzi con scheda sul
+ * cantiere, isolamento tra aziende, cancellazione ripetibile, costo nei costi industriali solo per i mezzi di proprietà.
+ */
+@AutoConfigureMockMvc
+class OraMacchinaControllerTest extends TestIntegrazioneBase {
+
+    private static final String GIORNO = "2026-12-10";
+
+    @Autowired
+    MockMvc mvc;
+    @Autowired
+    TransactionTemplate tx;
+    @Autowired
+    TenantRepository tenants;
+    @Autowired
+    LicenzaRepository licenses;
+    @Autowired
+    RuoliAziendaService ruoli;
+    @Autowired
+    JdbcTemplate jdbc;
+
+    UUID tenantA;
+    UUID tenantB;
+    UUID sito;
+    UUID escavatore;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        tenantA = DatiDiTest.createTenant(tx, tenants, licenses, "base", Set.of(), 0);
+        tenantB = DatiDiTest.createTenant(tx, tenants, licenses, "base", Set.of(), 0);
+        for (UUID t : new UUID[] { tenantA, tenantB }) {
+            ContestoTenant.runAs(t, () -> ruoli.assicuraRuoli(t));
+            for (String utente : new String[] { "u-admin", "u-cs", "u-op" }) {
+                ContestoTenant.runAs(t, () -> jdbc.update(
+                        "INSERT INTO user_roles (tenant_id, user_id, role_id) "
+                                + "SELECT tenant_id, ?, id FROM tenant_roles WHERE tenant_id = ? AND code = 'admin'",
+                        utente, t));
+            }
+        }
+        sito = cantiere(tenantA);
+        escavatore = attrezzatura("""
+                {"name":"Escavatore 14 t","origin":"owned","detailed":true,"quantity":1,"hourlyCost":45}
+                """);
+        mvc.perform(put("/api/equipment-assignments/" + UUID.randomUUID()).with(admin(tenantA))
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"equipmentId":"%s","siteId":"%s","quantity":1}
+                        """.formatted(escavatore, sito))).andExpect(status().isOk());
+    }
+
+    private JwtRequestPostProcessor admin(UUID tenant) {
+        return JwtDiTest.person(tenant, "u-admin", "Admin", "a@example.com", "admin");
+    }
+
+    private UUID cantiere(UUID tenant) throws Exception {
+        UUID id = UUID.randomUUID();
+        mvc.perform(put("/api/sites/" + id).with(admin(tenant)).contentType(MediaType.APPLICATION_JSON).content("""
+                {"dati":{"code":"C-%s","name":"Ponte","amount":0,"bidCost":0,"status":"running","progress":0,
+                 "costsManual":0,"invoicedManual":0,"collectedManual":0,"thresholds":{}}}
+                """.formatted(id.toString().substring(0, 8)))).andExpect(status().isOk());
+        return id;
+    }
+
+    private UUID attrezzatura(String json) throws Exception {
+        UUID id = UUID.randomUUID();
+        mvc.perform(put("/api/equipment/" + id).with(admin(tenantA)).contentType(MediaType.APPLICATION_JSON)
+                .content(json)).andExpect(status().isOk());
+        return id;
+    }
+
+    private ResultActions ore(JwtRequestPostProcessor chi, UUID id, UUID mezzo, String ore, String fonte)
+            throws Exception {
+        return mvc.perform(put("/api/equipment-hours/" + id).with(chi).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"equipmentId":"%s","siteId":"%s","workDate":"%s","hours":%s,"source":"%s"}
+                        """.formatted(mezzo, sito, GIORNO, ore, fonte)));
+    }
+
+    private ResultActions elenco(JwtRequestPostProcessor chi) throws Exception {
+        return mvc.perform(get("/api/equipment-hours?siteId=" + sito + "&from=2026-12-07&to=2026-12-13").with(chi));
+    }
+
+    @Test
+    void reportAndRegisterShareOneRowPerMachineAndDay() throws Exception {
+        UUID registro = UUID.randomUUID();
+        ore(admin(tenantA), registro, escavatore, "8", "register").andExpect(status().isOk());
+        ore(admin(tenantA), registro, escavatore, "8", "register").andExpect(status().isOk());
+        // Dal rapportino, con un altro id (altro dispositivo): aggiorna la stessa riga, vale l'ultimo invio.
+        ore(admin(tenantA), UUID.randomUUID(), escavatore, "6.5", "report")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(registro.toString()));
+        elenco(admin(tenantA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].hours").value(6.5))
+                .andExpect(jsonPath("$[0].source").value("report"));
+    }
+
+    @Test
+    void tenantsAreIsolatedAndDeleteIsRepeatable() throws Exception {
+        UUID id = UUID.randomUUID();
+        ore(admin(tenantA), id, escavatore, "8", "register").andExpect(status().isOk());
+        elenco(admin(tenantB)).andExpect(status().isNotFound());
+        ore(admin(tenantB), id, escavatore, "4", "register").andExpect(status().isUnprocessableEntity());
+        mvc.perform(delete("/api/equipment-hours/" + id).with(admin(tenantB))).andExpect(status().isNoContent());
+        elenco(admin(tenantA)).andExpect(jsonPath("$.length()").value(1));
+
+        mvc.perform(delete("/api/equipment-hours/" + id).with(admin(tenantA))).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/equipment-hours/" + id).with(admin(tenantA))).andExpect(status().isNoContent());
+        elenco(admin(tenantA)).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void onlyMachinesWithACardOnTheSiteHaveHours() throws Exception {
+        UUID puntelli = attrezzatura("""
+                {"name":"Puntelli 3 m","origin":"owned","quantity":40,"hourlyCost":0.2}
+                """);
+        ore(admin(tenantA), UUID.randomUUID(), puntelli, "8", "register").andExpect(status().isUnprocessableEntity());
+        UUID nonCaricato = attrezzatura("""
+                {"name":"Rullo","origin":"owned","detailed":true,"quantity":1,"hourlyCost":30}
+                """);
+        ore(admin(tenantA), UUID.randomUUID(), nonCaricato, "8", "register")
+                .andExpect(status().isUnprocessableEntity());
+        ore(admin(tenantA), UUID.randomUUID(), escavatore, "25", "register").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void theForemanWritesHoursTheWorkerOnlyReadsThem() throws Exception {
+        JwtRequestPostProcessor caposquadra = JwtDiTest.person(tenantA, "u-cs", "Ciro Squadra", "cs@example.com",
+                "attrezzature-ore:view", "attrezzature-ore:edit");
+        JwtRequestPostProcessor operaio = JwtDiTest.person(tenantA, "u-op", "Mario Rossi", "op@example.com",
+                "attrezzature-ore:view");
+        ore(caposquadra, UUID.randomUUID(), escavatore, "7", "register").andExpect(status().isOk());
+        ore(operaio, UUID.randomUUID(), escavatore, "7", "register").andExpect(status().isForbidden());
+        elenco(operaio).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void onlyOwnedMachinesCostHoursTimesHourlyCost() throws Exception {
+        UUID nolo = attrezzatura("""
+                {"name":"Gru a noleggio","origin":"rented","detailed":true,"quantity":1,"siteId":"%s",
+                 "rentalFrom":"2026-12-09","returnedOn":"2026-12-10","rentalRate":100,"rentalRateUnit":"day"}
+                """.formatted(sito));
+        ore(admin(tenantA), UUID.randomUUID(), escavatore, "10", "register").andExpect(status().isOk());
+        ore(admin(tenantA), UUID.randomUUID(), nolo, "8", "report").andExpect(status().isOk());
+        // Escavatore 10 h × 45 € = 450; gru a canone, 2 giorni × 100 € = 200; le ore della gru non costano.
+        mvc.perform(get("/api/accounting/industrial-costs?siteId=" + sito).with(admin(tenantA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.categories[3].category").value("equipment"))
+                .andExpect(jsonPath("$.categories[3].total").value(650.0))
+                .andExpect(jsonPath("$.categories[3].rows.length()").value(2));
+    }
+}

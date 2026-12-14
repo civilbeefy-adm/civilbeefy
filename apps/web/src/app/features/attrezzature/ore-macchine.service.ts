@@ -1,0 +1,100 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { API_URL } from '../../core/api/api-url';
+import { ProfiloService } from '../../core/profilo/profilo.service';
+import { SincronizzazioneService } from '../../core/sincronizzazione/sincronizzazione.service';
+import { LOCAL_DB } from '../../db/db-locale';
+import { uuidv7 } from '../../shared/uuid';
+import { OraMacchina } from './attrezzature.model';
+
+const ORE = 'equipment-hours';
+
+/**
+ * Ore delle macchine (voce 1.16c), dal registro delle Attrezzature e dal rapportino del giorno. Le letture vengono
+ * dal server e, offline, dalla copia locale; le scritture passano solo dalla outbox (`PUT`/`DELETE` idempotenti su
+ * `/api/equipment-hours`). Una riga per mezzo e giorno: segnare di nuovo lo stesso mezzo nello stesso giorno ne
+ * sostituisce le ore.
+ */
+@Injectable({ providedIn: 'root' })
+export class OreMacchineService {
+  private readonly http = inject(HttpClient);
+  private readonly api = inject(API_URL);
+  private readonly db = inject(LOCAL_DB);
+  private readonly sync = inject(SincronizzazioneService);
+  private readonly profile = inject(ProfiloService);
+
+  /** Ore di un cantiere tra due giorni compresi (`yyyy-MM-dd`). */
+  async load(
+    siteId: string,
+    dal: string,
+    al: string,
+  ): Promise<{ ore: OraMacchina[]; offline: boolean }> {
+    const pending = await this.sync.pendingByEntity(ORE);
+    let remote: OraMacchina[];
+    try {
+      const params = new HttpParams().set('siteId', siteId).set('from', dal).set('to', al);
+      remote = await firstValueFrom(this.http.get<OraMacchina[]>(`${this.api}/${ORE}`, { params }));
+    } catch {
+      return { ore: await this.locali(siteId, dal, al), offline: true };
+    }
+    const tenantId = (await this.profile.load())?.tenant?.id ?? '';
+    const toPut = remote.filter((r) => !pending.has(r.id)).map((r) => ({ ...r, tenantId }));
+    await this.db.transaction('rw', this.db.equipment_hours, async () => {
+      // Solo il cantiere e il periodo letti: le altre settimane restano in copia per l'uso offline.
+      const keep = new Set([...pending.keys(), ...toPut.map((r) => r.id)]);
+      const stale = (await this.periodo(siteId, dal, al).primaryKeys()).filter((k) => !keep.has(k));
+      await this.db.equipment_hours.bulkDelete(stale);
+      await this.db.equipment_hours.bulkPut(toPut);
+    });
+    return { ore: await this.locali(siteId, dal, al), offline: false };
+  }
+
+  /** Segna le ore di un mezzo in un giorno: riusa la riga che c'è già per quel mezzo e giorno. */
+  async segna(
+    esistenti: readonly OraMacchina[],
+    dati: Pick<OraMacchina, 'equipmentId' | 'siteId' | 'workDate' | 'hours' | 'source'> & {
+      notes?: string | null;
+    },
+  ): Promise<OraMacchina> {
+    const prima = esistenti.find(
+      (o) => o.equipmentId === dati.equipmentId && o.workDate === dati.workDate,
+    );
+    const riga: OraMacchina = {
+      notes: null,
+      ...dati,
+      id: prima?.id ?? uuidv7(),
+      version: prima?.version ?? 0,
+    };
+    await this.db.equipment_hours.put({ ...riga });
+    const corpo = {
+      id: riga.id,
+      equipmentId: riga.equipmentId,
+      siteId: riga.siteId,
+      workDate: riga.workDate,
+      hours: riga.hours,
+      source: riga.source,
+      notes: riga.notes,
+    };
+    await this.sync.enqueue(ORE, prima ? 'update' : 'create', corpo);
+    void this.sync.flush();
+    return riga;
+  }
+
+  async cancella(o: OraMacchina): Promise<void> {
+    await this.db.equipment_hours.delete(o.id);
+    await this.sync.enqueue(ORE, 'delete', { id: o.id });
+    void this.sync.flush();
+  }
+
+  private periodo(siteId: string, dal: string, al: string) {
+    return this.db.equipment_hours
+      .where('[siteId+workDate]')
+      .between([siteId, dal], [siteId, al], true, true);
+  }
+
+  private async locali(siteId: string, dal: string, al: string): Promise<OraMacchina[]> {
+    const righe = (await this.periodo(siteId, dal, al).toArray()) as unknown as OraMacchina[];
+    return righe.sort((x, y) => x.workDate.localeCompare(y.workDate));
+  }
+}
