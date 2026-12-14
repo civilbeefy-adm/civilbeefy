@@ -33,8 +33,8 @@ public class SquadraController {
 
     @GetMapping("/squads")
     @PreAuthorize("hasAuthority('maestranze-elenco:view')")
-    public List<SquadraDto> list() {
-        return service.list();
+    public List<SquadraDto> list(@AuthenticationPrincipal Jwt jwt) {
+        return service.list(jwt.getSubject());
     }
 
     /** Upsert idempotente, compatibile con il reinvio dalla outbox. */
@@ -54,8 +54,8 @@ public class SquadraController {
 
     @GetMapping("/squad-members")
     @PreAuthorize("hasAuthority('maestranze-elenco:view')")
-    public List<MembroSquadraDto> listMembri() {
-        return service.listMembri();
+    public List<MembroSquadraDto> listMembri(@AuthenticationPrincipal Jwt jwt) {
+        return service.listMembri(jwt.getSubject());
     }
 
     @PutMapping("/squad-members/{id}")

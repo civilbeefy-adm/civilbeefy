@@ -224,4 +224,42 @@ class SquadraControllerTest extends TestIntegrazioneBase {
         mvc.perform(get("/api/squads").with(JwtDiTest.person(tenantA, "u-senza-ruoli", "Nessuno", "n@example.com", "operaio")))
                 .andExpect(status().isForbidden());
     }
+
+    private UUID cantiereDi(UUID tenant, String responsabile) throws Exception {
+        UUID id = UUID.randomUUID();
+        mvc.perform(put("/api/sites/" + id).with(admin(tenant)).contentType(MediaType.APPLICATION_JSON).content("""
+                {"dati":{"code":"C-%s","name":"Ponte","amount":0,"bidCost":0,"status":"running","progress":0,
+                 "managerId":"%s","costsManual":0,"invoicedManual":0,"collectedManual":0,"thresholds":{}}}
+                """.formatted(id.toString().substring(0, 8), responsabile))).andExpect(status().isOk());
+        return id;
+    }
+
+    @Test
+    void aRoleWithAssignedDataSeesOnlyTheSquadsOfItsSites() throws Exception {
+        UUID mio = cantiereDi(tenantA, "u-cc");
+        UUID altro = cantiereDi(tenantA, "u-altro");
+        UUID sqMia = UUID.randomUUID();
+        UUID sqAltra = UUID.randomUUID();
+        squadra(tenantA, sqMia, mio, capo(tenantA, "Rossi")).andExpect(status().isOk());
+        squadra(tenantA, sqAltra, altro, capo(tenantA, "Bianchi")).andExpect(status().isOk());
+
+        ContestoTenant.runAs(tenantA, () -> jdbc.update(
+                "INSERT INTO user_roles (tenant_id, user_id, role_id) "
+                        + "SELECT tenant_id, 'u-cc', id FROM tenant_roles WHERE tenant_id = ? AND code = 'capocantiere'",
+                tenantA));
+        ContestoTenant.runAs(tenantA, () -> jdbc.update(
+                "UPDATE tenant_roles SET data_scope = 'assigned' WHERE tenant_id = ? AND code = 'capocantiere'", tenantA));
+        JwtRequestPostProcessor cc = JwtDiTest.person(tenantA, "u-cc", "Capocantiere", "cc@example.com",
+                "maestranze-elenco:view", "maestranze-elenco:edit");
+
+        mvc.perform(get("/api/squads").with(cc)).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(sqMia.toString()));
+        mvc.perform(get("/api/squad-members").with(cc)).andExpect(jsonPath("$.length()").value(1));
+        // La squadra di un cantiere fuori ambito non si modifica, non si crea né si cancella.
+        mvc.perform(put("/api/squads/" + sqAltra).with(cc).contentType(MediaType.APPLICATION_JSON).content(
+                "{\"siteId\":\"%s\",\"name\":\"X\",\"leaderId\":\"%s\",\"active\":true}".formatted(altro,
+                        UUID.randomUUID()))).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/squads/" + sqAltra).with(cc)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/squads").with(admin(tenantA))).andExpect(jsonPath("$.length()").value(2));
+    }
 }

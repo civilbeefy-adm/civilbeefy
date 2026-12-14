@@ -144,7 +144,8 @@ proprio né storico. Dal diagramma UML delle entità e dalle risposte di Alex de
    della ditta nel rapportino. *(Risposta «sì» di Alex alla domanda sulle squadre dei subappaltatori, letta come
    conferma della proposta «fuori squadra»: da riconfermare se l'intenzione era l'opposto.)*
 6. La **gestione è del capocantiere** (di default); nessun permesso nuovo: `maestranze-elenco:view` per leggere e
-   `maestranze-elenco:edit` per scrivere, che il modello «capocantiere» ha già. Un'azienda può darli ad altri dai Ruoli.
+   `maestranze-elenco:edit` per scrivere, che il modello «capocantiere» ha già. Un'azienda può darli ad altri dai Ruoli. Con un ruolo a dati «assegnati» vede e modifica solo le squadre dei suoi cantieri (le altre: elenco
+   senza di esse, 404 in scrittura, `DELETE` senza effetto).
 7. Il caposquadra è un membro `leader` creato dal servizio quando la squadra nasce o cambia caposquadra (il vecchio
    periodo si chiude il giorno prima; se era iniziato oggi sparisce). `leader` solo per il caposquadra della squadra.
 

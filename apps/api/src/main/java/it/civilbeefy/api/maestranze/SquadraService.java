@@ -5,6 +5,8 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
+import it.civilbeefy.api.accesso.AmbitiDati;
+import it.civilbeefy.api.accesso.AmbitoRisorse;
 import it.civilbeefy.api.tenant.ContestoTenant;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -14,36 +16,45 @@ import org.springframework.web.server.ResponseStatusException;
 /**
  * Squadre di cantiere e loro membri (voce 1.12m, ADR 0060). Regole confermate da Alex il 14/12/2026: una persona sta
  * in una sola squadra al giorno; una squadra non cambia cantiere (se ne crea una nuova); in squadra c'è solo il
- * personale della ditta (subappalto e cottimo restano fuori).
+ * personale della ditta (subappalto e cottimo restano fuori). Ogni operazione rispetta l'ambito dei cantieri
+ * dell'utente (ruoli con dati «assegnati»): fuori ambito la squadra non si vede e non si tocca.
  */
 @Service
 public class SquadraService {
 
+    private static final String TIPO_CANTIERE = "cantiere";
+
     private final SquadraRepository squadre;
     private final MembroSquadraRepository membri;
     private final PersonaRepository persone;
+    private final AmbitiDati ambiti;
     private final Clock clock;
 
     public SquadraService(SquadraRepository squadre, MembroSquadraRepository membri, PersonaRepository persone,
-                          Clock clock) {
+                          AmbitiDati ambiti, Clock clock) {
         this.squadre = squadre;
         this.membri = membri;
         this.persone = persone;
+        this.ambiti = ambiti;
         this.clock = clock;
     }
 
     @Transactional(readOnly = true)
-    public List<SquadraDto> list() {
+    public List<SquadraDto> list(String utente) {
         UUID tenantId = ContestoTenant.require();
-        return squadre.findByTenantIdAndDeletedAtIsNullOrderByNameAsc(tenantId).stream().map(SquadraDto::from)
-                .toList();
+        AmbitoRisorse ambito = ambiti.risorseVisibili(tenantId, utente, TIPO_CANTIERE);
+        return squadre.findByTenantIdAndDeletedAtIsNullOrderByNameAsc(tenantId).stream()
+                .filter(s -> ambito.consente(s.getSiteId())).map(SquadraDto::from).toList();
     }
 
     @Transactional(readOnly = true)
-    public List<MembroSquadraDto> listMembri() {
+    public List<MembroSquadraDto> listMembri(String utente) {
         UUID tenantId = ContestoTenant.require();
+        AmbitoRisorse ambito = ambiti.risorseVisibili(tenantId, utente, TIPO_CANTIERE);
+        var visibili = squadre.findByTenantIdAndDeletedAtIsNullOrderByNameAsc(tenantId).stream()
+                .filter(s -> ambito.consente(s.getSiteId())).map(Squadra::getId).collect(java.util.stream.Collectors.toSet());
         return membri.findByTenantIdAndDeletedAtIsNullOrderByValidFromAsc(tenantId).stream()
-                .map(MembroSquadraDto::from).toList();
+                .filter(m -> visibili.contains(m.getSquadId())).map(MembroSquadraDto::from).toList();
     }
 
     /**
@@ -54,6 +65,12 @@ public class SquadraService {
     public SquadraDto upsert(UUID id, SquadraDto.Input input, String utente) {
         UUID tenantId = ContestoTenant.require();
         Squadra esistente = squadre.findByIdAndTenantId(id, tenantId).orElse(null);
+        if (esistente != null && !nellAmbito(tenantId, utente, esistente.getSiteId())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Squadra non trovata");
+        }
+        if (!nellAmbito(tenantId, utente, input.siteId())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Cantiere non trovato");
+        }
         if (esistente != null && !esistente.getSiteId().equals(input.siteId())) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
                     "Una squadra non cambia cantiere: creane una nuova");
@@ -115,7 +132,8 @@ public class SquadraService {
     @Transactional
     public void delete(UUID id, String utente) {
         UUID tenantId = ContestoTenant.require();
-        squadre.findByIdAndTenantId(id, tenantId).ifPresent(s -> {
+        squadre.findByIdAndTenantId(id, tenantId).filter(s -> nellAmbito(tenantId, utente, s.getSiteId()))
+                .ifPresent(s -> {
             var at = clock.instant();
             membri.findByTenantIdAndSquadIdAndDeletedAtIsNull(tenantId, id).forEach(m -> m.markDeleted(utente, at));
             s.markDeleted(utente, at);
@@ -130,6 +148,9 @@ public class SquadraService {
         UUID tenantId = ContestoTenant.require();
         Squadra s = squadre.findByIdAndTenantId(input.squadId(), tenantId).filter(x -> !x.isDeleted()).orElseThrow(
                 () -> new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Squadra non trovata"));
+        if (!nellAmbito(tenantId, utente, s.getSiteId())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Squadra non trovata");
+        }
         Persona p = persone.findByIdAndTenantId(input.workerId(), tenantId).filter(x -> !x.isDeleted()).orElseThrow(
                 () -> new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Persona non trovata"));
         if (!"company".equals(p.getKind())) {
@@ -148,6 +169,11 @@ public class SquadraService {
         return MembroSquadraDto.from(membri.saveAndFlush(m));
     }
 
+    /** Il cantiere è nell'ambito dei dati dell'utente (ruoli «tutti» o «assegnati»). */
+    private boolean nellAmbito(UUID tenantId, String utente, UUID siteId) {
+        return ambiti.risorseVisibili(tenantId, utente, TIPO_CANTIERE).consente(siteId);
+    }
+
     /** Una persona sta in una sola squadra al giorno: i periodi non si sovrappongono. */
     private void verificaPeriodo(UUID tenantId, UUID workerId, UUID escludiId, LocalDate dal, LocalDate al) {
         boolean sovrapposto = membri.findByTenantIdAndWorkerIdAndDeletedAtIsNull(tenantId, workerId).stream()
@@ -162,7 +188,10 @@ public class SquadraService {
     @Transactional
     public void deleteMembro(UUID id, String utente) {
         UUID tenantId = ContestoTenant.require();
-        membri.findByIdAndTenantId(id, tenantId).ifPresent(m -> m.markDeleted(utente, clock.instant()));
+        membri.findByIdAndTenantId(id, tenantId)
+                .filter(m -> squadre.findByIdAndTenantId(m.getSquadId(), tenantId)
+                        .map(s -> nellAmbito(tenantId, utente, s.getSiteId())).orElse(false))
+                .ifPresent(m -> m.markDeleted(utente, clock.instant()));
         membri.flush();
     }
 }
