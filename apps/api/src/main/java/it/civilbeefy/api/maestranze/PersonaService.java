@@ -20,23 +20,27 @@ public class PersonaService {
 
     private final PersonaRepository repository;
     private final Clock clock;
+    private final AppartenenzeSquadra appartenenze;
 
-    public PersonaService(PersonaRepository repository, Clock clock) {
+    public PersonaService(PersonaRepository repository, Clock clock, AppartenenzeSquadra appartenenze) {
         this.repository = repository;
         this.clock = clock;
+        this.appartenenze = appartenenze;
     }
 
     @Transactional(readOnly = true)
     public List<PersonaDto> list() {
         UUID tenantId = ContestoTenant.require();
+        var squadre = appartenenze.perPersona(tenantId, appartenenze.oggi());
         return repository.findByTenantIdAndDeletedAtIsNullOrderByLastNameAscFirstNameAsc(tenantId).stream()
-                .map(PersonaDto::from).toList();
+                .map(p -> PersonaDto.from(p, squadre.get(p.getId()))).toList();
     }
 
     @Transactional(readOnly = true)
     public PersonaDto get(UUID id) {
         UUID tenantId = ContestoTenant.require();
-        return repository.findByIdAndTenantId(id, tenantId).filter(p -> !p.isDeleted()).map(PersonaDto::from)
+        return repository.findByIdAndTenantId(id, tenantId).filter(p -> !p.isDeleted())
+                .map(p -> PersonaDto.from(p, appartenenze.di(tenantId, id, appartenenze.oggi()).orElse(null)))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Persona non trovata"));
     }
 
@@ -45,8 +49,15 @@ public class PersonaService {
      * applicano la RLS, quindi si verifica qui); un utente si collega a una sola persona.
      */
     @Transactional
-    public PersonaDto upsert(UUID id, PersonaDto.Input input, String utente) {
+    public PersonaDto upsert(UUID id, PersonaDto.Input rich, String utente) {
         UUID tenantId = ContestoTenant.require();
+        var squadra = appartenenze.di(tenantId, id, appartenenze.oggi()).orElse(null);
+        var esistente = repository.findByIdAndTenantId(id, tenantId).filter(e -> !e.isDeleted());
+        // Chi è in squadra ha il cantiere della squadra: da qui non si cambia (si cambia dalle squadre, voce 1.12o).
+        PersonaDto.Input input = squadra != null && esistente.isPresent()
+                ? rich.conImpegno(esistente.get().getSiteId(), esistente.get().getSiteFrom(),
+                        esistente.get().getSiteUntil())
+                : rich;
         if (input.siteId() != null && input.active() && !repository.esisteCantiere(tenantId, input.siteId())) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Cantiere non trovato");
         }
@@ -61,7 +72,7 @@ public class PersonaService {
         var at = clock.instant();
         Persona p = repository.findByIdAndTenantId(id, tenantId).orElseGet(() -> new Persona(id, tenantId, utente, at));
         p.aggiorna(input, utente, at);
-        return PersonaDto.from(repository.saveAndFlush(p));
+        return PersonaDto.from(repository.saveAndFlush(p), squadra);
     }
 
     /**

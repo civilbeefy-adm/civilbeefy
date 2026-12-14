@@ -18,7 +18,11 @@ export interface PersonaOre {
   active: boolean;
   siteId: string | null;
   teamLeader: boolean;
+  /** Il caposquadra della sua squadra di oggi (nullo per il caposquadra stesso e per chi non è in squadra). */
   teamLeaderId: string | null;
+  /** La squadra in cui sta oggi e il suo nome (voce 1.12o). */
+  squadId: string | null;
+  squadName: string | null;
 }
 
 /** Riga di ore (persona, cantiere, giorno) come la restituisce `GET /api/work-hours`. */

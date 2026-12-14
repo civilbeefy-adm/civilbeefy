@@ -43,11 +43,29 @@ public interface CompitoRepository extends JpaRepository<Compito, UUID> {
             + "and c.forwardedFrom in :ids and c.deletedAt is null group by c.forwardedFrom")
     List<Giri> giri(UUID tenantId, Collection<UUID> ids);
 
-    /** La persona collegata all'utente, attiva (come «Le mie ore»). */
-    @Query(value = "select cast(id as text) as id, team_leader as teamLeader, cast(team_leader_id as text) as teamLeaderId, "
-            + "trim(first_name || ' ' || last_name) as name from workers where tenant_id = :tenantId "
-            + "and user_id = :userId and active and deleted_at is null limit 1", nativeQuery = true)
-    Optional<Persona> persona(UUID tenantId, String userId);
+    /**
+     * La persona collegata all'utente, attiva (come «Le mie ore»), con la squadra in cui sta nel giorno e il suo
+     * caposquadra (voce 1.12o).
+     */
+    @Query(value = """
+            select cast(w.id as text) as id, w.team_leader as teamLeader, trim(w.first_name || ' ' || w.last_name) as name,
+                   cast(sq.id as text) as squadId, cast(sq.leader_id as text) as squadLeaderId
+            from workers w
+            left join lateral (select s.id, s.leader_id
+                               from squadra_membri m join squadre s on s.id = m.squad_id and s.tenant_id = m.tenant_id
+                               where m.tenant_id = w.tenant_id and m.worker_id = w.id
+                                 and m.deleted_at is null and s.deleted_at is null
+                                 and m.valid_from <= :giorno and (m.valid_until is null or m.valid_until >= :giorno)
+                               limit 1) sq on true
+            where w.tenant_id = :tenantId and w.user_id = :userId and w.active and w.deleted_at is null limit 1
+            """, nativeQuery = true)
+    Optional<Persona> persona(UUID tenantId, String userId, LocalDate giorno);
+
+    /** Squadre dell'azienda (anche non attive: un compito vecchio mostra ancora il nome). */
+    @Query(value = "select cast(id as text) as id, name, cast(site_id as text) as siteId, active, "
+            + "cast(leader_id as text) as leaderId from squadre where tenant_id = :tenantId and id in (:ids) "
+            + "and deleted_at is null", nativeQuery = true)
+    List<SquadraBreve> squadre(UUID tenantId, Collection<UUID> ids);
 
     /** Persone dell'azienda (anche non attive: un compito vecchio mostra ancora il nome). */
     @Query(value = "select cast(id as text) as id, last_name as lastName, first_name as firstName, "
@@ -67,8 +85,18 @@ public interface CompitoRepository extends JpaRepository<Compito, UUID> {
     interface Persona {
         String getId();
         boolean getTeamLeader();
-        String getTeamLeaderId();
         String getName();
+        /** La squadra in cui sta oggi (nulla se non è in squadra) e il suo caposquadra. */
+        String getSquadId();
+        String getSquadLeaderId();
+    }
+
+    interface SquadraBreve {
+        String getId();
+        String getName();
+        String getSiteId();
+        boolean getActive();
+        String getLeaderId();
     }
 
     interface PersonaBreve {

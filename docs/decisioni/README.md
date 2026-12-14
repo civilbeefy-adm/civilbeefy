@@ -62,3 +62,4 @@ Il numero si prenota con `.github/scripts/task.sh prendi <id> --adr`. L'indice s
 | 0059 | [Restyling dell'interfaccia: Material denso, non una nuova libreria](0059-restyling-material-denso.md) | accettata |
 | 0060 | [La squadra di cantiere è un'entità](0060-squadra-di-cantiere.md) | accettata |
 | 0061 | [Menu «pannello»: terza disposizione del menu](0061-menu-pannello-terza-disposizione.md) | accettata |
+| 0062 | [Rapportino, lista da fare e cantiere della persona seguono la squadra](0062-rapportini-e-lista-su-squadre.md) | accettata |

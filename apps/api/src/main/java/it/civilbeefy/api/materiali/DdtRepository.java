@@ -67,9 +67,10 @@ public interface DdtRepository extends JpaRepository<Ddt, UUID> {
             + "where tenant_id = :tenantId and user_id in (:ids)", nativeQuery = true)
     List<Nome> nomi(UUID tenantId, Collection<String> ids);
 
-    /** Il cantiere su cui è impegnata la persona collegata all'utente (elenco personale). */
-    @Query(value = "select cast(site_id as text) from workers where tenant_id = :tenantId and user_id = :utente "
-            + "and deleted_at is null and site_id is not null limit 1", nativeQuery = true)
+    /** Il cantiere su cui lavora oggi la persona collegata all'utente: quello della sua squadra o, senza squadra, della scheda. */
+    @Query(value = "select cast(c as text) from (select cantiere_persona(w.tenant_id, w.id, oggi_roma()) as c "
+            + "from workers w where w.tenant_id = :tenantId and w.user_id = :utente and w.deleted_at is null) x "
+            + "where c is not null limit 1", nativeQuery = true)
     Optional<String> cantiereDellaPersona(UUID tenantId, String utente);
 
     /** Stato della lettura con IA senza toccare {@code version}: non è una modifica del DDT. */

@@ -1,4 +1,4 @@
-import { conteggi, filtra, statoImpegno, testoImpegno } from './personale.filtri';
+import { conteggi, filtra, statoImpegno, testoImpegno, testoSquadra } from './personale.filtri';
 import { Persona } from './personale.service';
 
 function persona(campi: Partial<Persona>): Persona {
@@ -18,6 +18,8 @@ function persona(campi: Partial<Persona>): Persona {
     siteUntil: null,
     teamLeader: false,
     teamLeaderId: null,
+    squadId: null,
+    squadName: null,
     userId: null,
     notes: null,
     version: 0,
@@ -81,5 +83,25 @@ describe('impegno sul cantiere', () => {
     expect(testoImpegno(base, '2026-12-13')).toBe('dal 01/12/2026 · fino al 31/03/2027');
     expect(testoImpegno(base, '2027-04-01')).toContain('scaduto il 31/03/2027');
     expect(testoImpegno({ ...base, siteUntil: null }, '2026-12-13')).toContain('data da definire');
+  });
+});
+
+describe('squadra della persona', () => {
+  it('dice la squadra, anche se è il caposquadra', () => {
+    expect(testoSquadra({ kind: 'company', squadName: 'Squadra Verdi', teamLeader: false })).toBe(
+      'Squadra Verdi',
+    );
+    expect(testoSquadra({ kind: 'company', squadName: 'Squadra Verdi', teamLeader: true })).toBe(
+      'Squadra Verdi · è il caposquadra',
+    );
+  });
+
+  it('distingue chi della ditta è senza squadra da subappalto e cottimo, che restano fuori', () => {
+    expect(testoSquadra({ kind: 'company', squadName: null, teamLeader: false })).toBe(
+      'Senza squadra',
+    );
+    expect(testoSquadra({ kind: 'subcontract', squadName: null, teamLeader: false })).toBe(
+      'Fuori squadra (subappalto e cottimo)',
+    );
   });
 });

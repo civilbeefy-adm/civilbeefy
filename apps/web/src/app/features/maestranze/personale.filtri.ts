@@ -107,3 +107,11 @@ export function testoImpegno(p: Persona, oggi: string): string {
     ? `${dal}fino a data da definire`
     : `${dal}fino al ${dataBreve(p.siteUntil!)}`;
 }
+
+/** Dove sta rispetto alle squadre: in una, senza (la ditta) o fuori squadra (subappalto e cottimo, ADR 0060). */
+export function testoSquadra(p: Pick<Persona, 'kind' | 'squadName' | 'teamLeader'>): string {
+  if (p.squadName) {
+    return p.teamLeader ? `${p.squadName} · è il caposquadra` : p.squadName;
+  }
+  return p.kind === 'company' ? 'Senza squadra' : 'Fuori squadra (subappalto e cottimo)';
+}

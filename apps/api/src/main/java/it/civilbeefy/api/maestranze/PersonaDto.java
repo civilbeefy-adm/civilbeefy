@@ -17,7 +17,8 @@ import jakarta.validation.constraints.Size;
 public record PersonaDto(UUID id, String kind, String firstName, String lastName, String qualification,
                          String companyName, BigDecimal hourlyCost, String phone, String email, boolean active,
                          UUID siteId, LocalDate siteFrom, LocalDate siteUntil, boolean teamLeader,
-                         UUID teamLeaderId, String userId, String notes, long version) {
+                         UUID teamLeaderId, String userId, String notes, long version, UUID squadId,
+                         String squadName) {
 
     public record Input(
             @NotNull @Pattern(regexp = "company|subcontract|piecework") String kind,
@@ -47,11 +48,25 @@ public record PersonaDto(UUID id, String kind, String firstName, String lastName
         public boolean isDateImpegnoCoerenti() {
             return siteFrom == null || siteUntil == null || !siteUntil.isBefore(siteFrom);
         }
+
+        /** Lo stesso corpo con un altro impegno sul cantiere (chi è in squadra non lo cambia da qui, voce 1.12o). */
+        Input conImpegno(UUID sito, LocalDate dal, LocalDate al) {
+            return new Input(kind, firstName, lastName, qualification, companyName, hourlyCost, phone, email, active,
+                    sito, dal, al, teamLeader, teamLeaderId, userId, notes);
+        }
     }
 
-    static PersonaDto from(Persona p) {
+    /**
+     * La persona come la vede il client. Se oggi è in squadra, cantiere e periodo sono quelli della squadra (voce
+     * 1.12o); altrimenti restano quelli salvati nella scheda.
+     */
+    static PersonaDto from(Persona p, AppartenenzeSquadra.Squadra squadra) {
         return new PersonaDto(p.getId(), p.getKind(), p.getFirstName(), p.getLastName(), p.getQualification(),
-                p.getCompanyName(), p.getHourlyCost(), p.getPhone(), p.getEmail(), p.isActive(), p.getSiteId(),
-                p.getSiteFrom(), p.getSiteUntil(), p.isTeamLeader(), p.getTeamLeaderId(), p.getUserId(), p.getNotes(), p.getVersion());
+                p.getCompanyName(), p.getHourlyCost(), p.getPhone(), p.getEmail(), p.isActive(),
+                squadra != null ? squadra.siteId() : p.getSiteId(),
+                squadra != null ? squadra.validFrom() : p.getSiteFrom(),
+                squadra != null ? squadra.validUntil() : p.getSiteUntil(), p.isTeamLeader(), p.getTeamLeaderId(),
+                p.getUserId(), p.getNotes(), p.getVersion(), squadra != null ? squadra.squadId() : null,
+                squadra != null ? squadra.nome() : null);
     }
 }
