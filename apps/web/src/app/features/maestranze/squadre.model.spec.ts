@@ -5,6 +5,7 @@ import {
   contaAttivi,
   dataItaliana,
   periodiDi,
+  personeLibere,
   raggruppaPerCantiere,
   sovrapposto,
   spostaGiorno,
@@ -89,5 +90,23 @@ describe('periodi di squadra', () => {
     );
     expect(gruppi.map((g) => g.siteId)).toEqual(['s1', 's2']);
     expect(gruppi[0].squadre.map((s) => s.name)).toEqual(['Alfa', 'Zeta']);
+  });
+
+  it('propone solo le persone della ditta attive e libere', () => {
+    const persone = [
+      { id: 'a', kind: 'company', active: true },
+      { id: 'b', kind: 'company', active: true },
+      { id: 'c', kind: 'company', active: true },
+      { id: 'd', kind: 'company', active: true },
+      { id: 'e', kind: 'subcontract', active: true },
+      { id: 'f', kind: 'company', active: false },
+    ];
+    const oggi = '2026-12-14';
+    const membri = [
+      membro({ workerId: 'a' }), // in squadra oggi (anche di un'altra squadra)
+      membro({ workerId: 'b', squadId: 'q2', validFrom: '2026-12-20' }), // entra tra qualche giorno
+      membro({ workerId: 'c', validUntil: '2026-12-01' }), // è uscita: storico, di nuovo libera
+    ];
+    expect(personeLibere(persone, membri, oggi).map((p) => p.id)).toEqual(['c', 'd']);
   });
 });

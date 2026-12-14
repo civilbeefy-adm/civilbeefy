@@ -89,8 +89,8 @@ class SquadraControllerTest extends TestIntegrazioneBase {
 
     private ResultActions squadra(UUID tenant, UUID id, UUID site, UUID capo) throws Exception {
         return mvc.perform(put("/api/squads/" + id).with(admin(tenant)).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"siteId\":\"%s\",\"name\":\"Squadra Rossi\",\"leaderId\":\"%s\",\"active\":true}"
-                        .formatted(site, capo)));
+                .content("{\"siteId\":\"%s\",\"name\":\"Squadra Rossi\",\"leaderId\":%s,\"active\":true}"
+                        .formatted(site, capo == null ? "null" : "\"" + capo + "\"")));
     }
 
     private ResultActions membro(UUID tenant, UUID id, UUID squadra, UUID persona, String dal, String al, String ruolo)
@@ -295,5 +295,53 @@ class SquadraControllerTest extends TestIntegrazioneBase {
         mvc.perform(get("/api/squad-members").with(admin(tenantA)))
                 .andExpect(jsonPath("$[?(@.workerId == '%s')].validUntil".formatted(p)).isNotEmpty());
         membro(tenantA, UUID.randomUUID(), nuova, p, "2099-01-01", null, "worker").andExpect(status().isOk());
+    }
+
+    @Test
+    void aSquadIsBornWithoutALeaderAndHasOneSetLater() throws Exception {
+        UUID site = cantiere(tenantA);
+        UUID sq = UUID.randomUUID();
+        // Nasce senza caposquadra: nessun membro, la squadra esiste.
+        squadra(tenantA, sq, site, null).andExpect(status().isOk()).andExpect(jsonPath("$.leaderId").doesNotExist());
+        mvc.perform(get("/api/squad-members").with(admin(tenantA))).andExpect(jsonPath("$.length()").value(0));
+
+        // Si aggiunge un operaio e poi si sceglie chi la guida: se era già in squadra diventa caposquadra, senza doppioni.
+        UUID capoDopo = capo(tenantA, "Verdi");
+        UUID periodo = UUID.randomUUID();
+        membro(tenantA, periodo, sq, capoDopo, "2026-01-01", null, "worker").andExpect(status().isOk());
+        squadra(tenantA, sq, site, capoDopo).andExpect(status().isOk())
+                .andExpect(jsonPath("$.leaderId").value(capoDopo.toString()));
+        mvc.perform(get("/api/squad-members").with(admin(tenantA)))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(periodo.toString()))
+                .andExpect(jsonPath("$[0].role").value("leader"));
+    }
+
+    @Test
+    void aLeaderlessSquadAcceptsWorkersButNoLeaderRole() throws Exception {
+        UUID site = cantiere(tenantA);
+        UUID sq = UUID.randomUUID();
+        squadra(tenantA, sq, site, null).andExpect(status().isOk());
+        UUID p = UUID.randomUUID();
+        persona(tenantA, p, "Neri", "company", false).andExpect(status().isOk());
+        membro(tenantA, UUID.randomUUID(), sq, p, "2026-01-01", null, "worker").andExpect(status().isOk());
+        // Il ruolo «leader» è solo del caposquadra della squadra: senza, nessuno lo ha.
+        UUID q = UUID.randomUUID();
+        persona(tenantA, q, "Gialli", "company", true).andExpect(status().isOk());
+        membro(tenantA, UUID.randomUUID(), sq, q, "2026-01-01", null, "leader")
+                .andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void takingTheLeaderAwayMovesHimOutOfTheSquad() throws Exception {
+        UUID site = cantiere(tenantA);
+        UUID sq = UUID.randomUUID();
+        UUID capo = capo(tenantA, "Rossi");
+        squadra(tenantA, sq, site, capo).andExpect(status().isOk());
+        squadra(tenantA, sq, site, null).andExpect(status().isOk());
+        // Era entrato oggi: senza caposquadra il suo periodo non ha giorni e sparisce.
+        mvc.perform(get("/api/squad-members").with(admin(tenantA))).andExpect(jsonPath("$.length()").value(0));
+        // E un caposquadra inesistente o non valido resta rifiutato.
+        squadra(tenantA, sq, site, UUID.randomUUID()).andExpect(status().isUnprocessableEntity());
     }
 }

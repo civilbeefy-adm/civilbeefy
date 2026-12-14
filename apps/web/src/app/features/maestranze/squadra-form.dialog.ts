@@ -18,7 +18,6 @@ export interface DatiDialogoSquadra {
   /** Assente per una squadra nuova. */
   squadra?: Squadra;
   cantieri: OpzioneSquadra[];
-  capisquadra: OpzioneSquadra[];
   /** Cantiere proposto per una squadra nuova (quello su cui l'elenco è filtrato). */
   siteId?: string;
   /** Persone ancora in squadra oggi: avvisa che disattivare le fa uscire. */
@@ -103,18 +102,6 @@ export interface DatiDialogoSquadra {
         </mat-form-field>
 
         <mat-form-field>
-          <mat-label>Caposquadra</mat-label>
-          <mat-select name="leaderId" required [(ngModel)]="leaderId" data-testid="squad-leader">
-            @for (c of data.capisquadra; track c.id) {
-              <mat-option [value]="c.id">{{ c.etichetta }}</mat-option>
-            }
-          </mat-select>
-          @if (data.capisquadra.length === 0) {
-            <mat-hint>Nessun caposquadra attivo della ditta in elenco personale.</mat-hint>
-          }
-        </mat-form-field>
-
-        <mat-form-field>
           <mat-label>Note</mat-label>
           <textarea
             matInput
@@ -141,8 +128,8 @@ export interface DatiDialogoSquadra {
         } @else {
           <p class="nota">
             <mat-icon aria-hidden="true">info</mat-icon>
-            Il caposquadra entra in squadra da oggi. Le altre persone si aggiungono dopo, dalla
-            squadra.
+            Il caposquadra si sceglie dopo: aggiungi le persone dalla tabella della squadra e
+            imposta chi la guida.
           </p>
         }
       </form>
@@ -167,7 +154,6 @@ export class SquadraFormDialog {
 
   nome = this.data.squadra?.name ?? '';
   siteId = this.data.squadra?.siteId ?? this.data.siteId ?? '';
-  leaderId = this.data.squadra?.leaderId ?? '';
   note = this.data.squadra?.notes ?? '';
   attiva = this.data.squadra?.active ?? true;
 
@@ -176,7 +162,7 @@ export class SquadraFormDialog {
   );
 
   valida(): boolean {
-    return this.nome.trim() !== '' && this.siteId !== '' && this.leaderId !== '';
+    return this.nome.trim() !== '' && this.siteId !== '';
   }
 
   salva(): void {
@@ -184,7 +170,8 @@ export class SquadraFormDialog {
     this.ref.close({
       siteId: this.siteId,
       name: this.nome.trim(),
-      leaderId: this.leaderId,
+      // Il caposquadra non si cambia da qui: alla creazione manca, dopo resta quello che è.
+      leaderId: this.data.squadra?.leaderId ?? null,
       active: this.attiva,
       notes: this.note.trim() || null,
     });

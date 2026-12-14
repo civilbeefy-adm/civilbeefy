@@ -28,6 +28,7 @@ import {
   contaAttivi,
   dataItaliana,
   periodiDi,
+  personeLibere,
   raggruppaPerCantiere,
   statoPeriodo,
 } from './squadre.model';
@@ -147,10 +148,17 @@ interface CantiereOpzione {
                       }
                     </mat-panel-title>
                     <mat-panel-description>
-                      <span class="capo"
-                        ><mat-icon aria-hidden="true">star</mat-icon
-                        >{{ nomePersona(s.leaderId) }}</span
-                      >
+                      @if (s.leaderId) {
+                        <span class="capo"
+                          ><mat-icon aria-hidden="true">star</mat-icon
+                          >{{ nomePersona(s.leaderId) }}</span
+                        >
+                      } @else {
+                        <span class="capo senza"
+                          ><mat-icon aria-hidden="true">star_border</mat-icon>Caposquadra da
+                          impostare</span
+                        >
+                      }
                       <span class="num"
                         >{{ inSquadra(s) }} {{ inSquadra(s) === 1 ? 'persona' : 'persone' }}</span
                       >
@@ -159,6 +167,12 @@ interface CantiereOpzione {
 
                   @if (s.notes) {
                     <p class="note">{{ s.notes }}</p>
+                  }
+                  @if (!s.leaderId && s.active && puoModificare() && periodi(s).length > 0) {
+                    <p class="nessuno" role="note">
+                      Scegli chi guida la squadra dal menu di una persona, «Imposta caposquadra».
+                      Può guidarla chi è segnato caposquadra nell'elenco personale.
+                    </p>
                   }
 
                   @if (periodi(s).length === 0) {
@@ -207,6 +221,11 @@ interface CantiereOpzione {
                                 <mat-icon>more_vert</mat-icon>
                               </button>
                               <mat-menu #menuMembro="matMenu">
+                                @if (puoGuidare(m) && stato(m) === 'in-corso') {
+                                  <button mat-menu-item (click)="impostaCaposquadra(s, m)">
+                                    <mat-icon>star</mat-icon>Imposta caposquadra
+                                  </button>
+                                }
                                 <button mat-menu-item (click)="periodo('chiudi', s, m)">
                                   <mat-icon>event_busy</mat-icon>Chiudi il periodo
                                 </button>
@@ -302,6 +321,9 @@ interface CantiereOpzione {
       display: inline-flex;
       align-items: center;
       gap: 4px;
+    }
+    .capo.senza {
+      color: var(--mat-sys-on-surface-variant);
     }
     .capo mat-icon,
     .etichetta mat-icon {
@@ -555,11 +577,27 @@ export class GestioneSquadrePage implements OnInit {
     this.conDisattivate.set(false);
   }
 
-  /** Persone della ditta attive che possono guidare una squadra. */
-  private capisquadra() {
-    return this.persone()
-      .filter((p) => p.kind === 'company' && p.active && p.teamLeader)
-      .map((p) => ({ id: p.id, etichetta: nomeCompleto(p) }));
+  /** Può guidare una squadra chi nell'elenco personale è segnato caposquadra (ditta, attivo). */
+  puoGuidare(m: MembroSquadra): boolean {
+    const p = this.persone().find((x) => x.id === m.workerId);
+    return !!p && p.teamLeader && p.active && p.kind === 'company';
+  }
+
+  /** Sceglie chi guida la squadra: se ce n'era un altro, esce dalla squadra (si rimette come persona se serve). */
+  async impostaCaposquadra(s: Squadra, m: MembroSquadra): Promise<void> {
+    if (s.leaderId && s.leaderId !== m.workerId) {
+      const ok = await openConfirm(this.dialog, {
+        title: 'Cambiare il caposquadra?',
+        message: `${this.nomePersona(s.leaderId)} non guiderà più ${s.name} e uscirà dalla squadra da oggi. Per tenerlo in squadra aggiungilo come persona.`,
+        confirm: 'Cambia caposquadra',
+      });
+      if (!ok) return;
+    }
+    await this.service.impostaCaposquadra(s, m.workerId);
+    await this.ricarica();
+    this.snack.open(`${this.nomePersona(m.workerId)} guida ${s.name}`, undefined, {
+      duration: 3000,
+    });
   }
 
   async nuova(): Promise<void> {
@@ -574,7 +612,6 @@ export class GestioneSquadrePage implements OnInit {
     const data: DatiDialogoSquadra = {
       squadra,
       cantieri: this.cantieri(),
-      capisquadra: this.capisquadra(),
       siteId: this.cantiere() || undefined,
       membriAttivi: squadra ? this.inSquadra(squadra) : 0,
     };
@@ -603,11 +640,6 @@ export class GestioneSquadrePage implements OnInit {
   }
 
   async periodo(modo: ModoPeriodo, s: Squadra, m?: MembroSquadra): Promise<void> {
-    const inSquadra = new Set(
-      this.membri()
-        .filter((x) => x.squadId === s.id && this.stato(x) !== 'chiuso')
-        .map((x) => x.workerId),
-    );
     const data: DatiDialogoPeriodo = {
       modo,
       oggi: this.oggi,
@@ -615,9 +647,11 @@ export class GestioneSquadrePage implements OnInit {
       squadraNome: s.name,
       periodo: m,
       nomePersona: m ? this.nomePersona(m.workerId) : undefined,
-      persone: this.persone()
-        .filter((p) => p.kind === 'company' && p.active && !inSquadra.has(p.id))
-        .map((p) => ({ id: p.id, etichetta: nomeCompleto(p) })),
+      // Solo persone libere: chi ha già un periodo in corso o futuro in una squadra non compare.
+      persone: personeLibere(this.persone(), this.membri(), this.oggi).map((p) => ({
+        id: p.id,
+        etichetta: nomeCompleto(p),
+      })),
       altreSquadre: this.squadre()
         .filter((x) => x.active && x.id !== s.id)
         .map((x) => ({ id: x.id, etichetta: `${x.name} · ${this.nomeCantiere(x.siteId)}` })),

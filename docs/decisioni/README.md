@@ -63,3 +63,4 @@ Il numero si prenota con `.github/scripts/task.sh prendi <id> --adr`. L'indice s
 | 0060 | [La squadra di cantiere è un'entità](0060-squadra-di-cantiere.md) | accettata |
 | 0061 | [Menu «pannello»: terza disposizione del menu](0061-menu-pannello-terza-disposizione.md) | accettata |
 | 0062 | [Rapportino, lista da fare e cantiere della persona seguono la squadra](0062-rapportini-e-lista-su-squadre.md) | accettata |
+| 0063 | [Il caposquadra si imposta dopo la creazione della squadra](0063-caposquadra-si-imposta-dopo.md) | accettata |

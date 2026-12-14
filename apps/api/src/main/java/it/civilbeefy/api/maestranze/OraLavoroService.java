@@ -89,7 +89,7 @@ public class OraLavoroService {
         squadra.add(capo.get());
         var perPersona = squadre.perPersona(tenantId, squadre.oggi());
         var sua = perPersona.get(capo.get().getId());
-        if (sua != null && sua.leaderId().equals(capo.get().getId())) {
+        if (sua != null && capo.get().getId().equals(sua.leaderId())) {
             Set<UUID> membri = new HashSet<>();
             perPersona.forEach((persona, s) -> {
                 if (s.squadId().equals(sua.squadId()) && !persona.equals(capo.get().getId())) {

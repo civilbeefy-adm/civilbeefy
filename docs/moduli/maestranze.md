@@ -147,8 +147,10 @@ proprio né storico. Dal diagramma UML delle entità e dalle risposte di Alex de
 6. La **gestione è del capocantiere** (di default); nessun permesso nuovo: `maestranze-elenco:view` per leggere e
    `maestranze-elenco:edit` per scrivere, che il modello «capocantiere» ha già. Un'azienda può darli ad altri dai Ruoli. Con un ruolo a dati «assegnati» vede e modifica solo le squadre dei suoi cantieri (le altre: elenco
    senza di esse, 404 in scrittura, `DELETE` senza effetto).
-7. Il caposquadra è un membro `leader` creato dal servizio quando la squadra nasce o cambia caposquadra (il vecchio
-   periodo si chiude il giorno prima; se era iniziato oggi sparisce). `leader` solo per il caposquadra della squadra.
+7. Il caposquadra è un membro `leader` creato dal servizio quando lo si imposta o lo si cambia (il vecchio periodo si
+   chiude il giorno prima; se era iniziato oggi sparisce). `leader` solo per il caposquadra della squadra. Dalla voce
+   1.12p ([ADR 0063](../decisioni/0063-caposquadra-si-imposta-dopo.md)) la squadra **nasce senza caposquadra** (`leader_id`
+   facoltativo, V34): lo si sceglie dopo, dalla tabella dei membri.
 
 **API** (permessi sopra; upsert idempotente `PUT`, `DELETE` logico idempotente → 204): `GET /api/squads`,
 `PUT|DELETE /api/squads/{id}`, `GET /api/squad-members`, `PUT|DELETE /api/squad-members/{id}`. Cancellare una squadra
@@ -166,7 +168,8 @@ distinta da «La mia squadra» (`/maestranze/squadra`, le ore della squadra del 
 
 - **Elenco**: squadre raggruppate per cantiere, ciascuna con caposquadra e numero di persone in squadra oggi; filtro per
   cantiere e interruttori «Mostra le squadre disattivate» e «Mostra lo storico» (i periodi chiusi).
-- **Squadra**: nome, cantiere, caposquadra (persona della ditta con `team_leader`), attiva, note. Il cantiere si sceglie
+- **Squadra**: nome, cantiere, attiva, note; il caposquadra non è nel popup: si imposta dopo dalla tabella dei membri
+  («Imposta caposquadra», solo per chi è segnato caposquadra nell'elenco personale; il precedente esce dalla squadra). Il cantiere si sceglie
   solo alla creazione. Disattivandola un avviso dice quante persone escono; la copia locale chiude i periodi aperti come
   fa il server.
 - **Membri**: «Aggiungi persona» (solo personale della ditta, periodo dal–al), «Chiudi il periodo» (ultimo giorno in
@@ -177,6 +180,12 @@ distinta da «La mia squadra» (`/maestranze/squadra`, le ore della squadra del 
   outbox e `sync/changes` le trovano da lì; scritture solo da `enqueue()` (`squadre.service.ts`), cancellate all'uscita
   con tutte le altre. Il caposquadra come membro `leader` lo crea il server: offline compare dopo la prima
   sincronizzazione.
+
+## Correzioni dopo la prova (voce 1.12p)
+[ADR 0063](../decisioni/0063-caposquadra-si-imposta-dopo.md): il caposquadra si imposta dopo (V34, `leader_id`
+facoltativo; senza, la squadra non ha chi scrive le ore dei suoi e non riceve compiti di squadra); «Aggiungi persona»
+propone solo persone **libere** (nessun periodo in corso o futuro in una squadra); l'etichetta del primo campo dei popup
+non è più tagliata (spazio sopra il contenuto di ogni finestra).
 
 ## Rapportino, lista da fare e cantiere sulle squadre (voce 1.12o)
 [ADR 0062](../decisioni/0062-rapportini-e-lista-su-squadre.md). La squadra è l'entità di 1.12m in ogni punto che prima

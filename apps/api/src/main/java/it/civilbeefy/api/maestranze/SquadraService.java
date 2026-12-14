@@ -59,7 +59,8 @@ public class SquadraService {
 
     /**
      * Upsert idempotente. Cantiere e caposquadra devono essere di questa azienda (le chiavi esterne non applicano la
-     * RLS, quindi si verifica qui). Il caposquadra entra in squadra come membro «leader» dal giorno in cui lo diventa.
+     * RLS, quindi si verifica qui). Il caposquadra è facoltativo (voce 1.12p): senza, la squadra non ha chi la guida.
+     * Il caposquadra entra in squadra come membro «leader» dal giorno in cui lo diventa.
      */
     @Transactional
     public SquadraDto upsert(UUID id, SquadraDto.Input input, String utente) {
@@ -78,10 +79,12 @@ public class SquadraService {
         if (!squadre.esisteCantiere(tenantId, input.siteId())) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Cantiere non trovato");
         }
-        Persona capo = persone.findByIdAndTenantId(input.leaderId(), tenantId).filter(p -> !p.isDeleted())
-                .orElse(null);
-        if (capo == null || !capo.isTeamLeader() || !capo.isActive() || !"company".equals(capo.getKind())) {
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Caposquadra non valido");
+        if (input.leaderId() != null) {
+            Persona capo = persone.findByIdAndTenantId(input.leaderId(), tenantId).filter(p -> !p.isDeleted())
+                    .orElse(null);
+            if (capo == null || !capo.isTeamLeader() || !capo.isActive() || !"company".equals(capo.getKind())) {
+                throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Caposquadra non valido");
+            }
         }
         var at = clock.instant();
         Squadra s = esistente != null ? esistente : new Squadra(id, tenantId, input.siteId(), utente, at);
@@ -102,6 +105,15 @@ public class SquadraService {
         LocalDate oggi = LocalDate.now(clock);
         var at = clock.instant();
         var dellaSquadra = membri.findByTenantIdAndSquadIdAndDeletedAtIsNull(tenantId, s.getId());
+        if (s.getLeaderId() == null) { // senza caposquadra: chi la guidava esce dal ruolo (e dalla squadra)
+            for (MembroSquadra m : dellaSquadra) {
+                if ("leader".equals(m.getRole())) {
+                    chiudiOCancella(m, oggi, utente, at);
+                }
+            }
+            membri.flush();
+            return;
+        }
         boolean aperto = dellaSquadra.stream().anyMatch(m -> "leader".equals(m.getRole())
                 && m.getWorkerId().equals(s.getLeaderId()) && (m.getValidUntil() == null || !m.getValidUntil().isBefore(oggi)));
         if (aperto) {

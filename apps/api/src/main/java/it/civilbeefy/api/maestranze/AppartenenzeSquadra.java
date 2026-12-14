@@ -20,13 +20,16 @@ public class AppartenenzeSquadra {
 
     private static final ZoneId FUSO = ZoneId.of("Europe/Rome");
 
-    /** La squadra di una persona in un giorno. {@code validUntil} è nullo se il periodo è aperto. */
+    /**
+     * La squadra di una persona in un giorno. {@code leaderId} è nullo se la squadra non ha ancora un caposquadra
+     * (voce 1.12p); {@code validUntil} è nullo se il periodo è aperto.
+     */
     public record Squadra(UUID squadId, String nome, UUID siteId, UUID leaderId, LocalDate validFrom,
                           LocalDate validUntil) {
 
         static Squadra from(MembroSquadraRepository.Appartenenza a) {
             return new Squadra(UUID.fromString(a.getSquadId()), a.getSquadName(), UUID.fromString(a.getSiteId()),
-                    UUID.fromString(a.getLeaderId()), a.getValidFrom(), a.getValidUntil());
+                    a.getLeaderId() == null ? null : UUID.fromString(a.getLeaderId()), a.getValidFrom(), a.getValidUntil());
         }
     }
 
@@ -62,6 +65,6 @@ public class AppartenenzeSquadra {
      */
     public boolean guidaLaSquadraDi(UUID tenantId, UUID capo, UUID persona, LocalDate giorno) {
         Optional<Squadra> sua = di(tenantId, persona, giorno);
-        return sua.isPresent() && sua.get().leaderId().equals(capo);
+        return sua.isPresent() && capo.equals(sua.get().leaderId());
     }
 }
