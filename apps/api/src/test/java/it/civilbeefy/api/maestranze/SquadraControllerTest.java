@@ -242,6 +242,10 @@ class SquadraControllerTest extends TestIntegrazioneBase {
         UUID sqAltra = UUID.randomUUID();
         squadra(tenantA, sqMia, mio, capo(tenantA, "Rossi")).andExpect(status().isOk());
         squadra(tenantA, sqAltra, altro, capo(tenantA, "Bianchi")).andExpect(status().isOk());
+        UUID operaio = UUID.randomUUID();
+        persona(tenantA, operaio, "Neri", "company", false).andExpect(status().isOk());
+        UUID membroAltrui = UUID.randomUUID();
+        membro(tenantA, membroAltrui, sqAltra, operaio, "2026-01-01", null, "worker").andExpect(status().isOk());
 
         ContestoTenant.runAs(tenantA, () -> jdbc.update(
                 "INSERT INTO user_roles (tenant_id, user_id, role_id) "
@@ -261,5 +265,35 @@ class SquadraControllerTest extends TestIntegrazioneBase {
                         UUID.randomUUID()))).andExpect(status().isNotFound());
         mvc.perform(delete("/api/squads/" + sqAltra).with(cc)).andExpect(status().isNoContent());
         mvc.perform(get("/api/squads").with(admin(tenantA))).andExpect(jsonPath("$.length()").value(2));
+        // Né si sposta nel proprio cantiere un'appartenenza che sta in una squadra fuori ambito, né la si cancella.
+        mvc.perform(put("/api/squad-members/" + membroAltrui).with(cc).contentType(MediaType.APPLICATION_JSON).content(
+                "{\"squadId\":\"%s\",\"workerId\":\"%s\",\"validFrom\":\"2026-01-01\",\"validUntil\":null,\"role\":\"worker\"}"
+                        .formatted(sqMia, operaio))).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/squad-members/" + membroAltrui).with(cc)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/squad-members").with(admin(tenantA))).andExpect(jsonPath("$.length()").value(3));
+    }
+
+    @Test
+    void deactivatingASquadFreesItsMembersForANewOne() throws Exception {
+        UUID site = cantiere(tenantA);
+        UUID vecchia = UUID.randomUUID();
+        UUID nuova = UUID.randomUUID();
+        UUID capoVecchio = capo(tenantA, "Rossi");
+        squadra(tenantA, vecchia, site, capoVecchio).andExpect(status().isOk());
+        squadra(tenantA, nuova, site, capo(tenantA, "Bianchi")).andExpect(status().isOk());
+        UUID p = UUID.randomUUID();
+        persona(tenantA, p, "Neri", "company", false).andExpect(status().isOk());
+        membro(tenantA, UUID.randomUUID(), vecchia, p, "2026-01-01", null, "worker").andExpect(status().isOk());
+        // Finché la vecchia squadra è attiva, Neri non può stare anche nella nuova.
+        membro(tenantA, UUID.randomUUID(), nuova, p, "2099-01-01", null, "worker").andExpect(status().isConflict());
+
+        mvc.perform(put("/api/squads/" + vecchia).with(admin(tenantA)).contentType(MediaType.APPLICATION_JSON).content(
+                "{\"siteId\":\"%s\",\"name\":\"Squadra Rossi\",\"leaderId\":\"%s\",\"active\":false}"
+                        .formatted(site, capoVecchio))).andExpect(status().isOk());
+
+        // Disattivata, i periodi aperti sono chiusi (ieri) e Neri entra nella squadra nuova.
+        mvc.perform(get("/api/squad-members").with(admin(tenantA)))
+                .andExpect(jsonPath("$[?(@.workerId == '%s')].validUntil".formatted(p)).isNotEmpty());
+        membro(tenantA, UUID.randomUUID(), nuova, p, "2099-01-01", null, "worker").andExpect(status().isOk());
     }
 }

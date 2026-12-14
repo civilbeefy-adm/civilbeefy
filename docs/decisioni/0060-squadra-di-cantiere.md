@@ -15,7 +15,7 @@ caposquadra. Il diagramma UML delle entità lo mostra come lacuna.
 2. **Una persona sta in una sola squadra al giorno**: i periodi di una stessa persona non si sovrappongono (409). Il
    controllo è nel servizio e non in un vincolo del database, perché le righe cancellate (tombstone) non contano.
 3. **Una squadra non cambia cantiere**: se serve, se ne crea una nuova e la vecchia si disattiva; ore e rapportini
-   passati restano legati al cantiere giusto (422 al tentativo).
+   passati restano legati al cantiere giusto (422 al tentativo). Disattivare la squadra chiude i periodi aperti dei membri.
 4. **In squadra c'è solo il personale della ditta** (`kind = company`); subappalto e cottimo restano fuori squadra,
    con la scheda della ditta nel rapportino, come oggi.
 5. **Il caposquadra è un membro `leader`**: lo crea il servizio quando la squadra nasce o cambia caposquadra (il

@@ -136,7 +136,8 @@ proprio né storico. Dal diagramma UML delle entità e dalle risposte di Alex de
 **Regole** (decise da Alex):
 1. Una persona sta in **una sola squadra al giorno**: i periodi non si sovrappongono (409). Per cambiare squadra si
    chiude il periodo e se ne apre un altro dal giorno dopo.
-2. Una squadra **non cambia cantiere**: se ne crea una nuova e la vecchia si disattiva (422 al tentativo).
+2. Una squadra **non cambia cantiere**: se ne crea una nuova e la vecchia si disattiva (422 al tentativo). Disattivandola, i periodi
+   ancora aperti dei suoi membri finiscono ieri (o spariscono se iniziavano oggi), così le persone entrano subito nella nuova.
 3. Il **costo orario resta sulla persona**; la squadra non ha costo.
 4. Il `site_id` della persona **diventerà derivato** dalla squadra attiva; finché le pagine dell'elenco e delle ore non
    passano alla squadra (1.12o) resta com'è.

@@ -87,14 +87,19 @@ public class SquadraService {
         Squadra s = esistente != null ? esistente : new Squadra(id, tenantId, input.siteId(), utente, at);
         s.aggiorna(input, utente, at);
         squadre.saveAndFlush(s);
-        assicuraCaposquadra(s, utente);
+        if (s.isActive()) {
+            assicuraCaposquadra(s, utente);
+        } else {
+            // Una squadra disattivata libera i suoi membri: i periodi aperti finiscono ieri, così le persone possono
+            // entrare subito in una squadra nuova (una sola squadra al giorno).
+            chiudiPeriodiAperti(s, utente);
+        }
         return SquadraDto.from(s);
     }
 
     private void assicuraCaposquadra(Squadra s, String utente) {
         UUID tenantId = s.getTenantId();
         LocalDate oggi = LocalDate.now(clock);
-        LocalDate ieri = oggi.minusDays(1);
         var at = clock.instant();
         var dellaSquadra = membri.findByTenantIdAndSquadIdAndDeletedAtIsNull(tenantId, s.getId());
         boolean aperto = dellaSquadra.stream().anyMatch(m -> "leader".equals(m.getRole())
@@ -104,12 +109,8 @@ public class SquadraService {
         }
         // Il vecchio caposquadra esce dal ruolo (resta in squadra come operaio se si vuole: lo decide l'ufficio).
         for (MembroSquadra m : dellaSquadra) {
-            if ("leader".equals(m.getRole()) && (m.getValidUntil() == null || !m.getValidUntil().isBefore(oggi))) {
-                if (m.getValidFrom().isAfter(ieri)) {
-                    m.markDeleted(utente, at);
-                } else {
-                    m.chiudi(ieri, utente, at);
-                }
+            if ("leader".equals(m.getRole())) {
+                chiudiOCancella(m, oggi, utente, at);
             }
         }
         membri.flush();
@@ -126,6 +127,27 @@ public class SquadraService {
         MembroSquadra m = new MembroSquadra(UUID.randomUUID(), tenantId, utente, at);
         m.aggiorna(s.getId(), s.getLeaderId(), oggi, null, "leader", utente, at);
         membri.saveAndFlush(m);
+    }
+
+    /** Chiude i periodi ancora aperti dei membri di una squadra (ieri; se iniziavano oggi o dopo, spariscono). */
+    private void chiudiPeriodiAperti(Squadra s, String utente) {
+        LocalDate oggi = LocalDate.now(clock);
+        var at = clock.instant();
+        membri.findByTenantIdAndSquadIdAndDeletedAtIsNull(s.getTenantId(), s.getId())
+                .forEach(m -> chiudiOCancella(m, oggi, utente, at));
+        membri.flush();
+    }
+
+    /** Se il periodo è ancora aperto oggi lo chiude ieri, oppure lo cancella se non ha giorni prima di oggi. */
+    private static void chiudiOCancella(MembroSquadra m, LocalDate oggi, String utente, java.time.Instant at) {
+        if (m.getValidUntil() != null && m.getValidUntil().isBefore(oggi)) {
+            return;
+        }
+        if (m.getValidFrom().isBefore(oggi)) {
+            m.chiudi(oggi.minusDays(1), utente, at);
+        } else {
+            m.markDeleted(utente, at);
+        }
     }
 
     /** Cancellazione logica, idempotente: toglie anche i membri della squadra. */
@@ -163,8 +185,13 @@ public class SquadraService {
         }
         verificaPeriodo(tenantId, input.workerId(), id, input.validFrom(), input.validUntil());
         var at = clock.instant();
-        MembroSquadra m = membri.findByIdAndTenantId(id, tenantId).orElseGet(
-                () -> new MembroSquadra(id, tenantId, utente, at));
+        MembroSquadra esistente = membri.findByIdAndTenantId(id, tenantId).orElse(null);
+        // Anche la squadra in cui la riga si trova ora deve essere nell'ambito: non si sposta un'appartenenza altrui.
+        if (esistente != null && !squadre.findByIdAndTenantId(esistente.getSquadId(), tenantId)
+                .map(x -> nellAmbito(tenantId, utente, x.getSiteId())).orElse(false)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Appartenenza non trovata");
+        }
+        MembroSquadra m = esistente != null ? esistente : new MembroSquadra(id, tenantId, utente, at);
         m.aggiorna(input.squadId(), input.workerId(), input.validFrom(), input.validUntil(), input.role(), utente, at);
         return MembroSquadraDto.from(membri.saveAndFlush(m));
     }

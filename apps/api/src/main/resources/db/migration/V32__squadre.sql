@@ -44,7 +44,8 @@ CREATE INDEX squadra_membri_worker_idx ON squadra_membri (tenant_id, worker_id, 
 -- Dati esistenti: una squadra per ogni caposquadra attivo con un cantiere, con lui e le persone della ditta che lo
 -- hanno come caposquadra. Le migrazioni girano con l'utente proprietario dello schema (superuser nell'immagine
 -- PostgreSQL, che salta la RLS); il contesto azienda impostato qui è una cautela in più, non una dipendenza.
--- Non tocca workers: team_leader_id, site_id e le date restano come sono (diventeranno derivati più avanti).
+-- L'inizio, se la persona non ha «dal», è oggi o, se «fino al» è già passato, quel giorno (il periodo non finisce prima di
+-- iniziare). Non tocca workers: team_leader_id, site_id e le date restano come sono (diventeranno derivati più avanti).
 -- Rapportini e lista da fare continuano a usare l'id del caposquadra (voce 1.12n).
 -- ---------------------------------------------------------------------
 DO $$
@@ -67,14 +68,14 @@ BEGIN
 
         INSERT INTO squadra_membri (id, tenant_id, squad_id, worker_id, valid_from, valid_until, role,
                                     created_by, updated_by)
-        SELECT gen_random_uuid(), t, n.squad_id, w.id, COALESCE(w.site_from, CURRENT_DATE), w.site_until, 'leader',
+        SELECT gen_random_uuid(), t, n.squad_id, w.id, COALESCE(w.site_from, LEAST(CURRENT_DATE, w.site_until)), w.site_until, 'leader',
                'migrazione V32', 'migrazione V32'
         FROM squadre_nuove n
         JOIN workers w ON w.id = n.leader_id;
 
         INSERT INTO squadra_membri (id, tenant_id, squad_id, worker_id, valid_from, valid_until, role,
                                     created_by, updated_by)
-        SELECT gen_random_uuid(), t, n.squad_id, m.id, COALESCE(m.site_from, CURRENT_DATE), m.site_until, 'worker',
+        SELECT gen_random_uuid(), t, n.squad_id, m.id, COALESCE(m.site_from, LEAST(CURRENT_DATE, m.site_until)), m.site_until, 'worker',
                'migrazione V32', 'migrazione V32'
         FROM squadre_nuove n
         JOIN workers m ON m.team_leader_id = n.leader_id AND m.tenant_id = t
