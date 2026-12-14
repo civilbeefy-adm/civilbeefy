@@ -308,6 +308,11 @@ import { SincronizzazioneService } from '../sincronizzazione/sincronizzazione.se
       background: var(--mat-sys-surface);
       border-right: 0;
     }
+    .sidenav.pannello,
+    .sidenav.pannello-ridotto,
+    .sidenav.pannello-chiuso {
+      transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
     .sidenav.pannello-ridotto {
       width: 84px;
     }

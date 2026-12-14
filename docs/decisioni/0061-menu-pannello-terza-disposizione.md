@@ -22,9 +22,11 @@ laterale chiara (D) e alla barra orizzontale (B) dell'[ADR 0039](0039-menu-d-chi
 4. **Sul telefono** la disposizione non vale: il menu resta a scomparsa, come per le altre.
 
 ## Conseguenze
-- Il selettore «Layout» ha tre scelte. L'animazione a goccia dell'indicatore, l'effetto «dock» e il
-  pulsante primario («Nuovo») della libreria non sono stati riportati: la voce attiva è evidenziata con
-  una pillola chiara e il nome del gruppo sta nella barra sul bordo.
+- Il selettore «Layout» ha tre scelte. La voce attiva è una «goccia» chiara che scorre fino alla voce
+  scelta (due bordi con molle diverse, ferma con `prefers-reduced-motion`) e si raccorda alla barra chiara
+  sul **bordo sinistro**, che riporta il nome del gruppo. Etichette, sottomenu e larghezza si animano tra i
+  tre stati. Il logo (`app-logo` con `soloSimbolo`) chiude il pannello nel pulsante tondo e lo riapre.
+- Non sono stati riportati l'effetto «dock» e il pulsante primario («Nuovo») della libreria.
 - Prima di rivendere o distribuire il codice della libreria originale va chiarita la licenza con chi l'ha
   condivisa (non c'è un file di licenza); qui è riusato solo lo schema, il codice è nuovo.
 - Nessun dato nuovo: `/privacy` e `docs/privacy-gdpr.md` descrivono la stessa chiave con la nuova scelta.
