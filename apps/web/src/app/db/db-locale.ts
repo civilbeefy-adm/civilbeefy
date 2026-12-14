@@ -113,6 +113,8 @@ export class DbLocale extends Dexie {
   fileCache!: Table<FileInCache, string>;
   sites!: Table<CantiereLocale, string>;
   workers!: Table<PersonaLocale, string>;
+  squads!: Table<SquadraLocale, string>;
+  squad_members!: Table<MembroSquadraLocale, string>;
   work_hours!: Table<OraLocale, string>;
   work_hours_views!: Table<VistaOreLocale, string>;
   daily_reports!: Table<RapportinoLocale, string>;
@@ -231,6 +233,12 @@ export class DbLocale extends Dexie {
     this.version(15).stores({
       equipment_hours: 'id, tenantId, [siteId+workDate], equipmentId',
     });
+    // Maestranze, squadre di cantiere (voce 1.12n): squadre e periodi di appartenenza. I nomi sono quelli
+    // dell'entità del backend (`/api/squads`, `/api/squad-members`), come vuole la outbox.
+    this.version(16).stores({
+      squads: 'id, tenantId, siteId',
+      squad_members: 'id, tenantId, squadId, workerId',
+    });
   }
 }
 
@@ -324,6 +332,20 @@ export interface LavorazioneLocale {
 }
 
 export interface PersonaLocale {
+  id: string;
+  tenantId?: string;
+  [campo: string]: unknown;
+}
+
+/** Squadra di cantiere nella copia locale (vedi `features/maestranze/squadre.model.ts`). */
+export interface SquadraLocale {
+  id: string;
+  tenantId?: string;
+  [campo: string]: unknown;
+}
+
+/** Periodo di appartenenza di una persona a una squadra nella copia locale. */
+export interface MembroSquadraLocale {
   id: string;
   tenantId?: string;
   [campo: string]: unknown;

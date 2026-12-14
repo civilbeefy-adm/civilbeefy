@@ -83,6 +83,11 @@ export const MENU: VoceMenu[] = [
         rotta: '/maestranze/elenco',
         permesso: 'maestranze-elenco:view',
       },
+      {
+        etichetta: 'Gestione squadre',
+        rotta: '/maestranze/squadre',
+        permesso: 'maestranze-elenco:view',
+      },
       voce('Richieste', '/maestranze/richieste', 'maestranze-richieste'),
     ],
   },

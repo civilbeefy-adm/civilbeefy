@@ -113,6 +113,7 @@ describe('filtraMenu', () => {
       'Personale della ditta',
       'Subappalto e cottimo',
       'Elenco personale',
+      'Gestione squadre',
       'Richieste',
     ]);
     expect(figli(menu, 'Archivio')).toEqual([

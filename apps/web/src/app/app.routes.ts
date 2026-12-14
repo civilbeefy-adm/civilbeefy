@@ -125,6 +125,12 @@ export const routes: Routes = [
           import('./features/maestranze/personale.page').then((m) => m.PersonalePage),
       },
       {
+        path: 'maestranze/squadre',
+        canActivate: [permissionGuard('maestranze-elenco:view')],
+        loadComponent: () =>
+          import('./features/maestranze/gestione-squadre.page').then((m) => m.GestioneSquadrePage),
+      },
+      {
         path: 'maestranze/ore',
         canActivate: [permissionGuard('maestranze-ore:view')],
         loadComponent: () => import('./features/maestranze/mie-ore.page').then((m) => m.MieOrePage),
