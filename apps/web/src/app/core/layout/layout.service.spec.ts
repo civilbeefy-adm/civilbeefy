@@ -32,7 +32,7 @@ describe('LayoutService', () => {
     expect(new LayoutService().statoPannello()).toBe('aperto');
   });
 
-  it('riapre dallo stato di prima: chiuso poi aperto ricorda se era ridotto', () => {
+  it('chiudere il pannello non perde la riduzione scelta', () => {
     const s = new LayoutService();
     s.impostaPannello('ridotto');
     s.impostaPannello('chiuso');

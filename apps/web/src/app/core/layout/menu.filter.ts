@@ -47,6 +47,11 @@ export function righeGruppo(gruppo: VoceMenu): RigaMenu[] {
   );
 }
 
+/** Identificativo stabile di una voce di menu, usato negli `id` HTML (aria-controls). */
+export function idVoce(v: VoceMenu): string {
+  return v.etichetta.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+}
+
 /** Vero se una voce (o un suo discendente) corrisponde all'indirizzo corrente. */
 export function contieneRotta(v: VoceMenu, url: string): boolean {
   const percorso = url.split(/[?#]/)[0];

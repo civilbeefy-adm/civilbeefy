@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, HostListener, inject, input, output, signal } from '@angular/core';
+import { Component, HostListener, computed, inject, input, output, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -8,7 +8,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/ro
 import { filter, map } from 'rxjs';
 import { StatoPannello } from './layout.service';
 import { VoceMenu } from './menu.config';
-import { contieneRotta, righeGruppo, vociNavigabili } from './menu.filter';
+import { contieneRotta, idVoce, righeGruppo, vociNavigabili } from './menu.filter';
 import { apriRicercaMenu } from './palette-comandi.dialog';
 
 /**
@@ -167,7 +167,7 @@ import { apriRicercaMenu } from './palette-comandi.dialog';
       display: block;
       height: 100%;
       box-sizing: border-box;
-      padding: 12px 0 12px calc(12px + var(--app-safe-left));
+      padding: 12px 0 calc(12px + var(--app-safe-bottom)) calc(12px + var(--app-safe-left));
       color: var(--mat-sys-on-primary);
     }
     .pannello {
@@ -453,12 +453,18 @@ export class MenuPannelloComponent {
   /** Scelte esplicite dell'utente; finché manca, un gruppo è aperto se contiene la pagina corrente. */
   private readonly scelte = signal<Record<string, boolean>>({});
 
-  protected gruppoAttivo(): string {
-    const v = this.voci().find((x) => contieneRotta(x, this.url()));
-    return v?.etichetta ?? '';
-  }
+  protected readonly gruppoAttivo = computed(
+    () => this.voci().find((x) => contieneRotta(x, this.url()))?.etichetta ?? '',
+  );
 
-  protected righe = righeGruppo;
+  /** Righe di ogni gruppo, calcolate una volta per cambio di menu e non a ogni controllo. */
+  private readonly righePerGruppo = computed(
+    () => new Map(this.voci().map((v) => [v, righeGruppo(v)] as const)),
+  );
+
+  protected righe(v: VoceMenu) {
+    return this.righePerGruppo().get(v) ?? [];
+  }
 
   protected aperto(v: VoceMenu): boolean {
     return this.scelte()[v.etichetta] ?? contieneRotta(v, this.url());
@@ -478,9 +484,7 @@ export class MenuPannelloComponent {
     this.statoCambiato.emit(stato);
   }
 
-  protected idDi(v: VoceMenu): string {
-    return v.etichetta.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-  }
+  protected readonly idDi = idVoce;
 
   /** Scorciatoia Ctrl+K (Cmd+K su Mac) da qualunque punto della pagina. */
   @HostListener('document:keydown', ['$event'])
