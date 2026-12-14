@@ -121,7 +121,11 @@ cmd_stato() {
       altri=$((altri + 1))
     fi
   done < <(jq -r '.[] | select(.stato == "libero") | .id' <<< "$json")
-  echo "Liberi compatibili: ${compat:-nessuno}$([ "$altri" -gt 0 ] && echo " (+$altri in conflitto con i task in corso)")"
+  # Oltre i primi 4 si dice quanti liberi restano fuori, per non farli sembrare mancanti.
+  riga=""
+  [ "$n" -gt 4 ] && riga="+$((n - 4)) altri liberi"
+  [ "$altri" -gt 0 ] && riga+="${riga:+, }+$altri in conflitto con i task in corso"
+  echo "Liberi compatibili: ${compat:-nessuno}${riga:+ ($riga)}"
   prenotati="$(jq -r 'map(select(.flyway != "")) | map("\(.flyway) (\(.id))") | join(", ")' <<< "$json")"
   [ -n "$prenotati" ] && echo "Flyway prenotati: $prenotati"
   prenotati="$(jq -r 'map(select(.adr != "")) | map("ADR \(.adr) (\(.id))") | join(", ")' <<< "$json")"

@@ -1,4 +1,4 @@
-# ADR 0058 — Restyling dell'interfaccia: Material denso, non una nuova libreria
+# ADR 0059 — Restyling dell'interfaccia: Material denso, non una nuova libreria
 
 - **Stato**: accettata
 - **Data**: 2026-12-13

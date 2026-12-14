@@ -323,6 +323,11 @@ Facoltativo, indipendente da `EMAIL_ENABLED`: `HEALTH_ALERT_EMAIL=<tua email>` a
 salute dell'app cambia stato ([ADR 0022](decisioni/0022-osservabilita.md)). Riusa lo stesso server
 SMTP e lo stesso `MAIL_FROM`; vuota, l'avviso resta solo nei log.
 
+Facoltativo, con `EMAIL_ENABLED=true`: `CIVIL_BEEFY_PLATFORM_ALERT_EMAILS=<email1>,<email2>` riceve il riepilogo
+giornaliero dei pagamenti delle aziende (sospensioni, preavvisi, ritardi, scadenze vicine; nessuna email se non c'è
+nulla, [ADR 0058](decisioni/0058-processo-giornaliero-pagamenti.md)). Vuota, le scadenze e le sospensioni automatiche
+avvengono comunque. L'orario (predefinito 6:15, ora di Roma) si cambia con `PLATFORM_ECONOMICS_CRON` (espressione cron di Spring).
+
 ## 13. Assistente AI (facoltativo, Google Gemini)
 
 Di default l'assistente risponde 503. Per attivarlo con Gemini ([ADR 0038](decisioni/0038-provider-ia-gemini.md))

@@ -4,8 +4,11 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -44,7 +47,7 @@ import org.springframework.stereotype.Component;
 public class EconomiaService {
 
     public static final String SISTEMA = "system";
-    static final int SOGLIA_SOSPENSIONE_PREDEFINITA = 30;
+    public static final int SOGLIA_SOSPENSIONE_PREDEFINITA = 30;
     private static final BigDecimal CENTO = BigDecimal.valueOf(100);
 
     private final JdbcTemplate jdbc;
@@ -321,6 +324,79 @@ public class EconomiaService {
                 INSERT INTO tenant_billing_state (tenant_id, auto_suspend_days) VALUES (?, ?)
                 ON CONFLICT (tenant_id) DO UPDATE SET auto_suspend_days = EXCLUDED.auto_suspend_days
                 """, tenantId, days);
+    }
+
+    /** Registra la sospensione automatica (voce 1.5b): la riattivazione resta manuale. */
+    public void segnaSospensioneAutomatica(UUID tenantId, Instant at) {
+        jdbc.update("""
+                INSERT INTO tenant_billing_state (tenant_id, auto_suspend_days, auto_suspended_at) VALUES (?, ?, ?)
+                ON CONFLICT (tenant_id) DO UPDATE SET auto_suspended_at = EXCLUDED.auto_suspended_at
+                """, tenantId, SOGLIA_SOSPENSIONE_PREDEFINITA, Timestamp.from(at));
+    }
+
+    // --- Processo giornaliero (voce 1.5b) ------------------------------------------------------------
+
+    /**
+     * Arretrato di un'azienda: la scadenza non pagata più vecchia, il residuo totale in ritardo e la soglia di
+     * sospensione automatica ({@code null} = disattivata; predefinita se l'azienda non ha ancora uno stato).
+     */
+    public record Arretrato(UUID tenantId, LocalDate oldestDueOn, BigDecimal amount, Integer autoSuspendDays,
+                            Instant reactivatedAt) {
+
+        /**
+         * Primo giorno in cui l'azienda va sospesa: oltre la soglia, contata da {@code max(scadenza, riattivazione)}
+         * perché una riattivazione manuale non riporti subito alla sospensione. {@code null} se la soglia è disattivata.
+         */
+        public LocalDate sospensioneIl(ZoneId zone) {
+            if (autoSuspendDays == null) {
+                return null;
+            }
+            LocalDate start = oldestDueOn;
+            if (reactivatedAt != null && LocalDate.ofInstant(reactivatedAt, zone).isAfter(start)) {
+                start = LocalDate.ofInstant(reactivatedAt, zone);
+            }
+            return start.plusDays(autoSuspendDays + 1L);
+        }
+    }
+
+    /** Aziende con almeno una scadenza scaduta prima di {@code today}, non annullata e non incassata del tutto. */
+    public List<Arretrato> arretrati(LocalDate today) {
+        return jdbc.query("""
+                WITH residui AS (
+                    SELECT d.tenant_id, d.due_on, d.amount_gross
+                           - COALESCE((SELECT sum(r.amount) FROM tenant_payment_receipts r WHERE r.due_id = d.id), 0) AS residuo
+                    FROM tenant_payment_dues d
+                    WHERE d.status = 'open' AND d.due_on < ?)
+                SELECT r.tenant_id, min(r.due_on) AS oldest, sum(r.residuo) AS amount,
+                       b.tenant_id IS NOT NULL AS has_state, b.auto_suspend_days, b.reactivated_at
+                FROM residui r LEFT JOIN tenant_billing_state b ON b.tenant_id = r.tenant_id
+                WHERE r.residuo > 0
+                GROUP BY r.tenant_id, b.tenant_id, b.auto_suspend_days, b.reactivated_at
+                ORDER BY min(r.due_on)
+                """, (rs, n) -> new Arretrato(rs.getObject("tenant_id", UUID.class),
+                        rs.getDate("oldest").toLocalDate(), rs.getBigDecimal("amount"),
+                        rs.getBoolean("has_state") ? (Integer) rs.getObject("auto_suspend_days") : SOGLIA_SOSPENSIONE_PREDEFINITA,
+                        rs.getTimestamp("reactivated_at") == null ? null : rs.getTimestamp("reactivated_at").toInstant()),
+                today);
+    }
+
+    /** Scadenza ancora da incassare (residuo lordo positivo), per il riepilogo giornaliero. */
+    public record DaIncassare(UUID tenantId, LocalDate periodMonth, LocalDate dueOn, BigDecimal balance) {
+    }
+
+    /** Scadenze non annullate con residuo da incassare e scadenza tra {@code from} e {@code to} (inclusi). */
+    public List<DaIncassare> daIncassare(LocalDate from, LocalDate to) {
+        return jdbc.query("""
+                SELECT tenant_id, period_month, due_on, residuo FROM (
+                    SELECT d.tenant_id, d.period_month, d.due_on, d.amount_gross
+                           - COALESCE((SELECT sum(r.amount) FROM tenant_payment_receipts r WHERE r.due_id = d.id), 0) AS residuo
+                    FROM tenant_payment_dues d
+                    WHERE d.status = 'open' AND d.due_on BETWEEN ? AND ?) s
+                WHERE residuo > 0
+                ORDER BY due_on, tenant_id
+                """, (rs, n) -> new DaIncassare(rs.getObject("tenant_id", UUID.class),
+                        rs.getDate("period_month").toLocalDate(), rs.getDate("due_on").toLocalDate(),
+                        rs.getBigDecimal("residuo")), from, to);
     }
 
     // --- Riepiloghi ------------------------------------------------------------------------------------
