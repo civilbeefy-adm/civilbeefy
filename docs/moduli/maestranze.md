@@ -123,6 +123,41 @@ prove di fine dicembre, ciascuno con una voce di roadmap (1.12e-1.12l):
    Jorge (1.12l).
 In più rispetto alla Beta su GitHub: foto delle attività nelle ore, funzionamento offline, filtro «Non attivi».
 
+## Proposta: la squadra come entità (da confermare con Alex)
+Dal diagramma UML delle entità (scheda «1 · Cantieri, persone e squadre») risulta che la **squadra di un cantiere oggi
+non esiste come entità**: è solo l'insieme delle persone con `team_leader_id` uguale al caposquadra. Quindi una squadra
+non ha nome, cantiere proprio né storico; una persona ha un solo `site_id` (con `site_from`/`site_until`) e spostarla
+cancella il passato; rapportino (`group_key`) e lista da fare (`assignee_teams`) indicano la squadra con l'id del
+caposquadra, e senza caposquadra non c'è squadra. È la conseguenza prevista dalla domanda aperta n. 1.
+
+**Proposta** (nessuna tabella o migrazione ancora: solo scheda, il codice parte dopo la conferma):
+- **Squadra** (`squadre`, RLS e colonne di sincronizzazione): `site_id` (cantiere), `name` (es. «Squadra Rossi»),
+  `leader_id` (persona caposquadra, `team_leader = true`), `active`, `notes`. Una squadra appartiene a un solo cantiere.
+- **MembroSquadra** (`squadra_membri`, RLS e colonne di sincronizzazione): `squad_id`, `worker_id`, `valid_from`,
+  `valid_until` (facoltativa), `role` (`leader` / `worker` / altro). Dà lo storico: una persona cambia squadra o
+  cantiere senza perdere il passato.
+- `group_key` della lavorazione del rapportino (con `group_kind = team`) e `assignee_teams` della lista da fare
+  passerebbero dall'id del caposquadra a `squad_id`; i dati esistenti si migrano nella stessa migrazione (una squadra per
+  ogni caposquadra, con i suoi membri attuali), senza modificare migrazioni già applicate.
+- `team_leader_id`, `site_id`, `site_from` e `site_until` della persona restano finché non è deciso il punto 4;
+  se la squadra li sostituisce, diventano derivati dall'appartenenza attiva.
+- Permessi: nessuno nuovo se la gestione resta sotto `maestranze-elenco`; la visibilità resta quella dell'ambito del
+  cantiere. La squadra si gestisce dal capocantiere e dall'Amministrativo (da confermare).
+
+**Domande per Alex**
+1. Una persona può stare in **due squadre lo stesso giorno**? → **Proposta: no**, una sola squadra attiva per giorno
+   (un unico periodo aperto per persona).
+2. Una squadra può **cambiare cantiere**, o se ne crea una nuova? → **Proposta: se ne crea una nuova**, la vecchia si
+   disattiva e mantiene lo storico di ore e rapportini.
+3. Il **costo orario** resta sulla persona? → **Proposta: sì**, la squadra non ha costo proprio.
+4. Il `site_id` della persona diventa **derivato** dalla squadra attiva? → **Proposta: sì**, ma solo dopo che le pagine
+   dell'elenco personale e delle ore sono passate alla squadra; fino ad allora resta com'è.
+5. Le persone di subappalto e cottimo (1.12f) stanno in squadre della ditta o fuori squadra? → **Proposta: fuori
+   squadra** (hanno la scheda della ditta nel rapportino, come oggi).
+
+Roadmap: voce **1.12m** (⬜, dipende dalla conferma). Tocca anche [rapportini](rapportini.md) (`group_key`, lista da
+fare) e va in 🔐 `/security-review` per l'isolamento tra aziende.
+
 ## Fuori scopo (per ora)
 Scheda completa HR (contratto, IBAN, scadenze, vestiario), corsi e attestati letti con IA, ferie e malattia,
 richieste di personale (voce 1.20), pull da `sync/changes`, scelta dell'utente collegato da un elenco (oggi si scrive
