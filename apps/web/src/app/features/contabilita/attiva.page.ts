@@ -384,7 +384,7 @@ import { DatiDialogoDocumento, DocumentoDialog, EsitoDialogoDocumento } from './
       align-items: center;
       column-gap: 16px;
       width: 100%;
-      min-height: 64px;
+      min-height: 56px;
       padding: 10px 20px;
       border: 0;
       background: none;

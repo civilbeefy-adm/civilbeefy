@@ -255,3 +255,47 @@ export function oggiIso(d: Date = new Date()): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
+
+/** Ore di un mezzo in un giorno, come le restituisce `GET /api/equipment-hours` (voce 1.16c). */
+export interface OraMacchina {
+  id: string;
+  equipmentId: string;
+  siteId: string;
+  workDate: string;
+  hours: number;
+  /** `report` dal rapportino del giorno, `register` dal registro delle ore. */
+  source: 'report' | 'register';
+  notes: string | null;
+  updatedBy?: string | null;
+  version: number;
+}
+
+/**
+ * Mezzi a cui si possono segnare le ore su un cantiere: con scheda, non venduti né restituiti, e presenti sul
+ * cantiere (di proprietà caricati lì, a noleggio o acquistati per quel cantiere). Stessa regola del server.
+ */
+export function mezziConOre(lista: readonly Attrezzatura[], siteId: string): Attrezzatura[] {
+  return lista.filter(
+    (a) =>
+      a.detailed &&
+      !dismessa(a) &&
+      (a.origin === 'owned' ? sulCantiere(a, siteId) > 0 : a.siteId === siteId),
+  );
+}
+
+/** I sette giorni (lunedì → domenica, `yyyy-MM-dd`) della settimana che contiene il giorno dato. */
+export function settimanaDi(iso: string): string[] {
+  const [a, m, g] = iso.split('-').map(Number);
+  const d = new Date(a, m - 1, g, 12);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return Array.from({ length: 7 }, (_, i) => {
+    const giorno = new Date(d);
+    giorno.setDate(d.getDate() + i);
+    return oggiIso(giorno);
+  });
+}
+
+/** Somma delle ore (arrotondata ai centesimi). */
+export function totaleOre(righe: readonly Pick<OraMacchina, 'hours'>[]): number {
+  return Math.round(righe.reduce((s, r) => s + r.hours, 0) * 100) / 100;
+}

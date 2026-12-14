@@ -38,7 +38,8 @@ public class AttrezzaturaController {
 
     @GetMapping
     @PreAuthorize("hasAnyAuthority('attrezzature-parco:view', 'attrezzature-inventario:view', "
-            + "'attrezzature-noleggi:view', 'attrezzature-segnalazioni:view')")
+            + "'attrezzature-noleggi:view', 'attrezzature-segnalazioni:view', 'attrezzature-ore:view', "
+            + "'attrezzature-ore:edit', 'rapportini-giorno:view', 'rapportini-giorno:edit')")
     public List<AttrezzaturaDto> list(@AuthenticationPrincipal Jwt jwt, Authentication auth) {
         return service.elenco(jwt.getSubject(), permessi(auth));
     }

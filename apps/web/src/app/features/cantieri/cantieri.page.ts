@@ -3,6 +3,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -28,6 +29,7 @@ import { calcolaSemaforo } from './semaforo';
     FormsModule,
     RouterLink,
     MatButtonModule,
+    MatButtonToggleModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
@@ -71,36 +73,47 @@ import { calcolaSemaforo } from './semaforo';
               }
             </mat-select>
           </mat-form-field>
-          <mat-form-field subscriptSizing="dynamic" class="stato">
-            <mat-label>Semaforo</mat-label>
-            <mat-select [ngModel]="semaforo()" (ngModelChange)="filtra(semaforo, $event)">
-              <mat-option value="">Tutti</mat-option>
-              @for (g of livelli; track g.chiave) {
-                <mat-option [value]="g.chiave">{{ g.etichetta }}</mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
-          <mat-form-field subscriptSizing="dynamic" class="stato">
-            <mat-label>Ordina per</mat-label>
-            <mat-select
-              [ngModel]="ordine()"
-              (ngModelChange)="ordina($event)"
-              data-testid="site-sort"
-            >
-              @for (o of chiaviOrdine; track o.chiave) {
-                <mat-option [value]="o.chiave">{{ o.etichetta }}</mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
-          <button
-            mat-icon-button
-            type="button"
-            (click)="invertiOrdine()"
-            [attr.aria-label]="direzione() === 'asc' ? 'Ordine crescente' : 'Ordine decrescente'"
-            data-testid="site-sort-direction"
+          <mat-button-toggle-group
+            class="semafori"
+            hideSingleSelectionIndicator
+            aria-label="Filtra per semaforo"
+            [value]="semaforo()"
+            (change)="filtra(semaforo, $event.value ?? '')"
           >
-            <mat-icon>{{ direzione() === 'asc' ? 'arrow_upward' : 'arrow_downward' }}</mat-icon>
-          </button>
+            <mat-button-toggle value=""
+              >Tutti<span class="n">{{ conteggi()[''] }}</span></mat-button-toggle
+            >
+            @for (g of livelli; track g.chiave) {
+              <mat-button-toggle [value]="g.chiave"
+                >{{ g.etichetta
+                }}<span class="n">{{ conteggi()[g.chiave] }}</span></mat-button-toggle
+              >
+            }
+          </mat-button-toggle-group>
+          <!-- Su PC si ordina dalle intestazioni di colonna; su telefono, senza intestazioni, restano questi. -->
+          <div class="ordinamento">
+            <mat-form-field subscriptSizing="dynamic" class="stato">
+              <mat-label>Ordina per</mat-label>
+              <mat-select
+                [ngModel]="ordine()"
+                (ngModelChange)="ordina($event)"
+                data-testid="site-sort"
+              >
+                @for (o of chiaviOrdine; track o.chiave) {
+                  <mat-option [value]="o.chiave">{{ o.etichetta }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            <button
+              mat-icon-button
+              type="button"
+              (click)="invertiOrdine()"
+              [attr.aria-label]="direzione() === 'asc' ? 'Ordine crescente' : 'Ordine decrescente'"
+              data-testid="site-sort-direction"
+            >
+              <mat-icon>{{ direzione() === 'asc' ? 'arrow_upward' : 'arrow_downward' }}</mat-icon>
+            </button>
+          </div>
         </div>
       }
 
@@ -183,7 +196,19 @@ import { calcolaSemaforo } from './semaforo';
                   }
                   {{ r.c.name }}</span
                 >
-                <span class="sotto">{{ r.c.client || 'Committente non indicato' }}</span>
+                <span class="sotto riga-sotto">
+                  <span class="cliente">{{ r.c.client || 'Committente non indicato' }}</span>
+                  @if (daCompletare(r.c)) {
+                    <span class="tag"
+                      ><mat-icon aria-hidden="true">edit_note</mat-icon>Da completare</span
+                    >
+                  }
+                  @if (r.c.status === 'suspended') {
+                    <span class="tag"
+                      ><mat-icon aria-hidden="true">pause_circle</mat-icon>Sospeso</span
+                    >
+                  }
+                </span>
               </span>
               <span class="col-avanz">
                 <span class="percentuale">
@@ -205,16 +230,6 @@ import { calcolaSemaforo } from './semaforo';
                 }
               </span>
               <span class="col-importo num">{{ euro(r.c.amount) }}</span>
-              @if (daCompletare(r.c)) {
-                <span class="nota da-completare"
-                  ><mat-icon aria-hidden="true">edit_note</mat-icon>Da completare</span
-                >
-              }
-              @if (r.c.status === 'suspended') {
-                <span class="nota"
-                  ><mat-icon aria-hidden="true">pause_circle</mat-icon>Sospeso</span
-                >
-              }
             </a>
           }
         </div>
@@ -234,21 +249,37 @@ import { calcolaSemaforo } from './semaforo';
     .filtri {
       display: flex;
       flex-wrap: wrap;
-      gap: 12px;
-      margin-bottom: 20px;
+      align-items: center;
+      gap: 8px 12px;
+      margin-bottom: 12px;
     }
     .cerca {
-      flex: 1 1 280px;
+      flex: 1 1 260px;
     }
     .stato {
-      width: 180px;
+      width: 160px;
+    }
+    .semafori {
+      flex: none;
+      max-width: 100%;
+      overflow-x: auto;
+    }
+    .semafori .n {
+      margin-left: 6px;
+      font-variant-numeric: tabular-nums;
+      color: var(--mat-sys-on-surface-variant);
+    }
+    .ordinamento {
+      display: none;
+      align-items: center;
+      gap: 4px;
     }
 
     .elenco {
       display: flex;
       flex-direction: column;
       border: 1px solid var(--mat-sys-outline-variant);
-      border-radius: var(--mat-sys-corner-large);
+      border-radius: var(--mat-sys-corner-medium);
       background: var(--mat-sys-surface);
       overflow: hidden;
     }
@@ -256,15 +287,15 @@ import { calcolaSemaforo } from './semaforo';
     .riga {
       display: grid;
       grid-template-columns:
-        124px minmax(0, 2.4fr) minmax(180px, 1.6fr) minmax(110px, 0.9fr)
+        112px minmax(0, 2.4fr) minmax(180px, 1.6fr) minmax(110px, 0.9fr)
         minmax(120px, 0.9fr);
       align-items: center;
-      column-gap: 20px;
-      padding: 0 20px;
+      column-gap: 16px;
+      padding: 0 16px;
       box-sizing: border-box;
     }
     .intestazione {
-      min-height: 40px;
+      min-height: 36px;
       background: var(--mat-sys-surface-container-low);
       border-bottom: 1px solid var(--mat-sys-outline-variant);
       font: var(--mat-sys-label-medium);
@@ -303,8 +334,8 @@ import { calcolaSemaforo } from './semaforo';
     }
     .riga {
       position: relative;
-      min-height: 72px;
-      padding-block: 12px;
+      min-height: 56px;
+      padding-block: 8px;
       color: inherit;
       text-decoration: none;
       border-bottom: 1px solid var(--mat-sys-outline-variant);
@@ -330,6 +361,7 @@ import { calcolaSemaforo } from './semaforo';
     }
     .titolo {
       font: var(--mat-sys-title-small);
+      font-weight: 650;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -357,7 +389,19 @@ import { calcolaSemaforo } from './semaforo';
     }
     .percentuale mat-progress-bar {
       flex: 1;
+      --mat-progress-bar-track-height: 4px;
+      --mat-progress-bar-active-indicator-height: 4px;
       border-radius: var(--mat-sys-corner-full);
+    }
+    .riga-sotto {
+      display: flex;
+      align-items: center;
+      gap: 4px 10px;
+    }
+    .cliente {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .num {
       font-variant-numeric: tabular-nums;
@@ -367,23 +411,25 @@ import { calcolaSemaforo } from './semaforo';
       font: var(--mat-sys-title-small);
       font-variant-numeric: tabular-nums;
     }
-    .nota {
-      grid-column: 2 / -1;
+    .tag {
+      flex: none;
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      margin-top: 4px;
-      font: var(--mat-sys-label-medium);
+      gap: 2px;
+      padding: 0 8px 0 4px;
+      border-radius: var(--mat-sys-corner-full);
+      background: var(--mat-sys-surface-container-high);
+      font: var(--mat-sys-label-small);
       color: var(--mat-sys-on-surface-variant);
     }
-    .nota mat-icon {
-      font-size: 16px;
-      width: 16px;
-      height: 16px;
+    .tag mat-icon {
+      font-size: 14px;
+      width: 14px;
+      height: 14px;
     }
 
     .scheletro {
-      min-height: 72px;
+      min-height: 56px;
     }
     .scheletro span {
       height: 14px;
@@ -446,6 +492,9 @@ import { calcolaSemaforo } from './semaforo';
     }
 
     @media (max-width: 900px) {
+      .ordinamento {
+        display: flex;
+      }
       .intestazione {
         display: none;
       }
@@ -482,10 +531,6 @@ import { calcolaSemaforo } from './semaforo';
       }
       .col-importo {
         grid-area: importo;
-      }
-      .nota {
-        grid-column: 1 / -1;
-        margin-top: 0;
       }
     }
   `,
@@ -525,6 +570,20 @@ export class CantieriPage implements OnInit {
 
   /** Ogni cantiere con il suo semaforo. */
   readonly righe = computed(() => this.cantieri().map((c) => ({ c, esito: calcolaSemaforo(c) })));
+
+  /** Quanti cantieri ci sono per ogni semaforo, sui soli filtri di ricerca e stato (chiave '' = tutti). */
+  readonly conteggi = computed(() => {
+    const q = this.ricerca().trim().toLowerCase();
+    const s = this.stato();
+    const n: Record<string, number> = { '': 0, critico: 0, attenzione: 0, ok: 0, chiuso: 0 };
+    for (const { c, esito } of this.righe()) {
+      if (s && c.status !== s) continue;
+      if (q && ![c.code, c.name, c.client ?? ''].some((v) => v.toLowerCase().includes(q))) continue;
+      n[''] += 1;
+      n[esito.complessivo] += 1;
+    }
+    return n;
+  });
 
   readonly visibili = computed(() => {
     const q = this.ricerca().trim().toLowerCase();

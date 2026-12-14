@@ -349,7 +349,7 @@ interface Pagina {
       display: flex;
       align-items: center;
       gap: 12px;
-      min-height: 64px;
+      min-height: 56px;
       padding: 8px 4px;
       color: inherit;
       text-decoration: none;

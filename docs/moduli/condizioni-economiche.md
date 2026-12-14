@@ -1,6 +1,6 @@
 # Modulo Condizioni economiche e pagamenti (console di piattaforma)
 
-> Stato: **confermato dal titolare** (2026-12-03). Voce **1.5**, in tre PR: **1.5a** dati e API (migrazione V5), **1.5b** processo giornaliero, sospensione automatica ed email, **1.5c** schermate. Avanzamento: **1.5a fatta** (V5, `economia/`, `EconomiaController` in `piattaforma/`), **1.5b e 1.5c non ancora nel codice**. Voce **1.5** di [roadmap.md](../roadmap.md). Riguarda solo la console `/console` (ADR 0010): a quanto è stato venduto il prodotto a un'azienda cliente, con quale quota mensile, e come vanno i pagamenti. Le aziende **non lo vedono mai**, nemmeno indirettamente.
+> Stato: **confermato dal titolare** (2026-12-03). Voce **1.5**, in tre PR: **1.5a** dati e API (migrazione V5), **1.5b** processo giornaliero, sospensione automatica ed email, **1.5c** schermate. Avanzamento: **1.5a fatta** (V5, `economia/`, `EconomiaController` in `piattaforma/`), **1.5b fatta** (V29, `ProcessoEconomiaGiornaliero` in `piattaforma/`, ogni giorno alle 6:15 ora di Roma, [ADR 0058](../decisioni/0058-processo-giornaliero-pagamenti.md)), **1.5c non ancora nel codice**. Voce **1.5** di [roadmap.md](../roadmap.md). Riguarda solo la console `/console` (ADR 0010): a quanto è stato venduto il prodotto a un'azienda cliente, con quale quota mensile, e come vanno i pagamenti. Le aziende **non lo vedono mai**, nemmeno indirettamente.
 
 **Scopo.** I due amministratori della piattaforma registrano per ogni azienda cliente le condizioni
 economiche (prezzo di vendita, tariffa per utente, sconti, mesi gratuiti), seguono l'andamento dei
@@ -81,7 +81,8 @@ modulo dashboard, non di questo.
 - **Registro**: ogni operazione (condizione, scadenza, incasso, storno, sospensione automatica) scrive in
   `platform_audit`: chi, quando, azienda, importo; mai altri dati.
 - **Email** (PR 1.5b): un solo riepilogo al giorno agli amministratori della piattaforma, inviato solo se ci sono
-  scadenze entro 7 giorni, nuovi ritardi o sospensioni avvenute. Nessuna email se non c'è nulla.
+  scadenze entro 7 giorni, nuovi ritardi, preavvisi o sospensioni avvenute. Nessuna email se non c'è nulla, se
+  `CIVIL_BEEFY_PLATFORM_ALERT_EMAILS` è vuota o se le email sono disattivate (`EMAIL_ENABLED`).
 - **Collegamento con la licenza e il contratto**: `licenses.max_users` e il prezzo restano dati
   distinti; la scheda mostra gli utenti acquistati accanto alla tariffa. Se `max_users` cambia
   (voce 1.2) la scheda lo segnala: dal mese successivo cambia la scadenza generata. Il contratto
@@ -128,7 +129,7 @@ Dipende da 1.2 (console, `platform_audit`, stato azienda, `licenses.max_users`, 
 definitiva); non dipende dal contratto (1.3). Ha il numero 1.5 ma va fatto **prima** della dashboard clienti (1.4), che ne legge i dati: l'ordine di lavoro lo decide il titolare. Dati finanziari riservati: voce 🔐, `/security-review` e
 livello pieno di `/code-review` (RLS nuova su dati sensibili e pagamenti). Stesso database: entra nel
 backup esistente. **Punti tecnici da risolvere nel piano di implementazione**: (1) email ai
-**amministratori della piattaforma**: `email_deliveries` e `NotificaService` sono per tenant. **Deciso, ancora da realizzare in 1.5b** (nel codice non esistono né la tabella `platform_email_outbox` né la variabile `CIVIL_BEEFY_PLATFORM_ALERT_EMAILS`): tabella dedicata scodata da `InviatoreEmail`; destinatari dalla variabile (nessuna lettura del realm `piattaforma`); (2) processo
+**amministratori della piattaforma**: `email_deliveries` e `NotificaService` sono per tenant. **Realizzato in 1.5b** (V29, ADR 0058): tabella dedicata `platform_email_outbox` scodata da `InviatoreEmail`; destinatari dalla variabile `CIVIL_BEEFY_PLATFORM_ALERT_EMAILS` (nessuna lettura del realm `piattaforma`); (2) processo
 giornaliero con `ContestoWorker` `platform-admin` e relativa policy RLS (ADR); (3) modifica al flusso
 di eliminazione definitiva (`tenant_economic_holders`).
 

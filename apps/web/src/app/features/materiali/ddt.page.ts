@@ -243,7 +243,7 @@ const FORMATO_GIORNO = new Intl.DateTimeFormat('it-IT', {
       display: flex;
       align-items: center;
       gap: 12px;
-      min-height: 68px;
+      min-height: 56px;
       padding: 8px 16px;
       color: inherit;
       text-decoration: none;

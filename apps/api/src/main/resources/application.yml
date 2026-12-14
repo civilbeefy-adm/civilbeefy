@@ -93,6 +93,12 @@ civil-beefy:
       issuer-uri: ${PLATFORM_JWT_ISSUER_URI:}
       # Chiavi di firma dalla rete interna (facoltativo).
       jwk-set-uri: ${PLATFORM_JWK_SET_URI:}
+    # Destinatari del riepilogo giornaliero dei pagamenti (voce 1.5b), separati da virgola. Vuoto = nessuna
+    # email (le scadenze e le sospensioni automatiche avvengono comunque). Server SMTP e mittente: notifiche.
+    alert-emails: ${CIVIL_BEEFY_PLATFORM_ALERT_EMAILS:}
+    economics:
+      # Processo giornaliero dei pagamenti: scadenze del mese, sospensione automatica, riepilogo (ora di Roma).
+      daily-cron: ${PLATFORM_ECONOMICS_CRON:0 15 6 * * *}
     keycloak:
       # Gestione degli utenti delle aziende: indirizzo interno di Keycloak e client di servizio.
       base-url: ${PLATFORM_KEYCLOAK_URL:}

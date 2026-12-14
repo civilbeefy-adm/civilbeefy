@@ -15,7 +15,7 @@ Tabella `workers` (**V15**, elenco personale; RLS, colonne di sincronizzazione):
 `subcontract` subappalto / `piecework` cottimo), `first_name`, `last_name`, `qualification`, `company_name` (la ditta,
 obbligatoria per subappalto e cottimo, vuota per la ditta), `hourly_cost`, `phone`, `email`, `active`, `site_id`
 (cantiere su cui è impegnata, vuoto = disponibile; una persona non attiva non è impegnata), `site_from` e
-`site_until` (da quando e fino a quando è impegnata, **V29**, facoltative, vuote se disponibile; la fine non precede
+`site_until` (da quando e fino a quando è impegnata, **V31**, facoltative, vuote se disponibile; la fine non precede
 l'inizio), `team_leader` (è
 caposquadra), `team_leader_id` (il suo caposquadra, che deve avere `team_leader`), `user_id` (utente collegato, claim
 `sub`, unico tra le persone attive: così l'operaio che entra vedrà le *sue* ore), `notes`.

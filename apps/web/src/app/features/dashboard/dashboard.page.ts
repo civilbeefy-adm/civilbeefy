@@ -230,21 +230,10 @@ const NOMI_DIMENSIONE: Record<DimensioneBlocco, string> = {
       flex-wrap: wrap;
       gap: 16px 24px;
       margin-bottom: 24px;
-      padding: 28px 24px;
+      padding: 20px 24px;
       border: 1px solid var(--mat-sys-outline-variant);
       border-radius: var(--mat-sys-corner-large);
       background-color: var(--mat-sys-surface-container-lowest);
-      background-image:
-        linear-gradient(
-          color-mix(in srgb, var(--mat-sys-primary) 9%, transparent) 1px,
-          transparent 1px
-        ),
-        linear-gradient(
-          90deg,
-          color-mix(in srgb, var(--mat-sys-primary) 9%, transparent) 1px,
-          transparent 1px
-        );
-      background-size: 24px 24px;
     }
     .saluto h1 {
       margin: 0;

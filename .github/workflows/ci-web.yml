@@ -43,6 +43,8 @@ jobs:
       - name: Elenco licenze delle dipendenze
         run: npx --yes license-checker-rseidelsohn@5.0.1 --production --csv --out licenze-web.csv
       - name: Pubblica elenco licenze
+        # Solo informativo: se lo spazio degli artefatti dell'account è pieno, avvisa senza far fallire la build.
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: licenze-web

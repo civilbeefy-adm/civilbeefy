@@ -32,7 +32,7 @@ import { apriRicercaMenu } from './palette-comandi.dialog';
       >
         <mat-icon aria-hidden="true">search</mat-icon>
         @if (!ridotto()) {
-          <span class="etichetta">Cerca o vai a…</span>
+          <span class="etichetta">Cerca…</span>
           <kbd aria-hidden="true">Ctrl K</kbd>
         }
         <span class="solo-lettori">Cerca una pagina, scorciatoia Ctrl K</span>
@@ -148,7 +148,7 @@ import { apriRicercaMenu } from './palette-comandi.dialog';
       display: flex;
       align-items: center;
       gap: 10px;
-      min-height: 40px;
+      min-height: 36px;
       padding: 0 10px;
       border: 1px solid var(--mat-sys-outline-variant);
       border-radius: var(--mat-sys-corner-medium);
@@ -171,7 +171,11 @@ import { apriRicercaMenu } from './palette-comandi.dialog';
     }
     .etichetta {
       flex: 1;
+      min-width: 0;
+      overflow: hidden;
       text-align: left;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     kbd {
       padding: 1px 6px;
@@ -192,7 +196,7 @@ import { apriRicercaMenu } from './palette-comandi.dialog';
       align-items: center;
       gap: 12px;
       width: 100%;
-      min-height: 40px;
+      min-height: 36px;
       box-sizing: border-box;
       padding: 0 10px;
       border: 0;

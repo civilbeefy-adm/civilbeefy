@@ -10,7 +10,7 @@ volume Docker `db-data`.
 | `keycloak` | Keycloak 26 | identità: realm, utenti, ruoli, client, sessioni. Non è uno schema di `civil_beefy` |
 
 Lo schema di `civil_beefy` è `public` ed è creato e aggiornato solo da Flyway
-(`apps/api/src/main/resources/db/migration/`; la baseline è `V1`, oggi si arriva a `V27`). Lo storico delle migrazioni
+(`apps/api/src/main/resources/db/migration/`; la baseline è `V1`, oggi si arriva a `V31`). Lo storico delle migrazioni
 è nella tabella `flyway_schema_history`, che l'applicazione non può leggere.
 
 ## Utenti del database
@@ -45,6 +45,7 @@ quando Flyway gira. Per questo `db-init` deve completarsi prima dell'avvio dell'
 | `tenant_payment_receipts` | incassi (lordi) e storni (importo negativo con `reverses_id` e motivo); immutabile | come `tenant_pricing` |
 | `tenant_billing_state` | soglia di sospensione automatica per ritardo e date di sospensione/riattivazione | come `tenant_pricing` |
 | `tenant_economic_holders` | ragione sociale e P.IVA delle aziende eliminate che hanno dati economici, per leggere lo storico | come `tenant_pricing` |
+| `platform_email_outbox` | coda delle email agli amministratori della piattaforma (riepilogo giornaliero dei pagamenti, V29): destinatario, oggetto, testo, stato e tentativi, chiave anti-doppione; senza `tenant_id` ([ADR 0058](decisioni/0058-processo-giornaliero-pagamenti.md)) | solo piattaforma: scrittura `platform-admin`, invio `email-dispatcher`; nessuna policy per le aziende |
 | `app_users` | rubrica degli utenti di ogni azienda, ricavata dai claim del token a ogni accesso | il proprio tenant |
 | `audit_utenti` | registro delle operazioni dell'amministratore dell'azienda sugli utenti (mai password) | il proprio tenant |
 | `notifications` | notifiche e comunicazioni ai dipendenti | il proprio tenant |
@@ -75,7 +76,7 @@ Le schede dei moduli in [moduli/](moduli/) spiegano le regole; qui solo cosa con
 | Maestranze (`V15`–`V16`, `V28`, `V32`) | `workers`, `work_hours`, `squadre`, `squadra_membri` | personale (dipendenti, subappaltatori, cottimo) e ore per persona, cantiere e giorno (campi dell'operaio e del capocantiere separati, anche per la cassa integrazione con il motivo, V28); squadre di cantiere e appartenenze con storico dal–al (V32, ADR 0060) |
 | Rapportini (`V17`, `V23`, `V24`) | `daily_reports`, `daily_report_works`, `todo_tasks`, `todo_task_outcomes`, `daily_report_dictations` | rapportino del giorno e lavorazioni, lista da fare e suoi esiti, racconti a voce trascritti dall'IA |
 | Materiali e DDT (`V18`) | `materials`, `delivery_notes`, `material_movements` | elenco materiali unico per azienda, documenti di trasporto (con le righe nella colonna JSONB `lines`), movimenti di carico e scarico per cantiere |
-| Attrezzature (`V21`–`V22`) | `equipment`, `equipment_assignments`, `equipment_reports` | parco, noleggi e acquisti; distribuzione sui cantieri; segnalazioni di guasti e manutenzioni |
+| Attrezzature (`V21`–`V22`, `V30`) | `equipment`, `equipment_assignments`, `equipment_reports`, `equipment_hours` | parco, noleggi e acquisti; distribuzione sui cantieri; segnalazioni di guasti e manutenzioni; ore delle macchine (una riga per mezzo e giorno) |
 | Contabilità (`V25`–`V26`) | `site_costs`, `subcontract_sals`, `subcontract_sal_splits`, `subcontract_sal_delivery_notes`, `active_documents`, `site_statements`, `site_statement_rows` | costi industriali, SAL dei subappaltatori con ripartizioni e DDT collegati, documenti della contabilità attiva, situazione «a tutto il…» e sue righe |
 
 Cosa **non** c'è nel database: password degli utenti dell'azienda (sono in Keycloak), file

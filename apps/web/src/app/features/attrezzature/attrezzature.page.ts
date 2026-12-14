@@ -383,7 +383,7 @@ const CHIAVE_CANTIERE = 'attrezzature.cantiere';
       text-align: right;
     }
     .riga {
-      min-height: 72px;
+      min-height: 56px;
       padding-block: 10px;
       border-bottom: 1px solid var(--mat-sys-outline-variant);
       transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);

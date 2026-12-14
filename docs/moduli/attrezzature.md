@@ -2,7 +2,7 @@
 
 > Stato: **confermata da Alex** ([ADR 0046](../decisioni/0046-attrezzature-e-materiale-usato.md)); da rivedere con Jorge (scritta da Alex con Claude). Voce **1.16** di
 > [roadmap.md](../roadmap.md), divisa in parti: **1.16a** parco di proprietà, inventario di cantiere, noleggi e
-> acquisti; **1.16b** segnalazioni, manutenzioni e interventi con notifiche; poi 1.16c ore attrezzature, 1.16d
+> acquisti; **1.16b** segnalazioni, manutenzioni e interventi con notifiche; **1.16c** ore delle macchine (registro e rapportino); poi 1.16d
 > registro gasolio, 1.16e import da Excel e fatture di manutenzione (con Fornitori). Fonte: Beta di Alex (modulo
 > `att`) e il suo documento di specifica (`Jorge.md`, §5.5, §8, regole 3 e 4).
 
@@ -26,6 +26,11 @@ Tabella `equipment_assignments` (**V21**): quanto di un'attrezzatura **di propri
 quantità caricata su un cantiere non è disponibile per gli altri (es. 25 puntelli qui, 15 altrove). Un mezzo con
 scheda sta su un solo cantiere alla volta.
 
+Tabella `equipment_hours` (**V30**, ore delle macchine, 1.16c): `equipment_id`, `site_id`, `work_date`, `hours` (da
+più di 0 a 24), `source` (`report` dal rapportino / `register` dal registro), `notes`. **Una sola riga per mezzo e
+giorno** (indice unico parziale): rapportino e registro scrivono la stessa riga, quindi le ore non si contano due volte;
+un secondo invio per lo stesso mezzo e giorno (anche con un altro id, da un altro dispositivo) sostituisce le ore.
+
 Tabella `equipment_reports` (**V22**, segnalazioni): `equipment_id`, `site_id`, `kind` (`fault` guasto /
 `maintenance` manutenzione da fare / `request` intervento da richiedere), `description`, foto (allegati,
 `entityType = equipment_reports`), `status` (`open` / `taken` presa in carico / `closed`), `reported_by`,
@@ -41,6 +46,10 @@ Nessun permesso nuovo: le voci esistono già in `VociMenu` (`attrezzature-parco`
 - **Noleggi e acquisti**: registra, prolunga, restituisce (`attrezzature-noleggi:edit`). I **costi** (tariffa,
   prezzo, costo orario) li vede chi ha `attrezzature-noleggi:view` (Proprietà, Manager, Amministrativo,
   Capocantiere); Operaio e Caposquadra no.
+- **Ore delle macchine** (1.16c): le segna chi ha `attrezzature-ore:edit` (registro: Manager, Capocantiere e, con la
+  versione 6 del modello, il Caposquadra) o chi compila il rapportino (`rapportini-giorno:edit`), sui cantieri del suo
+  ambito, solo per i mezzi con scheda presenti sul cantiere. Operaio e Caposquadra le consultano. Le ore non mostrano
+  costi: il costo lo calcola la Contabilità.
 - **Segnalazioni**: chi ha `attrezzature-segnalazioni:edit` le prende in carico e le chiude. Operaio e Caposquadra
   possono **aprirle** dal telefono: nuova versione dei loro modelli di ruolo con `attrezzature-segnalazioni:view`
   (nel codice non c'è un endpoint separato: `PUT /api/equipment-reports/{id}` è aperto a chi ha `:view`, che può
@@ -53,12 +62,15 @@ Nessun permesso nuovo: le voci esistono già in `VociMenu` (`attrezzature-parco`
 - **Inventario di cantiere** (PC e telefono): cosa c'è sul cantiere scelto, di proprietà, a noleggio e acquistato.
 - **Noleggi e acquisti**: date, fornitore, scadenza con etichetta «Scade tra N giorni» / «Scaduto», «Prolunga»,
   «Segna come restituita».
+- **Ore attrezzature** (registro, 1.16c): cantiere e settimana, griglia mezzi × giorni con i totali per riga e per
+  giorno; cella vuota o 0 = toglie le ore di quel giorno. Nel **rapportino del giorno** la sezione «Mezzi presenti»:
+  «Aggiungi il mezzo» con le ore, ore modificabili, «Togli»; mostra se le ore vengono dal registro.
 - **Segnalazioni**: «Da gestire» / «Chiuse»; sul telefono «Segnala un problema» con foto; «Prendi in carico»,
   «Chiudi con intervento» (esito, costo, stato del mezzo).
 
 ## Offline
 Tabelle Dexie `equipment` (con i carichi sui cantieri dentro a ogni riga, `assignments`) e `equipment_reports`
-(`version(10)`, cancellate all'uscita con tutte le altre); non c'è una tabella locale `equipment_assignments`: il
+(`version(10)`), `equipment_hours` (`version(15)`, indice `[siteId+workDate]`), cancellate all'uscita con tutte le altre; non c'è una tabella locale `equipment_assignments`: il
 carico è una scrittura in outbox su `/api/equipment-assignments` (solo `PUT`, quantità 0 = rilascia). Le scritture
 passano dalla outbox con `PUT`/`DELETE` idempotenti su attrezzature e segnalazioni. La regola «non oltre la quantità» la ricontrolla il server:
 se due cantieri caricano offline lo stesso mezzo, il secondo invio è rifiutato e compare tra i conflitti.
@@ -78,11 +90,28 @@ Risposte di Alex del 10/12/2026:
 11. Materiale: solo ciò che c'è nella Beta → materiale usato e giacenza (1.14c); niente magazzino centrale.
 12. Materiale usato da operaio e caposquadra con voce WBS; correggono capocantiere **e Manager**.
 
+Decisioni di Alex del 14/12/2026 sulle ore delle macchine (1.16c):
+13. Le ore si segnano **sia nel rapportino** (capocantiere; il caposquadra dal registro) **sia nel registro** delle
+    Attrezzature; il totale per mezzo e giorno è unico (niente doppi conteggi). **Fatto.**
+14. Il costo ore × `hourly_cost` entra nei costi del cantiere **solo per i mezzi di proprietà**; i noleggi restano a
+    canone giornaliero o mensile. **Fatto** (`CostiIndustrialiService`, categoria «equipment», righe `hours`).
+15. Periodi a cavallo di settimane o mesi: pesi frazionari del prototipo.
+
+Scelte provvisorie (le più semplici, da confermare):
+- **P1. Pesi frazionari**: le ore si salvano giorno per giorno, quindi un periodo a cavallo si calcola esatto sommando
+  i giorni dentro il periodo: i pesi frazionari del prototipo (pensati per ore settimanali o mensili) non servono.
+- **P2. Stesso mezzo e giorno da due persone**: vale l'ultimo invio (sostituisce le ore, non le somma).
+- **P3. Solo mezzi con scheda**: niente ore per le righe a quantità (puntelli, casseri).
+- **P4. Caposquadra**: il rapportino del giorno non lo vede (versione 4 del modello); segna le ore dal registro
+  «Ore attrezzature» (permesso `attrezzature-ore:edit`, versione 6 del modello Caposquadra).
+
 ## Fuori scopo (per ora)
-Ore attrezzature e costo nei rapportini (1.16c), registro gasolio (1.16d), import da Excel e fatture di manutenzione
+Registro gasolio (1.16d), import da Excel e fatture di manutenzione
 lette con IA (1.16e, con Fornitori), avvisi di scadenza via email.
 
 ## Fatto quando
 1.16a: migrazione V21 con RLS, test (isolamento tra aziende, `DELETE` ripetuto, quantità non superata, cantiere
 della stessa azienda, costi nascosti a chi non li vede), pagine con Dexie e outbox, schermate PC e telefono.
 1.16b: migrazione V22, test (chi apre e chi chiude, stato del mezzo, notifiche), pagine, schermate.
+1.16c: migrazione V30, test (una riga per mezzo e giorno, solo mezzi con scheda sul cantiere, isolamento tra aziende,
+`DELETE` ripetuto, chi scrive e chi legge, costo solo per i mezzi di proprietà), registro e sezione del rapportino.

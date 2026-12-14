@@ -145,6 +145,110 @@ export function mappaturaCompleta(m: Mappatura): boolean {
   return m.email !== null && (m.nomeCompleto !== null || (m.nome !== null && m.cognome !== null));
 }
 
+const senzaAccenti = (t: string) =>
+  t
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]+/g, ' ')
+    .trim();
+
+/** Quota di celle non vuote della colonna che soddisfano `prova`. */
+function quota(dati: Tabella, colonna: number, prova: (v: string) => boolean): number {
+  const valori = dati.map((r) => r[colonna] ?? '').filter((v) => v !== '');
+  return valori.length === 0 ? 0 : valori.filter(prova).length / valori.length;
+}
+
+const SOLO_NOME = /^[\p{L}][\p{L}'’.\- ]*$/u;
+
+/**
+ * Riconoscimento locale delle colonne, senza assistente: dai titoli (se ci sono) e dalla forma dei dati veri, che qui
+ * restano nel browser. Riconosce email, nome e cognome (separati o in una colonna) e la colonna del ruolo; i valori del
+ * ruolo si associano ai ruoli dell'azienda se coincidono per nome o codice. Ciò che non è chiaro resta vuoto.
+ */
+export function riconosciColonne(
+  dati: Tabella,
+  titoli: readonly string[] | null,
+  ruoli: readonly RuoloDisponibile[],
+): { mappatura: Mappatura; associazione: AssociazioneRuoli } {
+  const larghezza = dati[0]?.length ?? titoli?.length ?? 0;
+  const colonne = Array.from({ length: larghezza }, (_, i) => i);
+  const titolo = (i: number) => senzaAccenti(titoli?.[i] ?? '');
+  const trova = (re: RegExp, escludi: (number | null)[] = []) =>
+    colonne.find((i) => !escludi.includes(i) && re.test(titolo(i))) ?? null;
+
+  const email =
+    colonne.find((i) => quota(dati, i, (v) => EMAIL.test(v)) >= 0.6) ??
+    trova(/\b(e ?mail|mail|posta)\b/);
+
+  let nome = trova(/^(nome|first name|given name|name)$/, [email]);
+  let cognome = trova(/^(cognome|surname|last name|family name)$/, [email]);
+  let nomeCompleto = trova(
+    /(nominativo|nome e cognome|cognome e nome|nome cognome|cognome nome|nome completo|full name|dipendente|persona)/,
+    [email, nome, cognome],
+  );
+  let cognomePrima = true;
+
+  // «Cognome» da solo con celle di più parole: è il nome completo scritto «Rossi Mario».
+  if (nome === null && cognome !== null && quota(dati, cognome, (v) => /\s/.test(v)) >= 0.6) {
+    nomeCompleto = cognome;
+    cognome = null;
+  } else if (cognome === null && nome !== null && quota(dati, nome, (v) => /\s/.test(v)) >= 0.6) {
+    nomeCompleto = nome;
+    nome = null;
+    cognomePrima = false;
+  }
+  if (nomeCompleto !== null) {
+    const t = titolo(nomeCompleto);
+    cognomePrima =
+      !/^(nome e cognome|nome cognome|nome completo|full name|nome)/.test(t) && cognomePrima;
+    nome = null;
+    cognome = null;
+  }
+
+  // Senza titoli utili: colonne di sole lettere, a due a due (nome e cognome) o una sola con più parole.
+  if (nomeCompleto === null && (nome === null || cognome === null)) {
+    const testuali = colonne.filter(
+      (i) =>
+        i !== email &&
+        i !== nome &&
+        i !== cognome &&
+        quota(dati, i, (v) => SOLO_NOME.test(v)) >= 0.8,
+    );
+    if (nome === null && cognome === null) {
+      if (testuali.length >= 2) {
+        [cognome, nome] = [testuali[0], testuali[1]];
+      } else if (testuali.length === 1 && quota(dati, testuali[0], (v) => /\s/.test(v)) >= 0.6) {
+        nomeCompleto = testuali[0];
+      }
+    }
+  }
+
+  const usate = [email, nome, cognome, nomeCompleto];
+  const nomiRuolo = new Map<string, string>();
+  for (const r of ruoli) {
+    nomiRuolo.set(senzaAccenti(r.label), r.code);
+    nomiRuolo.set(senzaAccenti(r.code), r.code);
+  }
+  const perTitolo = trova(/^(ruolo|mansione|qualifica|funzione|profilo|livello)/, usate);
+  const perValori = colonne.find(
+    (i) => !usate.includes(i) && quota(dati, i, (v) => nomiRuolo.has(senzaAccenti(v))) >= 0.5,
+  );
+  const ruolo = perTitolo ?? perValori ?? null;
+  const associazione: AssociazioneRuoli = {};
+  if (ruolo !== null) {
+    for (const v of valoriDistinti(dati, ruolo)) {
+      const codice = nomiRuolo.get(senzaAccenti(v));
+      if (codice) associazione[v] = codice;
+    }
+  }
+
+  return {
+    mappatura: { email, nome, cognome, nomeCompleto, cognomePrima, ruolo },
+    associazione,
+  };
+}
+
 /**
  * Riduce una cella alla sua forma (maiuscole `X`, minuscole `x`, cifre `9`, resto invariato): è tutto ciò che
  * dell'esempio arriva all'assistente, mai il dato vero. Lo stesso fa il server (`SuggerimentoImportazioneService`).
