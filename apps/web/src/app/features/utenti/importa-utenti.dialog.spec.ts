@@ -58,13 +58,11 @@ describe('ImportaUtentiDialog', () => {
     );
     fixture.detectChanges();
 
-    // Senza assistente nulla è precompilato: le colonne si associano a mano.
-    expect(dialog.passo()).toBe('colonne');
-    expect(dialog.puoProseguire()).toBe(false);
-    dialog.imposta('cognome', 0);
-    dialog.imposta('nome', 1);
-    dialog.imposta('email', 2);
-    dialog.cambiaColonnaRuolo(3);
+    // Senza assistente le colonne si riconoscono da titoli e dati: si va dritti all'anteprima.
+    expect(dialog.passo()).toBe('anteprima');
+    expect(dialog.mappatura()).toMatchObject({ cognome: 0, nome: 1, email: 2, ruolo: 3 });
+    dialog.passo.set('colonne');
+    expect(dialog.puoProseguire()).toBe(true);
     dialog.associaValore('Capocantiere', 'capo');
     expect(dialog.puoProseguire()).toBe(true);
 
@@ -187,18 +185,47 @@ describe('ImportaUtentiDialog', () => {
     expect(JSON.stringify(suggestMapping.mock.calls)).not.toMatch(/Rossi|Verdi/);
   });
 
-  it('senza assistente nel piano non parte nessuna richiesta e le colonne restano da associare a mano', async () => {
+  it('senza assistente nel piano non parte nessuna richiesta e le colonne si riconoscono dal file', async () => {
     const fixture = crea();
     await carica(fixture.componentInstance, 'Cognome;Nome;Email\nRossi;Mario;m@x.it');
     expect(suggestMapping).not.toHaveBeenCalled();
-    expect(fixture.componentInstance.mappatura()).toEqual(MAPPATURA_VUOTA);
+    expect(fixture.componentInstance.mappatura()).toMatchObject({ cognome: 0, nome: 1, email: 2 });
+    expect(fixture.componentInstance.passo()).toBe('anteprima');
   });
 
-  it('se l’assistente non risponde le colonne restano vuote e si dice di associarle a mano', async () => {
+  it('senza assistente: «Nominativo» con «Rossi Mario» e ruoli con lo stesso nome dell’azienda', async () => {
+    const fixture = crea();
+    const d = fixture.componentInstance;
+    await carica(
+      d,
+      'Nominativo;Indirizzo;Ruolo\nRossi Mario;m@x.it;operator\nVerdi Luca;l@x.it;operator',
+    );
+    expect(d.mappatura()).toMatchObject({
+      nomeCompleto: 0,
+      email: 1,
+      ruolo: 2,
+      cognomePrima: true,
+    });
+    expect(d.righe().map((r) => `${r.nome} ${r.cognome}`)).toEqual(['Mario Rossi', 'Luca Verdi']);
+    expect(d.righe().map((r) => r.ruolo)).toEqual(['operator', 'operator']);
+  });
+
+  it('senza assistente e senza titoli utili le colonne non chiare restano da associare a mano', async () => {
+    const fixture = crea();
+    await carica(fixture.componentInstance, 'A;B\n123;456');
+    expect(fixture.componentInstance.passo()).toBe('colonne');
+  });
+
+  it('se l’assistente non risponde le colonne si riconoscono dal file; se non bastano si dice di associarle a mano', async () => {
     const fixture = conAssistente();
     const dialog = fixture.componentInstance;
     suggestMapping.mockRejectedValue(new Error('Servizio non disponibile'));
     await carica(dialog, 'Cognome;Nome;Email\nRossi;Mario;m@x.it');
+    await attendi(dialog);
+    expect(dialog.mappatura()).toMatchObject({ cognome: 0, nome: 1, email: 2 });
+    expect(dialog.passo()).toBe('anteprima');
+
+    await carica(dialog, 'A;B\n123;456');
     await attendi(dialog);
     fixture.detectChanges();
     expect(dialog.mappatura()).toEqual(MAPPATURA_VUOTA);

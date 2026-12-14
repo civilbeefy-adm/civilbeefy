@@ -454,7 +454,11 @@ function quota(valore: number, massimo: number): number {
       flex: 1 1 360px;
     }
     h1 {
-      margin: 0 0 4px;
+      margin: 0 0 6px;
+      font: var(--mat-sys-headline-large);
+      font-stretch: 88%;
+      font-weight: 700;
+      letter-spacing: -0.015em;
       text-wrap: balance;
     }
     .meta {
@@ -492,20 +496,30 @@ function quota(valore: number, massimo: number): number {
       color: var(--mat-sys-on-surface-variant);
     }
 
+    mat-tab-group {
+      --mat-tab-active-indicator-height: 3px;
+      --mat-tab-label-text-weight: 600;
+    }
     .form {
-      max-width: 960px;
-      padding: 24px 0 8px;
+      max-width: 1000px;
+      padding: 20px 0 8px;
     }
     fieldset {
       min-width: 0;
-      margin: 0 0 28px;
-      padding: 0;
-      border: 0;
+      margin: 0 0 16px;
+      padding: 16px 20px 4px;
+      border: 1px solid var(--mat-sys-outline-variant);
+      border-radius: var(--mat-sys-corner-medium);
+      background: var(--mat-sys-surface);
     }
     legend {
-      padding: 0;
-      margin-bottom: 4px;
-      font: var(--mat-sys-title-medium);
+      padding: 0 8px;
+      margin-left: -8px;
+      font: var(--mat-sys-title-small);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--mat-sys-primary);
     }
     .aiuto {
       margin: 0 0 12px;
@@ -515,8 +529,8 @@ function quota(valore: number, massimo: number): number {
     .griglia {
       display: grid;
       grid-template-columns: repeat(12, minmax(0, 1fr));
-      gap: 0 16px;
-      margin-top: 12px;
+      gap: 0 12px;
+      margin-top: 8px;
     }
     .griglia > * {
       grid-column: span 12;

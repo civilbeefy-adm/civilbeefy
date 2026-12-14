@@ -303,7 +303,7 @@ const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
       text-align: right;
     }
     .riga {
-      min-height: 68px;
+      min-height: 56px;
       padding-block: 10px;
       border-bottom: 1px solid var(--mat-sys-outline-variant);
       transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -392,7 +392,7 @@ const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
     }
 
     .scheletro {
-      min-height: 68px;
+      min-height: 56px;
     }
     .scheletro span {
       height: 14px;

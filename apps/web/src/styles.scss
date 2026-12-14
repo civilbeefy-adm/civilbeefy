@@ -271,10 +271,22 @@ table.mat-mdc-table {
   background: transparent;
 }
 
+// Intestazioni di tabella compatte e in tono: etichetta piccola su fondo leggermente scuro.
+table.mat-mdc-table th.mat-mdc-header-cell {
+  background: var(--mat-sys-surface-container-low);
+  font: var(--mat-sys-label-medium);
+  font-weight: 600;
+  color: var(--mat-sys-on-surface-variant);
+}
+
 // ---------------------------------------------------------------- console di piattaforma (più compatta)
 // Strumento da scrivania per pochi amministratori: densità maggiore dell'app delle aziende, così
 // una scheda azienda si legge senza scorrere. Solo variabili di sistema e token Material.
 
+// Densità da scrivania per tutta l'applicazione (`html`) e per la console (`.console`, che la ripete
+// per sicurezza). Su telefono i bersagli per le dita tornano a 44px (blocco `max-width: 700px` più sotto).
+// Solo token Material, nessun colore fisso.
+html,
 .console {
   // Campi più chiari del grigio predefinito dei campi pieni: restano distinguibili dalla scheda.
   --mat-form-field-filled-container-color: var(--mat-sys-surface-container);
@@ -291,7 +303,48 @@ table.mat-mdc-table {
   --mat-card-title-text-size: 16px;
   --mat-card-title-text-weight: 600;
   --mat-tab-container-height: 44px;
+  --mat-button-toggle-height: 32px;
+  --mat-button-toggle-label-text-size: 13px;
+  --mat-button-toggle-shape: 8px;
 
+  // Forme più nette e da gestionale: pulsanti, campi e finestre con angoli da 8-12px, non a pillola.
+  --mat-button-filled-container-shape: 8px;
+  --mat-button-outlined-container-shape: 8px;
+  --mat-button-text-container-shape: 8px;
+  --mat-button-tonal-container-shape: 8px;
+  --mat-form-field-outlined-container-shape: 8px;
+  --mat-dialog-container-shape: var(--mat-sys-corner-large);
+  --mat-dialog-subhead-size: 20px;
+  // Scala degli angoli un gradino più stretta di Material 3 (12→8, 16→12, 28→16): vale per ogni
+  // componente e per le pagine che usano var(--mat-sys-corner-*).
+  --mat-sys-corner-medium: 8px;
+  --mat-sys-corner-large: 12px;
+  --mat-sys-corner-extra-large: 16px;
+  --mat-card-outlined-container-shape: var(--mat-sys-corner-medium);
+  --mat-card-elevated-container-shape: var(--mat-sys-corner-medium);
+
+  // Schede (tab) con indicatore più marcato.
+  --mat-tab-active-indicator-height: 3px;
+  --mat-tab-label-text-weight: 600;
+}
+
+// Un'unica altezza (40px) per campi, pulsanti e gruppi di bottoni: le barre dei filtri restano allineate.
+// Dopo il blocco comune, così la console (che sta sotto `.console`) tiene le sue misure più compatte.
+html {
+  --mat-form-field-container-height: 40px;
+  --mat-form-field-container-vertical-padding: 8px;
+  --mat-button-filled-container-height: 40px;
+  --mat-button-outlined-container-height: 40px;
+  --mat-button-text-container-height: 40px;
+  --mat-button-toggle-height: 40px;
+  --mat-button-toggle-label-text-size: 14px;
+  // Selettore di pagina compatto, non da 56px.
+  --mat-paginator-container-size: 48px;
+  --mat-paginator-form-field-container-height: 32px;
+  --mat-paginator-form-field-container-vertical-padding: 4px;
+}
+
+.console {
   .page {
     max-width: 1100px;
     padding-top: 16px;

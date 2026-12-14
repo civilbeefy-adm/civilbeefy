@@ -362,7 +362,7 @@ interface GruppoDitta {
       align-items: center;
       column-gap: 20px;
       width: 100%;
-      min-height: 64px;
+      min-height: 56px;
       padding: 10px 20px;
       border: 0;
       border-bottom: 1px solid var(--mat-sys-outline-variant);

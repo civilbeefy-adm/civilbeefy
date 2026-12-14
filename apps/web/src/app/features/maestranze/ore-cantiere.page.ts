@@ -450,7 +450,7 @@ interface Riga {
       border-bottom: 1px solid var(--mat-sys-outline-variant);
     }
     .riga {
-      min-height: 64px;
+      min-height: 56px;
       padding-block: 8px;
       border-bottom: 1px solid var(--mat-sys-outline-variant);
     }
