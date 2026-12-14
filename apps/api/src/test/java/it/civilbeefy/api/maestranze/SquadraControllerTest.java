@@ -1,0 +1,227 @@
+package it.civilbeefy.api.maestranze;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.Set;
+import java.util.UUID;
+
+import it.civilbeefy.api.DatiDiTest;
+import it.civilbeefy.api.JwtDiTest;
+import it.civilbeefy.api.TestIntegrazioneBase;
+import it.civilbeefy.api.accesso.RuoliAziendaService;
+import it.civilbeefy.api.licenze.LicenzaRepository;
+import it.civilbeefy.api.tenant.ContestoTenant;
+import it.civilbeefy.api.tenant.TenantRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/** Squadre di cantiere: isolamento tra tenant, una squadra al giorno, cantiere fisso, solo personale della ditta (voce 1.12m). */
+@AutoConfigureMockMvc
+class SquadraControllerTest extends TestIntegrazioneBase {
+
+    @Autowired
+    MockMvc mvc;
+    @Autowired
+    TransactionTemplate tx;
+    @Autowired
+    TenantRepository tenants;
+    @Autowired
+    LicenzaRepository licenses;
+    @Autowired
+    RuoliAziendaService ruoli;
+    @Autowired
+    JdbcTemplate jdbc;
+
+    UUID tenantA;
+    UUID tenantB;
+
+    @BeforeEach
+    void setUp() {
+        tenantA = DatiDiTest.createTenant(tx, tenants, licenses, "base", Set.of(), 0);
+        tenantB = DatiDiTest.createTenant(tx, tenants, licenses, "base", Set.of(), 0);
+        for (UUID t : new UUID[] { tenantA, tenantB }) {
+            ContestoTenant.runAs(t, () -> ruoli.assicuraRuoli(t));
+            ContestoTenant.runAs(t, () -> jdbc.update(
+                    "INSERT INTO user_roles (tenant_id, user_id, role_id) "
+                            + "SELECT tenant_id, 'u-admin', id FROM tenant_roles WHERE tenant_id = ? AND code = 'admin'",
+                    t));
+        }
+    }
+
+    private JwtRequestPostProcessor admin(UUID tenant) {
+        return JwtDiTest.person(tenant, "u-admin", "Admin", "a@example.com", "admin");
+    }
+
+    private ResultActions persona(UUID tenant, UUID id, String cognome, String kind, boolean capo) throws Exception {
+        return mvc.perform(put("/api/workers/" + id).with(admin(tenant)).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"kind":"%s","firstName":"Mario","lastName":"%s","companyName":"Ditta Srl","hourlyCost":20,
+                         "active":true,"teamLeader":%s}
+                        """.formatted(kind, cognome, capo)));
+    }
+
+    private UUID capo(UUID tenant, String cognome) throws Exception {
+        UUID id = UUID.randomUUID();
+        persona(tenant, id, cognome, "company", true).andExpect(status().isOk());
+        return id;
+    }
+
+    private UUID cantiere(UUID tenant) throws Exception {
+        UUID id = UUID.randomUUID();
+        mvc.perform(put("/api/sites/" + id).with(admin(tenant)).contentType(MediaType.APPLICATION_JSON).content("""
+                {"dati":{"code":"C-%s","name":"Ponte","amount":0,"bidCost":0,"status":"running","progress":0,
+                 "costsManual":0,"invoicedManual":0,"collectedManual":0,"thresholds":{}}}
+                """.formatted(id.toString().substring(0, 8)))).andExpect(status().isOk());
+        return id;
+    }
+
+    private ResultActions squadra(UUID tenant, UUID id, UUID site, UUID capo) throws Exception {
+        return mvc.perform(put("/api/squads/" + id).with(admin(tenant)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"siteId\":\"%s\",\"name\":\"Squadra Rossi\",\"leaderId\":\"%s\",\"active\":true}"
+                        .formatted(site, capo)));
+    }
+
+    private ResultActions membro(UUID tenant, UUID id, UUID squadra, UUID persona, String dal, String al, String ruolo)
+            throws Exception {
+        return mvc.perform(put("/api/squad-members/" + id).with(admin(tenant)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"squadId\":\"%s\",\"workerId\":\"%s\",\"validFrom\":\"%s\",\"validUntil\":%s,\"role\":\"%s\"}"
+                        .formatted(squadra, persona, dal, al == null ? "null" : "\"" + al + "\"", ruolo)));
+    }
+
+    @Test
+    void upsertIsIdempotentAndTheLeaderBecomesAMember() throws Exception {
+        UUID site = cantiere(tenantA);
+        UUID capo = capo(tenantA, "Rossi");
+        UUID sq = UUID.randomUUID();
+        squadra(tenantA, sq, site, capo).andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Squadra Rossi"));
+        squadra(tenantA, sq, site, capo).andExpect(status().isOk());
+
+        mvc.perform(get("/api/squads").with(admin(tenantA))).andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get("/api/squad-members").with(admin(tenantA)))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].role").value("leader"))
+                .andExpect(jsonPath("$[0].workerId").value(capo.toString()));
+    }
+
+    @Test
+    void aTenantDoesNotSeeOrTouchTheSquadsOfAnother() throws Exception {
+        UUID site = cantiere(tenantA);
+        UUID capo = capo(tenantA, "Rossi");
+        UUID sq = UUID.randomUUID();
+        squadra(tenantA, sq, site, capo).andExpect(status().isOk());
+
+        mvc.perform(get("/api/squads").with(admin(tenantB))).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/squad-members").with(admin(tenantB))).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(delete("/api/squads/" + sq).with(admin(tenantB))).andExpect(status().isNoContent());
+        mvc.perform(get("/api/squads").with(admin(tenantA))).andExpect(jsonPath("$.length()").value(1));
+        // cantiere e caposquadra di un'altra azienda non valgono
+        UUID capoB = capo(tenantB, "Verdi");
+        squadra(tenantA, UUID.randomUUID(), site, capoB).andExpect(status().isUnprocessableEntity());
+        squadra(tenantB, UUID.randomUUID(), site, capoB).andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void aSquadDoesNotChangeSite() throws Exception {
+        UUID site = cantiere(tenantA);
+        UUID capo = capo(tenantA, "Rossi");
+        UUID sq = UUID.randomUUID();
+        squadra(tenantA, sq, site, capo).andExpect(status().isOk());
+        squadra(tenantA, sq, cantiere(tenantA), capo).andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void theLeaderMustBeATeamLeaderOfTheCompany() throws Exception {
+        UUID site = cantiere(tenantA);
+        UUID operaio = UUID.randomUUID();
+        persona(tenantA, operaio, "Neri", "company", false).andExpect(status().isOk());
+        UUID sub = UUID.randomUUID();
+        persona(tenantA, sub, "Gialli", "subcontract", true).andExpect(status().isOk());
+        squadra(tenantA, UUID.randomUUID(), site, operaio).andExpect(status().isUnprocessableEntity());
+        squadra(tenantA, UUID.randomUUID(), site, sub).andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void aPersonIsInOneSquadPerDay() throws Exception {
+        UUID site = cantiere(tenantA);
+        UUID sq1 = UUID.randomUUID();
+        UUID sq2 = UUID.randomUUID();
+        squadra(tenantA, sq1, site, capo(tenantA, "Rossi")).andExpect(status().isOk());
+        squadra(tenantA, sq2, site, capo(tenantA, "Bianchi")).andExpect(status().isOk());
+        UUID p = UUID.randomUUID();
+        persona(tenantA, p, "Neri", "company", false).andExpect(status().isOk());
+
+        UUID m1 = UUID.randomUUID();
+        membro(tenantA, m1, sq1, p, "2026-01-01", "2026-01-31", "worker").andExpect(status().isOk());
+        membro(tenantA, m1, sq1, p, "2026-01-01", "2026-01-31", "worker").andExpect(status().isOk()); // idempotente
+        // si sovrappone: no
+        membro(tenantA, UUID.randomUUID(), sq2, p, "2026-01-31", null, "worker").andExpect(status().isConflict());
+        // il giorno dopo la fine: sì (storico, cambio squadra)
+        membro(tenantA, UUID.randomUUID(), sq2, p, "2026-02-01", null, "worker").andExpect(status().isOk());
+    }
+
+    @Test
+    void onlyCompanyStaffJoinsASquad() throws Exception {
+        UUID site = cantiere(tenantA);
+        UUID sq = UUID.randomUUID();
+        squadra(tenantA, sq, site, capo(tenantA, "Rossi")).andExpect(status().isOk());
+        UUID cottimista = UUID.randomUUID();
+        persona(tenantA, cottimista, "Gialli", "piecework", false).andExpect(status().isOk());
+        membro(tenantA, UUID.randomUUID(), sq, cottimista, "2026-01-01", null, "worker")
+                .andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void theLeaderRoleBelongsToTheSquadLeaderOnly() throws Exception {
+        UUID site = cantiere(tenantA);
+        UUID sq = UUID.randomUUID();
+        squadra(tenantA, sq, site, capo(tenantA, "Rossi")).andExpect(status().isOk());
+        UUID p = UUID.randomUUID();
+        persona(tenantA, p, "Neri", "company", false).andExpect(status().isOk());
+        membro(tenantA, UUID.randomUUID(), sq, p, "2026-01-01", null, "leader").andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void changingTheLeaderKeepsTheHistory() throws Exception {
+        UUID site = cantiere(tenantA);
+        UUID vecchio = capo(tenantA, "Rossi");
+        UUID nuovo = capo(tenantA, "Bianchi");
+        UUID sq = UUID.randomUUID();
+        squadra(tenantA, sq, site, vecchio).andExpect(status().isOk());
+        squadra(tenantA, sq, site, nuovo).andExpect(status().isOk());
+
+        // il vecchio capo era entrato oggi: il suo periodo non ha giorni e sparisce; il nuovo è caposquadra
+        mvc.perform(get("/api/squad-members").with(admin(tenantA)))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].workerId").value(nuovo.toString()))
+                .andExpect(jsonPath("$[0].role").value("leader"));
+    }
+
+    @Test
+    void deleteIsLogicalRepeatableAndRemovesTheMembers() throws Exception {
+        UUID site = cantiere(tenantA);
+        UUID sq = UUID.randomUUID();
+        squadra(tenantA, sq, site, capo(tenantA, "Rossi")).andExpect(status().isOk());
+        mvc.perform(delete("/api/squads/" + sq).with(admin(tenantA))).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/squads/" + sq).with(admin(tenantA))).andExpect(status().isNoContent());
+        mvc.perform(get("/api/squads").with(admin(tenantA))).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/squad-members").with(admin(tenantA))).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void withoutThePermissionThereIsNoAccess() throws Exception {
+        mvc.perform(get("/api/squads").with(JwtDiTest.person(tenantA, "u-senza-ruoli", "Nessuno", "n@example.com", "operaio")))
+                .andExpect(status().isForbidden());
+    }
+}

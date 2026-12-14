@@ -80,6 +80,8 @@ Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md), con un file
   «Personale della ditta» e «Subappalto e cottimo»), tabelle Dexie `work_hours` e `work_hours_views`, scritture dalla
   outbox verso `PUT /api/work-hours/{id}` con il ruolo di chi scrive; foto della lavorazione come allegati
   `work_hours`, con il controllo di riga che il modulo registra in `PermessiEntitaDominio`.
+  Squadre (1.12m, ADR 0060): tabelle `squadre` e `squadra_membri`, endpoint `/api/squads` e `/api/squad-members` con i
+  permessi dell'elenco personale; la pagina arriva con 1.12n.
 - **Rapportini** (voce 1.13a, [modulo](moduli/rapportini.md), ADR 0043): pagine `rapportino-giorno.page.ts`
   (telefono prima, poi PC) e `archivio-rapportini.page.ts` in `features/rapportini/`, tabelle Dexie `daily_reports`,
   `daily_report_works` e `daily_report_views`, scritture dalla outbox verso `PUT /api/daily-reports/{id}` (meteo, note,
