@@ -60,3 +60,4 @@ Il numero si prenota con `.github/scripts/task.sh prendi <id> --adr`. L'indice s
 | 0057 | [Il web non è più una PWA offline: l'offline resta alle app](0057-web-senza-service-worker.md) | accettata |
 | 0058 | [Processo giornaliero dei pagamenti e coda email della piattaforma](0058-processo-giornaliero-pagamenti.md) | accettata |
 | 0059 | [Restyling dell'interfaccia: Material denso, non una nuova libreria](0059-restyling-material-denso.md) | accettata |
+| 0060 | [La squadra di cantiere è un'entità](0060-squadra-di-cantiere.md) | accettata |
