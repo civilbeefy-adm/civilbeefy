@@ -17,7 +17,14 @@ import { euro } from '../../shared/euro';
 import { UtentiService } from '../utenti/utenti.service';
 import { CantieriService } from '../cantieri/cantieri.service';
 import { DatiDialogoPersona, EsitoDialogoPersona, Opzione, PersonaDialog } from './persona.dialog';
-import { Gruppo, conteggi, filtra, statoImpegno, testoImpegno } from './personale.filtri';
+import {
+  Gruppo,
+  conteggi,
+  filtra,
+  statoImpegno,
+  testoImpegno,
+  testoSquadra,
+} from './personale.filtri';
 import {
   ETICHETTE_TIPO,
   Persona,
@@ -225,7 +232,7 @@ const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
                     <mat-icon aria-hidden="true">{{
                       p.squadId ? 'groups' : 'person_off'
                     }}</mat-icon>
-                    {{ p.squadName ?? 'Senza squadra' }}
+                    {{ squadra(p) }}
                   </span>
                 }
               </span>
@@ -580,6 +587,10 @@ export class PersonalePage implements OnInit {
 
   impegno(p: Persona): string {
     return testoImpegno(p, this.oggi);
+  }
+
+  squadra(p: Persona): string {
+    return testoSquadra(p);
   }
 
   nomeCantiere(id: string): string {

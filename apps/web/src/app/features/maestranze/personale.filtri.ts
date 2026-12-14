@@ -108,10 +108,16 @@ export function testoImpegno(p: Persona, oggi: string): string {
     : `${dal}fino al ${dataBreve(p.siteUntil!)}`;
 }
 
-/** Dove sta rispetto alle squadre: in una, senza (la ditta) o fuori squadra (subappalto e cottimo, ADR 0060). */
-export function testoSquadra(p: Pick<Persona, 'kind' | 'squadName' | 'teamLeader'>): string {
-  if (p.squadName) {
-    return p.teamLeader ? `${p.squadName} · è il caposquadra` : p.squadName;
+/**
+ * Dove sta rispetto alle squadre: in una, senza (la ditta) o fuori squadra (subappalto e cottimo, ADR 0060). Il nome
+ * di una squadra di un cantiere fuori dall'ambito dell'utente non arriva (c'è solo l'id): si dice solo che è in squadra.
+ */
+export function testoSquadra(
+  p: Pick<Persona, 'kind' | 'squadId' | 'squadName' | 'teamLeader'>,
+): string {
+  if (p.squadId) {
+    const nome = p.squadName ?? 'Squadra di un altro cantiere';
+    return p.teamLeader && p.squadName ? `${nome} · è il caposquadra` : nome;
   }
   return p.kind === 'company' ? 'Senza squadra' : 'Fuori squadra (subappalto e cottimo)';
 }

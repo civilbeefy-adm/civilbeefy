@@ -5,6 +5,8 @@ import java.time.Clock;
 import java.util.List;
 import java.util.UUID;
 
+import it.civilbeefy.api.accesso.AmbitiDati;
+import it.civilbeefy.api.accesso.AmbitoRisorse;
 import it.civilbeefy.api.tenant.ContestoTenant;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -18,29 +20,36 @@ public class PersonaService {
     static final String RUOLO_OPERAIO = "operaio";
     static final String RUOLO_CAPOSQUADRA = "caposquadra";
 
+    private static final String TIPO_CANTIERE = "cantiere";
+
     private final PersonaRepository repository;
     private final Clock clock;
     private final AppartenenzeSquadra appartenenze;
+    private final AmbitiDati ambiti;
 
-    public PersonaService(PersonaRepository repository, Clock clock, AppartenenzeSquadra appartenenze) {
+    public PersonaService(PersonaRepository repository, Clock clock, AppartenenzeSquadra appartenenze,
+                          AmbitiDati ambiti) {
         this.repository = repository;
         this.clock = clock;
         this.appartenenze = appartenenze;
+        this.ambiti = ambiti;
     }
 
     @Transactional(readOnly = true)
-    public List<PersonaDto> list() {
+    public List<PersonaDto> list(String utente) {
         UUID tenantId = ContestoTenant.require();
         var squadre = appartenenze.perPersona(tenantId, appartenenze.oggi());
+        AmbitoRisorse ambito = ambiti.risorseVisibili(tenantId, utente, TIPO_CANTIERE);
         return repository.findByTenantIdAndDeletedAtIsNullOrderByLastNameAscFirstNameAsc(tenantId).stream()
-                .map(p -> PersonaDto.from(p, squadre.get(p.getId()))).toList();
+                .map(p -> PersonaDto.from(p, squadre.get(p.getId()), nomeVisibile(ambito, squadre.get(p.getId()))))
+                .toList();
     }
 
     @Transactional(readOnly = true)
-    public PersonaDto get(UUID id) {
+    public PersonaDto get(UUID id, String utente) {
         UUID tenantId = ContestoTenant.require();
         return repository.findByIdAndTenantId(id, tenantId).filter(p -> !p.isDeleted())
-                .map(p -> PersonaDto.from(p, appartenenze.di(tenantId, id, appartenenze.oggi()).orElse(null)))
+                .map(p -> daiDati(tenantId, utente, p, appartenenze.di(tenantId, id, appartenenze.oggi()).orElse(null)))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Persona non trovata"));
     }
 
@@ -72,7 +81,16 @@ public class PersonaService {
         var at = clock.instant();
         Persona p = repository.findByIdAndTenantId(id, tenantId).orElseGet(() -> new Persona(id, tenantId, utente, at));
         p.aggiorna(input, utente, at);
-        return PersonaDto.from(repository.saveAndFlush(p), squadra);
+        return daiDati(tenantId, utente, repository.saveAndFlush(p), squadra);
+    }
+
+    private PersonaDto daiDati(UUID tenantId, String utente, Persona p, AppartenenzeSquadra.Squadra squadra) {
+        return PersonaDto.from(p, squadra, nomeVisibile(ambiti.risorseVisibili(tenantId, utente, TIPO_CANTIERE), squadra));
+    }
+
+    /** Il nome della squadra si vede se il suo cantiere è nell'ambito dell'utente (ruoli «tutti» o «assegnati»). */
+    private static boolean nomeVisibile(AmbitoRisorse ambito, AppartenenzeSquadra.Squadra squadra) {
+        return squadra == null || ambito.consente(squadra.siteId());
     }
 
     /**

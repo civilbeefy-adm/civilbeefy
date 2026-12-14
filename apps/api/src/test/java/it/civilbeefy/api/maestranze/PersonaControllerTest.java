@@ -278,4 +278,49 @@ class PersonaControllerTest extends TestIntegrazioneBase {
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].squadId").doesNotExist());
     }
+
+    private UUID cantiereDi(UUID tenant, String responsabile) throws Exception {
+        UUID id = UUID.randomUUID();
+        mvc.perform(put("/api/sites/" + id).with(admin(tenant)).contentType(MediaType.APPLICATION_JSON).content("""
+                {"dati":{"code":"C-%s","name":"Ponte","amount":0,"bidCost":0,"status":"running","progress":0,
+                 "managerId":"%s","costsManual":0,"invoicedManual":0,"collectedManual":0,"thresholds":{}}}
+                """.formatted(id.toString().substring(0, 8), responsabile))).andExpect(status().isOk());
+        return id;
+    }
+
+    @Test
+    void aRoleWithAssignedDataDoesNotSeeTheNameOfASquadOfAnotherSite() throws Exception {
+        UUID mio = cantiereDi(tenantA, "u-cc");
+        UUID altro = cantiereDi(tenantA, "u-altro");
+        UUID capoMio = UUID.randomUUID();
+        UUID capoAltro = UUID.randomUUID();
+        salva(tenantA, capoMio, corpo("Verdi", ",\"teamLeader\":true")).andExpect(status().isOk());
+        salva(tenantA, capoAltro, corpo("Bianchi", ",\"teamLeader\":true")).andExpect(status().isOk());
+        UUID sqMia = squadra(tenantA, mio, capoMio);
+        UUID sqAltra = squadra(tenantA, altro, capoAltro);
+        ContestoTenant.runAs(tenantA, () -> jdbc.update(
+                "INSERT INTO user_roles (tenant_id, user_id, role_id) "
+                        + "SELECT tenant_id, 'u-cc', id FROM tenant_roles WHERE tenant_id = ? AND code = 'capocantiere'",
+                tenantA));
+        ContestoTenant.runAs(tenantA, () -> jdbc.update(
+                "UPDATE tenant_roles SET data_scope = 'assigned' WHERE tenant_id = ? AND code = 'capocantiere'", tenantA));
+        JwtRequestPostProcessor cc = JwtDiTest.person(tenantA, "u-cc", "Capocantiere", "cc@example.com",
+                "maestranze-elenco:view", "maestranze-elenco:edit");
+
+        // La squadra del proprio cantiere si vede con il nome; quella di un altro cantiere solo come «in squadra».
+        mvc.perform(get("/api/workers").with(cc))
+                .andExpect(jsonPath("$[?(@.lastName=='Verdi')].squadName").value("Squadra Verdi"))
+                .andExpect(jsonPath("$[?(@.lastName=='Bianchi')].squadId").value(sqAltra.toString()))
+                .andExpect(jsonPath("$[?(@.lastName=='Bianchi')].squadName",
+                        org.hamcrest.Matchers.contains(org.hamcrest.Matchers.nullValue())));
+        mvc.perform(get("/api/workers/" + capoAltro).with(cc))
+                .andExpect(jsonPath("$.squadId").value(sqAltra.toString()))
+                .andExpect(jsonPath("$.squadName").doesNotExist());
+        mvc.perform(get("/api/workers/" + capoMio).with(cc))
+                .andExpect(jsonPath("$.squadId").value(sqMia.toString()))
+                .andExpect(jsonPath("$.squadName").value("Squadra Verdi"));
+        // L'amministratore (ambito «tutti») le vede tutte.
+        mvc.perform(get("/api/workers/" + capoAltro).with(admin(tenantA)))
+                .andExpect(jsonPath("$.squadName").value("Squadra Verdi"));
+    }
 }

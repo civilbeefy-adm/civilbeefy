@@ -186,6 +186,8 @@ usava «il caposquadra X»:
   da lì (il server ignora il campo, la scheda mostra il cantiere della squadra in sola lettura con il rimando a
   «Gestione squadre»). `GET /api/workers` restituisce `siteId` effettivo e, per chi è in squadra, `squadId` e
   `squadName`; l'elenco mostra per ogni persona della ditta il cantiere e la squadra, o «Senza squadra».
+  Con un ruolo a dati «assegnati» il **nome** di una squadra di un cantiere fuori ambito non arriva (resta `squadId`: la
+  persona è «in una squadra di un altro cantiere» e non si sposta da lì), come `/api/squads` non la elenca.
 - **Ore**: «La mia squadra» è la squadra di cui il caposquadra è il capo oggi. Il caposquadra scrive le ore di chi è
   nella sua squadra **quel giorno**; per una riga nuova il cantiere deve essere quello della squadra della persona in
   quel giorno (422 altrimenti). `PersonaOre` porta `squadId`, `squadName` e `teamLeaderId` (il caposquadra della

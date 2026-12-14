@@ -88,20 +88,36 @@ describe('impegno sul cantiere', () => {
 
 describe('squadra della persona', () => {
   it('dice la squadra, anche se è il caposquadra', () => {
-    expect(testoSquadra({ kind: 'company', squadName: 'Squadra Verdi', teamLeader: false })).toBe(
-      'Squadra Verdi',
-    );
-    expect(testoSquadra({ kind: 'company', squadName: 'Squadra Verdi', teamLeader: true })).toBe(
-      'Squadra Verdi · è il caposquadra',
-    );
+    expect(
+      testoSquadra({
+        kind: 'company',
+        squadId: 'q1',
+        squadName: 'Squadra Verdi',
+        teamLeader: false,
+      }),
+    ).toBe('Squadra Verdi');
+    expect(
+      testoSquadra({
+        kind: 'company',
+        squadId: 'q1',
+        squadName: 'Squadra Verdi',
+        teamLeader: true,
+      }),
+    ).toBe('Squadra Verdi · è il caposquadra');
   });
 
   it('distingue chi della ditta è senza squadra da subappalto e cottimo, che restano fuori', () => {
-    expect(testoSquadra({ kind: 'company', squadName: null, teamLeader: false })).toBe(
-      'Senza squadra',
-    );
-    expect(testoSquadra({ kind: 'subcontract', squadName: null, teamLeader: false })).toBe(
-      'Fuori squadra (subappalto e cottimo)',
-    );
+    expect(
+      testoSquadra({ kind: 'company', squadId: null, squadName: null, teamLeader: false }),
+    ).toBe('Senza squadra');
+    expect(
+      testoSquadra({ kind: 'subcontract', squadId: null, squadName: null, teamLeader: false }),
+    ).toBe('Fuori squadra (subappalto e cottimo)');
+  });
+
+  it("non rivela il nome della squadra di un cantiere fuori dall'ambito, ma dice che è in squadra", () => {
+    expect(
+      testoSquadra({ kind: 'company', squadId: 'q9', squadName: null, teamLeader: true }),
+    ).toBe('Squadra di un altro cantiere');
   });
 });
