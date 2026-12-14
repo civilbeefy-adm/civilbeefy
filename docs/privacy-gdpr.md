@@ -34,6 +34,8 @@ del venditore, visibili solo agli amministratori della piattaforma (RLS riservat
 personali, salvo i nomi degli amministratori che li hanno registrati. A differenza degli altri dati dell'azienda
 **non si cancellano con l'eliminazione definitiva** (storico contabile): restano le righe economiche e
 `tenant_economic_holders` (ragione sociale e P.IVA). Il tempo di conservazione va fissato con il consulente.
+Il riepilogo giornaliero dei pagamenti (nome dell'azienda e importi) va per email solo agli indirizzi di
+`CIVIL_BEEFY_PLATFORM_ALERT_EMAILS` e resta nella coda `platform_email_outbox` (solo piattaforma) per 90 giorni dopo l'invio, poi il processo giornaliero la cancella.
 
 ### Contratti delle aziende clienti (console di piattaforma)
 

@@ -37,7 +37,7 @@ categoria con il dettaglio:
 - **Materiali** = quantità caricate dai DDT confermati × prezzo (prezzo della bolla, altrimenti costo della scheda
   materiale), **esclusi** i DDT compresi in un SAL di fornitura e posa (§15.3 regola 2).
 - **Attrezzature e noli** = noleggi (maturato: tariffa × giorni fino alla restituzione) e acquisti (prezzo alla data
-  d'acquisto); i mezzi di proprietà ore × costo orario quando ci saranno le ore attrezzature (1.16c, domanda C4).
+  d'acquisto); i mezzi di proprietà ore × costo orario dalle ore attrezzature (1.16c, domanda C4); le ore dei noleggi non costano.
 - **Altri costi diretti** e costi a mano delle altre categorie da `site_costs`.
 - Avvisi: persone senza costo orario, materiali senza costo, attrezzature senza costo.
 - Sotto il totale: **Spese generali (SG %)**, **Utile (U %)**, **Totale generale**. Nessun dato «da gara» (sezione
@@ -146,7 +146,8 @@ attiva, nei suoi cantieri; non vede costi industriali né situazione.**
 aggiunge solo spese generali %, utile % e giorni di pagamento, **per cantiere**. → **Proposta: sì.**
 **C4. Mezzi di proprietà nei costi** finché non ci sono le ore attrezzature (1.16c): contano noleggi (maturato) e
 acquisti; i mezzi di proprietà valgono zero con l'avviso «ore dei mezzi non ancora registrate». → **Proposta: sì**, e
-la 1.16c si fa subito dopo la Contabilità.
+la 1.16c si fa subito dopo la Contabilità. *Superata dalla 1.16c*: i mezzi di proprietà costano ore × costo orario;
+resta un avviso per quelli con ore ma senza costo orario.
 **C5. Costi a mano da Excel** (modello da scaricare e ricaricare, come nella Beta). → **Proposta: sì, nella 1.17a.**
 **C6. Fornitura e posa** (DDT compresi nel SAL di un subappaltatore, che non contano più nei materiali).
 → **Proposta: sì, nella 1.17b.**

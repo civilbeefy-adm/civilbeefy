@@ -15,7 +15,7 @@ Tabella `workers` (**V15**, elenco personale; RLS, colonne di sincronizzazione):
 `subcontract` subappalto / `piecework` cottimo), `first_name`, `last_name`, `qualification`, `company_name` (la ditta,
 obbligatoria per subappalto e cottimo, vuota per la ditta), `hourly_cost`, `phone`, `email`, `active`, `site_id`
 (cantiere su cui è impegnata, vuoto = disponibile; una persona non attiva non è impegnata), `site_from` e
-`site_until` (da quando e fino a quando è impegnata, **V29**, facoltative, vuote se disponibile; la fine non precede
+`site_until` (da quando e fino a quando è impegnata, **V31**, facoltative, vuote se disponibile; la fine non precede
 l'inizio), `team_leader` (è
 caposquadra), `team_leader_id` (il suo caposquadra, che deve avere `team_leader`), `user_id` (utente collegato, claim
 `sub`, unico tra le persone attive: così l'operaio che entra vedrà le *sue* ore), `notes`.
@@ -123,6 +123,46 @@ prove di fine dicembre, ciascuno con una voce di roadmap (1.12e-1.12l):
    Jorge (1.12l).
 In più rispetto alla Beta su GitHub: foto delle attività nelle ore, funzionamento offline, filtro «Non attivi».
 
+## Squadre di cantiere (voce 1.12m)
+Prima la squadra non era un'entità: era «il caposquadra X e chi punta a lui» (`team_leader_id`), senza nome, cantiere
+proprio né storico. Dal diagramma UML delle entità e dalle risposte di Alex del 14/12/2026 ([ADR 0060](../decisioni/0060-squadra-di-cantiere.md)):
+
+**Tabelle** (**V32**, RLS e colonne di sincronizzazione):
+- `squadre`: `site_id` (cantiere), `name` (es. «Squadra Rossi»), `leader_id` (persona caposquadra, `team_leader`,
+  della ditta e attiva), `active`, `notes`.
+- `squadra_membri`: `squad_id`, `worker_id`, `valid_from`, `valid_until` (facoltativa), `role` (`leader` / `worker`).
+  Dà lo storico: una persona cambia squadra senza perdere il passato.
+
+**Regole** (decise da Alex):
+1. Una persona sta in **una sola squadra al giorno**: i periodi non si sovrappongono (409). Per cambiare squadra si
+   chiude il periodo e se ne apre un altro dal giorno dopo.
+2. Una squadra **non cambia cantiere**: se ne crea una nuova e la vecchia si disattiva (422 al tentativo). Disattivandola, i periodi
+   ancora aperti dei suoi membri finiscono ieri (o spariscono se iniziavano oggi), così le persone entrano subito nella nuova.
+3. Il **costo orario resta sulla persona**; la squadra non ha costo.
+4. Il `site_id` della persona **diventerà derivato** dalla squadra attiva; finché le pagine dell'elenco e delle ore non
+   passano alla squadra (1.12o) resta com'è.
+5. In squadra c'è **solo il personale della ditta**; subappalto e cottimo restano fuori squadra (422), con la scheda
+   della ditta nel rapportino. *(Risposta «sì» di Alex alla domanda sulle squadre dei subappaltatori, letta come
+   conferma della proposta «fuori squadra»: da riconfermare se l'intenzione era l'opposto.)*
+6. La **gestione è del capocantiere** (di default); nessun permesso nuovo: `maestranze-elenco:view` per leggere e
+   `maestranze-elenco:edit` per scrivere, che il modello «capocantiere» ha già. Un'azienda può darli ad altri dai Ruoli. Con un ruolo a dati «assegnati» vede e modifica solo le squadre dei suoi cantieri (le altre: elenco
+   senza di esse, 404 in scrittura, `DELETE` senza effetto).
+7. Il caposquadra è un membro `leader` creato dal servizio quando la squadra nasce o cambia caposquadra (il vecchio
+   periodo si chiude il giorno prima; se era iniziato oggi sparisce). `leader` solo per il caposquadra della squadra.
+
+**API** (permessi sopra; upsert idempotente `PUT`, `DELETE` logico idempotente → 204): `GET /api/squads`,
+`PUT|DELETE /api/squads/{id}`, `GET /api/squad-members`, `PUT|DELETE /api/squad-members/{id}`. Cancellare una squadra
+toglie anche i suoi membri. Cantiere e persone si verificano sulla stessa azienda nel servizio, perché le chiavi esterne
+non applicano la RLS.
+
+**Dati esistenti**: la migrazione V32 crea «Squadra <cognome>» per ogni caposquadra attivo della ditta con un cantiere,
+con lui (`leader`) e le persone della ditta che lo hanno come `team_leader_id` (periodo da `site_from`, o da oggi, fino a
+`site_until`). Non modifica `workers`.
+
+**Ancora da fare**: pagina Squadre per il capocantiere (**1.12n**); rapportino (`group_key`) e lista da fare
+(`assignee_teams`) su `squad_id` e `site_id` della persona derivato (**1.12o**, tocca [rapportini](rapportini.md)).
+Fino ad allora i rapportini e la lista da fare continuano a usare l'id del caposquadra.
+
 ## Fuori scopo (per ora)
 Scheda completa HR (contratto, IBAN, scadenze, vestiario), corsi e attestati letti con IA, ferie e malattia,
 richieste di personale (voce 1.20), pull da `sync/changes`, scelta dell'utente collegato da un elenco (oggi si scrive
@@ -141,5 +181,7 @@ della stessa azienda, ditta obbligatoria per subappalto, utente collegato una vo
 Dexie, documentazione. 1.12b-d: migrazione V16 con RLS, test (`OraLavoroControllerTest`: chi scrive cosa, conferma
 e giallo, squadra, cassa integrazione, stessa riga con due id, tipi visibili al capocantiere, isolamento tra aziende,
 `DELETE` ripetuto, foto con controllo di riga), pagine con Dexie e outbox, esportazione CSV, documentazione.
+1.12m: migrazione V32 con RLS e riporto dei dati, test (`SquadraControllerTest`: isolamento tra aziende, `DELETE` ripetuto,
+una squadra al giorno, cantiere fisso, solo personale della ditta, cambio di caposquadra), documentazione e ADR 0060.
 1.12e: migrazione V28, test (proposta con motivo obbligatorio e valido, al massimo 24 ore, conferma o modifica del
 capocantiere in giallo, caposquadra solo per la sua squadra), motivo nel CSV, documentazione.

@@ -1,15 +1,18 @@
 package it.civilbeefy.api.piattaforma;
 
+import java.util.List;
+
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
  * Console di amministrazione della piattaforma (ADR 0010).
  *
- * @param jwt      emittente dei token degli amministratori (realm separato, es. "piattaforma")
+ * @param jwt         emittente dei token degli amministratori (realm separato, es. "piattaforma")
+ * @param alertEmails destinatari del riepilogo giornaliero dei pagamenti (voce 1.5b, ADR 0058); vuoto = nessuna email
  */
 @ConfigurationProperties("civil-beefy.platform")
-public record PiattaformaProperties(@DefaultValue Jwt jwt) {
+public record PiattaformaProperties(@DefaultValue Jwt jwt, @DefaultValue List<String> alertEmails) {
 
     /**
      * @param issuerUri issuer pubblico del realm degli amministratori; vuoto = console disattivata (401)

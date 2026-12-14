@@ -254,6 +254,14 @@ export const routes: Routes = [
           import('./features/attrezzature/attrezzature.page').then((m) => m.AttrezzaturePage),
       },
       {
+        path: 'attrezzature/ore',
+        canActivate: [permissionGuard('attrezzature-ore:view')],
+        loadComponent: () =>
+          import('./features/attrezzature/ore-attrezzature.page').then(
+            (m) => m.OreAttrezzaturePage,
+          ),
+      },
+      {
         path: 'attrezzature/segnalazioni',
         canActivate: [permissionGuard('attrezzature-segnalazioni:view')],
         loadComponent: () =>

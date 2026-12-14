@@ -90,7 +90,11 @@ export const MENU: VoceMenu[] = [
     etichetta: 'Attrezzature',
     icona: 'build',
     figli: [
-      voce('Ore attrezzature', '/attrezzature/ore', 'attrezzature-ore'),
+      {
+        etichetta: 'Ore attrezzature',
+        rotta: '/attrezzature/ore',
+        permesso: 'attrezzature-ore:view',
+      },
       {
         etichetta: 'Inventario di cantiere',
         rotta: '/attrezzature/inventario',
