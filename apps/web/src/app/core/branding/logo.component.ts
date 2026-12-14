@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { BrandingService, DEFAULT_BRANDING } from './branding.service';
 
 /**
@@ -38,7 +38,11 @@ import { BrandingService, DEFAULT_BRANDING } from './branding.service';
       }
     </span>
   `,
-  host: { role: 'img', '[attr.aria-label]': 'branding.name()' },
+  host: {
+    role: 'img',
+    '[attr.aria-label]': 'branding.name()',
+    '[class.solo-simbolo]': 'soloSimbolo()',
+  },
   styles: `
     :host {
       display: inline-flex;
@@ -46,6 +50,9 @@ import { BrandingService, DEFAULT_BRANDING } from './branding.service';
       gap: calc(var(--logo-size, 36px) * 0.3);
       height: var(--logo-size, 36px);
       line-height: 1;
+    }
+    :host(.solo-simbolo) .wordmark {
+      display: none;
     }
     .mark,
     .img {
@@ -91,6 +98,8 @@ import { BrandingService, DEFAULT_BRANDING } from './branding.service';
   `,
 })
 export class LogoComponent {
+  /** Solo il simbolo, senza il nome (pulsanti tondi e spazi stretti). */
+  readonly soloSimbolo = input(false);
   readonly branding = inject(BrandingService);
   readonly prodotto = computed(() => this.branding.logoUrl() === DEFAULT_BRANDING.logoUrl);
   /** Nome diviso in «inizio» e ultima parola (quella nel riquadro giallo). */
