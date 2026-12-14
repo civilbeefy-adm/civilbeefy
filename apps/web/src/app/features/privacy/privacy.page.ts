@@ -184,7 +184,7 @@ export class PrivacyPage {
     {
       name: 'Disposizione del menu (localStorage, chiave civil-beefy.layout)',
       purpose:
-        'Ricorda se il menu è laterale o superiore e se la barra laterale è ridotta alle icone.',
+        'Ricorda se il menu è laterale, superiore o a pannello e se la barra laterale è ridotta alle icone o chiusa.',
       duration: 'fino a quando non la cambi',
     },
     {

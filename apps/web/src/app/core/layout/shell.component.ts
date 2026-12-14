@@ -28,6 +28,7 @@ import { MENU } from './menu.config';
 import { filtraMenu } from './menu.filter';
 import { MenuBarraComponent } from './menu-barra.component';
 import { MenuComandiComponent } from './menu-comandi.component';
+import { MenuPannelloComponent } from './menu-pannello.component';
 import { LayoutService } from './layout.service';
 import { SelettoreLayoutComponent } from './selettore-layout.component';
 import { ConflittiDialog } from '../sincronizzazione/conflitti-dialog';
@@ -55,6 +56,7 @@ import { SincronizzazioneService } from '../sincronizzazione/sincronizzazione.se
     LogoComponent,
     MenuBarraComponent,
     MenuComandiComponent,
+    MenuPannelloComponent,
     SelettoreLayoutComponent,
     SelettoreTemaComponent,
   ],
@@ -158,15 +160,27 @@ import { SincronizzazioneService } from '../sincronizzazione/sincronizzazione.se
           [opened]="!handset()"
           class="sidenav"
           [class.ridotto]="ridotto()"
+          [class.pannello]="pannello()"
+          [class.pannello-ridotto]="pannello() && statoPannello() === 'ridotto'"
+          [class.pannello-chiuso]="pannello() && statoPannello() === 'chiuso'"
         >
-          <app-menu-comandi
-            [voci]="nav()"
-            [badgeNotifiche]="notifications.badge()"
-            [ridotto]="ridotto()"
-            [riducibile]="!handset()"
-            (alterna)="layout.alternaRiduzione()"
-            (scelta)="handset() && sidenav()?.close()"
-          />
+          @if (pannello()) {
+            <app-menu-pannello
+              [voci]="nav()"
+              [badgeNotifiche]="notifications.badge()"
+              [stato]="statoPannello()"
+              (statoCambiato)="layout.impostaPannello($event)"
+            />
+          } @else {
+            <app-menu-comandi
+              [voci]="nav()"
+              [badgeNotifiche]="notifications.badge()"
+              [ridotto]="ridotto()"
+              [riducibile]="!handset()"
+              (alterna)="layout.alternaRiduzione()"
+              (scelta)="handset() && sidenav()?.close()"
+            />
+          }
         </mat-sidenav>
       }
       <mat-sidenav-content>
@@ -288,6 +302,18 @@ import { SincronizzazioneService } from '../sincronizzazione/sincronizzazione.se
     .sidenav.ridotto {
       width: 72px;
     }
+    /* Pannello (ADR 0061): il pannello ha già il proprio sfondo e i propri bordi. */
+    .sidenav.pannello {
+      width: 312px;
+      background: var(--mat-sys-surface);
+      border-right: 0;
+    }
+    .sidenav.pannello-ridotto {
+      width: 84px;
+    }
+    .sidenav.pannello-chiuso {
+      width: 68px;
+    }
     @media (prefers-reduced-motion: reduce) {
       .sidenav {
         transition: none;
@@ -337,7 +363,12 @@ export class ShellComponent {
   readonly barraSuperiore = computed(
     () => !this.handset() && this.layout.disposizione() === 'superiore',
   );
-  readonly ridotto = computed(() => !this.handset() && this.layout.ridotto());
+  /** Disposizione «pannello»: solo su schermi larghi (sul telefono il menu resta a scomparsa). */
+  readonly pannello = computed(() => !this.handset() && this.layout.disposizione() === 'pannello');
+  readonly statoPannello = this.layout.statoPannello;
+  readonly ridotto = computed(
+    () => !this.handset() && this.layout.disposizione() !== 'pannello' && this.layout.ridotto(),
+  );
 
   readonly nav = computed(() =>
     filtraMenu(MENU, {
