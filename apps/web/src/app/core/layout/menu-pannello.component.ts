@@ -13,11 +13,17 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import {
+  NavigationCancel,
+  NavigationEnd,
+  NavigationError,
+  Router,
+  RouterLink,
+} from '@angular/router';
 import { filter, map } from 'rxjs';
 import { LogoComponent } from '../branding/logo.component';
 import { StatoPannello } from './layout.service';
@@ -41,7 +47,7 @@ interface Molla {
 @Component({
   selector: 'app-menu-pannello',
   host: { '[attr.data-stato]': 'stato()' },
-  imports: [LogoComponent, MatIconModule, MatTooltipModule, RouterLink, RouterLinkActive],
+  imports: [LogoComponent, MatIconModule, MatTooltipModule, RouterLink],
   template: `
     <aside
       class="pannello"
@@ -122,7 +128,7 @@ interface Molla {
               <button
                 type="button"
                 class="voce gruppo"
-                [class.on]="contieneRotta(v, url())"
+                [class.on]="attivo(v)"
                 [attr.aria-expanded]="aperto(v) && stato() === 'aperto'"
                 [attr.aria-controls]="'pannello-' + idDi(v)"
                 [attr.aria-label]="stato() === 'ridotto' ? v.etichetta : null"
@@ -151,10 +157,9 @@ interface Molla {
                       <a
                         class="voce figlio"
                         [routerLink]="r.voce.rotta"
-                        routerLinkActive="corrente"
-                        ariaCurrentWhenActive="page"
-                        [routerLinkActiveOptions]="{ exact: !r.voce.prefisso }"
-                        (click)="scelta.emit()"
+                        [class.corrente]="contieneRotta(r.voce, url())"
+                        [attr.aria-current]="contieneRotta(r.voce, url()) ? 'page' : null"
+                        (click)="vai(r.voce)"
                       >
                         <span class="testo">{{ r.voce.etichetta }}</span>
                       </a>
@@ -165,15 +170,13 @@ interface Molla {
             } @else {
               <a
                 class="voce"
-                [class.on]="contieneRotta(v, url())"
+                [class.on]="attivo(v)"
                 [routerLink]="v.rotta"
-                ariaCurrentWhenActive="page"
-                routerLinkActive
-                [routerLinkActiveOptions]="{ exact: !v.prefisso }"
+                [attr.aria-current]="contieneRotta(v, url()) ? 'page' : null"
                 [matTooltip]="stato() === 'ridotto' ? v.etichetta : ''"
                 matTooltipPosition="right"
                 [attr.aria-label]="stato() === 'ridotto' ? v.etichetta : null"
-                (click)="scelta.emit()"
+                (click)="vai(v)"
               >
                 <mat-icon aria-hidden="true">{{ v.icona }}</mat-icon>
                 <span class="testo dissolve">{{ v.etichetta }}</span>
@@ -520,40 +523,74 @@ interface Molla {
     .sotto.aperto {
       grid-template-rows: 1fr;
     }
+    /* Sottomenu: linea verticale con un puntino per voce; quello della pagina attiva si accende. */
     .figli {
+      position: relative;
       min-height: 0;
       display: flex;
       flex-direction: column;
-      gap: 2px;
-      margin-left: 22px;
-      padding-left: 8px;
-      border-left: 1px solid var(--t2);
+      margin-left: 18px;
+      padding-left: 4px;
       overflow: hidden;
     }
+    .figli::before {
+      content: '';
+      position: absolute;
+      left: 8px;
+      top: 21px;
+      bottom: 17px;
+      width: 1px;
+      background: var(--t2);
+    }
     .titolo {
-      padding: 8px 12px 2px;
+      padding: 10px 12px 2px 20px;
       color: var(--t3);
       font: var(--mat-sys-label-small);
       text-transform: uppercase;
       letter-spacing: 0.06em;
     }
     .voce.figlio {
-      min-height: 36px;
+      width: calc(100% - 16px);
+      min-height: 34px;
+      margin: 4px 0 0 16px;
       padding: 0 12px;
       border-radius: 12px;
       background: none;
       box-shadow: none;
       font: var(--mat-sys-body-medium);
-      opacity: 0.85;
+      opacity: 0.82;
+      transition:
+        opacity 0.2s,
+        background 0.3s,
+        box-shadow 0.3s;
+    }
+    .voce.figlio::before {
+      content: '';
+      position: absolute;
+      left: -15px;
+      top: 50%;
+      width: 7px;
+      height: 7px;
+      margin-top: -3.5px;
+      border-radius: 50%;
+      background: var(--t3);
+      transition:
+        background 0.3s,
+        box-shadow 0.3s;
     }
     .voce.figlio:hover {
       background: var(--t1);
       opacity: 1;
     }
     .voce.figlio.corrente {
-      background: var(--t2);
+      background: linear-gradient(90deg, var(--t2), var(--t1));
+      box-shadow: inset 0 0 0 1px var(--t1);
       font-weight: 600;
       opacity: 1;
+    }
+    .voce.figlio.corrente::before {
+      background: var(--mat-sys-tertiary);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--mat-sys-tertiary) 25%, transparent);
     }
     .conteggio {
       min-width: 20px;
@@ -599,18 +636,29 @@ export class MenuPannelloComponent {
   private readonly router = inject(Router);
   private readonly zona = inject(NgZone);
   private readonly distrutto = inject(DestroyRef);
-  protected readonly url = toSignal(
+  private readonly urlReale = toSignal(
     this.router.events.pipe(
       filter((e): e is NavigationEnd => e instanceof NavigationEnd),
       map((e) => e.urlAfterRedirects),
     ),
     { initialValue: this.router.url },
   );
+  /** Destinazione appena cliccata: la voce si accende subito, senza aspettare la fine della navigazione. */
+  private readonly inAttesa = signal<string | null>(null);
+  protected readonly url = computed(() => this.inAttesa() ?? this.urlReale());
   /** Scelte esplicite dell'utente; finché manca, un gruppo è aperto se contiene la pagina corrente. */
   private readonly scelte = signal<Record<string, boolean>>({});
 
+  /** Gruppo toccato senza ancora aver scelto una pagina: la goccia lo raggiunge subito. */
+  private readonly selezionato = signal<string | null>(null);
+
+  protected attivo(v: VoceMenu): boolean {
+    const scelto = this.selezionato();
+    return scelto ? scelto === v.etichetta : contieneRotta(v, this.url());
+  }
+
   protected readonly gruppoAttivo = computed(
-    () => this.voci().find((x) => contieneRotta(x, this.url()))?.etichetta ?? '',
+    () => this.voci().find((x) => this.attivo(x))?.etichetta ?? '',
   );
 
   /** Righe di ogni gruppo, calcolate una volta per cambio di menu e non a ogni controllo. */
@@ -634,12 +682,25 @@ export class MenuPannelloComponent {
     typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   constructor() {
+    // A navigazione finita, annullata o fallita si torna all'indirizzo vero.
+    this.router.events
+      .pipe(
+        filter(
+          (e) =>
+            e instanceof NavigationEnd ||
+            e instanceof NavigationCancel ||
+            e instanceof NavigationError,
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => this.inAttesa.set(null));
     // Ogni cambio che sposta la voce attiva rimette in moto la goccia.
     effect(() => {
       this.url();
       this.stato();
       this.voci();
       this.scelte();
+      this.selezionato();
       this.segui(900);
     });
     afterNextRender(() => {
@@ -709,12 +770,20 @@ export class MenuPannelloComponent {
 
   /** Da ridotta, un gruppo riapre il pannello aprendo quel gruppo; altrimenti lo apre o lo chiude. */
   protected clicGruppo(v: VoceMenu): void {
+    this.selezionato.set(v.etichetta);
     if (this.stato() === 'ridotto') {
       this.scelte.update((s) => ({ ...s, [v.etichetta]: true }));
       this.imposta('aperto');
       return;
     }
     this.scelte.update((s) => ({ ...s, [v.etichetta]: !this.aperto(v) }));
+  }
+
+  /** Clic su una pagina: accende subito la voce (il gruppo resta aperto) e avvisa chi ascolta. */
+  protected vai(v: VoceMenu): void {
+    this.selezionato.set(null);
+    if (v.rotta) this.inAttesa.set(v.rotta);
+    this.scelta.emit();
   }
 
   protected imposta(stato: StatoPannello): void {
