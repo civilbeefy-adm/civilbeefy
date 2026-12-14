@@ -53,13 +53,15 @@ public class OraLavoroService {
     private final PersonaRepository persone;
     private final AmbitiDati ambiti;
     private final Clock clock;
+    private final AppartenenzeSquadra squadre;
 
     public OraLavoroService(OraLavoroRepository repository, PersonaRepository persone, AmbitiDati ambiti,
-                            Clock clock) {
+                            Clock clock, AppartenenzeSquadra squadre) {
         this.repository = repository;
         this.persone = persone;
         this.ambiti = ambiti;
         this.clock = clock;
+        this.squadre = squadre;
     }
 
     /** «Le mie ore»: le righe della persona collegata all'utente (nessuna se l'utente non è nell'elenco). */
@@ -74,7 +76,7 @@ public class OraLavoroService {
         return vista(tenantId, me.get(), List.of(me.get()), righeDi(tenantId, List.of(me.get()), periodo));
     }
 
-    /** «La mia squadra»: il caposquadra e le persone attive che lo hanno come caposquadra. */
+    /** «La mia squadra»: il caposquadra e le persone attive che oggi sono nella sua squadra. */
     @Transactional(readOnly = true)
     public OraLavoroDto.Vista squadra(LocalDate from, LocalDate to, String utente) {
         UUID tenantId = ContestoTenant.require();
@@ -85,8 +87,21 @@ public class OraLavoroService {
         }
         List<Persona> squadra = new ArrayList<>();
         squadra.add(capo.get());
-        squadra.addAll(persone.findByTenantIdAndTeamLeaderIdAndActiveTrueAndDeletedAtIsNullOrderByLastNameAscFirstNameAsc(
-                tenantId, capo.get().getId()));
+        var perPersona = squadre.perPersona(tenantId, squadre.oggi());
+        var sua = perPersona.get(capo.get().getId());
+        if (sua != null && sua.leaderId().equals(capo.get().getId())) {
+            Set<UUID> membri = new HashSet<>();
+            perPersona.forEach((persona, s) -> {
+                if (s.squadId().equals(sua.squadId()) && !persona.equals(capo.get().getId())) {
+                    membri.add(persona);
+                }
+            });
+            squadra.addAll(persone.findAllById(membri).stream()
+                    .filter(p -> p.isActive() && !p.isDeleted() && p.getTenantId().equals(tenantId))
+                    .sorted(java.util.Comparator.comparing(Persona::getLastName, String.CASE_INSENSITIVE_ORDER)
+                            .thenComparing(Persona::getFirstName, String.CASE_INSENSITIVE_ORDER))
+                    .toList());
+        }
         return vista(tenantId, capo.get(), squadra, righeDi(tenantId, squadra, periodo));
     }
 
@@ -134,10 +149,10 @@ public class OraLavoroService {
             }
             verificaCantiere(tenantId, input.siteId(), utente);
         } else {
-            if (!puoScrivereComeOperaio(tenantId, persona, utente, autorita)) {
+            if (!puoScrivereComeOperaio(tenantId, persona, utente, autorita, input.workDate())) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Puoi segnare solo le tue ore o quelle della tua squadra");
             }
-            if (esistente.isEmpty() && !input.siteId().equals(persona.getSiteId())) {
+            if (esistente.isEmpty() && !input.siteId().equals(cantiereDi(tenantId, persona, input.workDate()))) {
                 throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
                         "La persona non è impegnata su questo cantiere");
             }
@@ -200,7 +215,9 @@ public class OraLavoroService {
                 && autorita.contains(scrittura ? ORE_EDIT : ORE_VIEW)) {
             return true;
         }
-        if (me.isPresent() && me.get().isTeamLeader() && me.get().getId().equals(persona.get().getTeamLeaderId())
+        if (me.isPresent() && me.get().isTeamLeader()
+                && squadre.guidaLaSquadraDi(tenantId, me.get().getId(), persona.get().getId(),
+                        riga.get().getWorkDate())
                 && autorita.contains(scrittura ? SQUADRA_EDIT : SQUADRA_VIEW)) {
             return true;
         }
@@ -208,7 +225,8 @@ public class OraLavoroService {
                 && ambiti.risorseVisibili(tenantId, utente, TIPO_CANTIERE).consente(riga.get().getSiteId());
     }
 
-    private boolean puoScrivereComeOperaio(UUID tenantId, Persona persona, String utente, Set<String> autorita) {
+    private boolean puoScrivereComeOperaio(UUID tenantId, Persona persona, String utente, Set<String> autorita,
+                                           LocalDate giorno) {
         Optional<Persona> me = personaDi(tenantId, utente);
         if (me.isEmpty()) {
             return false;
@@ -217,7 +235,7 @@ public class OraLavoroService {
         if (sonoIo && (autorita.contains(ORE_EDIT) || autorita.contains(SQUADRA_EDIT))) {
             return true;
         }
-        return me.get().isTeamLeader() && me.get().getId().equals(persona.getTeamLeaderId())
+        return me.get().isTeamLeader() && squadre.guidaLaSquadraDi(tenantId, me.get().getId(), persona.getId(), giorno)
                 && autorita.contains(SQUADRA_EDIT);
     }
 
@@ -255,16 +273,24 @@ public class OraLavoroService {
                 chi.stream().map(Persona::getId).toList(), periodo[0], periodo[1]);
     }
 
+    /** Il cantiere della persona in un giorno: quello della sua squadra, altrimenti quello salvato nella scheda. */
+    private UUID cantiereDi(UUID tenantId, Persona persona, LocalDate giorno) {
+        return squadre.di(tenantId, persona.getId(), giorno).map(AppartenenzeSquadra.Squadra::siteId)
+                .orElse(persona.getSiteId());
+    }
+
     private OraLavoroDto.Vista vista(UUID tenantId, Persona me, List<Persona> elenco, List<OraLavoro> righe) {
+        var perPersona = squadre.perPersona(tenantId, squadre.oggi());
         Set<UUID> idCantieri = new HashSet<>();
-        elenco.stream().map(Persona::getSiteId).filter(java.util.Objects::nonNull).forEach(idCantieri::add);
+        elenco.stream().map(p -> perPersona.containsKey(p.getId()) ? perPersona.get(p.getId()).siteId() : p.getSiteId())
+                .filter(java.util.Objects::nonNull).forEach(idCantieri::add);
         righe.forEach(r -> idCantieri.add(r.getSiteId()));
         List<OraLavoroDto.CantiereOre> cantieri = idCantieri.isEmpty() ? List.of()
                 : repository.cantieri(tenantId, idCantieri).stream()
                         .map(c -> new OraLavoroDto.CantiereOre(UUID.fromString(c.getId()), c.getCode(), c.getName()))
                         .toList();
-        return new OraLavoroDto.Vista(me == null ? null : OraLavoroDto.PersonaOre.from(me),
-                elenco.stream().map(OraLavoroDto.PersonaOre::from).toList(),
+        return new OraLavoroDto.Vista(me == null ? null : OraLavoroDto.PersonaOre.from(me, perPersona.get(me.getId())),
+                elenco.stream().map(p -> OraLavoroDto.PersonaOre.from(p, perPersona.get(p.getId()))).toList(),
                 righe.stream().map(OraLavoroDto::from).toList(), cantieri);
     }
 

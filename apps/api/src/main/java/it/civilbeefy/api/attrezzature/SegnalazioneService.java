@@ -192,7 +192,8 @@ public class SegnalazioneService {
                            OR EXISTS (SELECT 1 FROM workers w
                                       JOIN user_roles ur ON ur.tenant_id = w.tenant_id AND ur.user_id = w.user_id
                                       JOIN tenant_roles r ON r.id = ur.role_id
-                                      WHERE w.tenant_id = u.tenant_id AND w.user_id = u.user_id AND w.site_id = ?
+                                      WHERE w.tenant_id = u.tenant_id AND w.user_id = u.user_id
+                                        AND cantiere_persona(w.tenant_id, w.id, oggi_roma()) = ?
                                         AND w.active AND w.deleted_at IS NULL
                                         AND r.code IN ('capocantiere', 'manager')))
                     """, String.class, tenantId, s.getSiteId(), tenantId, s.getSiteId()));

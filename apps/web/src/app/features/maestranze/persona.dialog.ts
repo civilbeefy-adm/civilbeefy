@@ -4,6 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { RouterLink } from '@angular/router';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -20,7 +21,8 @@ import {
   nomeCompleto,
   oggiIso,
 } from './personale.service';
-import { testoImpegno } from './personale.filtri';
+import { testoImpegno, testoSquadra } from './personale.filtri';
+import { dataItaliana } from './squadre.model';
 
 export interface Opzione {
   id: string;
@@ -33,7 +35,6 @@ export interface DatiDialogoPersona {
   /** Assente per una persona nuova. */
   persona?: Persona;
   cantieri: Opzione[];
-  capisquadra: Opzione[];
   /** Utenti dell'azienda collegabili alla scheda; vuoto per chi non gestisce gli utenti. */
   utenti: Opzione[];
   puoModificare: boolean;
@@ -75,6 +76,7 @@ const VUOTA: DatiPersona = {
     MatInputModule,
     MatSelectModule,
     MatSlideToggleModule,
+    RouterLink,
   ],
   template: `
     <h2 mat-dialog-title>{{ titolo() }}</h2>
@@ -95,6 +97,9 @@ const VUOTA: DatiPersona = {
           <dt>Cantiere</dt>
           <dd>
             {{ etichetta(data.cantieri, d.siteId) || (d.active ? 'Disponibile' : 'Non attivo') }}
+            @if (squadName() && d.siteId) {
+              <span class="sotto">Quello della squadra</span>
+            }
           </dd>
           @if (d.active && d.siteId) {
             <dt>Impegno</dt>
@@ -102,11 +107,7 @@ const VUOTA: DatiPersona = {
           }
           <dt>Squadra</dt>
           <dd>
-            @if (d.teamLeader) {
-              È caposquadra
-            } @else {
-              {{ etichetta(data.capisquadra, d.teamLeaderId) || '—' }}
-            }
+            {{ testoSquadra() }}
           </dd>
           @if (d.userId) {
             <dt>Utente</dt>
@@ -229,47 +230,56 @@ const VUOTA: DatiPersona = {
           <mat-slide-toggle name="active" [(ngModel)]="d.active"
             >Attiva (lavora ancora con noi)</mat-slide-toggle
           >
-          <mat-form-field>
-            <mat-label>Cantiere su cui è impegnata</mat-label>
-            <mat-select
-              name="siteId"
-              [ngModel]="d.siteId"
-              (ngModelChange)="cambiaCantiere($event)"
-              [disabled]="!d.active"
-            >
-              <mat-option [value]="null">Nessuno (disponibile)</mat-option>
-              @for (c of data.cantieri; track c.id) {
-                <mat-option [value]="c.id">{{ c.etichetta }}</mat-option>
-              }
-            </mat-select>
-            <mat-hint>Una persona sta su un solo cantiere alla volta</mat-hint>
-          </mat-form-field>
-          @if (d.active && d.siteId) {
-            <div class="due">
-              <app-campo-data
-                etichetta="In cantiere dal"
-                [valore]="d.siteFrom ?? ''"
-                (valoreChange)="d.siteFrom = $event || null"
-              />
-              <app-campo-data
-                etichetta="Fino al"
-                [valore]="d.siteUntil ?? ''"
-                (valoreChange)="d.siteUntil = $event || null"
-              />
+          @if (squadName()) {
+            <div class="nota-squadra" role="note">
+              <mat-icon aria-hidden="true">groups</mat-icon>
+              <p>
+                In squadra «{{ squadName() }}»: il cantiere è
+                <strong>{{
+                  etichetta(data.cantieri, d.siteId) || 'quello della squadra'
+                }}</strong>{{ periodoSquadra() }}. Per cambiarlo sposta la persona dalla pagina
+                Gestione squadre.
+              </p>
+              <a mat-button routerLink="/maestranze/squadre" mat-dialog-close
+                >Apri Gestione squadre</a
+              >
             </div>
-          }
-          <mat-checkbox name="teamLeader" [(ngModel)]="d.teamLeader">È caposquadra</mat-checkbox>
-          @if (!d.teamLeader) {
+          } @else {
             <mat-form-field>
-              <mat-label>Il suo caposquadra</mat-label>
-              <mat-select name="teamLeaderId" [(ngModel)]="d.teamLeaderId">
-                <mat-option [value]="null">Nessuno</mat-option>
-                @for (c of capisquadra(); track c.id) {
+              <mat-label>Cantiere su cui è impegnata</mat-label>
+              <mat-select
+                name="siteId"
+                [ngModel]="d.siteId"
+                (ngModelChange)="cambiaCantiere($event)"
+                [disabled]="!d.active"
+              >
+                <mat-option [value]="null">Nessuno (disponibile)</mat-option>
+                @for (c of data.cantieri; track c.id) {
                   <mat-option [value]="c.id">{{ c.etichetta }}</mat-option>
                 }
               </mat-select>
+              <mat-hint>{{
+                d.kind === 'company'
+                  ? 'Senza squadra il cantiere si indica qui; in squadra vale quello della squadra'
+                  : 'Una persona sta su un solo cantiere alla volta'
+              }}</mat-hint>
             </mat-form-field>
+            @if (d.active && d.siteId) {
+              <div class="due">
+                <app-campo-data
+                  etichetta="In cantiere dal"
+                  [valore]="d.siteFrom ?? ''"
+                  (valoreChange)="d.siteFrom = $event || null"
+                />
+                <app-campo-data
+                  etichetta="Fino al"
+                  [valore]="d.siteUntil ?? ''"
+                  (valoreChange)="d.siteUntil = $event || null"
+                />
+              </div>
+            }
           }
+          <mat-checkbox name="teamLeader" [(ngModel)]="d.teamLeader">È caposquadra</mat-checkbox>
           @if (data.utenti.length > 0) {
             <mat-form-field>
               <mat-label>Utente collegato</mat-label>
@@ -345,6 +355,30 @@ const VUOTA: DatiPersona = {
     .num {
       font-variant-numeric: tabular-nums;
     }
+    .sotto {
+      display: block;
+      color: var(--mat-sys-on-surface-variant);
+      font: var(--mat-sys-body-small);
+    }
+    .nota-squadra {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 4px 12px;
+      align-items: start;
+      margin-bottom: 16px;
+      padding: 12px 16px;
+      border-radius: var(--mat-sys-corner-medium);
+      background: var(--mat-sys-secondary-container);
+      color: var(--mat-sys-on-secondary-container);
+    }
+    .nota-squadra p {
+      margin: 0;
+      font: var(--mat-sys-body-medium);
+    }
+    .nota-squadra a {
+      grid-column: 2;
+      justify-self: start;
+    }
     .modulo {
       display: flex;
       flex-direction: column;
@@ -359,6 +393,7 @@ const VUOTA: DatiPersona = {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 12px;
+      margin-top: 12px;
     }
     mat-slide-toggle,
     mat-checkbox {
@@ -395,9 +430,25 @@ export class PersonaDialog {
     return nomeCompleto(this.data.persona);
   }
 
-  /** I capisquadra tra cui scegliere, senza la persona stessa. */
-  protected capisquadra(): Opzione[] {
-    return this.data.capisquadra.filter((c) => c.id !== this.data.persona?.id);
+  /** Il nome della squadra in cui sta oggi, se ci sta. */
+  protected squadName(): string | null {
+    return this.data.persona?.squadName ?? null;
+  }
+
+  protected testoSquadra(): string {
+    return testoSquadra({
+      kind: this.d.kind,
+      teamLeader: this.d.teamLeader,
+      squadName: this.squadName(),
+    });
+  }
+
+  /** « dal 01/12/2026 al 31/12/2026» del periodo in squadra, se la squadra lo indica. */
+  protected periodoSquadra(): string {
+    const d = this.d;
+    return d.siteFrom
+      ? ` dal ${dataItaliana(d.siteFrom)}${d.siteUntil ? ` al ${dataItaliana(d.siteUntil)}` : ''}`
+      : '';
   }
 
   protected etichetta(opzioni: Opzione[], id: string | null): string {
@@ -416,7 +467,10 @@ export class PersonaDialog {
   }
 
   protected impegno(): string {
-    return testoImpegno({ ...this.d, id: '', version: 0 }, oggiIso());
+    return testoImpegno(
+      { ...this.d, id: '', version: 0, squadId: null, squadName: null },
+      oggiIso(),
+    );
   }
 
   /** Cambiando cantiere «Dal» è oggi e «Fino al» la fine prevista del cantiere (modificabili). */

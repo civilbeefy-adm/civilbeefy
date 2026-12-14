@@ -32,17 +32,26 @@ public interface RapportinoRepository extends JpaRepository<Rapportino, UUID> {
 
     /**
      * Ore del giorno con la persona: solo le righe con ore effettive o cassa integrazione (quella del capocantiere,
-     * altrimenti la proposta dell'operaio, voce 1.12e).
+     * altrimenti la proposta dell'operaio, voce 1.12e). La squadra è quella in cui la persona della ditta sta quel
+     * giorno sul cantiere del rapportino (voce 1.12o): una squadra ha un solo cantiere, quindi chi ha ore su un altro
+     * cantiere non ne ha una.
      */
     @Query(value = """
             select cast(w.id as text) as workerId, w.first_name as firstName, w.last_name as lastName,
                    w.qualification as qualification, w.kind as kind, w.company_name as companyName,
-                   w.team_leader as teamLeader, cast(w.team_leader_id as text) as teamLeaderId,
+                   cast(sq.id as text) as squadId, sq.name as squadName, cast(sq.leader_id as text) as squadLeaderId,
                    coalesce(h.manager_hours, h.worker_hours) as hours,
                    coalesce(h.cig_hours, h.worker_cig_hours, 0) as cigHours,
                    h.confirmed_at is not null as confirmed,
                    coalesce(h.manager_activity, h.worker_activity) as activity
             from work_hours h join workers w on w.id = h.worker_id and w.tenant_id = h.tenant_id
+            left join lateral (select s.id, s.name, s.leader_id
+                               from squadra_membri m join squadre s on s.id = m.squad_id and s.tenant_id = m.tenant_id
+                               where m.tenant_id = h.tenant_id and m.worker_id = h.worker_id
+                                 and m.deleted_at is null and s.deleted_at is null and s.site_id = h.site_id
+                                 and m.valid_from <= h.work_date
+                                 and (m.valid_until is null or m.valid_until >= h.work_date)
+                               limit 1) sq on w.kind = 'company'
             where h.tenant_id = :tenantId and h.site_id = :siteId and h.work_date = :date and h.deleted_at is null
               and (coalesce(h.manager_hours, h.worker_hours, 0) > 0
                    or coalesce(h.cig_hours, h.worker_cig_hours, 0) > 0)
@@ -62,11 +71,6 @@ public interface RapportinoRepository extends JpaRepository<Rapportino, UUID> {
             """, nativeQuery = true)
     List<OreGiorno> orePerGiorno(UUID tenantId, UUID siteId, LocalDate from, LocalDate to);
 
-    /** Cognomi dei capisquadra (anche assenti quel giorno), per la dicitura «Squadra Rossi (…)». */
-    @Query(value = "select cast(id as text) as id, last_name as lastName from workers where tenant_id = :tenantId "
-            + "and id in (:ids)", nativeQuery = true)
-    List<Cognome> cognomi(UUID tenantId, Collection<UUID> ids);
-
     interface CantiereBreve {
         String getId();
         String getCode();
@@ -80,8 +84,9 @@ public interface RapportinoRepository extends JpaRepository<Rapportino, UUID> {
         String getQualification();
         String getKind();
         String getCompanyName();
-        boolean getTeamLeader();
-        String getTeamLeaderId();
+        String getSquadId();
+        String getSquadName();
+        String getSquadLeaderId();
         BigDecimal getHours();
         BigDecimal getCigHours();
         boolean getConfirmed();
@@ -92,10 +97,5 @@ public interface RapportinoRepository extends JpaRepository<Rapportino, UUID> {
         LocalDate getDate();
         long getPeople();
         BigDecimal getHours();
-    }
-
-    interface Cognome {
-        String getId();
-        String getLastName();
     }
 }

@@ -906,22 +906,20 @@ export class OreCantierePage implements OnInit {
     );
   }
 
-  /** Ordine per squadre: ogni caposquadra seguito dalla sua squadra, poi chi non ha squadra. */
+  /** Ordine per squadre: ogni squadra con il suo caposquadra in testa, poi chi non è in squadra. */
   private perSquadre(elenco: Riga[]): Riga[] {
-    const persone = new Map((this.vista()?.people ?? []).map((p) => [p.id, p]));
-    const chiave = (r: Riga) =>
-      r.persona.teamLeader ? r.persona.id : (r.persona.teamLeaderId ?? '');
+    const chiave = (r: Riga) => r.persona.squadId ?? '';
     const gruppi = new Map<string, Riga[]>();
     for (const r of elenco) {
       gruppi.set(chiave(r), [...(gruppi.get(chiave(r)) ?? []), r]);
     }
     const ordinati = [...gruppi.entries()].sort(([a], [b]) => (a === '' ? 1 : b === '' ? -1 : 0));
-    return ordinati.flatMap(([capo, righe]) => {
-      const leader = persone.get(capo);
-      const titolo =
-        capo === '' ? 'Senza squadra' : `Squadra di ${leader ? nomePersona(leader) : '—'}`;
+    return ordinati.flatMap(([squadra, righe]) => {
+      const titolo = squadra === '' ? 'Senza squadra' : (righe[0].persona.squadName ?? 'Squadra');
       const conCapoPrima = [...righe].sort(
-        (a, b) => Number(b.persona.id === capo) - Number(a.persona.id === capo),
+        (a, b) =>
+          Number(b.persona.teamLeader && !!b.persona.squadId) -
+          Number(a.persona.teamLeader && !!a.persona.squadId),
       );
       return conCapoPrima.map((r, i) => (i === 0 ? { ...r, gruppo: titolo } : r));
     });

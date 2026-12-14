@@ -139,8 +139,8 @@ proprio né storico. Dal diagramma UML delle entità e dalle risposte di Alex de
 2. Una squadra **non cambia cantiere**: se ne crea una nuova e la vecchia si disattiva (422 al tentativo). Disattivandola, i periodi
    ancora aperti dei suoi membri finiscono ieri (o spariscono se iniziavano oggi), così le persone entrano subito nella nuova.
 3. Il **costo orario resta sulla persona**; la squadra non ha costo.
-4. Il `site_id` della persona **diventerà derivato** dalla squadra attiva; finché le pagine dell'elenco e delle ore non
-   passano alla squadra (1.12o) resta com'è.
+4. Il cantiere della persona della ditta **è quello della sua squadra** (voce 1.12o, [ADR 0062](../decisioni/0062-rapportini-e-lista-su-squadre.md)):
+   chi non è in squadra, perché senza caposquadra non può entrarci, conserva il cantiere salvato nella scheda.
 5. In squadra c'è **solo il personale della ditta**; subappalto e cottimo restano fuori squadra (422), con la scheda
    della ditta nel rapportino. *(Risposta «sì» di Alex alla domanda sulle squadre dei subappaltatori, letta come
    conferma della proposta «fuori squadra»: da riconfermare se l'intenzione era l'opposto.)*
@@ -178,9 +178,23 @@ distinta da «La mia squadra» (`/maestranze/squadra`, le ore della squadra del 
   con tutte le altre. Il caposquadra come membro `leader` lo crea il server: offline compare dopo la prima
   sincronizzazione.
 
-**Ancora da fare**: rapportino (`group_key`) e lista da fare (`assignee_teams`) su `squad_id` e `site_id` della persona
-derivato (**1.12o**, tocca [rapportini](rapportini.md)). Fino ad allora i rapportini e la lista da fare continuano a
-usare l'id del caposquadra.
+## Rapportino, lista da fare e cantiere sulle squadre (voce 1.12o)
+[ADR 0062](../decisioni/0062-rapportini-e-lista-su-squadre.md). La squadra è l'entità di 1.12m in ogni punto che prima
+usava «il caposquadra X»:
+- **Cantiere della persona**: per la ditta è quello della squadra in cui sta nel giorno; senza squadra resta quello
+  della scheda (`site_id`, `site_from`, `site_until`), modificabile dall'elenco personale. Chi è in squadra non lo cambia
+  da lì (il server ignora il campo, la scheda mostra il cantiere della squadra in sola lettura con il rimando a
+  «Gestione squadre»). `GET /api/workers` restituisce `siteId` effettivo e, per chi è in squadra, `squadId` e
+  `squadName`; l'elenco mostra per ogni persona della ditta il cantiere e la squadra, o «Senza squadra».
+- **Ore**: «La mia squadra» è la squadra di cui il caposquadra è il capo oggi. Il caposquadra scrive le ore di chi è
+  nella sua squadra **quel giorno**; per una riga nuova il cantiere deve essere quello della squadra della persona in
+  quel giorno (422 altrimenti). `PersonaOre` porta `squadId`, `squadName` e `teamLeaderId` (il caposquadra della
+  squadra, nullo per lui stesso).
+- **Rapportino e lista da fare**: vedi [rapportini](rapportini.md).
+- **Dati esistenti**: V33 traduce `group_key`, la fotografia dei rapportini chiusi e `assignee_teams`; il resto resta
+  come era e si legge come vecchio id del caposquadra.
+- `workers.team_leader_id` non è più usato: il campo «Il suo caposquadra» è tolto dalla scheda persona. La colonna
+  resta in tabella.
 
 ## Fuori scopo (per ora)
 Scheda completa HR (contratto, IBAN, scadenze, vestiario), corsi e attestati letti con IA, ferie e malattia,

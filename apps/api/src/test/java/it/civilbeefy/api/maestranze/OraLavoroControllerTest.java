@@ -56,6 +56,7 @@ class OraLavoroControllerTest extends TestIntegrazioneBase {
     UUID capo;
     UUID mario;
     UUID luca;
+    UUID squadraVerdi;
     UUID subappalto;
     final String oggi = LocalDate.now(ZoneId.of("Europe/Rome")).minusDays(1).toString();
 
@@ -79,6 +80,28 @@ class OraLavoroControllerTest extends TestIntegrazioneBase {
                 ",\"userId\":\"u-mario\",\"siteId\":\"" + sito + "\",\"teamLeaderId\":\"" + capo + "\"");
         luca = persona(tenantA, "Bianchi", "company", ",\"userId\":\"u-luca\",\"siteId\":\"" + sito + "\"");
         subappalto = persona(tenantA, "Neri", "subcontract", ",\"companyName\":\"Edil Sud\",\"siteId\":\"" + sito + "\"");
+        squadraVerdi = squadra(tenantA, sito, capo, "Squadra Verdi");
+        inSquadra(tenantA, squadraVerdi, mario);
+    }
+
+    /** Crea una squadra del cantiere (il servizio vi mette il caposquadra) e ne anticipa l'inizio di 30 giorni. */
+    private UUID squadra(UUID tenant, UUID sito, UUID capo, String nome) throws Exception {
+        UUID id = UUID.randomUUID();
+        mvc.perform(put("/api/squads/" + id).with(admin(tenant)).contentType(MediaType.APPLICATION_JSON).content(
+                "{\"siteId\":\"%s\",\"name\":\"%s\",\"leaderId\":\"%s\",\"active\":true}"
+                        .formatted(sito, nome, capo))).andExpect(status().isOk());
+        ContestoTenant.runAs(tenant, () -> jdbc.update(
+                "UPDATE squadra_membri SET valid_from = ? WHERE squad_id = ? AND role = 'leader'",
+                java.sql.Date.valueOf(LocalDate.now().minusDays(30)), id));
+        return id;
+    }
+
+    /** Mette una persona in squadra da 30 giorni fa, senza fine. */
+    private void inSquadra(UUID tenant, UUID squadra, UUID persona) throws Exception {
+        mvc.perform(put("/api/squad-members/" + UUID.randomUUID()).with(admin(tenant))
+                .contentType(MediaType.APPLICATION_JSON).content(
+                "{\"squadId\":\"%s\",\"workerId\":\"%s\",\"validFrom\":\"%s\",\"validUntil\":null,\"role\":\"worker\"}"
+                        .formatted(squadra, persona, LocalDate.now().minusDays(30)))).andExpect(status().isOk());
     }
 
     private JwtRequestPostProcessor admin(UUID tenant) {
@@ -319,5 +342,43 @@ class OraLavoroControllerTest extends TestIntegrazioneBase {
         }
         mvc.perform(get("/api/attachments").param("entityType", "work_hours").param("entityId", riga.toString())
                 .with(lucaFoto)).andExpect(status().isForbidden());
+    }
+
+
+    @Test
+    void theSiteOfAPersonInASquadIsTheSquadSiteAndNotTheSavedOne() throws Exception {
+        // Mario è nella squadra del cantiere «sito», anche se la scheda dice altro.
+        ore(operaio("u-mario"), UUID.randomUUID(), operaioScrive(mario, sito, "8", false)).andExpect(status().isOk());
+        ore(operaio("u-mario"), UUID.randomUUID(), operaioScrive(mario, altroSito, "8", false))
+                .andExpect(status().isUnprocessableEntity());
+
+        // Una persona con la scheda sul cantiere A ma in una squadra del cantiere B lavora sul B.
+        UUID anna = persona(tenantA, "Gialli", "company", ",\"userId\":\"u-anna\",\"siteId\":\"" + sito + "\"");
+        UUID capoB = persona(tenantA, "Blu", "company", ",\"teamLeader\":true,\"siteId\":\"" + altroSito + "\"");
+        UUID squadraB = squadra(tenantA, altroSito, capoB, "Squadra Blu");
+        inSquadra(tenantA, squadraB, anna);
+        ore(operaio("u-anna"), UUID.randomUUID(), operaioScrive(anna, sito, "8", false))
+                .andExpect(status().isUnprocessableEntity());
+        ore(operaio("u-anna"), UUID.randomUUID(), operaioScrive(anna, altroSito, "8", false))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void theTeamLeaderOnlyWritesForPeopleInHisSquadThatDay() throws Exception {
+        // Mario esce dalla squadra: da quel giorno il caposquadra non scrive più per lui.
+        ContestoTenant.runAs(tenantA, () -> jdbc.update(
+                "UPDATE squadra_membri SET valid_until = ? WHERE worker_id = ?",
+                java.sql.Date.valueOf(LocalDate.now().minusDays(10)), mario));
+        ore(caposquadra(), UUID.randomUUID(), operaioScrive(mario, sito, "8", true)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/work-hours/team").param("from", oggi).with(caposquadra()))
+                .andExpect(jsonPath("$.people.length()").value(1));
+    }
+
+    @Test
+    void thePeopleOfTheViewKnowTheirSquadAndLeader() throws Exception {
+        mvc.perform(get("/api/work-hours/team").param("from", oggi).with(caposquadra()))
+                .andExpect(jsonPath("$.me.squadName").value("Squadra Verdi"))
+                .andExpect(jsonPath("$.people[?(@.lastName=='Rossi')].teamLeaderId").value(capo.toString()))
+                .andExpect(jsonPath("$.people[?(@.lastName=='Rossi')].squadId").value(squadraVerdi.toString()));
     }
 }

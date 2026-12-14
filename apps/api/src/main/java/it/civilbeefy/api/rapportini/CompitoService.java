@@ -84,7 +84,7 @@ public class CompitoService {
     public CompitoDto.Miei miei(LocalDate date, String utente) {
         UUID tenantId = ContestoTenant.require();
         LocalDate giorno = date != null ? date : oggi();
-        Optional<CompitoRepository.Persona> persona = repository.persona(tenantId, utente);
+        Optional<CompitoRepository.Persona> persona = repository.persona(tenantId, utente, oggi());
         if (persona.isEmpty()) {
             return new CompitoDto.Miei(null, List.of());
         }
@@ -171,7 +171,7 @@ public class CompitoService {
     @Transactional
     public CompitoDto.Esito upsertEsito(UUID id, CompitoDto.EsitoInput input, String utente) {
         UUID tenantId = ContestoTenant.require();
-        CompitoRepository.Persona persona = repository.persona(tenantId, utente)
+        CompitoRepository.Persona persona = repository.persona(tenantId, utente, oggi())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
                         "Non sei nell'elenco del personale: chiedi al capocantiere"));
         Compito c = repository.findByIdAndTenantId(input.taskId(), tenantId)
@@ -221,7 +221,7 @@ public class CompitoService {
             return true;
         }
         return !scrittura && Compito.ASSEGNATO.equals(c.get().getStage())
-                && repository.persona(tenantId, utente).filter(p -> destinatario(c.get(), p)).isPresent();
+                && repository.persona(tenantId, utente, oggi()).filter(p -> destinatario(c.get(), p)).isPresent();
     }
 
     /** Controllo di riga delle foto di un esito: chi l'ha mandato, o chi gestisce la lista del cantiere (lettura). */
@@ -237,7 +237,7 @@ public class CompitoService {
         if (e.get().isDeleted()) {
             return false;
         }
-        boolean mio = repository.persona(tenantId, utente)
+        boolean mio = repository.persona(tenantId, utente, oggi())
                 .filter(p -> p.getId().equals(e.get().getWorkerId().toString())).isPresent();
         if (mio) {
             return true;
@@ -246,15 +246,22 @@ public class CompitoService {
                 .filter(c -> nelMioAmbito(tenantId, c.getSiteId(), utente)).isPresent();
     }
 
-    /** Persone e squadre esistono nell'azienda (le squadre sono capisquadra), le attrezzature pure. */
+    /**
+     * Persone e squadre esistono nell'azienda; una squadra è una squadra di cantiere attiva dello stesso cantiere del
+     * compito (voce 1.12o: non più il caposquadra). Le attrezzature pure.
+     */
     private void verificaDestinatari(UUID tenantId, CompitoDto.Input input) {
         Set<UUID> ids = new HashSet<>(input.assigneeWorkers());
-        ids.addAll(input.assigneeTeams());
         Map<UUID, CompitoRepository.PersonaBreve> trovate = ids.isEmpty() ? Map.of()
                 : repository.persone(tenantId, ids).stream()
                         .collect(Collectors.toMap(p -> UUID.fromString(p.getId()), Function.identity()));
-        if (!trovate.keySet().containsAll(ids)
-                || input.assigneeTeams().stream().anyMatch(t -> !trovate.get(t).getTeamLeader())) {
+        Set<UUID> squadreIndicate = new HashSet<>(input.assigneeTeams());
+        Map<UUID, CompitoRepository.SquadraBreve> squadre = squadreIndicate.isEmpty() ? Map.of()
+                : repository.squadre(tenantId, squadreIndicate).stream()
+                        .collect(Collectors.toMap(q -> UUID.fromString(q.getId()), Function.identity()));
+        if (!trovate.keySet().containsAll(ids) || !squadre.keySet().containsAll(squadreIndicate)
+                || squadre.values().stream().anyMatch(q -> !q.getActive()
+                        || !UUID.fromString(q.getSiteId()).equals(input.siteId()))) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Persona o squadra non trovata");
         }
         Set<UUID> mezzi = new HashSet<>(input.equipmentIds());
@@ -266,7 +273,10 @@ public class CompitoService {
     /** Tutti i destinatari (le persone e, per le squadre, il caposquadra) hanno mandato «fatto». */
     private boolean tuttiFatti(UUID tenantId, Compito c) {
         Set<UUID> attesi = new HashSet<>(c.getAssigneeWorkers());
-        attesi.addAll(c.getAssigneeTeams());
+        if (!c.getAssigneeTeams().isEmpty()) {
+            repository.squadre(tenantId, c.getAssigneeTeams())
+                    .forEach(q -> attesi.add(UUID.fromString(q.getLeaderId())));
+        }
         Set<UUID> fatti = esiti.findByTenantIdAndTaskIdInAndDeletedAtIsNull(tenantId, List.of(c.getId())).stream()
                 .filter(EsitoCompito::isDone).map(EsitoCompito::getWorkerId).collect(Collectors.toSet());
         return !attesi.isEmpty() && fatti.containsAll(attesi);
@@ -275,7 +285,10 @@ public class CompitoService {
     /** L'esito lo manda la persona a cui è dato il compito, o il caposquadra per la sua squadra (domanda L2). */
     private static boolean puoDareEsito(Compito c, CompitoRepository.Persona p) {
         UUID io = UUID.fromString(p.getId());
-        return c.getAssigneeWorkers().contains(io) || (p.getTeamLeader() && c.getAssigneeTeams().contains(io));
+        UUID squadra = squadraDi(p);
+        return c.getAssigneeWorkers().contains(io)
+                || (squadra != null && io.toString().equals(p.getSquadLeaderId())
+                        && c.getAssigneeTeams().contains(squadra));
     }
 
     private static boolean destinatario(Compito c, CompitoRepository.Persona p) {
@@ -284,12 +297,9 @@ public class CompitoService {
                 || (squadra != null && c.getAssigneeTeams().contains(squadra));
     }
 
-    /** La squadra di una persona: lei stessa se è caposquadra, altrimenti il suo caposquadra. */
+    /** La squadra in cui la persona sta oggi, se ne ha una (voce 1.12o). */
     private static UUID squadraDi(CompitoRepository.Persona p) {
-        if (p.getTeamLeader()) {
-            return UUID.fromString(p.getId());
-        }
-        return p.getTeamLeaderId() == null ? null : UUID.fromString(p.getTeamLeaderId());
+        return p.getSquadId() == null ? null : UUID.fromString(p.getSquadId());
     }
 
     private static String json(UUID id) {
@@ -302,16 +312,23 @@ public class CompitoService {
             return List.of();
         }
         Set<UUID> persone = new HashSet<>();
+        Set<UUID> squadreDi = new HashSet<>();
         Set<UUID> mezzi = new HashSet<>();
         List<UUID> ids = new ArrayList<>();
         for (Compito c : compiti) {
             persone.addAll(c.getAssigneeWorkers());
-            persone.addAll(c.getAssigneeTeams());
+            squadreDi.addAll(c.getAssigneeTeams());
             mezzi.addAll(c.getEquipmentIds());
             ids.add(c.getId());
         }
         List<EsitoCompito> tuttiEsiti = esiti.findByTenantIdAndTaskIdInAndDeletedAtIsNull(tenantId, ids);
         tuttiEsiti.forEach(e -> persone.add(e.getWorkerId()));
+        // Un compito di prima della voce 1.12o può avere ancora l'id del caposquadra al posto della squadra: se non è
+        // una squadra si legge come persona e si mostra «Squadra <cognome>».
+        Map<UUID, CompitoRepository.SquadraBreve> nomiSquadre = squadreDi.isEmpty() ? Map.of()
+                : repository.squadre(tenantId, squadreDi).stream()
+                        .collect(Collectors.toMap(q -> UUID.fromString(q.getId()), Function.identity()));
+        squadreDi.stream().filter(t -> !nomiSquadre.containsKey(t)).forEach(persone::add);
         Map<UUID, CompitoRepository.PersonaBreve> nomi = persone.isEmpty() ? Map.of()
                 : repository.persone(tenantId, persone).stream()
                         .collect(Collectors.toMap(p -> UUID.fromString(p.getId()), Function.identity()));
@@ -327,8 +344,9 @@ public class CompitoService {
         return compiti.stream().map(c -> {
             List<CompitoDto.Destinatario> destinatari = new ArrayList<>();
             c.getAssigneeTeams().forEach(t -> destinatari.add(new CompitoDto.Destinatario("team", t,
-                    "Squadra " + Optional.ofNullable(nomi.get(t)).map(CompitoRepository.PersonaBreve::getLastName)
-                            .orElse("?"))));
+                    nomiSquadre.containsKey(t) ? nomiSquadre.get(t).getName()
+                            : "Squadra " + Optional.ofNullable(nomi.get(t))
+                                    .map(CompitoRepository.PersonaBreve::getLastName).orElse("?"))));
             c.getAssigneeWorkers().forEach(w -> destinatari.add(new CompitoDto.Destinatario("worker", w,
                     nome(nomi.get(w)))));
             List<CompitoDto.Mezzo> attrezzi = c.getEquipmentIds().stream()
@@ -362,8 +380,13 @@ public class CompitoService {
                 SELECT w.user_id FROM workers w
                 JOIN app_users u ON u.tenant_id = w.tenant_id AND u.user_id = w.user_id
                 WHERE w.tenant_id = :tenantId AND w.active AND w.deleted_at IS NULL AND w.user_id IS NOT NULL
-                  AND (w.id IN (:persone) OR w.id IN (:squadre) OR w.team_leader_id IN (:squadre))
-                """, new MapSqlParameterSource("tenantId", tenantId).addValue("persone", p).addValue("squadre", s),
+                  AND (w.id IN (:persone)
+                       OR EXISTS (SELECT 1 FROM squadra_membri m
+                                  WHERE m.tenant_id = w.tenant_id AND m.worker_id = w.id AND m.squad_id IN (:squadre)
+                                    AND m.deleted_at IS NULL AND m.valid_from <= :oggi
+                                    AND (m.valid_until IS NULL OR m.valid_until >= :oggi)))
+                """, new MapSqlParameterSource("tenantId", tenantId).addValue("persone", p).addValue("squadre", s)
+                        .addValue("oggi", oggi()),
                 String.class));
     }
 
@@ -376,7 +399,8 @@ public class CompitoService {
                        OR EXISTS (SELECT 1 FROM workers w
                                   JOIN user_roles ur ON ur.tenant_id = w.tenant_id AND ur.user_id = w.user_id
                                   JOIN tenant_roles r ON r.id = ur.role_id
-                                  WHERE w.tenant_id = u.tenant_id AND w.user_id = u.user_id AND w.site_id = :siteId
+                                  WHERE w.tenant_id = u.tenant_id AND w.user_id = u.user_id
+                                    AND cantiere_persona(w.tenant_id, w.id, oggi_roma()) = :siteId
                                     AND w.active AND w.deleted_at IS NULL AND r.code = 'capocantiere'))
                 """, new MapSqlParameterSource("tenantId", tenantId).addValue("siteId", siteId), String.class));
     }

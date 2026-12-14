@@ -95,7 +95,7 @@ export interface EsitoDialogoCompito {
               @for (s of data.squadre; track s.id) {
                 <mat-option [value]="s.id">{{ s.etichetta }}</mat-option>
               } @empty {
-                <mat-option disabled>Nessun caposquadra sul cantiere</mat-option>
+                <mat-option disabled>Nessuna squadra attiva sul cantiere</mat-option>
               }
             </mat-select>
             <mat-hint>L'esito lo segna il caposquadra per tutta la squadra</mat-hint>

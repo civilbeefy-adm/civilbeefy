@@ -220,6 +220,14 @@ const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
                 } @else {
                   <mat-icon aria-hidden="true">event_available</mat-icon>Disponibile
                 }
+                @if (p.active && p.kind === 'company') {
+                  <span class="sotto squadra" [class.senza]="!p.squadId">
+                    <mat-icon aria-hidden="true">{{
+                      p.squadId ? 'groups' : 'person_off'
+                    }}</mat-icon>
+                    {{ p.squadName ?? 'Senza squadra' }}
+                  </span>
+                }
               </span>
               <span class="col-costo num">{{ euro(p.hourlyCost) }}/h</span>
             </div>
@@ -396,6 +404,17 @@ const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
     .sotto.scaduto {
       color: var(--mat-sys-error);
       font-weight: 500;
+    }
+    .sotto.squadra {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .sotto.squadra mat-icon {
+      flex: none;
+      font-size: 16px;
+      width: 16px;
+      height: 16px;
     }
     .num,
     .col-costo {
@@ -634,9 +653,6 @@ export class PersonalePage implements OnInit {
     const data: DatiDialogoPersona = {
       persona,
       cantieri: this.cantieri(),
-      capisquadra: this.persone()
-        .filter((p) => p.teamLeader && p.active)
-        .map((p) => ({ id: p.id, etichetta: nomeCompleto(p) })),
       utenti: this.utenti,
       puoModificare: this.puoModificare(),
     };
@@ -675,11 +691,24 @@ export class PersonalePage implements OnInit {
   }
 
   async impegna(siteId: string | null): Promise<void> {
-    const scelte = this.selezionate().filter((p) => p.active);
+    // Chi è in squadra ha il cantiere della squadra: si sposta dalla pagina Gestione squadre.
+    const attive = this.selezionate().filter((p) => p.active);
+    const scelte = attive.filter((p) => !p.squadId);
+    const inSquadra = attive.length - scelte.length;
     const fine = this.cantieri().find((c) => c.id === siteId)?.fine ?? null;
     await this.service.assegnaCantiere(scelte, siteId, fine);
     this.selezione.set([]);
     this.persone.set(await this.service.load());
+    if (scelte.length === 0) {
+      this.snack.open(
+        inSquadra === 1
+          ? 'La persona è in una squadra: il cantiere si cambia da Gestione squadre'
+          : 'Sono in una squadra: il cantiere si cambia da Gestione squadre',
+        undefined,
+        { duration: 5000 },
+      );
+      return;
+    }
     const una = scelte.length === 1;
     const chi = una ? '1 persona' : `${scelte.length} persone`;
     const cosa = siteId
@@ -689,6 +718,10 @@ export class PersonalePage implements OnInit {
       : una
         ? 'rilasciata'
         : 'rilasciate';
-    this.snack.open(`${chi} ${cosa}`, undefined, { duration: 3000 });
+    const saltate =
+      inSquadra > 0 ? ` (${inSquadra} in squadra: si cambiano da Gestione squadre)` : '';
+    this.snack.open(`${chi} ${cosa}${saltate}`, undefined, {
+      duration: inSquadra > 0 ? 5000 : 3000,
+    });
   }
 }

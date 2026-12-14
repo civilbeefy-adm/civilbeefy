@@ -209,4 +209,73 @@ class PersonaControllerTest extends TestIntegrazioneBase {
                         .contentType(MediaType.APPLICATION_JSON).content(corpo("Rossi", "")))
                 .andExpect(status().isForbidden());
     }
+
+
+    private UUID squadra(UUID tenant, UUID sito, UUID capo) throws Exception {
+        UUID id = UUID.randomUUID();
+        mvc.perform(put("/api/squads/" + id).with(admin(tenant)).contentType(MediaType.APPLICATION_JSON).content(
+                "{\"siteId\":\"%s\",\"name\":\"Squadra Verdi\",\"leaderId\":\"%s\",\"active\":true}"
+                        .formatted(sito, capo))).andExpect(status().isOk());
+        return id;
+    }
+
+    private UUID membro(UUID tenant, UUID squadra, UUID persona, String dal, String al) throws Exception {
+        UUID id = UUID.randomUUID();
+        mvc.perform(put("/api/squad-members/" + id).with(admin(tenant)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"squadId\":\"%s\",\"workerId\":\"%s\",\"validFrom\":\"%s\",\"validUntil\":%s,\"role\":\"worker\"}"
+                        .formatted(squadra, persona, dal, al == null ? "null" : "\"" + al + "\"")))
+                .andExpect(status().isOk());
+        return id;
+    }
+
+    @Test
+    void aPersonInASquadHasTheSquadSiteAndCannotChangeItFromTheList() throws Exception {
+        UUID sitoSalvato = cantiere(tenantA);
+        UUID sitoSquadra = cantiere(tenantA);
+        UUID altro = cantiere(tenantA);
+        UUID capo = UUID.randomUUID();
+        salva(tenantA, capo, corpo("Verdi", ",\"teamLeader\":true")).andExpect(status().isOk());
+        UUID mario = UUID.randomUUID();
+        salva(tenantA, mario, corpo("Rossi", ",\"siteId\":\"" + sitoSalvato + "\"")).andExpect(status().isOk());
+        UUID squadra = squadra(tenantA, sitoSquadra, capo);
+        UUID periodo = membro(tenantA, squadra, mario, java.time.LocalDate.now().minusDays(5).toString(), null);
+
+        // In squadra: cantiere e squadra sono quelli della squadra, non quelli salvati nella scheda.
+        mvc.perform(get("/api/workers/" + mario).with(admin(tenantA)))
+                .andExpect(jsonPath("$.siteId").value(sitoSquadra.toString()))
+                .andExpect(jsonPath("$.squadId").value(squadra.toString()))
+                .andExpect(jsonPath("$.squadName").value("Squadra Verdi"));
+        // Dall'elenco non si cambia: la risposta dice ancora il cantiere della squadra e il salvato non cambia.
+        salva(tenantA, mario, corpo("Rossi", ",\"siteId\":\"" + altro + "\",\"version\":0"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.siteId").value(sitoSquadra.toString()));
+        // Il caposquadra è nella sua squadra come membro leader.
+        mvc.perform(get("/api/workers/" + capo).with(admin(tenantA)))
+                .andExpect(jsonPath("$.squadId").value(squadra.toString()));
+
+        // Uscito dalla squadra (ieri), torna il cantiere salvato nella scheda e si può cambiare.
+        mvc.perform(put("/api/squad-members/" + periodo).with(admin(tenantA)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"squadId\":\"%s\",\"workerId\":\"%s\",\"validFrom\":\"%s\",\"validUntil\":\"%s\",\"role\":\"worker\"}"
+                        .formatted(squadra, mario, java.time.LocalDate.now().minusDays(5),
+                                java.time.LocalDate.now().minusDays(1)))).andExpect(status().isOk());
+        mvc.perform(get("/api/workers/" + mario).with(admin(tenantA)))
+                .andExpect(jsonPath("$.siteId").value(sitoSalvato.toString()))
+                .andExpect(jsonPath("$.squadId").doesNotExist());
+        salva(tenantA, mario, corpo("Rossi", ",\"siteId\":\"" + altro + "\""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.siteId").value(altro.toString()));
+    }
+
+    @Test
+    void theListOfAnotherCompanyNeverShowsMySquads() throws Exception {
+        UUID sito = cantiere(tenantA);
+        UUID capo = UUID.randomUUID();
+        salva(tenantA, capo, corpo("Verdi", ",\"teamLeader\":true")).andExpect(status().isOk());
+        squadra(tenantA, sito, capo);
+        UUID estraneo = UUID.randomUUID();
+        salva(tenantB, estraneo, corpo("Neri", "")).andExpect(status().isOk());
+        mvc.perform(get("/api/workers").with(admin(tenantB)))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].squadId").doesNotExist());
+    }
 }

@@ -52,6 +52,8 @@ describe('ore del giorno', () => {
           siteId: 's1',
           teamLeader: false,
           teamLeaderId: null,
+          squadId: null,
+          squadName: null,
         },
       ],
       sites: [{ id: 's1', code: 'C1', name: 'Ponte' }],

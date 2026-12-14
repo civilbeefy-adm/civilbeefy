@@ -144,7 +144,7 @@ public class CruscottoService {
         Integer mieiCompiti = null;
         Boolean oreDaInviare = null;
         if (autorita.contains(Permessi.ORE_VIEW)) {
-            Persona io = persona(tenantId, utente);
+            Persona io = persona(tenantId, utente, oggi);
             if (io != null) {
                 mieiCompiti = mieiCompiti(tenantId, io, oggi);
                 if (autorita.contains(Permessi.ORE_EDIT)) {
@@ -159,20 +159,26 @@ public class CruscottoService {
         return new Oggi(oggi, oreDaConfermare, ddt, segnalazioni, compiti, mieiCompiti, oreDaInviare, rapportini);
     }
 
-    private record Persona(UUID id, boolean caposquadra, UUID caposquadraId) {
+    /** La persona dell'utente e la squadra in cui sta oggi (voce 1.12o). */
+    private record Persona(UUID id, UUID squadraId) {
     }
 
-    private Persona persona(UUID tenantId, String utente) {
+    private Persona persona(UUID tenantId, String utente, LocalDate oggi) {
         List<Persona> trovate = jdbc.query("""
-                SELECT id, team_leader, team_leader_id FROM workers
-                WHERE tenant_id = :t AND user_id = :u AND active AND deleted_at IS NULL LIMIT 1
-                """, base(tenantId).addValue("u", utente), (rs, i) -> new Persona(rs.getObject(1, UUID.class),
-                rs.getBoolean(2), rs.getObject(3, UUID.class)));
+                SELECT w.id, (SELECT m.squad_id FROM squadra_membri m JOIN squadre s ON s.id = m.squad_id
+                              AND s.tenant_id = m.tenant_id
+                              WHERE m.tenant_id = w.tenant_id AND m.worker_id = w.id AND m.deleted_at IS NULL
+                                AND s.deleted_at IS NULL AND m.valid_from <= :oggi
+                                AND (m.valid_until IS NULL OR m.valid_until >= :oggi) LIMIT 1)
+                FROM workers w
+                WHERE w.tenant_id = :t AND w.user_id = :u AND w.active AND w.deleted_at IS NULL LIMIT 1
+                """, base(tenantId).addValue("u", utente).addValue("oggi", oggi),
+                (rs, i) -> new Persona(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class)));
         return trovate.isEmpty() ? null : trovate.getFirst();
     }
 
     private int mieiCompiti(UUID tenantId, Persona io, LocalDate oggi) {
-        UUID squadra = io.caposquadra() ? io.id() : io.caposquadraId();
+        UUID squadra = io.squadraId();
         MapSqlParameterSource p = base(tenantId).addValue("oggi", oggi)
                 .addValue("da", oggi.minusDays(GIORNI_ARRETRATI_MIEI)).addValue("io", arrayJson(io.id()));
         String perSquadra = "";

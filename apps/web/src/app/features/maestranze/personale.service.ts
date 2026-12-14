@@ -33,13 +33,16 @@ export interface Persona {
   siteUntil: string | null;
   teamLeader: boolean;
   teamLeaderId: string | null;
+  /** La squadra in cui sta oggi (voce 1.12o): per chi ci sta, il cantiere è quello della squadra. */
+  squadId: string | null;
+  squadName: string | null;
   userId: string | null;
   notes: string | null;
   version: number;
 }
 
-/** Campi modificabili: tutto tranne id e versione (è anche il corpo di `PUT /api/workers/{id}`). */
-export type DatiPersona = Omit<Persona, 'id' | 'version'>;
+/** Campi modificabili: tutto tranne id, versione e squadra, che è derivata (è anche il corpo di `PUT /api/workers/{id}`). */
+export type DatiPersona = Omit<Persona, 'id' | 'version' | 'squadId' | 'squadName'>;
 
 export function nomeCompleto(p: Pick<Persona, 'firstName' | 'lastName'>): string {
   return `${p.lastName} ${p.firstName}`.trim();
@@ -57,6 +60,8 @@ export function datiDi(p: Persona): DatiPersona {
   const {
     id: _id,
     version: _version,
+    squadId: _squadId,
+    squadName: _squadName,
     tenantId: _tenant,
     ...dati
   } = p as Persona & { tenantId?: string };
@@ -114,7 +119,7 @@ export class PersonaleService {
 
   /** Aggiunge una persona: id UUID v7 dal client, scrittura in outbox. */
   async create(dati: DatiPersona): Promise<Persona> {
-    const persona: Persona = { ...dati, id: uuidv7(), version: 0 };
+    const persona: Persona = { ...dati, id: uuidv7(), version: 0, squadId: null, squadName: null };
     await this.db.workers.put({ ...persona });
     await this.sync.enqueue('workers', 'create', { id: persona.id, ...dati });
     void this.sync.flush();

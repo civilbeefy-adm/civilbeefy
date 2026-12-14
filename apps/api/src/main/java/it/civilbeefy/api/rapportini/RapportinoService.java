@@ -79,7 +79,7 @@ public class RapportinoService {
         List<RapportinoRepository.OraPresente> ore = repository.presenti(tenantId, siteId, date);
         int daConfermare = (int) ore.stream().filter(o -> !o.getConfirmed()).count();
         return new RapportinoDto.Giorno(cantiere, date, rapportino.map(RapportinoDto::from).orElse(null),
-                gruppi(tenantId, ore, true), rapportino.map(r -> lavorazioniDi(tenantId, r)).orElse(List.of()),
+                gruppi(ore, true), rapportino.map(r -> lavorazioniDi(tenantId, r)).orElse(List.of()),
                 daConfermare, rapportino.map(r -> raccontiDi(tenantId, r)).orElse(List.of()));
     }
 
@@ -147,7 +147,7 @@ public class RapportinoService {
         }
         r.scrivi(input.weather(), input.temperature(), input.weatherNote(), input.notes(), utente, at);
         if (chiudi) {
-            r.chiudi(gruppi(tenantId, repository.presenti(tenantId, r.getSiteId(), r.getReportDate()), false),
+            r.chiudi(gruppi(repository.presenti(tenantId, r.getSiteId(), r.getReportDate()), false),
                     utente, at);
             cancellaAudio(tenantId, r, utente, at);
         }
@@ -264,12 +264,12 @@ public class RapportinoService {
     }
 
     /**
-     * Gruppi dei presenti: una squadra per caposquadra («Squadra Verdi (Rossi, Bianchi)»), una scheda per chi della
-     * ditta non ha squadra, una per ogni ditta in subappalto o cottimo. {@code conSuggerimenti} aggiunge le
-     * lavorazioni scritte nelle ore (non servono nella fotografia di chiusura).
+     * Gruppi dei presenti: una squadra per ogni squadra di cantiere in cui sono (il nome della squadra e, tra
+     * parentesi, gli altri presenti), una scheda per chi della ditta non è in una squadra di questo cantiere, una per
+     * ogni ditta in subappalto o cottimo. {@code conSuggerimenti} aggiunge le lavorazioni scritte nelle ore (non
+     * servono nella fotografia di chiusura).
      */
-    private List<RapportinoDto.Gruppo> gruppi(UUID tenantId, List<RapportinoRepository.OraPresente> ore,
-                                             boolean conSuggerimenti) {
+    private List<RapportinoDto.Gruppo> gruppi(List<RapportinoRepository.OraPresente> ore, boolean conSuggerimenti) {
         Map<String, List<RapportinoRepository.OraPresente>> perGruppo = new LinkedHashMap<>();
         Map<String, String[]> chiavi = new HashMap<>();
         for (RapportinoRepository.OraPresente o : ore) {
@@ -278,17 +278,11 @@ public class RapportinoService {
             chiavi.putIfAbsent(id, gruppo);
             perGruppo.computeIfAbsent(id, k -> new ArrayList<>()).add(o);
         }
-        Set<UUID> capi = chiavi.values().stream().filter(g -> GRUPPO_SQUADRA.equals(g[0]))
-                .map(g -> UUID.fromString(g[1])).collect(Collectors.toSet());
-        Map<String, String> cognomiCapi = capi.isEmpty() ? Map.of()
-                : repository.cognomi(tenantId, capi).stream()
-                        .collect(Collectors.toMap(RapportinoRepository.Cognome::getId,
-                                RapportinoRepository.Cognome::getLastName));
         List<RapportinoDto.Gruppo> risultato = new ArrayList<>();
         perGruppo.forEach((id, membri) -> {
             String[] g = chiavi.get(id);
             String etichetta = switch (g[0]) {
-                case GRUPPO_SQUADRA -> etichettaSquadra(cognomiCapi.getOrDefault(g[1], ""), g[1], membri);
+                case GRUPPO_SQUADRA -> etichettaSquadra(membri);
                 case GRUPPO_PERSONA -> nome(membri.get(0));
                 default -> g[1];
             };
@@ -311,21 +305,18 @@ public class RapportinoService {
                     : o.getCompanyName().strip();
             return new String[] { GRUPPO_DITTA, ditta };
         }
-        if (o.getTeamLeader()) {
-            return new String[] { GRUPPO_SQUADRA, o.getWorkerId() };
-        }
-        if (o.getTeamLeaderId() != null) {
-            return new String[] { GRUPPO_SQUADRA, o.getTeamLeaderId() };
+        if (o.getSquadId() != null) {
+            return new String[] { GRUPPO_SQUADRA, o.getSquadId() };
         }
         return new String[] { GRUPPO_PERSONA, o.getWorkerId() };
     }
 
-    /** «Squadra Verdi (Rossi, Bianchi)»: il caposquadra e, tra parentesi, gli altri presenti. */
-    private static String etichettaSquadra(String cognomeCapo, String idCapo,
-                                           List<RapportinoRepository.OraPresente> membri) {
-        String altri = membri.stream().filter(o -> !o.getWorkerId().equals(idCapo))
+    /** «Squadra Verdi (Rossi, Bianchi)»: il nome della squadra e, tra parentesi, i presenti che non la guidano. */
+    private static String etichettaSquadra(List<RapportinoRepository.OraPresente> membri) {
+        RapportinoRepository.OraPresente primo = membri.get(0);
+        String altri = membri.stream().filter(o -> !o.getWorkerId().equals(primo.getSquadLeaderId()))
                 .map(RapportinoRepository.OraPresente::getLastName).collect(Collectors.joining(", "));
-        return ("Squadra " + cognomeCapo).strip() + (altri.isEmpty() ? "" : " (" + altri + ")");
+        return primo.getSquadName().strip() + (altri.isEmpty() ? "" : " (" + altri + ")");
     }
 
     /** Lavorazioni scritte nelle ore: una sola se tutti hanno scritto la stessa, altrimenti una riga per persona. */
