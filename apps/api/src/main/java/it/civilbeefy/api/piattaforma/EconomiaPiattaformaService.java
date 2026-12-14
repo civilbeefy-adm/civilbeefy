@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import it.civilbeefy.api.economia.EconomiaDtos.CondizioneInput;
@@ -16,6 +17,7 @@ import it.civilbeefy.api.economia.EconomiaDtos.EconomiaAziendaDto;
 import it.civilbeefy.api.economia.EconomiaDtos.IncassoInput;
 import it.civilbeefy.api.economia.EconomiaDtos.MeseRiepilogoDto;
 import it.civilbeefy.api.economia.EconomiaDtos.RiepilogoPiattaformaDto;
+import it.civilbeefy.api.economia.EconomiaDtos.RigaScadenzaDto;
 import it.civilbeefy.api.economia.EconomiaDtos.ScadenzaDto;
 import it.civilbeefy.api.economia.EconomiaDtos.ScadenzaInput;
 import it.civilbeefy.api.economia.EconomiaDtos.StatoFatturazioneInput;
@@ -35,6 +37,7 @@ public class EconomiaPiattaformaService {
 
     static final ZoneId FUSO = ZoneId.of("Europe/Rome");
     private static final int MESI_MASSIMI_RIEPILOGO = 36;
+    private static final Set<String> STATI = Set.of("free", "to_collect", "partial", "paid", "overdue", "cancelled");
 
     private final PiattaformaService piattaforma;
     private final EconomiaService economia;
@@ -162,13 +165,7 @@ public class EconomiaPiattaformaService {
         }
         return piattaforma.asPlatform(() -> {
             List<MeseRiepilogoDto> months = economia.riepilogoMensile(start, end, today);
-            Map<UUID, String> names = new HashMap<>();
-            jdbc.query("SELECT id, name FROM tenants", rs -> {
-                names.put(rs.getObject("id", UUID.class), rs.getString("name"));
-            });
-            jdbc.query("SELECT tenant_id, name FROM tenant_economic_holders", rs -> {
-                names.putIfAbsent(rs.getObject("tenant_id", UUID.class), rs.getString("name"));
-            });
+            Map<UUID, String> names = nomi(null);
             List<MeseRiepilogoDto> named = new ArrayList<>();
             for (MeseRiepilogoDto m : months) {
                 named.add(new MeseRiepilogoDto(m.month(),
@@ -180,6 +177,42 @@ public class EconomiaPiattaformaService {
                     """, Integer.class, today);
             return new RiepilogoPiattaformaDto(start.toString(), end.toString(), active == null ? 0 : active, named);
         });
+    }
+
+    /**
+     * Scadenze di tutte le aziende per la pagina Pagamenti: quelle del mese indicato (AAAA-MM) oppure, senza
+     * mese, tutte quelle con un residuo da incassare; {@code state} filtra sullo stato calcolato.
+     */
+    public List<RigaScadenzaDto> scadenze(String month, String state) {
+        if (state != null && !state.isBlank() && !STATI.contains(state)) {
+            throw new PiattaformaException(HttpStatus.BAD_REQUEST, "Stato non valido: " + state);
+        }
+        YearMonth mese = parse(month, null);
+        LocalDate today = oggi();
+        return piattaforma.asPlatform(() -> {
+            Map<UUID, String> statuses = new HashMap<>();
+            Map<UUID, String> names = nomi(statuses);
+            return economia.scadenzeDiTutte(mese, today).stream()
+                    .filter(r -> state == null || state.isBlank() || state.equals(r.due().state()))
+                    .map(r -> new RigaScadenzaDto(r.tenantId(), names.get(r.tenantId()), statuses.get(r.tenantId()), r.due()))
+                    .toList();
+        });
+    }
+
+    /** Nomi delle aziende, anche eliminate (dai dati conservati); se richiesto, lo stato di quelle esistenti. */
+    private Map<UUID, String> nomi(Map<UUID, String> statuses) {
+        Map<UUID, String> names = new HashMap<>();
+        jdbc.query("SELECT id, name, status FROM tenants", rs -> {
+            UUID id = rs.getObject("id", UUID.class);
+            names.put(id, rs.getString("name"));
+            if (statuses != null) {
+                statuses.put(id, rs.getString("status"));
+            }
+        });
+        jdbc.query("SELECT tenant_id, name FROM tenant_economic_holders", rs -> {
+            names.putIfAbsent(rs.getObject("tenant_id", UUID.class), rs.getString("name"));
+        });
+        return names;
     }
 
     private static YearMonth parse(String value, YearMonth fallback) {

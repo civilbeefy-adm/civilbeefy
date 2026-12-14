@@ -44,6 +44,10 @@ function rottaConsole(path: string, base: string, cornice: Type<unknown>): Route
         path: 'dashboard',
         loadComponent: () => import('./dashboard.page').then((m) => m.DashboardPage),
       },
+      {
+        path: 'pagamenti',
+        loadComponent: () => import('./pagamenti.page').then((m) => m.PagamentiPage),
+      },
       { path: 'costi', loadComponent: () => import('./costi.page').then((m) => m.CostiPage) },
       {
         path: 'preventivo',

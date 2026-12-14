@@ -1,6 +1,6 @@
 # Modulo Condizioni economiche e pagamenti (console di piattaforma)
 
-> Stato: **confermato dal titolare** (2026-12-03). Voce **1.5**, in tre PR: **1.5a** dati e API (migrazione V5), **1.5b** processo giornaliero, sospensione automatica ed email, **1.5c** schermate. Avanzamento: **1.5a fatta** (V5, `economia/`, `EconomiaController` in `piattaforma/`), **1.5b fatta** (V29, `ProcessoEconomiaGiornaliero` in `piattaforma/`, ogni giorno alle 6:15 ora di Roma, [ADR 0058](../decisioni/0058-processo-giornaliero-pagamenti.md)), **1.5c non ancora nel codice**. Voce **1.5** di [roadmap.md](../roadmap.md). Riguarda solo la console `/console` (ADR 0010): a quanto è stato venduto il prodotto a un'azienda cliente, con quale quota mensile, e come vanno i pagamenti. Le aziende **non lo vedono mai**, nemmeno indirettamente.
+> Stato: **confermato dal titolare** (2026-12-03). Voce **1.5**, in tre PR: **1.5a** dati e API (migrazione V5), **1.5b** processo giornaliero, sospensione automatica ed email, **1.5c** schermate. Avanzamento: **1.5a fatta** (V5, `economia/`, `EconomiaController` in `piattaforma/`), **1.5b fatta** (V29, `ProcessoEconomiaGiornaliero` in `piattaforma/`, ogni giorno alle 6:15 ora di Roma, [ADR 0058](../decisioni/0058-processo-giornaliero-pagamenti.md)), **1.5c fatta** (scheda **Economia** in `economia-tenant.component.ts`, pagina **Pagamenti** in `pagamenti.page.ts`, `GET /api/platform/economics/dues` e `overdueDays` nell'elenco aziende). Voce **1.5** di [roadmap.md](../roadmap.md). Riguarda solo la console `/console` (ADR 0010): a quanto è stato venduto il prodotto a un'azienda cliente, con quale quota mensile, e come vanno i pagamenti. Le aziende **non lo vedono mai**, nemmeno indirettamente.
 
 **Scopo.** I due amministratori della piattaforma registrano per ogni azienda cliente le condizioni
 economiche (prezzo di vendita, tariffa per utente, sconti, mesi gratuiti), seguono l'andamento dei
@@ -114,6 +114,10 @@ permesso nuovo, nessuna funzionalità di piano. Un token di un dipendente verso 
   sospensione automatica.
 - Elenco aziende: indicatore *in ritardo* (con giorni) accanto allo stato.
 - Pagina **Pagamenti** della console (tutte le aziende): scadenze e ritardi, filtri per mese e stato.
+  Senza mese elenca le scadenze ancora da incassare (`GET /api/platform/economics/dues?month=&state=`);
+  incassi e correzioni si fanno dalla scheda Economia dell'azienda.
+- Riattivazione di un'azienda sospesa per pagamento con arretrato aperto: la console chiede conferma
+  (la decisione resta all'amministratore).
 
 ## Offline
 Nessuno: la console lavora solo online.

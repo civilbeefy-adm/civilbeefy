@@ -118,7 +118,7 @@ public class EconomiaService {
     // --- Scadenze --------------------------------------------------------------------------------
 
     private static final String SELECT_SCADENZE = """
-            SELECT d.id, d.period_month, d.due_on, d.users_billed, d.amount_net, d.vat_rate, d.amount_gross, d.status,
+            SELECT d.tenant_id, d.id, d.period_month, d.due_on, d.users_billed, d.amount_net, d.vat_rate, d.amount_gross, d.status,
                    d.notes, d.created_by,
                    COALESCE((SELECT sum(r.amount) FROM tenant_payment_receipts r WHERE r.due_id = d.id), 0) AS received
             FROM tenant_payment_dues d""";
@@ -134,6 +134,25 @@ public class EconomiaService {
         }, tenantId);
         return jdbc.query(SELECT_SCADENZE + " WHERE d.tenant_id = ? ORDER BY d.period_month DESC",
                 (rs, n) -> scadenza(rs, today, receipts.getOrDefault(rs.getObject("id", UUID.class), List.of())), tenantId);
+    }
+
+    /** Scadenza di un'azienda nell'elenco di tutte le aziende (pagina Pagamenti della console). */
+    public record ScadenzaAzienda(UUID tenantId, ScadenzaDto due) {
+    }
+
+    /**
+     * Scadenze di tutte le aziende, senza incassi: quelle del mese di competenza indicato oppure, senza mese,
+     * quelle ancora aperte con un residuo da incassare (l'elenco resta limitato). Dalla scadenza più vecchia.
+     */
+    public List<ScadenzaAzienda> scadenzeDiTutte(YearMonth month, LocalDate today) {
+        String where = month != null ? " WHERE d.period_month = ?"
+                : " WHERE d.status = 'open' AND d.amount_gross > COALESCE((SELECT sum(r.amount)"
+                + " FROM tenant_payment_receipts r WHERE r.due_id = d.id), 0)";
+        Object[] args = month != null ? new Object[] {month.atDay(1)} : new Object[0];
+        return jdbc.query(SELECT_SCADENZE + where
+                        + " ORDER BY d.due_on, d.tenant_id",
+                (rs, n) -> new ScadenzaAzienda(rs.getObject("tenant_id", UUID.class), scadenza(rs, today, List.of())),
+                args);
     }
 
     /** Crea o corregge a mano una scadenza (upsert idempotente); {@code true} se l'ha creata. */

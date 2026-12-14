@@ -44,9 +44,12 @@ public final class AnagraficaDtos {
                               String jobRole, boolean primary) {
     }
 
-    /** Elemento dell'elenco aziende: {@code usedUsers} si legge dal provider di identità solo per la pagina richiesta. */
+    /**
+     * Elemento dell'elenco aziende: {@code usedUsers} si legge dal provider di identità solo per la pagina richiesta;
+     * {@code overdueDays} sono i giorni di ritardo della scadenza non pagata più vecchia (vuoto se in regola).
+     */
     public record TenantRiepilogoDto(UUID id, String name, String slug, String status, String vatNumber,
-                                     Integer maxUsers, int usedUsers, Instant createdAt) {
+                                     Integer maxUsers, int usedUsers, Instant createdAt, Integer overdueDays) {
     }
 
     /** Scheda azienda: anagrafica, referenti e licenza. */

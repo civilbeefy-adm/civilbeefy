@@ -150,7 +150,8 @@ class EconomiaApiTest extends TestIntegrazioneBase {
                 put(base(id) + "/dues/" + x + "/receipts/" + x).contentType(MediaType.APPLICATION_JSON)
                         .content(receipt(thisMonth(), "1")),
                 put(base(id) + "/billing").contentType(MediaType.APPLICATION_JSON).content("{\"autoSuspendDays\":10}"),
-                post("/api/platform/economics/generate"), get("/api/platform/economics/summary"));
+                post("/api/platform/economics/generate"), get("/api/platform/economics/summary"),
+                get("/api/platform/economics/dues"));
         for (var req : requests) {
             mvc.perform(req).andExpect(status().isUnauthorized());
         }
@@ -158,6 +159,37 @@ class EconomiaApiTest extends TestIntegrazioneBase {
         mvc.perform(get(base(id)).with(JwtDiTest.user(employeeTenant, "admin"))).andExpect(status().isForbidden());
         mvc.perform(get(base(id)).with(JwtDiTest.user(id, "admin"))).andExpect(status().isForbidden());
         mvc.perform(get("/api/platform/economics/summary").with(JwtDiTest.user(id, "admin"))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/platform/economics/dues").with(JwtDiTest.user(id, "admin"))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void paymentsPageListsDuesOfAllCompaniesAndTheCompanyListShowsTheDelay() throws Exception {
+        UUID id = newCompany(3);
+        LocalDate month = thisMonth().minusMonths(1);
+        UUID late = putDue(id, month, oggi().minusDays(6), "100");
+        putDue(id, thisMonth(), oggi().plusDays(3), "50");
+        String name = "ec-" + id.toString().substring(0, 8);
+        // Senza mese: solo le scadenze con un residuo; con lo stato, solo quelle in ritardo.
+        mvc.perform(get("/api/platform/economics/dues").param("state", "overdue").with(admin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.tenantId == '%s')].due.id".formatted(id), contains(late.toString())))
+                .andExpect(jsonPath("$[?(@.tenantId == '%s')].due.daysOverdue".formatted(id), contains(6)))
+                .andExpect(jsonPath("$[?(@.tenantId == '%s')].tenantStatus".formatted(id), contains("active")));
+        mvc.perform(get("/api/platform/economics/dues").param("month", month.toString().substring(0, 7)).with(admin()))
+                .andExpect(jsonPath("$[?(@.tenantId == '%s')].due.periodMonth".formatted(id), contains(month.toString())));
+        mvc.perform(get("/api/platform/economics/dues").param("month", "2026-13").with(admin()))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/platform/economics/dues").param("state", "boh").with(admin()))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/platform/tenants").param("q", name).with(admin()))
+                .andExpect(jsonPath("$.content[0].overdueDays").value(6));
+        // Incassata per intero: esce dall'elenco delle aperte e l'azienda torna in regola.
+        mvc.perform(json(put(base(id) + "/dues/" + late + "/receipts/" + UUID.randomUUID()), receipt(oggi(), "122")))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/platform/economics/dues").with(admin()))
+                .andExpect(jsonPath("$[?(@.due.id == '%s')]".formatted(late)).isEmpty());
+        mvc.perform(get("/api/platform/tenants").param("q", name).with(admin()))
+                .andExpect(jsonPath("$.content[0].overdueDays").isEmpty());
     }
 
     @Test

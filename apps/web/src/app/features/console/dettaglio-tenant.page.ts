@@ -44,6 +44,8 @@ import { openConfirm } from '../../shared/dialogo-conferma';
 import { NuovoUtenteDialog, PasswordDialog, RuoloDialog } from './dialogs';
 import { AnagraficaTenantComponent } from './anagrafica-tenant.component';
 import { ContrattiTenantComponent } from './contratti-tenant.component';
+import { EconomiaTenantComponent } from './economia-tenant.component';
+import { euro } from '../../shared/euro';
 import { EliminaAziendaDialog } from './anagrafica-dialogs';
 import { PERMISSION_LABELS } from '../../core/profilo/profilo.service';
 import { CONSOLE_BASE } from './console-base';
@@ -69,6 +71,7 @@ import { CONSOLE_BASE } from './console-base';
     MatTableModule,
     MatTabsModule,
     ContrattiTenantComponent,
+    EconomiaTenantComponent,
     MatTooltipModule,
     RouterLink,
   ],
@@ -234,6 +237,13 @@ import { CONSOLE_BASE } from './console-base';
             <div class="tab-body">
               <app-console-contratti [tenantId]="t.id" />
             </div>
+          </mat-tab>
+          <mat-tab label="Economia">
+            <ng-template matTabContent>
+              <div class="tab-body">
+                <app-console-economia [tenantId]="t.id" [status]="t.status" />
+              </div>
+            </ng-template>
           </mat-tab>
           <mat-tab [label]="'Utenti (' + users().length + ')'">
             <div class="tab-body">
@@ -600,6 +610,12 @@ export class DettaglioTenantPage {
       if (!ok) {
         return;
       }
+    } else if (
+      status === 'active' &&
+      t.status === 'suspended' &&
+      !(await this.confermaArretrato())
+    ) {
+      return;
     }
     await this.run(
       async () => this.apply(await this.api.updateTenant(t.id, { name: t.name, status })),
@@ -609,6 +625,28 @@ export class DettaglioTenantPage {
           ? 'Azienda archiviata'
           : 'Azienda riattivata',
     );
+  }
+
+  /**
+   * Riattivazione di un'azienda sospesa per mancato pagamento con un arretrato ancora aperto: la
+   * decisione resta all'amministratore, ma la console lo avvisa (voce 1.5).
+   */
+  private async confermaArretrato(): Promise<boolean> {
+    const t = this.tenant()!;
+    let economia;
+    try {
+      economia = await this.api.economics(t.id);
+    } catch {
+      return true; // Senza dati economici non c'è nulla da segnalare: la riattivazione procede.
+    }
+    if (!economia.billing.autoSuspendedAt || economia.summary.overdue <= 0) {
+      return true;
+    }
+    return openConfirm(this.dialog, {
+      title: 'Riattivare con un arretrato?',
+      message: `${t.name} è stata sospesa per mancato pagamento e ha ancora ${euro(economia.summary.overdue)} in ritardo. Riattivandola, la sospensione automatica riparte dal conteggio di oggi.`,
+      confirm: 'Riattiva comunque',
+    });
   }
 
   /** Eliminazione definitiva: solo da archiviata, digitando la ragione sociale. */
