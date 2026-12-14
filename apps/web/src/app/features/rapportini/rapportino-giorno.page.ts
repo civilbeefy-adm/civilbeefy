@@ -11,6 +11,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { openConfirm } from '../../shared/dialogo-conferma';
+import { MezziGiornoComponent } from '../attrezzature/mezzi-giorno.component';
 import { Cantiere, CantieriService } from '../cantieri/cantieri.service';
 import { SceltaGiornoComponent, formatoOre } from '../maestranze/ore-comandi';
 import { giornoIso } from '../maestranze/ore.service';
@@ -53,6 +54,7 @@ const FORMATO_CHIUSURA = new Intl.DateTimeFormat('it-IT', {
     MatInputModule,
     MatSelectModule,
     SceltaGiornoComponent,
+    MezziGiornoComponent,
   ],
   template: `
     <div class="page">
@@ -324,8 +326,11 @@ const FORMATO_CHIUSURA = new Intl.DateTimeFormat('it-IT', {
           </section>
 
           <section class="blocco" aria-labelledby="t-mezzi">
-            <h2 id="t-mezzi">Mezzi presenti</h2>
-            <p class="sotto">Le ore dei mezzi compariranno qui con il modulo Attrezzature.</p>
+            <app-mezzi-giorno
+              [siteId]="siteId()!"
+              [giorno]="giorno()"
+              [solaLettura]="solaLettura()"
+            />
           </section>
 
           <section class="blocco" aria-labelledby="t-note">

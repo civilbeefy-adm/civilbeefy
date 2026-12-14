@@ -46,6 +46,9 @@ public final class ModelliRuolo {
     /** Aprire e vedere le proprie segnalazioni sulle attrezzature (voce 1.16b). */
     private static final Set<String> SEGNALA = Set.of("attrezzature-segnalazioni:view");
 
+    /** Segnare le ore dei mezzi nel registro delle ore (voce 1.16c, decisione di Alex del 14/12/2026). */
+    private static final Set<String> ORE_MEZZI = Set.of("attrezzature-ore:edit");
+
     public static final List<ModelloRuolo> STANDARD = List.of(
             // Proprietà: tutte le voci di menu in modifica e le funzioni operative. Non ha roles:manage, che per
             // impostazione ha solo il ruolo di sistema (ADR 0035, sezione 9).
@@ -92,8 +95,9 @@ public final class ModelliRuolo {
             // Versione 4 (caposquadra e operaio): il rapportino del giorno passa all'area COORDINAMENTO, quindi non lo
             // vedono più (come nella Beta: le lavorazioni le scrivono nelle ore, voce 1.13a).
             // Versione 5 (caposquadra e operaio): «Segnala un problema» sulle attrezzature dal telefono (voce 1.16b).
-            new ModelloRuolo("caposquadra", 5, "Caposquadra", conAllegati(unisci(unisci(VociMenu.modifica(Area.LAVORO,
-                    Area.SQUADRA), VociMenu.consultazione(Area.CANTIERE)), SEGNALA)), "all"),
+            // Versione 6 (caposquadra): segna le ore dei mezzi del cantiere nel registro delle ore (voce 1.16c).
+            new ModelloRuolo("caposquadra", 6, "Caposquadra", conAllegati(unisci(unisci(VociMenu.modifica(Area.LAVORO,
+                    Area.SQUADRA), VociMenu.consultazione(Area.CANTIERE)), unisci(SEGNALA, ORE_MEZZI))), "all"),
             new ModelloRuolo("operaio", 5, "Operaio", conAllegati(unisci(unisci(VociMenu.modifica(Area.LAVORO),
                     VociMenu.consultazione(Area.CANTIERE)), SEGNALA)), "all"),
             // Nessun permesso finché non si decide cosa può fare un subappaltatore o un cottimista.

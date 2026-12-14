@@ -168,7 +168,7 @@ accettata diventa scritture normali delle lavorazioni, quindi offline-sicure.
 
 ## Fuori scopo (1.13b)
 Dettatura «in diretta» del browser (non funziona offline e manda la voce a un servizio esterno), riconoscimento di chi
-parla, smistamento dei mezzi (arriva con le ore attrezzature 1.16c), traduzione.
+parla, smistamento dei mezzi (le ore attrezzature 1.16c ci sono, nella sezione «Mezzi presenti»; lo smistamento dall'IA no), traduzione.
 
 ## Fatto quando (1.13b)
 Migrazione con RLS, backend con test (isolamento, `DELETE` ripetuto, rapportino chiuso → 409, smistamento con un
