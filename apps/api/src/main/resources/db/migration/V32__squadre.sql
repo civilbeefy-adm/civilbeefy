@@ -42,7 +42,8 @@ CREATE INDEX squadra_membri_worker_idx ON squadra_membri (tenant_id, worker_id, 
 
 -- ---------------------------------------------------------------------
 -- Dati esistenti: una squadra per ogni caposquadra attivo con un cantiere, con lui e le persone della ditta che lo
--- hanno come caposquadra. Azienda per azienda, perché la RLS è forzata anche al proprietario dello schema.
+-- hanno come caposquadra. Le migrazioni girano con l'utente proprietario dello schema (superuser nell'immagine
+-- PostgreSQL, che salta la RLS); il contesto azienda impostato qui è una cautela in più, non una dipendenza.
 -- Non tocca workers: team_leader_id, site_id e le date restano come sono (diventeranno derivati più avanti).
 -- Rapportini e lista da fare continuano a usare l'id del caposquadra (voce 1.12n).
 -- ---------------------------------------------------------------------
