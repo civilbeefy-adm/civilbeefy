@@ -159,9 +159,28 @@ non applicano la RLS.
 con lui (`leader`) e le persone della ditta che lo hanno come `team_leader_id` (periodo da `site_from`, o da oggi, fino a
 `site_until`). Non modifica `workers`.
 
-**Ancora da fare**: pagina Squadre per il capocantiere (**1.12n**); rapportino (`group_key`) e lista da fare
-(`assignee_teams`) su `squad_id` e `site_id` della persona derivato (**1.12o**, tocca [rapportini](rapportini.md)).
-Fino ad allora i rapportini e la lista da fare continuano a usare l'id del caposquadra.
+## Pagina «Gestione squadre» (voce 1.12n)
+Voce di menu **Maestranze → Gestione squadre** (`/maestranze/squadre`, `features/maestranze/gestione-squadre.page.ts`),
+distinta da «La mia squadra» (`/maestranze/squadra`, le ore della squadra del caposquadra). Guardia
+`maestranze-elenco:view`; le scritture si vedono solo con `maestranze-elenco:edit`. Nessun permesso nuovo.
+
+- **Elenco**: squadre raggruppate per cantiere, ciascuna con caposquadra e numero di persone in squadra oggi; filtro per
+  cantiere e interruttori «Mostra le squadre disattivate» e «Mostra lo storico» (i periodi chiusi).
+- **Squadra**: nome, cantiere, caposquadra (persona della ditta con `team_leader`), attiva, note. Il cantiere si sceglie
+  solo alla creazione. Disattivandola un avviso dice quante persone escono; la copia locale chiude i periodi aperti come
+  fa il server.
+- **Membri**: «Aggiungi persona» (solo personale della ditta, periodo dal–al), «Chiudi il periodo» (ultimo giorno in
+  squadra) e «Cambia squadra» (chiude qui e apre il periodo nella nuova squadra il giorno dopo). Il caposquadra non si
+  sposta da qui: si cambia dalla squadra. Le sovrapposizioni si segnalano prima di inviare; il server resta
+  l'arbitro (409, 422).
+- **Offline**: tabelle Dexie `squads` e `squad_members` (`version(16)`), con i nomi delle entità del backend perché la
+  outbox e `sync/changes` le trovano da lì; scritture solo da `enqueue()` (`squadre.service.ts`), cancellate all'uscita
+  con tutte le altre. Il caposquadra come membro `leader` lo crea il server: offline compare dopo la prima
+  sincronizzazione.
+
+**Ancora da fare**: rapportino (`group_key`) e lista da fare (`assignee_teams`) su `squad_id` e `site_id` della persona
+derivato (**1.12o**, tocca [rapportini](rapportini.md)). Fino ad allora i rapportini e la lista da fare continuano a
+usare l'id del caposquadra.
 
 ## Fuori scopo (per ora)
 Scheda completa HR (contratto, IBAN, scadenze, vestiario), corsi e attestati letti con IA, ferie e malattia,
