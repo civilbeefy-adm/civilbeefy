@@ -58,15 +58,16 @@ public record PersonaDto(UUID id, String kind, String firstName, String lastName
 
     /**
      * La persona come la vede il client. Se oggi è in squadra, cantiere e periodo sono quelli della squadra (voce
-     * 1.12o); altrimenti restano quelli salvati nella scheda.
+     * 1.12o); altrimenti restano quelli salvati nella scheda. Il nome di una squadra di un cantiere fuori dall'ambito
+     * dell'utente non si rivela ({@code nomeVisibile} falso): resta l'id, che dice solo che la persona è in squadra.
      */
-    static PersonaDto from(Persona p, AppartenenzeSquadra.Squadra squadra) {
+    static PersonaDto from(Persona p, AppartenenzeSquadra.Squadra squadra, boolean nomeVisibile) {
         return new PersonaDto(p.getId(), p.getKind(), p.getFirstName(), p.getLastName(), p.getQualification(),
                 p.getCompanyName(), p.getHourlyCost(), p.getPhone(), p.getEmail(), p.isActive(),
                 squadra != null ? squadra.siteId() : p.getSiteId(),
                 squadra != null ? squadra.validFrom() : p.getSiteFrom(),
                 squadra != null ? squadra.validUntil() : p.getSiteUntil(), p.isTeamLeader(), p.getTeamLeaderId(),
                 p.getUserId(), p.getNotes(), p.getVersion(), squadra != null ? squadra.squadId() : null,
-                squadra != null ? squadra.nome() : null);
+                squadra != null && nomeVisibile ? squadra.nome() : null);
     }
 }

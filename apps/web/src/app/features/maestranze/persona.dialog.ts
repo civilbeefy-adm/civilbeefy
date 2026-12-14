@@ -97,7 +97,7 @@ const VUOTA: DatiPersona = {
           <dt>Cantiere</dt>
           <dd>
             {{ etichetta(data.cantieri, d.siteId) || (d.active ? 'Disponibile' : 'Non attivo') }}
-            @if (squadName() && d.siteId) {
+            @if (inSquadra() && d.siteId) {
               <span class="sotto">Quello della squadra</span>
             }
           </dd>
@@ -230,11 +230,15 @@ const VUOTA: DatiPersona = {
           <mat-slide-toggle name="active" [(ngModel)]="d.active"
             >Attiva (lavora ancora con noi)</mat-slide-toggle
           >
-          @if (squadName()) {
+          @if (inSquadra()) {
             <div class="nota-squadra" role="note">
               <mat-icon aria-hidden="true">groups</mat-icon>
               <p>
-                In squadra «{{ squadName() }}»: il cantiere è
+                {{
+                  squadName()
+                    ? 'In squadra «' + squadName() + '»'
+                    : 'In una squadra di un altro cantiere'
+                }}: il cantiere è
                 <strong>{{
                   etichetta(data.cantieri, d.siteId) || 'quello della squadra'
                 }}</strong>{{ periodoSquadra() }}. Per cambiarlo sposta la persona dalla pagina
@@ -435,10 +439,16 @@ export class PersonaDialog {
     return this.data.persona?.squadName ?? null;
   }
 
+  /** In squadra oggi, anche se il nome non è visibile (squadra di un cantiere fuori dall'ambito). */
+  protected inSquadra(): boolean {
+    return !!this.data.persona?.squadId;
+  }
+
   protected testoSquadra(): string {
     return testoSquadra({
       kind: this.d.kind,
       teamLeader: this.d.teamLeader,
+      squadId: this.data.persona?.squadId ?? null,
       squadName: this.squadName(),
     });
   }

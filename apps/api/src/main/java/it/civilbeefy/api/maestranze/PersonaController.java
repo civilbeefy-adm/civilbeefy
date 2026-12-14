@@ -33,14 +33,14 @@ public class PersonaController {
 
     @GetMapping
     @PreAuthorize("hasAuthority('maestranze-elenco:view')")
-    public List<PersonaDto> list() {
-        return service.list();
+    public List<PersonaDto> list(@AuthenticationPrincipal Jwt jwt) {
+        return service.list(jwt.getSubject());
     }
 
     @GetMapping("/{id}")
     @PreAuthorize("hasAuthority('maestranze-elenco:view')")
-    public PersonaDto get(@PathVariable UUID id) {
-        return service.get(id);
+    public PersonaDto get(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+        return service.get(id, jwt.getSubject());
     }
 
     /** Upsert idempotente, compatibile con il reinvio dalla outbox. */
