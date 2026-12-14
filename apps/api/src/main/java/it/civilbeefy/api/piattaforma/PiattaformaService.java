@@ -3,6 +3,8 @@ package it.civilbeefy.api.piattaforma;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -138,28 +140,39 @@ public class PiattaformaService {
             args.add(like);
         }
         String from = " FROM tenants t LEFT JOIN tenant_profiles p ON p.tenant_id = t.id";
-        record Riga(UUID id, String name, String slug, String status, String vat, Integer maxUsers, Instant createdAt) {
+        record Riga(UUID id, String name, String slug, String status, String vat, Integer maxUsers, Instant createdAt,
+                    LocalDate oldestOverdue) {
         }
         record Pagina(long total, List<Riga> rows) {
         }
+        LocalDate today = LocalDate.now(clock.withZone(EconomiaPiattaformaService.FUSO));
         Pagina result = asPlatform(() -> {
             Long total = jdbc.queryForObject("SELECT count(*)" + from + where, Long.class, args.toArray());
-            List<Object> rowArgs = new java.util.ArrayList<>(args);
+            List<Object> rowArgs = new java.util.ArrayList<>();
+            rowArgs.add(today);
+            rowArgs.addAll(args);
             rowArgs.add(pageSize);
             rowArgs.add((long) pageIndex * pageSize);
             List<Riga> rows = jdbc.query("""
                     SELECT t.id, t.name, t.slug, t.status, p.vat_number, t.created_at,
                            (SELECT l.max_users FROM licenses l WHERE l.tenant_id = t.id
-                            ORDER BY l.valid_from DESC LIMIT 1) AS max_users
+                            ORDER BY l.valid_from DESC LIMIT 1) AS max_users,
+                           (SELECT min(d.due_on) FROM tenant_payment_dues d
+                            WHERE d.tenant_id = t.id AND d.status = 'open' AND d.due_on < ?
+                              AND d.amount_gross > COALESCE((SELECT sum(r.amount) FROM tenant_payment_receipts r
+                                                             WHERE r.due_id = d.id), 0)) AS oldest_overdue
                     """ + from + where + " ORDER BY " + column + " " + direction + ", t.id LIMIT ? OFFSET ?",
                     (rs, i) -> new Riga(rs.getObject("id", UUID.class), rs.getString("name"), rs.getString("slug"),
                             rs.getString("status"), rs.getString("vat_number"), (Integer) rs.getObject("max_users"),
-                            rs.getTimestamp("created_at").toInstant()), rowArgs.toArray());
+                            rs.getTimestamp("created_at").toInstant(),
+                            rs.getDate("oldest_overdue") == null ? null : rs.getDate("oldest_overdue").toLocalDate()),
+                    rowArgs.toArray());
             return new Pagina(total == null ? 0 : total, rows);
         });
         List<TenantRiepilogoDto> content = result.rows().parallelStream()
                 .map(r -> new TenantRiepilogoDto(r.id(), r.name(), r.slug(), r.status(), r.vat(), r.maxUsers(),
-                        usedUsers(r.id()), r.createdAt()))
+                        usedUsers(r.id()), r.createdAt(), r.oldestOverdue() == null ? null
+                                : (int) ChronoUnit.DAYS.between(r.oldestOverdue(), today)))
                 .toList();
         return new PaginaDto<>(content, pageIndex, pageSize, result.total(),
                 (int) ((result.total() + pageSize - 1) / pageSize));

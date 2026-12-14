@@ -90,6 +90,7 @@ describe('Pagine della console', () => {
       'Azienda',
       'Anagrafica',
       'Contratti',
+      'Economia',
       'Utenti (0)',
       'Ruoli',
       'Registro',

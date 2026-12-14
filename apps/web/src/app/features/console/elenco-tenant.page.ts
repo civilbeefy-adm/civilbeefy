@@ -10,6 +10,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTableModule } from '@angular/material/table';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { ConsoleApiService, RiepilogoTenant } from './console-api.service';
 import { STATUS_LABELS } from './console-labels';
@@ -30,6 +31,7 @@ import { CONSOLE_BASE } from './console-base';
     MatIconModule,
     MatProgressSpinnerModule,
     MatTableModule,
+    MatTooltipModule,
     RouterLink,
   ],
   template: `
@@ -87,9 +89,21 @@ import { CONSOLE_BASE } from './console-base';
             <ng-container matColumnDef="status">
               <th mat-header-cell *matHeaderCellDef>Stato</th>
               <td mat-cell *matCellDef="let t">
-                <mat-chip [class.off]="t.status !== 'active'" [disableRipple]="true">{{
-                  statusLabel(t.status)
-                }}</mat-chip>
+                <div class="stato">
+                  <mat-chip [class.off]="t.status !== 'active'" [disableRipple]="true">{{
+                    statusLabel(t.status)
+                  }}</mat-chip>
+                  @if (t.overdueDays != null) {
+                    <span
+                      class="ritardo"
+                      data-testid="overdue"
+                      matTooltip="Scadenza non pagata più vecchia: vedi la scheda Economia"
+                    >
+                      In ritardo · {{ t.overdueDays }}
+                      {{ t.overdueDays === 1 ? 'giorno' : 'giorni' }}
+                    </span>
+                  }
+                </div>
               </td>
             </ng-container>
             <ng-container matColumnDef="users">
@@ -130,6 +144,20 @@ import { CONSOLE_BASE } from './console-base';
     mat-chip.off {
       --mat-chip-elevated-container-color: var(--mat-sys-error-container);
       --mat-chip-label-text-color: var(--mat-sys-on-error-container);
+    }
+    .stato {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .ritardo {
+      padding: 2px 10px;
+      border-radius: var(--mat-sys-corner-full);
+      background: var(--mat-sys-error-container);
+      color: var(--mat-sys-on-error-container);
+      font: var(--mat-sys-label-medium);
+      white-space: nowrap;
     }
     .filters {
       display: flex;

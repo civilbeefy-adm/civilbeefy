@@ -92,6 +92,8 @@ export interface RiepilogoTenant {
   /** -1 se il provider di identità non ha risposto. */
   usedUsers: number;
   createdAt: string;
+  /** Giorni di ritardo della scadenza non pagata più vecchia; `null` se in regola (voce 1.5). */
+  overdueDays: number | null;
 }
 
 export interface Pagina<T> {
@@ -304,6 +306,103 @@ export interface FiltroErrori {
   level?: string;
   tenantId?: string;
   requestId?: string;
+}
+
+// --- Condizioni economiche e pagamenti (voce 1.5) ---------------------------------------------
+// Importi in euro come numeri (NUMERIC(12,2) nel database); le date sono `yyyy-MM-dd`.
+
+export interface CondizioneEconomica {
+  id: string;
+  validFrom: string;
+  salePrice: number | null;
+  unitFee: number;
+  vatRate: number;
+  discountPercent: number;
+  freeMonths: number;
+  dueDay: number;
+  notes: string | null;
+  createdAt: string | null;
+  createdByName: string | null;
+}
+
+export type CondizioneInput = Omit<CondizioneEconomica, 'id' | 'createdAt' | 'createdByName'>;
+
+/** Stato calcolato dal server: gratuita, da incassare, parziale, incassata, in ritardo, annullata. */
+export type StatoScadenza = 'free' | 'to_collect' | 'partial' | 'paid' | 'overdue' | 'cancelled';
+
+export type MetodoIncasso = 'transfer' | 'card' | 'cash' | 'other';
+
+export interface Incasso {
+  id: string;
+  receivedOn: string;
+  /** Negativo nello storno. */
+  amount: number;
+  reversesId: string | null;
+  method: MetodoIncasso;
+  invoiceRef: string | null;
+  notes: string | null;
+  createdAt: string;
+  createdByName: string | null;
+}
+
+export interface Scadenza {
+  id: string;
+  /** Primo giorno del mese di competenza. */
+  periodMonth: string;
+  dueOn: string;
+  usersBilled: number;
+  amountNet: number;
+  vatRate: number;
+  amountGross: number;
+  received: number;
+  balance: number;
+  state: StatoScadenza;
+  daysOverdue: number;
+  notes: string | null;
+  /** Creata dal processo giornaliero (non a mano). */
+  generated: boolean;
+  receipts: Incasso[];
+}
+
+export interface ScadenzaInput {
+  periodMonth: string;
+  dueOn: string;
+  usersBilled: number;
+  amountNet: number;
+  vatRate: number;
+  status: 'open' | 'cancelled';
+  notes: string | null;
+}
+
+export interface IncassoInput {
+  receivedOn: string;
+  amount: number;
+  method: MetodoIncasso;
+  invoiceRef: string | null;
+  notes: string | null;
+}
+
+export interface EconomiaAzienda {
+  /** Utenti acquistati (`licenses.max_users`). */
+  usersPurchased: number | null;
+  current: CondizioneEconomica | null;
+  pricing: CondizioneEconomica[];
+  dues: Scadenza[];
+  summary: { received: number; toCollect: number; overdue: number };
+  billing: {
+    /** `null` = nessuna sospensione automatica. */
+    autoSuspendDays: number | null;
+    autoSuspendedAt: string | null;
+    reactivatedAt: string | null;
+  };
+}
+
+/** Scadenza nella pagina Pagamenti; `tenantStatus` vuoto se l'azienda è stata eliminata. */
+export interface RigaScadenza {
+  tenantId: string;
+  tenantName: string | null;
+  tenantStatus: ConsoleStatus | null;
+  due: Scadenza;
 }
 
 export interface FiltroCosti {
@@ -606,6 +705,95 @@ export class ConsoleApiService {
       ),
     );
     return risposta.url;
+  }
+
+  // --- Condizioni economiche e pagamenti (voce 1.5) -------------------------------------------
+
+  economics(tenantId: string): Promise<EconomiaAzienda> {
+    return this.call(this.http.get<EconomiaAzienda>(this.economicsUrl(tenantId), this.options()));
+  }
+
+  /** Nuova condizione (le condizioni non si modificano: una variazione è una nuova decorrenza). */
+  savePricing(tenantId: string, input: CondizioneInput): Promise<EconomiaAzienda> {
+    return this.call(
+      this.http.put<EconomiaAzienda>(
+        `${this.economicsUrl(tenantId)}/pricing/${uuidv7()}`,
+        input,
+        this.options(),
+      ),
+    );
+  }
+
+  saveDue(tenantId: string, id: string, input: ScadenzaInput): Promise<EconomiaAzienda> {
+    return this.call(
+      this.http.put<EconomiaAzienda>(
+        `${this.economicsUrl(tenantId)}/dues/${id}`,
+        input,
+        this.options(),
+      ),
+    );
+  }
+
+  addReceipt(tenantId: string, dueId: string, input: IncassoInput): Promise<EconomiaAzienda> {
+    return this.call(
+      this.http.put<EconomiaAzienda>(
+        `${this.economicsUrl(tenantId)}/dues/${dueId}/receipts/${uuidv7()}`,
+        input,
+        this.options(),
+      ),
+    );
+  }
+
+  /** Storno di un incasso per intero, con il motivo. */
+  reverseReceipt(
+    tenantId: string,
+    dueId: string,
+    receiptId: string,
+    input: { receivedOn: string; notes: string },
+  ): Promise<EconomiaAzienda> {
+    return this.call(
+      this.http.put<EconomiaAzienda>(
+        `${this.economicsUrl(tenantId)}/dues/${dueId}/receipts/${receiptId}/reversal/${uuidv7()}`,
+        input,
+        this.options(),
+      ),
+    );
+  }
+
+  /** Soglia di sospensione automatica in giorni; `null` la disattiva. */
+  saveBilling(tenantId: string, autoSuspendDays: number | null): Promise<EconomiaAzienda> {
+    return this.call(
+      this.http.put<EconomiaAzienda>(
+        `${this.economicsUrl(tenantId)}/billing`,
+        { autoSuspendDays },
+        this.options(),
+      ),
+    );
+  }
+
+  /** Scadenze di tutte le aziende: `month` come `yyyy-MM`; senza mese solo quelle da incassare. */
+  allDues(filter: { month?: string; state?: string }): Promise<RigaScadenza[]> {
+    let params = new HttpParams();
+    for (const key of ['month', 'state'] as const) {
+      const value = filter[key];
+      if (value) {
+        params = params.set(key, value);
+      }
+    }
+    return this.call(
+      this.http.get<RigaScadenza[]>(`${this.base}/economics/dues`, { ...this.options(), params }),
+    );
+  }
+
+  /** Genera subito le scadenze del mese corrente (lo fa comunque il processo giornaliero). */
+  generateDues(): Promise<{ created: number }> {
+    return this.call(
+      this.http.post<{ created: number }>(`${this.base}/economics/generate`, null, this.options()),
+    );
+  }
+
+  private economicsUrl(tenantId: string): string {
+    return `${this.base}/tenants/${tenantId}/economics`;
   }
 
   audit(tenantId: string): Promise<VoceAudit[]> {

@@ -15,6 +15,12 @@ export interface VoceConsole {
 
 const VOCI: readonly Omit<VoceConsole, 'percorso'>[] = [
   { etichetta: 'Aziende', icona: 'business', testid: 'nav-aziende', prefissi: ['', 'aziende'] },
+  {
+    etichetta: 'Pagamenti',
+    icona: 'receipt_long',
+    testid: 'nav-pagamenti',
+    prefissi: ['pagamenti'],
+  },
   { etichetta: 'Dashboard', icona: 'monitoring', testid: 'nav-dashboard', prefissi: ['dashboard'] },
   { etichetta: 'Costi', icona: 'payments', testid: 'nav-costi', prefissi: ['costi'] },
   {

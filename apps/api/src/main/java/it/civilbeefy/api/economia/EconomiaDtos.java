@@ -84,6 +84,13 @@ public final class EconomiaDtos {
                                      List<ScadenzaDto> dues, RiepilogoDto summary, StatoFatturazioneDto billing) {
     }
 
+    /**
+     * Scadenza nell'elenco di tutte le aziende (pagina Pagamenti). {@code tenantStatus} è vuoto per un'azienda
+     * eliminata, di cui resta solo il nome; {@code due} non porta gli incassi.
+     */
+    public record RigaScadenzaDto(UUID tenantId, String tenantName, String tenantStatus, ScadenzaDto due) {
+    }
+
     /** Riga del riepilogo per dashboard: un'azienda in un mese. Il nome resta anche dopo l'eliminazione. */
     public record RigaRiepilogoDto(UUID tenantId, String tenantName, BigDecimal expectedNet, BigDecimal expectedGross,
                                    BigDecimal collected, int overdueCount, BigDecimal overdueGross) {

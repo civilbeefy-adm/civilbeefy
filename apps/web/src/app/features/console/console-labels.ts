@@ -33,7 +33,37 @@ export const ACTION_LABELS: Record<string, string> = {
   'role.emergency-owner': 'Rimedio di emergenza: ruolo di sistema',
   'roles.backfill': 'Ruoli allineati al database',
   'roles.reconcile': 'Modelli di ruolo riconciliati',
+  'pricing.create': 'Condizione economica registrata',
+  'due.create': 'Scadenza creata',
+  'due.generate': 'Scadenza generata',
+  'due.update': 'Scadenza corretta',
+  'receipt.create': 'Incasso registrato',
+  'receipt.reverse': 'Incasso stornato',
+  'billing.update': 'Soglia di sospensione cambiata',
 };
+
+/** Stati calcolati di una scadenza (voce 1.5). */
+export const DUE_STATE_LABELS: Record<string, string> = {
+  free: 'Gratuita',
+  to_collect: 'Da incassare',
+  partial: 'Parziale',
+  paid: 'Incassata',
+  overdue: 'In ritardo',
+  cancelled: 'Annullata',
+};
+
+export const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  transfer: 'Bonifico',
+  card: 'Carta',
+  cash: 'Contanti',
+  other: 'Altro',
+};
+
+/** Mese di competenza (`yyyy-MM` o `yyyy-MM-dd`) come «novembre 2026». */
+export function monthLabel(iso: string): string {
+  const [y, m] = iso.split('-').map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' });
+}
 
 /**
  * Etichetta di un ruolo: quella dei ruoli base; per un ruolo personalizzato `<sigla>.<nome>` il solo
@@ -104,4 +134,14 @@ export function endOfDayIso(date: Date | null): string | null {
   const end = new Date(date);
   end.setHours(23, 59, 59, 0);
   return end.toISOString();
+}
+
+/** Giorno `yyyy-MM-dd` come «5 nov 2026», senza scarti di fuso. */
+export function dayLabel(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('it-IT', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
 }

@@ -1,5 +1,6 @@
 package it.civilbeefy.api.piattaforma;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -7,6 +8,7 @@ import it.civilbeefy.api.economia.EconomiaDtos.CondizioneInput;
 import it.civilbeefy.api.economia.EconomiaDtos.EconomiaAziendaDto;
 import it.civilbeefy.api.economia.EconomiaDtos.IncassoInput;
 import it.civilbeefy.api.economia.EconomiaDtos.RiepilogoPiattaformaDto;
+import it.civilbeefy.api.economia.EconomiaDtos.RigaScadenzaDto;
 import it.civilbeefy.api.economia.EconomiaDtos.ScadenzaInput;
 import it.civilbeefy.api.economia.EconomiaDtos.StatoFatturazioneInput;
 import it.civilbeefy.api.economia.EconomiaDtos.StornoInput;
@@ -79,6 +81,13 @@ public class EconomiaController {
     @PostMapping("/economics/generate")
     public Map<String, Integer> genera(@AuthenticationPrincipal Jwt jwt) {
         return Map.of("created", service.generaMese(AmministratorePiattaforma.from(jwt)));
+    }
+
+    /** Pagina Pagamenti: scadenze di tutte le aziende, per mese di competenza (AAAA-MM) e stato calcolato. */
+    @GetMapping("/economics/dues")
+    public List<RigaScadenzaDto> scadenze(@RequestParam(required = false) String month,
+                                          @RequestParam(required = false) String state) {
+        return service.scadenze(month, state);
     }
 
     @GetMapping("/economics/summary")
