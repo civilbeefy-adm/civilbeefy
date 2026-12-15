@@ -17,30 +17,41 @@ import org.springframework.web.server.ResponseStatusException;
 /**
  * Registro gasolio (voce 1.16d, decisioni di Alex del 14/12/2026). Le cisterne le aggiunge chi tiene l'inventario del
  * cantiere; carichi e rifornimenti li registrano tutti i ruoli di cantiere ({@code attrezzature-gasolio:edit}); il
- * prezzo al litro dei carichi lo inserisce solo chi ha {@code fuel:price} (Amministrativo e Manager). La giacenza resta
- * tra zero e la capacità: un rifornimento non supera il gasolio in cisterna, un carico non la fa traboccare. La
- * cisterna resta bloccata durante il controllo, così due movimenti simultanei non la superano insieme.
+ * prezzo al litro dei carichi lo inserisce solo chi ha {@code fuel:price} (Amministrativo e Manager). Un carico che ha
+ * già il prezzo lo correggono o cancellano chi ha {@code fuel:price} o {@code fuel:correct} (Capocantiere): risposta 4
+ * di Alex del 15/12/2026. La giacenza resta tra zero e la capacità: un rifornimento non supera il gasolio in cisterna,
+ * un carico non la fa traboccare. La cisterna resta bloccata durante il controllo, così due movimenti simultanei non la
+ * superano insieme. Quando la cisterna scende sotto il 20% arriva una notifica ai capocantiere del cantiere (risposta 5).
  */
 @Service
 public class GasolioService {
 
     static final String GASOLIO_EDIT = "attrezzature-gasolio:edit";
     static final String PREZZI = "fuel:price";
+    static final String CORREGGE = "fuel:correct";
     private static final UUID NESSUNO = new UUID(0, 0);
 
     private final CisternaRepository cisterne;
     private final MovimentoGasolioRepository movimenti;
     private final AttrezzaturaRepository attrezzature;
     private final OraMacchinaService ore;
+    private final AvvisoRiserva riserva;
     private final Clock clock;
 
     public GasolioService(CisternaRepository cisterne, MovimentoGasolioRepository movimenti,
-                          AttrezzaturaRepository attrezzature, OraMacchinaService ore, Clock clock) {
+                          AttrezzaturaRepository attrezzature, OraMacchinaService ore, AvvisoRiserva riserva,
+                          Clock clock) {
         this.cisterne = cisterne;
         this.movimenti = movimenti;
         this.attrezzature = attrezzature;
         this.ore = ore;
+        this.riserva = riserva;
         this.clock = clock;
+    }
+
+    /** Correggere litri e data di un carico con il prezzo, o cancellarlo: chi mette i prezzi e il Capocantiere. */
+    static boolean correggeCarichi(Set<String> autorita) {
+        return autorita.contains(PREZZI) || autorita.contains(CORREGGE);
     }
 
     /** Prezzi e fornitori li vede chi vede i costi delle attrezzature (anche il capocantiere) o chi li inserisce. */
@@ -74,8 +85,13 @@ public class GasolioService {
                     "In cisterna ci sono " + giacenza.toPlainString() + " litri: la capacità non può essere minore");
         }
         Instant at = clock.instant();
+        BigDecimal capacitaPrima = esistente.map(Cisterna::getCapacityLiters).orElse(null);
         Cisterna c = esistente.orElseGet(() -> new Cisterna(id, tenantId, input.siteId(), utente, at));
         c.aggiorna(input, utente, at);
+        if (capacitaPrima != null) {
+            // Una capacità più grande abbassa la percentuale: anche così la cisterna può scendere sotto il 20%.
+            riserva.seScende(c, giacenza, capacitaPrima, giacenza);
+        }
         return CisternaDto.from(cisterne.saveAndFlush(c), giacenza);
     }
 
@@ -128,12 +144,17 @@ public class GasolioService {
                     "Cisterna e tipo non si cambiano: cancella il movimento e registralo di nuovo");
         }
         Instant at = clock.instant();
+        BigDecimal prima = movimenti.giacenza(tenantId, cisterna.getId(), NESSUNO);
+        BigDecimal senza = movimenti.giacenza(tenantId, cisterna.getId(), id);
         if (!registro) {
-            // Solo il prezzo: il movimento deve esistere ed essere un carico.
-            MovimentoGasolio m = esistente.filter(MovimentoGasolio::isCarico)
+            // Amministrativo: litri, prezzo e fornitore di un carico già registrato (la data resta).
+            MovimentoGasolio m = esistente.filter(e -> prezzi && e.isCarico())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN,
-                            "Puoi inserire solo il prezzo dei carichi già registrati"));
-            m.prezzo(input, utente, at);
+                            "Puoi correggere solo i carichi già registrati"));
+            BigDecimal dopo = senza.add(input.liters());
+            controllaGiacenza(cisterna, dopo, true);
+            m.correggiCarico(input, utente, at);
+            riserva.seScende(cisterna, prima, cisterna.getCapacityLiters(), dopo);
             return MovimentoGasolioDto.from(movimenti.saveAndFlush(m), true);
         }
         boolean carico = MovimentoGasolio.CARICO.equals(input.kind());
@@ -143,38 +164,45 @@ public class GasolioService {
                     && e.getMovementDate().equals(input.movementDate())).isPresent();
             controllaMezzo(tenantId, input, giaValido, cisterna);
         }
-        if (!prezzi && esistente.filter(e -> e.isCarico() && e.getUnitPrice() != null
+        if (!correggeCarichi(autorita) && esistente.filter(e -> e.isCarico() && e.getUnitPrice() != null
                 && (e.getLiters().compareTo(input.liters()) != 0
                         || !e.getMovementDate().equals(input.movementDate()))).isPresent()) {
-            // Litri e data di un carico con il prezzo fanno il costo del cantiere: li cambia chi mette il prezzo.
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Questo carico ha già il prezzo: litri e data li corregge l'Amministrativo o il Manager");
+            // Litri e data di un carico con il prezzo fanno il costo del cantiere: li cambia chi può correggerlo.
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Questo carico ha già il prezzo: litri e data "
+                    + "li corregge l'Amministrativo, il Manager o il Capocantiere");
         }
-        BigDecimal senza = movimenti.giacenza(tenantId, cisterna.getId(), id);
-        controllaGiacenza(cisterna, carico ? senza.add(input.liters()) : senza.subtract(input.liters()), carico);
+        BigDecimal dopo = carico ? senza.add(input.liters()) : senza.subtract(input.liters());
+        controllaGiacenza(cisterna, dopo, carico);
         MovimentoGasolio m = esistente.orElseGet(
                 () -> new MovimentoGasolio(id, tenantId, cisterna, input.kind(), utente, at));
         m.aggiorna(input, prezzi, utente, at);
+        riserva.seScende(cisterna, prima, cisterna.getCapacityLiters(), dopo);
         return MovimentoGasolioDto.from(movimenti.saveAndFlush(m), vedePrezzi(autorita));
     }
 
     /**
      * Cancellazione logica, idempotente. Anche togliere un movimento tiene la giacenza tra zero e la capacità (un carico
-     * già dato ai mezzi resta, un rifornimento non fa traboccare la cisterna); un carico con il prezzo lo toglie solo
-     * chi ha il permesso dei prezzi.
+     * già dato ai mezzi resta, un rifornimento non fa traboccare la cisterna). Chi tiene il registro toglie i movimenti,
+     * l'Amministrativo (solo {@code fuel:price}) i carichi; un carico con il prezzo lo toglie solo chi può correggerlo.
      */
     @Transactional
     public void cancellaMovimento(UUID id, String utente, Set<String> autorita) {
         UUID tenantId = ContestoTenant.require();
         movimenti.findByIdAndTenantId(id, tenantId).filter(m -> !m.isDeleted()).ifPresent(m -> {
             ore.controllaCantiere(tenantId, m.getSiteId(), utente, HttpStatus.NOT_FOUND);
-            if (m.isCarico() && m.getUnitPrice() != null && !autorita.contains(PREZZI)) {
+            if (!autorita.contains(GASOLIO_EDIT) && !(m.isCarico() && autorita.contains(PREZZI))) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Puoi cancellare solo i carichi");
+            }
+            if (m.isCarico() && m.getUnitPrice() != null && !correggeCarichi(autorita)) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                        "Questo carico ha già il prezzo: lo toglie l'Amministrativo o il Manager");
+                        "Questo carico ha già il prezzo: lo toglie l'Amministrativo, il Manager o il Capocantiere");
             }
             Cisterna cisterna = cisterne.blocca(m.getTankId(), tenantId).orElseThrow();
-            controllaGiacenza(cisterna, movimenti.giacenza(tenantId, m.getTankId(), id), m.isCarico());
+            BigDecimal prima = movimenti.giacenza(tenantId, m.getTankId(), NESSUNO);
+            BigDecimal dopo = movimenti.giacenza(tenantId, m.getTankId(), id);
+            controllaGiacenza(cisterna, dopo, m.isCarico());
             m.markDeleted(utente, clock.instant());
+            riserva.seScende(cisterna, prima, cisterna.getCapacityLiters(), dopo);
         });
         movimenti.flush();
     }

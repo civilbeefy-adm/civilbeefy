@@ -62,9 +62,12 @@ public class GasolioController {
         return service.movimenti(siteId, jwt.getSubject(), AttrezzaturaController.permessi(auth));
     }
 
-    /** Upsert idempotente; con il solo {@code fuel:price} aggiorna il prezzo di un carico esistente. */
+    /**
+     * Upsert idempotente; con il solo {@code fuel:price} corregge litri e prezzo di un carico esistente. Chi ha
+     * {@code fuel:correct} corregge anche i carichi che hanno già il prezzo (il servizio decide riga per riga).
+     */
     @PutMapping("/api/fuel-movements/{id}")
-    @PreAuthorize("hasAnyAuthority('attrezzature-gasolio:edit', 'fuel:price')")
+    @PreAuthorize("hasAnyAuthority('attrezzature-gasolio:edit', 'fuel:price', 'fuel:correct')")
     public MovimentoGasolioDto salvaMovimento(@AuthenticationPrincipal Jwt jwt, Authentication auth,
                                               @PathVariable UUID id,
                                               @Valid @RequestBody MovimentoGasolioDto.Input input) {
@@ -73,7 +76,7 @@ public class GasolioController {
 
     @DeleteMapping("/api/fuel-movements/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("hasAuthority('attrezzature-gasolio:edit')")
+    @PreAuthorize("hasAnyAuthority('attrezzature-gasolio:edit', 'fuel:price', 'fuel:correct')")
     public void cancellaMovimento(@AuthenticationPrincipal Jwt jwt, Authentication auth, @PathVariable UUID id) {
         service.cancellaMovimento(id, jwt.getSubject(), AttrezzaturaController.permessi(auth));
     }

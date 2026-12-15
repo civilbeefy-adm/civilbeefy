@@ -94,8 +94,10 @@ export interface DatiDialogoMovimento {
   movimento?: MovimentoGasolio;
   /** Può inserire il prezzo al litro (Amministrativo, Manager). */
   prezzi: boolean;
-  /** Tiene il registro: senza, cambia solo prezzo e fornitore. */
+  /** Tiene il registro: senza, corregge solo litri, prezzo e fornitore dei carichi. */
   registro: boolean;
+  /** Corregge litri e data dei carichi che hanno già il prezzo (Amministrativo, Manager, Capocantiere). */
+  corregge: boolean;
 }
 
 /**
@@ -143,7 +145,7 @@ export interface DatiDialogoMovimento {
           }
         </mat-form-field>
       }
-      <app-campo-data etichetta="Data" [(valore)]="giorno" [disabilitato]="!data.registro" />
+      <app-campo-data etichetta="Data" [(valore)]="giorno" [disabilitato]="!dataLibera" />
       <mat-form-field>
         <mat-label>Litri</mat-label>
         <input
@@ -151,7 +153,7 @@ export interface DatiDialogoMovimento {
           inputmode="decimal"
           [ngModel]="quanti()"
           (ngModelChange)="quanti.set($event)"
-          [disabled]="!data.registro"
+          [disabled]="!litriLiberi"
           required
         />
         <span matTextSuffix>l</span>
@@ -225,6 +227,10 @@ export class MovimentoGasolioDialog {
     this.m?.tankId ?? this.data.tankId ?? this.data.cisterne[0]?.id,
   );
   protected readonly quanti = signal<string | number>(this.m?.liters ?? '');
+  /** Un carico con il prezzo fa il costo del cantiere: litri e data li cambia solo chi può correggerlo. */
+  private readonly conPrezzo = this.m?.kind === 'load' && this.m.unitPrice != null;
+  protected readonly dataLibera = this.data.registro && (!this.conPrezzo || this.data.corregge);
+  protected readonly litriLiberi = this.data.registro ? this.dataLibera : this.data.prezzi;
   protected mezzo = this.m?.equipmentId ?? null;
   protected giorno = this.m?.movementDate ?? oggiIso();
   protected contaore: string | number = this.m?.hourMeter ?? '';

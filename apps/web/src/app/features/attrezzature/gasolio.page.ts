@@ -215,13 +215,11 @@ const EURO = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR'
                           (click)="movimento(m.kind, m.tankId, m)"
                         >
                           <mat-icon>edit</mat-icon
-                          >{{ puoRegistrare() ? 'Modifica' : 'Inserisci il prezzo' }}
+                          >{{ puoRegistrare() ? 'Modifica' : 'Correggi il carico' }}
                         </button>
-                        @if (puoRegistrare()) {
-                          <button mat-menu-item type="button" (click)="cancella(m)">
-                            <mat-icon>delete</mat-icon>Cancella
-                          </button>
-                        }
+                        <button mat-menu-item type="button" (click)="cancella(m)">
+                          <mat-icon>delete</mat-icon>Cancella
+                        </button>
                       </mat-menu>
                     }
                   </li>
@@ -517,6 +515,10 @@ export class GasolioPage implements OnInit {
     this.profilo.permissions().has('attrezzature-gasolio:edit'),
   );
   protected readonly puoPrezzi = computed(() => this.profilo.permissions().has('fuel:price'));
+  /** Corregge o cancella i carichi che hanno già il prezzo (risposta di Alex del 15/12/2026). */
+  protected readonly puoCorreggere = computed(
+    () => this.puoPrezzi() || this.profilo.permissions().has('fuel:correct'),
+  );
   protected readonly puoCisterne = computed(() =>
     this.profilo.permissions().has('attrezzature-inventario:edit'),
   );
@@ -644,6 +646,7 @@ export class GasolioPage implements OnInit {
             mezzi: mezziConOre(this.mezzi(), siteId),
             prezzi: this.puoPrezzi(),
             registro: this.puoRegistrare(),
+            corregge: this.puoCorreggere(),
           },
         })
         .afterClosed(),

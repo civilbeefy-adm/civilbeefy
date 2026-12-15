@@ -112,6 +112,11 @@ class ModelliRuoloTest {
         for (String r : new String[] { "capocantiere", "caposquadra", "operaio" }) {
             assertThat(permessi(r)).as(r).doesNotContain("fuel:price");
         }
+        // Risposta 4 di Alex del 15/12/2026: un carico con il prezzo lo corregge anche il capocantiere.
+        assertThat(permessi("capocantiere")).contains("fuel:correct");
+        for (String r : new String[] { "caposquadra", "operaio" }) {
+            assertThat(permessi(r)).as(r).doesNotContain("fuel:correct");
+        }
     }
 
     @Test
