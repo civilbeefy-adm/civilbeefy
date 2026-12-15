@@ -12,7 +12,8 @@ import org.junit.jupiter.api.Test;
 class ModelliRuoloTest {
 
     private final CatalogoPermessi catalogo = new CatalogoPermessi(List.of(new PermessiNucleo(), new PermessiMenu(),
-            new it.civilbeefy.api.contabilita.PermessiContabilita()));
+            new it.civilbeefy.api.contabilita.PermessiContabilita(),
+            new it.civilbeefy.api.attrezzature.PermessiAttrezzature()));
 
     @Test
     void ogniPermessoDeiModelliEsisteNelCatalogo() {
@@ -95,7 +96,22 @@ class ModelliRuoloTest {
     void soloIlRuoloDiSistemaHaRolesManagePerImpostazione() {
         assertThat(ModelliRuolo.STANDARD).noneMatch(m -> m.permessi().contains("roles:manage"));
         assertThat(ModelliRuolo.STANDARD.stream().filter(m -> m.codice().equals("manager")).findFirst().orElseThrow()
-                .versione()).isEqualTo(6);
+                .versione()).isEqualTo(7);
+    }
+
+    @Test
+    void gasolioComeDecisoDaAlex() {
+        // Voce 1.16d: tutti i ruoli di cantiere registrano carichi e rifornimenti; il prezzo solo Amministrativo e
+        // Manager (e la Proprietà, che ha tutto).
+        for (String r : new String[] { "manager", "capocantiere", "caposquadra", "operaio" }) {
+            assertThat(permessi(r)).as(r).contains("attrezzature-gasolio:edit");
+        }
+        for (String r : new String[] { "proprieta", "manager", "amministrativo" }) {
+            assertThat(permessi(r)).as(r).contains("fuel:price");
+        }
+        for (String r : new String[] { "capocantiere", "caposquadra", "operaio" }) {
+            assertThat(permessi(r)).as(r).doesNotContain("fuel:price");
+        }
     }
 
     @Test

@@ -49,15 +49,23 @@ public final class ModelliRuolo {
     /** Segnare le ore dei mezzi nel registro delle ore (voce 1.16c, decisione di Alex del 14/12/2026). */
     private static final Set<String> ORE_MEZZI = Set.of("attrezzature-ore:edit");
 
+    /** Registrare carichi e rifornimenti di gasolio, senza prezzi (voce 1.16d, decisione di Alex del 14/12/2026). */
+    private static final Set<String> GASOLIO = Set.of("attrezzature-gasolio:view", "attrezzature-gasolio:edit");
+
+    /** Inserire il prezzo al litro dei carichi di gasolio (voce 1.16d): Amministrativo, Manager e Proprietà. */
+    private static final String PREZZO_GASOLIO = "fuel:price";
+
     public static final List<ModelloRuolo> STANDARD = List.of(
             // Proprietà: tutte le voci di menu in modifica e le funzioni operative. Non ha roles:manage, che per
             // impostazione ha solo il ruolo di sistema (ADR 0035, sezione 9).
             // Versione 2: aggiunto company:manage (dati anagrafici dell'azienda).
             // Versione 3: aggiunto accounting:approve (lucchetto della Contabilità, voce 1.17b).
             // Versione 4: voce «Situazione cantiere» (voce 1.17d).
-            new ModelloRuolo("proprieta", 4, "Proprietà", unisci(VociMenu.tutti(), Set.of(
+            // Versione 5: prezzo del gasolio (fuel:price, voce 1.16d).
+            new ModelloRuolo("proprieta", 5, "Proprietà", unisci(VociMenu.tutti(), Set.of(
                     Permesso.USERS_MANAGE.code(), Permesso.NOTIFICATIONS_SEND.code(), Permesso.ASSISTANT_USE.code(),
-                    Permesso.ATTACHMENTS_WRITE.code(), Permesso.COMPANY_MANAGE.code(), APPROVA_CONTABILITA)), "all"),
+                    Permesso.ATTACHMENTS_WRITE.code(), Permesso.COMPANY_MANAGE.code(), APPROVA_CONTABILITA,
+                    PREZZO_GASOLIO)), "all"),
             // Versione 3: le voci di menu sostituiscono i permessi site:* e management:view (modifica dove prima
             // c'era la voce). Versione 2: tolto roles:manage (era una bozza); un'azienda può concederlo al Manager
             // personalizzando il ruolo.
@@ -67,8 +75,9 @@ public final class ModelliRuolo {
             // bozza); un'azienda può concederlo al Manager personalizzando il ruolo.
             // Versione 5 (manager): accounting:approve, conferma e sblocca i SAL e segna i pagamenti (voce 1.17b).
             // Versione 6 (manager): voce «Situazione cantiere» (voce 1.17d).
-            new ModelloRuolo("manager", 6, "Manager", unisci(conAllegati(VociMenu.modifica(Area.DIREZIONE,
-                    Area.COORDINAMENTO, Area.CANTIERE)), Set.of(APPROVA_CONTABILITA)), "all"),
+            // Versione 7 (manager e amministrativo): prezzo del gasolio (fuel:price, decisione di Alex, voce 1.16d).
+            new ModelloRuolo("manager", 7, "Manager", unisci(conAllegati(VociMenu.modifica(Area.DIREZIONE,
+                    Area.COORDINAMENTO, Area.CANTIERE)), Set.of(APPROVA_CONTABILITA, PREZZO_GASOLIO)), "all"),
             // Versione 3 (amministrativo): DDT ed elenco materiali in sola lettura, con le foto dei DDT, per
             // controllare le fatture (decisione di Alex, voce 1.14a); un'azienda può dargli la modifica dai Ruoli.
             // Versione 4 (amministrativo): parco, inventario e noleggi delle attrezzature in sola lettura, con i costi
@@ -76,10 +85,11 @@ public final class ModelliRuolo {
             // Versione 5 (amministrativo): accounting:approve e caricamento degli allegati (registri e fatture dei SAL),
             // tutta la Contabilità in modifica (decisione di Alex, domanda C2 della voce 1.17).
             // Versione 6 (amministrativo): voce «Situazione cantiere» (voce 1.17d).
-            new ModelloRuolo("amministrativo", 6, "Amministrativo", unisci(VociMenu.modifica(Area.DIREZIONE),
+            new ModelloRuolo("amministrativo", 7, "Amministrativo", unisci(VociMenu.modifica(Area.DIREZIONE),
                     Set.of("materiali-ddt:view", "materiali-elenco:view", Permesso.ATTACHMENTS_READ.code(),
                             Permesso.ATTACHMENTS_WRITE.code(), "attrezzature-parco:view",
-                            "attrezzature-inventario:view", "attrezzature-noleggi:view", APPROVA_CONTABILITA)),
+                            "attrezzature-inventario:view", "attrezzature-noleggi:view", APPROVA_CONTABILITA,
+                            "attrezzature-gasolio:view", PREZZO_GASOLIO)),
                     "all"),
             // Versione 4 (capocantiere): il parco di proprietà lo modificano solo Manager e Proprietà; il capocantiere
             // lo consulta e carica o rilascia i mezzi sui suoi cantieri dall'inventario (decisione di Alex, voce 1.16a).
@@ -96,10 +106,13 @@ public final class ModelliRuolo {
             // vedono più (come nella Beta: le lavorazioni le scrivono nelle ore, voce 1.13a).
             // Versione 5 (caposquadra e operaio): «Segnala un problema» sulle attrezzature dal telefono (voce 1.16b).
             // Versione 6 (caposquadra): segna le ore dei mezzi del cantiere nel registro delle ore (voce 1.16c).
-            new ModelloRuolo("caposquadra", 6, "Caposquadra", conAllegati(unisci(unisci(VociMenu.modifica(Area.LAVORO,
-                    Area.SQUADRA), VociMenu.consultazione(Area.CANTIERE)), unisci(SEGNALA, ORE_MEZZI))), "all"),
-            new ModelloRuolo("operaio", 5, "Operaio", conAllegati(unisci(unisci(VociMenu.modifica(Area.LAVORO),
-                    VociMenu.consultazione(Area.CANTIERE)), SEGNALA)), "all"),
+            // Versione 7 (caposquadra) e 6 (operaio): registrano carichi e rifornimenti di gasolio, senza prezzi
+            // (decisione di Alex del 14/12/2026, voce 1.16d).
+            new ModelloRuolo("caposquadra", 7, "Caposquadra", conAllegati(unisci(unisci(VociMenu.modifica(Area.LAVORO,
+                    Area.SQUADRA), VociMenu.consultazione(Area.CANTIERE)), unisci(unisci(SEGNALA, ORE_MEZZI),
+                    GASOLIO))), "all"),
+            new ModelloRuolo("operaio", 6, "Operaio", conAllegati(unisci(unisci(VociMenu.modifica(Area.LAVORO),
+                    VociMenu.consultazione(Area.CANTIERE)), unisci(SEGNALA, GASOLIO))), "all"),
             // Nessun permesso finché non si decide cosa può fare un subappaltatore o un cottimista.
             modello("subappaltatore", "Subappaltatore / Cottimista", Set.of()));
 

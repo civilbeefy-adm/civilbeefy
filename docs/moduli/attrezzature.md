@@ -2,8 +2,8 @@
 
 > Stato: **confermata da Alex** ([ADR 0046](../decisioni/0046-attrezzature-e-materiale-usato.md)); da rivedere con Jorge (scritta da Alex con Claude). Voce **1.16** di
 > [roadmap.md](../roadmap.md), divisa in parti: **1.16a** parco di proprietà, inventario di cantiere, noleggi e
-> acquisti; **1.16b** segnalazioni, manutenzioni e interventi con notifiche; **1.16c** ore delle macchine (registro e rapportino); poi 1.16d
-> registro gasolio, 1.16e import da Excel e fatture di manutenzione (con Fornitori). Fonte: Beta di Alex (modulo
+> acquisti; **1.16b** segnalazioni, manutenzioni e interventi con notifiche; **1.16c** ore delle macchine (registro e rapportino);
+> **1.16d** registro gasolio; poi 1.16e import da Excel e fatture di manutenzione (con Fornitori). Fonte: Beta di Alex (modulo
 > `att`) e il suo documento di specifica (`Jorge.md`, §5.5, §8, regole 3 e 4).
 
 **Scopo.** L'impresa tiene in un solo elenco tutte le attrezzature e i mezzi: quelli di proprietà (il «parco»),
@@ -31,6 +31,15 @@ più di 0 a 24), `source` (`report` dal rapportino / `register` dal registro), `
 giorno** (indice unico parziale): rapportino e registro scrivono la stessa riga, quindi le ore non si contano due volte;
 un secondo invio per lo stesso mezzo e giorno (anche con un altro id, da un altro dispositivo) sostituisce le ore.
 
+Tabelle del **registro gasolio** (**V35**, 1.16d). `fuel_tanks` (cisterne): `site_id`, `name`, `capacity_liters`
+(> 0), `notes`. `fuel_movements`: `tank_id`, `site_id` (della cisterna), `kind` (`load` carico di gasolio comprato /
+`refuel` rifornimento di un mezzo dalla cisterna), `movement_date`, `liters` (> 0); per il rifornimento `equipment_id`
+(obbligatorio) e `hour_meter` (lettura del contaore, facoltativa); per il carico `supplier` e `unit_price` (prezzo al
+litro). La **giacenza** non si salva: è carichi meno rifornimenti. Il server la tiene tra 0 e la capacità (cisterna
+bloccata durante il controllo): un rifornimento non supera il gasolio in cisterna, un carico non la fa traboccare, un
+carico già dato ai mezzi non si riduce né si cancella, la capacità non scende sotto la giacenza, una cisterna con
+movimenti non si toglie. Cisterna e tipo di un movimento non cambiano dopo la creazione.
+
 Tabella `equipment_reports` (**V22**, segnalazioni): `equipment_id`, `site_id`, `kind` (`fault` guasto /
 `maintenance` manutenzione da fare / `request` intervento da richiedere), `description`, foto (allegati,
 `entityType = equipment_reports`), `status` (`open` / `taken` presa in carico / `closed`), `reported_by`,
@@ -50,6 +59,17 @@ Nessun permesso nuovo: le voci esistono già in `VociMenu` (`attrezzature-parco`
   versione 6 del modello, il Caposquadra) o chi compila il rapportino (`rapportini-giorno:edit`), sui cantieri del suo
   ambito, solo per i mezzi con scheda presenti sul cantiere. Operaio e Caposquadra le consultano. Le ore non mostrano
   costi: il costo lo calcola la Contabilità.
+- **Registro gasolio** (1.16d, decisioni di Alex del 14/12/2026): carichi e rifornimenti li registrano **tutti i ruoli di
+  cantiere** (`attrezzature-gasolio:edit`: Manager, Capocantiere e, con nuove versioni dei modelli, Caposquadra v7 e
+  Operaio v6), sui cantieri del loro ambito, solo verso i mezzi con scheda presenti sul cantiere (stessa regola delle
+  ore). Il **prezzo al litro** lo inseriscono solo **Amministrativo e Manager** (permesso nuovo `fuel:price`, modelli
+  Manager v7, Amministrativo v7, Proprietà v5): chi non ce l'ha manda i litri e il prezzo che invia viene ignorato;
+  l'Amministrativo (che ha `attrezzature-gasolio:view` e `fuel:price`, non `:edit`) aggiorna solo prezzo e fornitore
+  dei carichi già registrati. Le **cisterne** le aggiunge e toglie chi tiene l'inventario del cantiere
+  (`attrezzature-inventario:edit`, Capocantiere e superiori). Prezzi e fornitori li vede chi ha `fuel:price` o vede i
+  costi delle attrezzature (anche il Capocantiere). Il costo **litri × prezzo dei carichi** entra nei costi industriali
+  del cantiere (categoria «equipment», righe `fuel`); i rifornimenti non costano di nuovo; un carico senza prezzo
+  compare negli avvisi.
 - **Segnalazioni**: chi ha `attrezzature-segnalazioni:edit` le prende in carico e le chiude. Operaio e Caposquadra
   possono **aprirle** dal telefono: nuova versione dei loro modelli di ruolo con `attrezzature-segnalazioni:view`
   (nel codice non c'è un endpoint separato: `PUT /api/equipment-reports/{id}` è aperto a chi ha `:view`, che può
@@ -65,12 +85,19 @@ Nessun permesso nuovo: le voci esistono già in `VociMenu` (`attrezzature-parco`
 - **Ore attrezzature** (registro, 1.16c): cantiere e settimana, griglia mezzi × giorni con i totali per riga e per
   giorno; cella vuota o 0 = toglie le ore di quel giorno. Nel **rapportino del giorno** la sezione «Mezzi presenti»:
   «Aggiungi il mezzo» con le ore, ore modificabili, «Togli»; mostra se le ore vengono dal registro.
+- **Registro gasolio** (1.16d): per cantiere, le cisterne disegnate con il livello che sale e scende, la tacca del 20%
+  e l'etichetta «Sotto il 20%: da ricaricare» (avviso solo nella pagina, come nella Beta); «Rifornisci un mezzo»
+  (mezzo, data, litri, contaore) e «Carico» (data, litri, prezzo e fornitore per chi li inserisce) con il limite
+  mostrato nel campo; elenco dei movimenti; tabella «Consumo dei mezzi» con litri dati e **consumo medio** in l/h dal
+  contaore, escluso il primo rifornimento; «Esporta in Excel» (.xlsx con i fogli Movimenti e Consumi, prezzi solo per
+  chi li vede).
 - **Segnalazioni**: «Da gestire» / «Chiuse»; sul telefono «Segnala un problema» con foto; «Prendi in carico»,
   «Chiudi con intervento» (esito, costo, stato del mezzo).
 
 ## Offline
 Tabelle Dexie `equipment` (con i carichi sui cantieri dentro a ogni riga, `assignments`) e `equipment_reports`
-(`version(10)`), `equipment_hours` (`version(15)`, indice `[siteId+workDate]`), cancellate all'uscita con tutte le altre; non c'è una tabella locale `equipment_assignments`: il
+(`version(10)`), `equipment_hours` (`version(15)`, indice `[siteId+workDate]`), `fuel_tanks` e `fuel_movements`
+(`version(17)`, per cantiere; offline la giacenza si ricalcola dai movimenti), cancellate all'uscita con tutte le altre; non c'è una tabella locale `equipment_assignments`: il
 carico è una scrittura in outbox su `/api/equipment-assignments` (solo `PUT`, quantità 0 = rilascia). Le scritture
 passano dalla outbox con `PUT`/`DELETE` idempotenti su attrezzature e segnalazioni. La regola «non oltre la quantità» la ricontrolla il server:
 se due cantieri caricano offline lo stesso mezzo, il secondo invio è rifiutato e compare tra i conflitti.
@@ -105,13 +132,36 @@ Scelte provvisorie (le più semplici, da confermare):
 - **P4. Caposquadra**: il rapportino del giorno non lo vede (versione 4 del modello); segna le ore dal registro
   «Ore attrezzature» (permesso `attrezzature-ore:edit`, versione 6 del modello Caposquadra).
 
+Decisioni di Alex del 14/12/2026 sul registro gasolio (1.16d):
+16. Prima versione **completa come la Beta**: cisterne, carichi, rifornimenti vincolati a giacenza e capacità, avviso
+    sotto il 20%, consumo medio per mezzo escluso il primo rifornimento, export xlsx. **Fatto.**
+17. Carichi, rifornimenti e litri li registrano **tutti i ruoli di cantiere**. **Fatto.**
+18. Il prezzo al litro lo inseriscono **solo Amministrativo e Manager**; litri × prezzo entra nei costi del cantiere.
+    **Fatto.**
+
+Scelte provvisorie del registro gasolio (da confermare):
+- **G1. Chi vede i prezzi**: come il resto delle Attrezzature, anche il Capocantiere (chi vede i costi); Operaio e
+  Caposquadra no.
+- **G2. Consumo medio**: litri dati dopo il primo rifornimento con lettura del **contaore**, fino all'ultimo con
+  lettura (compresi quelli senza lettura in mezzo), diviso le ore tra le due letture (metodo «pieno su pieno»); senza almeno due letture il consumo resta «—». Calcolato sui
+  movimenti del cantiere scelto.
+- **G3. Chi aggiunge le cisterne**: chi tiene l'inventario del cantiere (Capocantiere, Manager, Proprietà).
+- **G4. Giacenza**: una sola giacenza attuale (non per data): un rifornimento registrato in ritardo con una data
+  vecchia si controlla sul gasolio che c'è oggi.
+- **G5. Mezzi di subappaltatori e cottimisti**: per ora non si riforniscono (arriveranno con la 1.12g, spostata in
+  Attrezzature).
+- **G6. Carichi con il prezzo**: una volta che l'Amministrativo o il Manager ha messo il prezzo, litri e data del carico
+  li corregge (o il carico lo cancella) solo chi ha `fuel:price`, perché cambierebbero il costo del cantiere.
+
 ## Fuori scopo (per ora)
-Registro gasolio (1.16d), import da Excel e fatture di manutenzione
+Import da Excel e fatture di manutenzione
 lette con IA (1.16e, con Fornitori), avvisi di scadenza via email.
 
 ## Fatto quando
 1.16a: migrazione V21 con RLS, test (isolamento tra aziende, `DELETE` ripetuto, quantità non superata, cantiere
 della stessa azienda, costi nascosti a chi non li vede), pagine con Dexie e outbox, schermate PC e telefono.
 1.16b: migrazione V22, test (chi apre e chi chiude, stato del mezzo, notifiche), pagine, schermate.
+1.16d: migrazione V35, test (giacenza tra zero e capacità, solo mezzi con scheda sul cantiere, prezzo solo con
+`fuel:price`, isolamento tra aziende, `DELETE` ripetuto, costo litri × prezzo), pagina Registro gasolio con export.
 1.16c: migrazione V30, test (una riga per mezzo e giorno, solo mezzi con scheda sul cantiere, isolamento tra aziende,
 `DELETE` ripetuto, chi scrive e chi legge, costo solo per i mezzi di proprietà), registro e sezione del rapportino.

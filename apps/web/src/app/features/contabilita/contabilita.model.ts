@@ -44,7 +44,7 @@ export interface CostoCantiere {
 
 export type DatiCosto = Omit<CostoCantiere, 'id' | 'version'>;
 
-export type FonteRiga = 'hours' | 'sal' | 'ddt' | 'rental' | 'purchase' | 'manual';
+export type FonteRiga = 'hours' | 'sal' | 'ddt' | 'rental' | 'purchase' | 'fuel' | 'manual';
 
 export interface RigaCosto {
   source: FonteRiga;
