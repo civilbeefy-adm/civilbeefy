@@ -126,6 +126,8 @@ export class DbLocale extends Dexie {
   equipment!: Table<AttrezzaturaLocale, string>;
   equipment_reports!: Table<SegnalazioneLocale, string>;
   equipment_hours!: Table<OraMacchinaLocale, string>;
+  fuel_tanks!: Table<CisternaLocale, string>;
+  fuel_movements!: Table<MovimentoGasolioLocale, string>;
   material_movements!: Table<MovimentoLocale, string>;
   todo_tasks!: Table<CompitoLocale, string>;
   todo_task_outcomes!: Table<EsitoCompitoLocale, string>;
@@ -238,6 +240,11 @@ export class DbLocale extends Dexie {
     this.version(16).stores({
       squads: 'id, tenantId, siteId',
       squad_members: 'id, tenantId, squadId, workerId',
+    });
+    // Attrezzature, registro gasolio (voce 1.16d): cisterne di cantiere e loro movimenti (carichi e rifornimenti).
+    this.version(17).stores({
+      fuel_tanks: 'id, tenantId, siteId',
+      fuel_movements: 'id, tenantId, siteId, tankId',
     });
   }
 }
@@ -409,6 +416,23 @@ export interface OraMacchinaLocale {
   equipmentId: string;
   siteId: string;
   workDate: string;
+  [campo: string]: unknown;
+}
+
+/** Cisterna di gasolio nella copia locale: stessi campi di `GET /api/fuel-tanks`. */
+export interface CisternaLocale {
+  id: string;
+  tenantId?: string;
+  siteId: string;
+  [campo: string]: unknown;
+}
+
+/** Movimento del registro gasolio nella copia locale: stessi campi di `GET /api/fuel-movements`. */
+export interface MovimentoGasolioLocale {
+  id: string;
+  tenantId?: string;
+  siteId: string;
+  tankId: string;
   [campo: string]: unknown;
 }
 

@@ -268,6 +268,12 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'attrezzature/gasolio',
+        canActivate: [permissionGuard('attrezzature-gasolio:view')],
+        loadComponent: () =>
+          import('./features/attrezzature/gasolio.page').then((m) => m.GasolioPage),
+      },
+      {
         path: 'attrezzature/segnalazioni',
         canActivate: [permissionGuard('attrezzature-segnalazioni:view')],
         loadComponent: () =>
