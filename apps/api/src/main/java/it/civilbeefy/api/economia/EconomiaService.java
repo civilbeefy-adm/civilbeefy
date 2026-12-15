@@ -210,10 +210,7 @@ public class EconomiaService {
             return Optional.empty();
         }
         CondizioneDto c = condition.get();
-        long elapsed = ChronoUnit.MONTHS.between(c.validFrom().withDayOfMonth(1), month);
-        BigDecimal net = elapsed < c.freeMonths() ? money(BigDecimal.ZERO)
-                : money(c.unitFee().multiply(BigDecimal.valueOf(users))
-                        .multiply(CENTO.subtract(c.discountPercent())).divide(CENTO, 2, RoundingMode.HALF_UP));
+        BigDecimal net = quota(c, users, month);
         UUID id = UUID.randomUUID();
         int inserted = jdbc.update("""
                 INSERT INTO tenant_payment_dues (id, tenant_id, period_month, due_on, users_billed, amount_net,
@@ -505,6 +502,14 @@ public class EconomiaService {
             return "overdue";
         }
         return received.signum() > 0 ? "partial" : "to_collect";
+    }
+
+    /** Quota mensile netta del mese {@code month}: tariffa × utenti × (1 − sconto), 0 nei mesi gratuiti. */
+    public static BigDecimal quota(CondizioneDto c, int users, LocalDate month) {
+        long elapsed = ChronoUnit.MONTHS.between(c.validFrom().withDayOfMonth(1), month.withDayOfMonth(1));
+        return elapsed < c.freeMonths() ? money(BigDecimal.ZERO)
+                : money(c.unitFee().multiply(BigDecimal.valueOf(users))
+                        .multiply(CENTO.subtract(c.discountPercent())).divide(CENTO, 2, RoundingMode.HALF_UP));
     }
 
     static BigDecimal lordo(BigDecimal net, BigDecimal vatRate) {
