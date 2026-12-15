@@ -224,13 +224,13 @@ function quota(valore: number, massimo: number): number {
                       /><span matTextSuffix>%</span></mat-form-field
                     >
                     <mat-form-field class="s6"
-                      ><mat-label>Responsabile (identificativo utente)</mat-label>
-                      <input
-                        matInput
-                        name="managerId"
-                        [(ngModel)]="dati.managerId"
-                        maxlength="100"
-                      />
+                      ><mat-label>Responsabile</mat-label>
+                      <mat-select name="managerId" [(ngModel)]="dati.managerId">
+                        <mat-option [value]="null">Nessuno</mat-option>
+                        @for (p of personeResponsabile(); track p.id) {
+                          <mat-option [value]="p.id">{{ p.name }}</mat-option>
+                        }
+                      </mat-select>
                       <mat-hint
                         >I ruoli con ambito «assegnati» vedono solo i cantieri di cui sono
                         responsabili.</mat-hint
@@ -689,6 +689,13 @@ export class CantiereSchedaPage implements OnInit {
   readonly caricamento = signal(true);
   readonly contatti = signal<Contatto[]>([]);
   scheda = 0;
+  /** Persone tra cui scegliere il responsabile; se quello salvato non è più in elenco resta selezionabile. */
+  personeResponsabile(): PersonaScelta[] {
+    const id = this.dati.managerId;
+    return id && !this.persone.some((p) => p.id === id)
+      ? [...this.persone, { id, name: `Utente non in elenco (${id})` }]
+      : this.persone;
+  }
   dati = {} as DatiCantiere;
   appuntamenti: Record<string, Nomina> = {};
   persone: PersonaScelta[] = [];
@@ -718,7 +725,7 @@ export class CantiereSchedaPage implements OnInit {
     const c = await this.service.get(this.route.snapshot.paramMap.get('id') ?? '');
     if (c) {
       this.imposta(c);
-      if (this.puoModificare('cantieri-nomine')) {
+      if (this.puoModificare('cantieri-nomine') || this.puoModificare('cantieri-dati')) {
         this.persone = await this.service.persone();
       }
     }

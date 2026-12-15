@@ -37,7 +37,7 @@ Revisione della scheda *Nomine* (richiesta di Jorge, 15/12/2026), implementata c
 - Ogni riga: **scelta tra gli utenti dell'azienda** (elenco con ricerca) **oppure «Inserisci nuovo»** con nome libero, per chi non ha un accesso (RUP, DL, CSE sono quasi sempre esterni). La scelta di un utente conserva il `sub`; il nome libero resta testo.
 - Formato di `appointments`: da `incarico → nome` a `incarico → { name, user_id? }`. Il server legge anche il vecchio formato (stringa = nome libero), quindi **nessuna migrazione dei dati**; la scrittura passa al nuovo. Si valida: al massimo 30 incarichi, `name` fino a 200 caratteri, `user_id` esistente nel tenant.
 - L'elenco degli utenti oggi richiede `users:manage` (`GET /api/users`): il capocantiere non lo può leggere. Serve un **endpoint di sola scelta** (id, nome, ruolo; nessun altro dato personale) con permesso `cantieri-nomine:edit`. Offline si usa l'ultimo elenco scaricato (Dexie), il nome libero funziona sempre.
-- **Implementato**: il Capocantiere scelto tra gli utenti diventa anche `manager_id` (responsabile per l'ambito «assegnati»), lo imposta il server alla salvataggio delle nomine; un nome libero non lo cambia. Da confermare con Alex. Il campo «Responsabile» della scheda *Dati* si sceglie da elenco utenti nella voce 1.9d.
+- **Implementato**: il Capocantiere scelto tra gli utenti diventa anche `manager_id` (responsabile per l'ambito «assegnati»), lo imposta il server alla salvataggio delle nomine; un nome libero non lo cambia. Da confermare con Alex. Il campo «Responsabile» della scheda *Dati* è un menu con le stesse persone (o «Nessuno»; un responsabile non più in elenco resta selezionabile come «Utente non in elenco»): voce 1.9d, solo frontend, legge `GET /api/sites/people`.
 - L'elenco delle persone (`GET /api/sites/people`, permesso `cantieri-nomine:edit` o `cantieri-dati:edit`) legge la rubrica `app_users`: ci sono le persone che hanno già fatto accesso almeno una volta. Una persona mai entrata si inserisce come nome libero. Offline l'ultima copia sta nella tabella locale `meta` (chiave `cantieri-persone`, svuotata all'uscita).
 
 ## Offline
@@ -46,7 +46,7 @@ scritture passano dalla outbox (`PUT`/`DELETE /api/sites/{id}`), idempotenti. L'
 
 ## Fuori scope (per ora)
 Pull incrementale da `GET /api/sync/changes` (una modifica fatta da un altro utente si vede al prossimo caricamento
-dell'elenco), allegati dei cantieri, costi calcolati da altri moduli (oggi sono inseriti a mano; il blocco «semaforo cantieri» della Dashboard, voce 1.8d, li legge così), scelta del responsabile da elenco utenti (oggi è l'identificativo; voce 1.9d).
+dell'elenco), allegati dei cantieri, costi calcolati da altri moduli (oggi sono inseriti a mano; il blocco «semaforo cantieri» della Dashboard, voce 1.8d, li legge così).
 
 ## Note e dipendenze
 Prima applicazione dell'ambito dei dati (voce 2.9). 🔐 introduce una tabella con RLS.
