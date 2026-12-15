@@ -30,13 +30,22 @@ su un ruolo dai Ruoli dell'azienda).
 - **Scheda** (`/cantieri/:id`): tre schede, *Dati e semaforo*, *Nomine*, *Contatti esterni*, ciascuna visibile e
   modificabile secondo il suo permesso. Il semaforo si ricalcola mentre si modificano i dati. **Sopra le schede non c'è più il pannello di andamento** (avanzamento e tempi, costi, fatturazione): in scheda restano solo il richiamo «Cantiere da completare» e le tre schede; semaforo, avanzamento e importi si leggono nell'elenco e nella scheda *Dati e semaforo* (voce 1.9b). Finché mancano committente, indirizzo, importo, data di consegna o fine prevista, la scheda mostra un richiamo «Cantiere da completare» (scompare dopo «Salva dati»).
 
+## Nomine in colonna con scelta da utenti (voce 1.9c, da confermare)
+Revisione della scheda *Nomine* (richiesta di Jorge, 15/12/2026):
+- **Nuovo incarico «Capocantiere»**, primo della lista (oggi manca: si nomina solo RUP, DL, DT, CSE, RSPP, preposto, collaudatore). Gli altri incarichi restano.
+- **Una colonna sola**, una riga per incarico (oggi griglia a due colonne di soli campi di testo): etichetta, nome, telefono facoltativo se serve (da confermare).
+- Ogni riga: **scelta tra gli utenti dell'azienda** (elenco con ricerca) **oppure «Inserisci nuovo»** con nome libero, per chi non ha un accesso (RUP, DL, CSE sono quasi sempre esterni). La scelta di un utente conserva il `sub`; il nome libero resta testo.
+- Formato di `appointments`: da `incarico → nome` a `incarico → { name, user_id? }`. Il server legge anche il vecchio formato (stringa = nome libero), quindi **nessuna migrazione dei dati**; la scrittura passa al nuovo. Si valida: al massimo 30 incarichi, `name` fino a 200 caratteri, `user_id` esistente nel tenant.
+- L'elenco degli utenti oggi richiede `users:manage` (`GET /api/users`): il capocantiere non lo può leggere. Serve un **endpoint di sola scelta** (id, nome, ruolo; nessun altro dato personale) con permesso `cantieri-nomine:edit`. Offline si usa l'ultimo elenco scaricato (Dexie), il nome libero funziona sempre.
+- Domanda aperta per Alex: il **Capocantiere nominato** diventa anche `manager_id` (responsabile per l'ambito «assegnati»)? Proposta: sì, se è un utente; il campo «Responsabile» della scheda *Dati* si sceglie da elenco utenti (voce 1.9d) e le due cose restano coerenti.
+
 ## Offline
 Tabella Dexie `sites` (cancellata all'uscita). L'elenco si legge dal server e, senza rete, dalla copia locale; le
 scritture passano dalla outbox (`PUT`/`DELETE /api/sites/{id}`), idempotenti. L'ultima scrittura vince.
 
 ## Fuori scope (per ora)
 Pull incrementale da `GET /api/sync/changes` (una modifica fatta da un altro utente si vede al prossimo caricamento
-dell'elenco), allegati dei cantieri, costi calcolati da altri moduli (oggi sono inseriti a mano; il blocco «semaforo cantieri» della Dashboard, voce 1.8d, li legge così), scelta del responsabile da elenco utenti (oggi è l'identificativo).
+dell'elenco), allegati dei cantieri, costi calcolati da altri moduli (oggi sono inseriti a mano; il blocco «semaforo cantieri» della Dashboard, voce 1.8d, li legge così), scelta del responsabile da elenco utenti (oggi è l'identificativo; voce 1.9d).
 
 ## Note e dipendenze
 Prima applicazione dell'ambito dei dati (voce 2.9). 🔐 introduce una tabella con RLS.
