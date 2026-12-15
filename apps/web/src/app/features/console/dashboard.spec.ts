@@ -18,11 +18,21 @@ const dashboard: Dashboard = {
   purchasedUsers: 20,
   usedUsers: 12,
   costs: { current: 150, previous: 100 },
+  expectedRevenue: { current: 400, previous: 0 },
+  collectedRevenue: { current: 300, previous: 200 },
+  margin: { current: 150, previous: 100 },
+  monthlyRecurringRevenue: 450,
   generalCosts: 100,
   attributedCosts: 50,
   costsByCategory: { server: 100, ai: 50 },
-  costsByMonth: [{ month: '2026-03', costs: 150 }],
+  costsByMonth: [{ month: '2026-03', costs: 150, expected: 400, collected: 300 }],
   expiringLicenses: [{ tenantId: 't1', name: 'Rossi S.r.l.', validUntil: '2026-04-10T00:00:00Z' }],
+  expiringContracts: [
+    { tenantId: 't1', name: 'Rossi S.r.l.', title: 'Contratto quadro', endsOn: '2026-05-31' },
+  ],
+  overduePayments: [
+    { tenantId: 't1', name: 'Rossi S.r.l.', oldestDueOn: '2026-02-05', amountGross: 122 },
+  ],
   clients: [
     {
       tenantId: 't1',
@@ -32,6 +42,11 @@ const dashboard: Dashboard = {
       usedUsers: -1,
       licenseValidUntil: null,
       attributedCosts: 50,
+      monthlyFee: 50,
+      collected: 300,
+      overdue: 122,
+      margin: 250,
+      contractEndsOn: '2026-05-31',
     },
   ],
 };
@@ -64,6 +79,12 @@ describe('Dashboard clienti', () => {
       'Rossi S.r.l.',
     );
     expect(el.querySelector('[data-testid="expiring"]')?.textContent).toContain('10/04/2026');
+    expect(el.querySelector('[data-testid="kpi-collected"]')?.textContent).toContain('+50.0%');
+    expect(el.querySelector('[data-testid="kpi-mrr"]')?.textContent).toContain('450');
+    expect(el.querySelector('[data-testid="overdue"]')?.textContent).toContain('05/02/2026');
+    expect(el.querySelector('[data-testid="expiring-contracts"]')?.textContent).toContain(
+      'Contratto quadro',
+    );
   });
 
   it('il modulo dei costi si salva solo con data, importo e categoria', async () => {

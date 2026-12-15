@@ -199,4 +199,54 @@ class DashboardApiTest extends TestIntegrazioneBase {
         assertThat(countAsPlatform("select count(*) from platform_audit where action like 'export.%'"))
                 .isGreaterThanOrEqualTo(2);
     }
+
+    @Test
+    void dashboardReadsRevenuesOverduePaymentsAndContracts() throws Exception {
+        UUID company = newCompany();
+        String base = "/api/platform/tenants/" + company + "/economics";
+        java.time.LocalDate today = EconomiaApiTest.oggi();
+        // Quota di oggi: 10 € × 5 utenti della licenza, senza sconto.
+        mvc.perform(put(base + "/pricing/" + UUID.randomUUID()).with(admin()).contentType(MediaType.APPLICATION_JSON)
+                .content(EconomiaApiTest.pricing(EconomiaApiTest.thisMonth(), "10", 0, "0"))).andExpect(status().isOk());
+        // Anno 2034 (nessun altro test lo usa): 100 netti attesi, 122 lordi incassati (= 100 netti), 30 di costi.
+        UUID due = UUID.randomUUID();
+        mvc.perform(put(base + "/dues/" + due).with(admin()).contentType(MediaType.APPLICATION_JSON)
+                .content(EconomiaApiTest.due(java.time.LocalDate.of(2034, 3, 1), java.time.LocalDate.of(2034, 3, 5), "100")))
+                .andExpect(status().isOk());
+        mvc.perform(put(base + "/dues/" + due + "/receipts/" + UUID.randomUUID()).with(admin())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(EconomiaApiTest.receipt(java.time.LocalDate.of(2034, 3, 10), "122"))).andExpect(status().isOk());
+        mvc.perform(put("/api/platform/costs/" + UUID.randomUUID()).with(admin()).contentType(MediaType.APPLICATION_JSON)
+                .content(cost("2034-03-15", "30", "server", company))).andExpect(status().isOk());
+        // Una scadenza del 2025 mai pagata: in ritardo per 12,20 lordi.
+        mvc.perform(put(base + "/dues/" + UUID.randomUUID()).with(admin()).contentType(MediaType.APPLICATION_JSON)
+                .content(EconomiaApiTest.due(java.time.LocalDate.of(2025, 1, 1), java.time.LocalDate.of(2025, 1, 5), "10")))
+                .andExpect(status().isOk());
+        java.time.LocalDate endsOn = today.plusDays(30);
+        mvc.perform(put("/api/platform/tenants/{t}/contracts/{c}", company, UUID.randomUUID()).with(admin())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"Contratto quadro\",\"signedOn\":\"%s\",\"endsOn\":\"%s\"}"
+                        .formatted(today, endsOn))).andExpect(status().is2xxSuccessful());
+
+        String row = "$.clients[?(@.tenantId=='" + company + "')]";
+        mvc.perform(get("/api/platform/dashboard?period=month&year=2034&n=3").with(admin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.expectedRevenue.current").value(100))
+                .andExpect(jsonPath("$.collectedRevenue.current").value(100))
+                .andExpect(jsonPath("$.margin.current").value(70))
+                .andExpect(jsonPath("$.costsByMonth[0].collected").value(100))
+                .andExpect(jsonPath("$.costsByMonth[0].expected").value(100))
+                .andExpect(jsonPath(row + ".monthlyFee").value(50.0))
+                .andExpect(jsonPath(row + ".collected").value(100.0))
+                .andExpect(jsonPath(row + ".margin").value(70.0))
+                .andExpect(jsonPath(row + ".overdue").value(12.2))
+                .andExpect(jsonPath(row + ".contractEndsOn").value(endsOn.toString()))
+                .andExpect(jsonPath("$.overduePayments[?(@.tenantId=='" + company + "')].oldestDueOn").value("2025-01-05"))
+                .andExpect(jsonPath("$.expiringContracts[?(@.tenantId=='" + company + "')].title")
+                        .value("Contratto quadro"));
+        String csv = mvc.perform(get("/api/platform/dashboard/export/clients.csv?period=month&year=2034&n=3").with(admin()))
+                .andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(csv).contains(";50,00;100,00;12,20;30,00;70,00");
+    }
 }

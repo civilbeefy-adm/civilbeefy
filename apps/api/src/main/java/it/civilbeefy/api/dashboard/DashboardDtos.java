@@ -13,7 +13,10 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
-/** Contratti dell'API della dashboard clienti (solo console di piattaforma). */
+/**
+ * Contratti dell'API della dashboard clienti (solo console di piattaforma). Ricavi e margine sono netti
+ * di IVA (gli incassi si scorporano con l'aliquota della loro scadenza); i ritardi sono lordi, come nei pagamenti.
+ */
 public final class DashboardDtos {
 
     private DashboardDtos() {
@@ -37,15 +40,35 @@ public final class DashboardDtos {
     public record ConfrontoDto(BigDecimal current, BigDecimal previous) {
     }
 
-    public record MeseDto(String month, BigDecimal costs) {
+    /** Un mese del periodo: costi, ricavi attesi (per competenza) e incassati (per data di incasso), netti. */
+    public record MeseDto(String month, BigDecimal costs, BigDecimal expected, BigDecimal collected) {
     }
 
     public record ScadenzaLicenzaDto(UUID tenantId, String name, Instant validUntil) {
     }
 
-    /** Riga della tabella per cliente. {@code usedUsers} = -1 se il provider di identità non risponde. */
+    /** Pagamento in ritardo: residuo lordo delle scadenze già scadute, dalla più vecchia. */
+    public record RitardoDto(UUID tenantId, String name, LocalDate oldestDueOn, BigDecimal amountGross) {
+    }
+
+    /** Contratto in scadenza (data di fine entro 90 giorni). */
+    public record ScadenzaContrattoDto(UUID tenantId, String name, String title, LocalDate endsOn) {
+    }
+
+    /**
+     * Riga della tabella per cliente. {@code usedUsers} = -1 se il provider di identità non risponde.
+     * {@code monthlyFee}: quota netta di oggi dalla condizione in vigore ({@code null} se non ce n'è una);
+     * {@code collected}: incassato netto nel periodo; {@code overdue}: residuo lordo in ritardo a oggi;
+     * {@code margin} = incassato − costi attribuiti; {@code contractEndsOn}: fine del contratto più recente.
+     */
     public record ClienteDto(UUID tenantId, String name, String status, Integer maxUsers, int usedUsers,
-                             Instant licenseValidUntil, BigDecimal attributedCosts) {
+                             Instant licenseValidUntil, BigDecimal attributedCosts, BigDecimal monthlyFee,
+                             BigDecimal collected, BigDecimal overdue, BigDecimal margin, LocalDate contractEndsOn) {
+
+        ClienteDto withUsedUsers(int used) {
+            return new ClienteDto(tenantId, name, status, maxUsers, used, licenseValidUntil, attributedCosts,
+                    monthlyFee, collected, overdue, margin, contractEndsOn);
+        }
     }
 
     public record DashboardDto(PeriodoDto period,
@@ -55,11 +78,17 @@ public final class DashboardDtos {
                                long purchasedUsers,
                                long usedUsers,
                                ConfrontoDto costs,
+                               ConfrontoDto expectedRevenue,
+                               ConfrontoDto collectedRevenue,
+                               ConfrontoDto margin,
+                               BigDecimal monthlyRecurringRevenue,
                                BigDecimal generalCosts,
                                BigDecimal attributedCosts,
                                Map<String, BigDecimal> costsByCategory,
                                List<MeseDto> costsByMonth,
                                List<ScadenzaLicenzaDto> expiringLicenses,
+                               List<ScadenzaContrattoDto> expiringContracts,
+                               List<RitardoDto> overduePayments,
                                List<ClienteDto> clients) {
     }
 }

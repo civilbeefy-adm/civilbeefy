@@ -1,6 +1,6 @@
 # Modulo Dashboard clienti (console di piattaforma)
 
-> Stato: confermato dal titolare; prima consegna fatta (clienti, costi, CSV), ricavi e margine ancora da fare (vedi «Consegna a fasi»). Voce **1.4** di [roadmap.md](../roadmap.md).
+> Stato: confermato dal titolare; fatto in due consegne (vedi «Consegna a fasi»). Voce **1.4** di [roadmap.md](../roadmap.md).
 > Riguarda solo la console `/console` (ADR 0010): le aziende clienti **non la vedono mai**.
 
 **Scopo.** I due amministratori della piattaforma monitorano in una pagina sola clienti, ricavi,
@@ -61,12 +61,18 @@ documenti del verticale). L'esportazione scrive in `platform_audit` (chi, quando
 clienti, non il demo), nuovi e persi (da `tenant.archive` in `platform_audit`), utenti usati e acquistati (dei
 clienti attivi; «usati» = -1 se il provider di identità non risponde), licenze in scadenza entro 90 giorni,
 tabella per cliente (stato, utenti, scadenza licenza, costi attribuiti; esclusi gli archiviati), CSV.
-**Seconda consegna, non ancora fatta:** ricavi attesi e incassati, entrate ricorrenti, margine, pagamenti in
-ritardo, contratti in scadenza e, nella tabella per cliente, quota mensile, incassato, in ritardo, margine e
-scadenza del contratto. Ora i moduli da cui dipendono esistono solo in parte: Contratto (`tenant_contracts`, voce
-1.3) è su `main`; Condizioni economiche ha la voce 1.5a (dati e `GET /api/platform/economics/summary`, nessuna
-schermata), mentre 1.5b e 1.5c no. Il servizio della dashboard non legge ancora né le scadenze/incassi né i
-contratti: la pagina lo dice in una nota. La riga di roadmap resta 🟨 fino ad allora.
+**Seconda consegna, nel codice** (dopo le voci 1.3 e 1.5): la dashboard legge `tenant_payment_dues`,
+`tenant_payment_receipts` e `tenant_contracts` (stesso worker `platform-admin`, tramite `EconomiaService`).
+- *Entrate ricorrenti mensili*: somma delle quote di oggi dei clienti attivi (condizione in vigore × utenti della
+  licenza × (1 − sconto), 0 nei mesi gratuiti: stessa formula delle scadenze generate).
+- *Ricavi attesi*: importi netti delle scadenze non annullate, per mese di competenza. *Incassato*: incassi del
+  periodo per data di incasso, netti (IVA scorporata con l'aliquota della scadenza; gli storni sottraggono).
+- *Margine* = incassato netto − costi del periodo; per cliente, incassato − costi attribuiti.
+- *Pagamenti in ritardo*: residuo lordo a oggi delle scadenze scadute, con la data della più vecchia (come la
+  pagina Pagamenti); restano anche le aziende eliminate (nome dai dati conservati), mai i tenant demo.
+- *Contratti in scadenza*: data di fine tra oggi e 90 giorni, con la fascia 30/60/90 nella pagina; nella tabella
+  per cliente la fine del contratto più recente (per data di firma).
+- Grafico per mese: incassato e costi affiancati; CSV dei clienti con le nuove colonne.
 
 ## Ruoli e permessi
 Tutte le operazioni richiedono `platform:admin` (ruolo `platform-admin`, OTP obbligatoria). Nessun

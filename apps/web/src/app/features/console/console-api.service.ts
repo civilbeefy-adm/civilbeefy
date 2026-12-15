@@ -232,6 +232,15 @@ export interface ClienteDashboard {
   usedUsers: number;
   licenseValidUntil: string | null;
   attributedCosts: number;
+  /** Quota mensile netta di oggi; null senza condizione economica in vigore. */
+  monthlyFee: number | null;
+  /** Incassato netto nel periodo. */
+  collected: number;
+  /** Residuo lordo in ritardo a oggi. */
+  overdue: number;
+  /** Incassato − costi attribuiti. */
+  margin: number;
+  contractEndsOn: string | null;
 }
 
 export interface Dashboard {
@@ -242,11 +251,19 @@ export interface Dashboard {
   purchasedUsers: number;
   usedUsers: number;
   costs: Confronto;
+  /** Ricavi netti: attesi per mese di competenza, incassati per data di incasso. */
+  expectedRevenue: Confronto;
+  collectedRevenue: Confronto;
+  /** Incassato − costi del periodo. */
+  margin: Confronto;
+  monthlyRecurringRevenue: number;
   generalCosts: number;
   attributedCosts: number;
   costsByCategory: Record<string, number>;
-  costsByMonth: { month: string; costs: number }[];
+  costsByMonth: { month: string; costs: number; expected: number; collected: number }[];
   expiringLicenses: { tenantId: string; name: string; validUntil: string }[];
+  expiringContracts: { tenantId: string; name: string; title: string; endsOn: string }[];
+  overduePayments: { tenantId: string; name: string; oldestDueOn: string; amountGross: number }[];
   clients: ClienteDashboard[];
 }
 
