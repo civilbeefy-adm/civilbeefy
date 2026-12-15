@@ -6,6 +6,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import java.util.Set;
 import java.util.UUID;
 
@@ -29,8 +31,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Registro gasolio (voce 1.16d): giacenza tra zero e la capacità, rifornimenti solo ai mezzi con scheda sul cantiere,
- * prezzo solo a chi ha {@code fuel:price}, isolamento tra aziende, cancellazione ripetibile, costo nei costi
- * industriali (litri × prezzo dei carichi).
+ * prezzo solo a chi ha {@code fuel:price}, carichi con il prezzo corretti solo da Amministrativo, Manager e
+ * Capocantiere ({@code fuel:correct}), notifica ai capocantiere quando la cisterna scende sotto il 20%, isolamento tra
+ * aziende, cancellazione ripetibile, costo nei costi industriali (litri × prezzo dei carichi).
  */
 @AutoConfigureMockMvc
 class GasolioControllerTest extends TestIntegrazioneBase {
@@ -60,7 +63,7 @@ class GasolioControllerTest extends TestIntegrazioneBase {
         tenantB = DatiDiTest.createTenant(tx, tenants, licenses, "base", Set.of(), 0);
         for (UUID t : new UUID[] { tenantA, tenantB }) {
             ContestoTenant.runAs(t, () -> ruoli.assicuraRuoli(t));
-            for (String utente : new String[] { "u-admin", "u-op", "u-amm" }) {
+            for (String utente : new String[] { "u-admin", "u-op", "u-amm", "u-cc" }) {
                 ContestoTenant.runAs(t, () -> jdbc.update(
                         "INSERT INTO user_roles (tenant_id, user_id, role_id) "
                                 + "SELECT tenant_id, ?, id FROM tenant_roles WHERE tenant_id = ? AND code = 'admin'",
@@ -91,6 +94,12 @@ class GasolioControllerTest extends TestIntegrazioneBase {
     private JwtRequestPostProcessor amministrativo() {
         return JwtDiTest.person(tenantA, "u-amm", "Anna Conti", "amm@example.com", "attrezzature-gasolio:view",
                 "fuel:price");
+    }
+
+    /** Capocantiere: tiene il registro e corregge i carichi con il prezzo, ma non lo inserisce. */
+    private JwtRequestPostProcessor capocantiere(UUID tenant) {
+        return JwtDiTest.person(tenant, "u-cc", "Carla Bianchi", "cc@example.com", "attrezzature-gasolio:view",
+                "attrezzature-gasolio:edit", "fuel:correct");
     }
 
     private UUID cantiere(UUID tenant) throws Exception {
@@ -191,13 +200,12 @@ class GasolioControllerTest extends TestIntegrazioneBase {
         mvc.perform(get("/api/accounting/industrial-costs?siteId=" + sito).with(admin(tenantA)))
                 .andExpect(jsonPath("$.warnings[0]").value("1 carico di gasolio senza prezzo"));
         cisternaDa(operaio(), UUID.randomUUID(), 500).andExpect(status().isForbidden());
-        // L'amministrativo inserisce il prezzo, ma non registra litri né cisterne.
-        carico(amministrativo(), id, "999", "1.62").andExpect(status().isOk())
+        // L'amministrativo inserisce il prezzo, ma non registra carichi nuovi né cisterne.
+        carico(amministrativo(), id, "500", "1.62").andExpect(status().isOk())
                 .andExpect(jsonPath("$.unitPrice").value(1.62))
                 .andExpect(jsonPath("$.liters").value(500.0));
         carico(amministrativo(), UUID.randomUUID(), "100", "1.62").andExpect(status().isForbidden());
         cisternaDa(amministrativo(), UUID.randomUUID(), 500).andExpect(status().isForbidden());
-        mvc.perform(delete("/api/fuel-movements/" + id).with(amministrativo())).andExpect(status().isForbidden());
         // Con il prezzo, l'operaio non cambia più i litri del carico né lo cancella: farebbe cambiare il costo.
         carico(operaio(), id, "450", "null").andExpect(status().isForbidden());
         mvc.perform(delete("/api/fuel-movements/" + id).with(operaio())).andExpect(status().isForbidden());
@@ -224,5 +232,77 @@ class GasolioControllerTest extends TestIntegrazioneBase {
         movimenti(admin(tenantA)).andExpect(jsonPath("$.length()").value(0));
         mvc.perform(delete("/api/fuel-tanks/" + cisterna).with(admin(tenantA))).andExpect(status().isNoContent());
         mvc.perform(delete("/api/fuel-tanks/" + cisterna).with(admin(tenantA))).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void pricedLoadsAreCorrectedByAdministrationManagerAndSiteManagerOnly() throws Exception {
+        // Risposta 4 di Alex del 15/12/2026: Amministrativo, Manager e Capocantiere; Caposquadra e Operaio no.
+        UUID id = UUID.randomUUID();
+        carico(admin(tenantA), id, "500", "1.5").andExpect(status().isOk());
+        UUID rifornimento = UUID.randomUUID();
+        rifornimento(operaio(), rifornimento, escavatore, "100").andExpect(status().isOk());
+
+        carico(operaio(), id, "450", "null").andExpect(status().isForbidden());
+        mvc.perform(delete("/api/fuel-movements/" + id).with(operaio())).andExpect(status().isForbidden());
+
+        // Il capocantiere corregge litri e data, ma il prezzo che manda non viene salvato.
+        carico(capocantiere(tenantA), id, "450", "9.99").andExpect(status().isOk());
+        movimenti(admin(tenantA)).andExpect(jsonPath("$[0].liters").value(450.0))
+                .andExpect(jsonPath("$[0].unitPrice").value(1.5));
+        // L'amministrativo corregge i litri di un carico (la giacenza resta tra zero e la capacità), non i rifornimenti.
+        carico(amministrativo(), id, "1200", "1.5").andExpect(status().isConflict());
+        carico(amministrativo(), id, "400", "1.5").andExpect(status().isOk())
+                .andExpect(jsonPath("$.liters").value(400.0));
+        mvc.perform(delete("/api/fuel-movements/" + rifornimento).with(amministrativo()))
+                .andExpect(status().isForbidden());
+
+        // Un capocantiere di un'altra azienda non lo vede né lo tocca.
+        carico(capocantiere(tenantB), id, "300", "null").andExpect(status().isUnprocessableEntity());
+        mvc.perform(delete("/api/fuel-movements/" + id).with(capocantiere(tenantB)))
+                .andExpect(status().isNoContent());
+        movimenti(admin(tenantA)).andExpect(jsonPath("$.length()").value(2));
+
+        // Cancellazione: prima il rifornimento (il gasolio era già dato al mezzo), poi il carico con il prezzo.
+        mvc.perform(delete("/api/fuel-movements/" + rifornimento).with(capocantiere(tenantA)))
+                .andExpect(status().isNoContent());
+        mvc.perform(delete("/api/fuel-movements/" + id).with(capocantiere(tenantA))).andExpect(status().isNoContent());
+        movimenti(admin(tenantA)).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void theSiteManagerIsNotifiedOnceWhenTheTankDropsBelowTwentyPercent() throws Exception {
+        // Risposta 5 di Alex del 15/12/2026: notifica ai capocantiere del cantiere, non agli altri ruoli.
+        for (String[] p : new String[][] { { "u-cc", "capocantiere" }, { "u-cs", "caposquadra" } }) {
+            ContestoTenant.runAs(tenantA, () -> {
+                jdbc.update("INSERT INTO app_users (tenant_id, user_id, name) VALUES (?, ?, ?)", tenantA, p[0], p[0]);
+                jdbc.update("INSERT INTO workers (id, tenant_id, first_name, last_name, user_id, site_id) "
+                        + "VALUES (?, ?, 'Nome', 'Cognome', ?, ?)", UUID.randomUUID(), tenantA, p[0], sito);
+                jdbc.update("INSERT INTO user_roles (tenant_id, user_id, role_id) "
+                        + "SELECT tenant_id, ?, id FROM tenant_roles WHERE tenant_id = ? AND code = ?",
+                        p[0], tenantA, p[1]);
+            });
+        }
+        carico(admin(tenantA), UUID.randomUUID(), "500", "1.5").andExpect(status().isOk());
+        rifornimento(operaio(), UUID.randomUUID(), escavatore, "250").andExpect(status().isOk());
+        assertThat(avvisi("u-cc")).isZero();
+        // 1000 l di capacità: a 150 l la cisterna è sotto i 200 l del 20%.
+        rifornimento(operaio(), UUID.randomUUID(), escavatore, "100").andExpect(status().isOk());
+        assertThat(avvisi("u-cc")).isEqualTo(1);
+        // Finché resta sotto, nessun'altra notifica.
+        UUID ultimo = UUID.randomUUID();
+        rifornimento(operaio(), ultimo, escavatore, "50").andExpect(status().isOk());
+        assertThat(avvisi("u-cc")).isEqualTo(1);
+        // Risale sopra il 20% e scende di nuovo: seconda notifica.
+        carico(admin(tenantA), UUID.randomUUID(), "500", "1.5").andExpect(status().isOk());
+        rifornimento(operaio(), UUID.randomUUID(), escavatore, "450").andExpect(status().isOk());
+        assertThat(avvisi("u-cc")).isEqualTo(2);
+        assertThat(avvisi("u-cs")).isZero();
+        assertThat(avvisi("u-op")).isZero();
+    }
+
+    private int avvisi(String utente) {
+        return ContestoTenant.callAs(tenantA, () -> jdbc.queryForObject(
+                "SELECT count(*) FROM notification_recipients r JOIN notifications n ON n.id = r.notification_id "
+                        + "WHERE r.user_id = ? AND n.type = 'fuel.tank.low'", Integer.class, utente));
     }
 }

@@ -64,8 +64,11 @@ Nessun permesso nuovo: le voci esistono già in `VociMenu` (`attrezzature-parco`
   Operaio v6), sui cantieri del loro ambito, solo verso i mezzi con scheda presenti sul cantiere (stessa regola delle
   ore). Il **prezzo al litro** lo inseriscono solo **Amministrativo e Manager** (permesso nuovo `fuel:price`, modelli
   Manager v7, Amministrativo v7, Proprietà v5): chi non ce l'ha manda i litri e il prezzo che invia viene ignorato;
-  l'Amministrativo (che ha `attrezzature-gasolio:view` e `fuel:price`, non `:edit`) aggiorna solo prezzo e fornitore
-  dei carichi già registrati. Le **cisterne** le aggiunge e toglie chi tiene l'inventario del cantiere
+  l'Amministrativo (che ha `attrezzature-gasolio:view` e `fuel:price`, non `:edit`) corregge litri, prezzo e fornitore
+  dei carichi già registrati e può cancellarli, ma non registra carichi nuovi né rifornimenti. Un carico che **ha già il
+  prezzo** lo correggono (litri e data) o cancellano solo **Amministrativo, Manager e Capocantiere** (risposta di Alex
+  del 15/12/2026): chi ha `fuel:price` oppure il permesso nuovo `fuel:correct` (modello Capocantiere v7), che non
+  permette di inserire il prezzo; Caposquadra e Operaio ricevono un rifiuto dal server. Le **cisterne** le aggiunge e toglie chi tiene l'inventario del cantiere
   (`attrezzature-inventario:edit`, Capocantiere e superiori). Prezzi e fornitori li vede chi ha `fuel:price` o vede i
   costi delle attrezzature (anche il Capocantiere). Il costo **litri × prezzo dei carichi** entra nei costi industriali
   del cantiere (categoria «equipment», righe `fuel`); i rifornimenti non costano di nuovo; un carico senza prezzo
@@ -139,7 +142,7 @@ Decisioni di Alex del 14/12/2026 sul registro gasolio (1.16d):
 18. Il prezzo al litro lo inseriscono **solo Amministrativo e Manager**; litri × prezzo entra nei costi del cantiere.
     **Fatto.**
 
-Scelte provvisorie del registro gasolio (da confermare):
+Decisioni definitive del registro gasolio (risposte di Alex del 15/12/2026, scelte A di G1–G3 confermate, G6 ampliata):
 - **G1. Chi vede i prezzi**: come il resto delle Attrezzature, anche il Capocantiere (chi vede i costi); Operaio e
   Caposquadra no.
 - **G2. Consumo medio**: litri dati dopo il primo rifornimento con lettura del **contaore**, fino all'ultimo con
@@ -150,8 +153,15 @@ Scelte provvisorie del registro gasolio (da confermare):
   vecchia si controlla sul gasolio che c'è oggi.
 - **G5. Mezzi di subappaltatori e cottimisti**: per ora non si riforniscono (arriveranno con la 1.12g, spostata in
   Attrezzature).
-- **G6. Carichi con il prezzo**: una volta che l'Amministrativo o il Manager ha messo il prezzo, litri e data del carico
-  li corregge (o il carico lo cancella) solo chi ha `fuel:price`, perché cambierebbero il costo del cantiere.
+- **G6. Carichi con il prezzo**: una volta che l'Amministrativo o il Manager ha messo il prezzo, il carico lo
+  correggono (litri e data) o lo cancellano **Amministrativo, Manager e Capocantiere** (`fuel:price` o `fuel:correct`),
+  perché cambierebbe il costo del cantiere; il Capocantiere non tocca il prezzo.
+- **G7. Avviso di riserva**: l'avviso sotto il 20% resta nella pagina e in più i **capocantiere del cantiere** (il
+  responsabile del cantiere e chi oggi ci lavora con il ruolo Capocantiere) ricevono una **notifica nell'app** (tipo
+  `fuel.tank.low`, link al Registro gasolio). Arriva una sola volta, quando un movimento (o una capacità più grande)
+  porta la cisterna da almeno il 20% a sotto; finché resta sotto non ne arrivano altre, e ne arriva una nuova solo dopo
+  che è risalita almeno al 20%. Non serve una colonna nel database: si confronta la giacenza prima e dopo, con la
+  cisterna bloccata.
 
 ## Fuori scopo (per ora)
 Import da Excel e fatture di manutenzione
@@ -162,6 +172,8 @@ lette con IA (1.16e, con Fornitori), avvisi di scadenza via email.
 della stessa azienda, costi nascosti a chi non li vede), pagine con Dexie e outbox, schermate PC e telefono.
 1.16b: migrazione V22, test (chi apre e chi chiude, stato del mezzo, notifiche), pagine, schermate.
 1.16d: migrazione V35, test (giacenza tra zero e capacità, solo mezzi con scheda sul cantiere, prezzo solo con
-`fuel:price`, isolamento tra aziende, `DELETE` ripetuto, costo litri × prezzo), pagina Registro gasolio con export.
+`fuel:price`, isolamento tra aziende, `DELETE` ripetuto, costo litri × prezzo), pagina Registro gasolio con export;
+risposte del 15/12/2026: test dei carichi con il prezzo (Capocantiere sì, Caposquadra e Operaio no, altra azienda no)
+e della notifica di riserva (una sola sotto il 20%, di nuovo dopo la risalita, solo ai capocantiere).
 1.16c: migrazione V30, test (una riga per mezzo e giorno, solo mezzi con scheda sul cantiere, isolamento tra aziende,
 `DELETE` ripetuto, chi scrive e chi legge, costo solo per i mezzi di proprietà), registro e sezione del rapportino.

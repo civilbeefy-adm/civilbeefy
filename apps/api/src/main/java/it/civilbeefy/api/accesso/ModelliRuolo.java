@@ -55,6 +55,9 @@ public final class ModelliRuolo {
     /** Inserire il prezzo al litro dei carichi di gasolio (voce 1.16d): Amministrativo, Manager e Proprietà. */
     private static final String PREZZO_GASOLIO = "fuel:price";
 
+    /** Correggere o cancellare un carico di gasolio con il prezzo (risposta 4 di Alex del 15/12/2026): Capocantiere. */
+    private static final String CORREGGE_GASOLIO = "fuel:correct";
+
     public static final List<ModelloRuolo> STANDARD = List.of(
             // Proprietà: tutte le voci di menu in modifica e le funzioni operative. Non ha roles:manage, che per
             // impostazione ha solo il ruolo di sistema (ADR 0035, sezione 9).
@@ -97,10 +100,12 @@ public final class ModelliRuolo {
             // confermarli né segnare i pagamenti (domanda C2 della voce 1.17).
             // Versione 6 (capocantiere): prepara SAL e liste in economia della contabilità attiva dei suoi cantieri (le
             // fatture, le riserve, gli accordi e gli incassi restano alla direzione: domanda C2, voce 1.17c).
-            new ModelloRuolo("capocantiere", 6, "Capocantiere", conAllegati(senza(unisci(
+            // Versione 7 (capocantiere): corregge o cancella i carichi di gasolio che hanno già il prezzo, senza
+            // inserirlo (fuel:correct, risposta 4 di Alex del 15/12/2026, voce 1.16d).
+            new ModelloRuolo("capocantiere", 7, "Capocantiere", conAllegati(senza(unisci(
                     VociMenu.modifica(Area.COORDINAMENTO, Area.CANTIERE), Set.of(Permesso.USERS_MANAGE.code(),
                             "contabilita-passiva:view", "contabilita-passiva:edit", "contabilita-attiva:view",
-                            "contabilita-attiva:edit")),
+                            "contabilita-attiva:edit", CORREGGE_GASOLIO)),
                     "attrezzature-parco:edit")), "all"),
             // Versione 4 (caposquadra e operaio): il rapportino del giorno passa all'area COORDINAMENTO, quindi non lo
             // vedono più (come nella Beta: le lavorazioni le scrivono nelle ore, voce 1.13a).

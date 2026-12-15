@@ -41,15 +41,18 @@ public class SegnalazioneService {
     private final AmbitiDati ambiti;
     private final NotificaService notifiche;
     private final JdbcTemplate jdbc;
+    private final ResponsabiliCantiere responsabili;
     private final Clock clock;
 
     public SegnalazioneService(SegnalazioneRepository repository, AttrezzaturaRepository attrezzature,
-                               AmbitiDati ambiti, NotificaService notifiche, JdbcTemplate jdbc, Clock clock) {
+                               AmbitiDati ambiti, NotificaService notifiche, JdbcTemplate jdbc,
+                               ResponsabiliCantiere responsabili, Clock clock) {
         this.repository = repository;
         this.attrezzature = attrezzature;
         this.ambiti = ambiti;
         this.notifiche = notifiche;
         this.jdbc = jdbc;
+        this.responsabili = responsabili;
         this.clock = clock;
     }
 
@@ -183,21 +186,8 @@ public class SegnalazioneService {
     }
 
     private void avvisaApertura(UUID tenantId, Segnalazione s, Attrezzatura mezzo, String autore, String nome) {
-        Set<String> destinatari = new LinkedHashSet<>();
-        if (s.getSiteId() != null) {
-            destinatari.addAll(jdbc.queryForList("""
-                    SELECT u.user_id FROM app_users u
-                    WHERE u.tenant_id = ?
-                      AND (u.user_id = (SELECT manager_id FROM sites WHERE id = ? AND tenant_id = ?)
-                           OR EXISTS (SELECT 1 FROM workers w
-                                      JOIN user_roles ur ON ur.tenant_id = w.tenant_id AND ur.user_id = w.user_id
-                                      JOIN tenant_roles r ON r.id = ur.role_id
-                                      WHERE w.tenant_id = u.tenant_id AND w.user_id = u.user_id
-                                        AND cantiere_persona(w.tenant_id, w.id, oggi_roma()) = ?
-                                        AND w.active AND w.deleted_at IS NULL
-                                        AND r.code IN ('capocantiere', 'manager')))
-                    """, String.class, tenantId, s.getSiteId(), tenantId, s.getSiteId()));
-        }
+        Set<String> destinatari = s.getSiteId() == null ? new LinkedHashSet<>()
+                : responsabili.di(tenantId, s.getSiteId(), "capocantiere", "manager");
         if (destinatari.isEmpty()) {
             // Nessuno legato al cantiere: avvisa i Manager dell'azienda, così la segnalazione non resta senza lettori.
             destinatari.addAll(jdbc.queryForList("""

@@ -103,8 +103,9 @@ public class MovimentoGasolio {
         tocca(utente, at);
     }
 
-    /** Solo prezzo e fornitore di un carico (chi ha il permesso dei prezzi ma non tiene il registro). */
-    void prezzo(MovimentoGasolioDto.Input input, String utente, Instant at) {
+    /** Litri, prezzo e fornitore di un carico (chi ha il permesso dei prezzi ma non tiene il registro). */
+    void correggiCarico(MovimentoGasolioDto.Input input, String utente, Instant at) {
+        this.liters = input.liters();
         this.unitPrice = input.unitPrice();
         this.supplier = testo(input.supplier());
         tocca(utente, at);
