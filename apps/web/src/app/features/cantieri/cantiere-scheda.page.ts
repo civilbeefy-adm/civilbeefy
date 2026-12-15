@@ -232,8 +232,7 @@ function quota(valore: number, massimo: number): number {
                         }
                       </mat-select>
                       <mat-hint
-                        >I ruoli con ambito «assegnati» vedono solo i cantieri di cui sono
-                        responsabili.</mat-hint
+                        >Chi ha ambito «assegnati» vede solo i suoi cantieri.</mat-hint
                       ></mat-form-field
                     >
                   </div>
@@ -316,13 +315,7 @@ function quota(valore: number, massimo: number): number {
                             <mat-option [value]="p">{{ p.name }}</mat-option>
                           }
                         </mat-autocomplete>
-                        <mat-hint>{{
-                          appuntamenti[n.chiave]?.user_id
-                            ? 'Utente dell'azienda'
-                            : appuntamenti[n.chiave]?.name
-                              ? 'Nome inserito a mano'
-                              : 'Scegli un utente o scrivi un nome nuovo'
-                        }}</mat-hint>
+                        <mat-hint>{{ suggerimento(n.chiave) }}</mat-hint>
                       </mat-form-field>
                     }
                   </div>
@@ -778,6 +771,13 @@ export class CantiereSchedaPage implements OnInit {
   /** Sceglie un utente dell'azienda per una nomina. */
   scegli(chiave: string, persona: PersonaScelta): void {
     this.appuntamenti[chiave] = { name: persona.name, user_id: persona.id };
+  }
+
+  /** Testo sotto il campo di una nomina: dice se è un utente dell'azienda o un nome scritto a mano. */
+  suggerimento(chiave: string): string {
+    const n = this.appuntamenti[chiave];
+    if (n?.user_id) return "Utente dell'azienda";
+    return n?.name ? 'Nome inserito a mano' : 'Scegli un utente o scrivi un nome nuovo';
   }
 
   /** Utenti che corrispondono a quanto scritto nel campo. */
