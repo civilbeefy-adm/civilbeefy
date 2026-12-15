@@ -44,6 +44,13 @@ public class CantiereController {
         return service.get(id, jwt.getSubject());
     }
 
+    /** Persone da scegliere per una nomina (id e nome): serve a chi può modificare le nomine o i dati. */
+    @GetMapping("/people")
+    @PreAuthorize("hasAnyAuthority('cantieri-nomine:edit','cantieri-dati:edit')")
+    public List<CantiereService.PersonaScelta> persone() {
+        return service.persone();
+    }
+
     /** Upsert idempotente, compatibile con il reinvio dalla outbox. */
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyAuthority('cantieri-elenco:edit','cantieri-dati:edit','cantieri-nomine:edit','cantieri-contatti:edit')")

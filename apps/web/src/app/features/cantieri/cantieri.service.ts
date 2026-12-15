@@ -15,7 +15,31 @@ export const ETICHETTE_STATO: Record<StatoCantiere, string> = {
   closed: 'Chiuso',
 };
 
-/** Una nomina: un incarico con il nome del titolare (es. RUP, direttore lavori, CSE). */
+/**
+ * Titolare di un incarico: un nome libero, oppure una persona dell'azienda (`user_id`, con il suo nome al momento
+ * della scelta). Il vecchio formato era solo il nome come stringa: si legge ancora, con `nominaDi()`.
+ */
+export interface Nomina {
+  name: string;
+  user_id?: string;
+}
+
+/** Persona dell'azienda tra cui scegliere una nomina (`GET /api/sites/people`). */
+export interface PersonaScelta {
+  id: string;
+  name: string;
+}
+
+/** Riporta una nomina letta dal server (anche in formato vecchio, stringa) al formato corrente. */
+export function nominaDi(valore: string | Nomina | null | undefined): Nomina {
+  if (!valore) return { name: '' };
+  if (typeof valore === 'string') return { name: valore };
+  return valore.user_id
+    ? { name: valore.name ?? '', user_id: valore.user_id }
+    : { name: valore.name ?? '' };
+}
+
+/** Un contatto esterno del cantiere (elenco di ruolo, nome, azienda, telefono, email). */
 export interface Contatto {
   role: string;
   name: string;
@@ -44,7 +68,7 @@ export interface Cantiere {
   invoicedManual: number;
   collectedManual: number;
   thresholds: Record<string, unknown>;
-  appointments: Record<string, string>;
+  appointments: Record<string, string | Nomina>;
   contacts: Contatto[];
   version: number;
 }
@@ -54,6 +78,7 @@ export type DatiCantiere = Omit<Cantiere, 'id' | 'appointments' | 'contacts' | '
 
 /** Incarichi di cantiere con la loro etichetta (chiave → titolo), nell'ordine in cui compaiono. */
 export const NOMINE: readonly { chiave: string; etichetta: string }[] = [
+  { chiave: 'capocantiere', etichetta: 'Capocantiere' },
   { chiave: 'rup', etichetta: 'Responsabile unico del progetto (RUP)' },
   { chiave: 'dl', etichetta: 'Direttore dei lavori' },
   { chiave: 'dt', etichetta: 'Direttore tecnico di cantiere' },
@@ -74,6 +99,22 @@ export class CantieriService {
   private readonly db = inject(LOCAL_DB);
   private readonly sync = inject(SincronizzazioneService);
   private readonly profile = inject(ProfiloService);
+
+  /**
+   * Persone tra cui scegliere una nomina. Dal server se raggiungibile (e tiene l'ultima copia nei dati locali,
+   * che si cancellano all'uscita), altrimenti dall'ultima copia; senza né l'una né l'altra, nessuna: resta il nome libero.
+   */
+  async persone(): Promise<PersonaScelta[]> {
+    const chiave = 'cantieri-persone';
+    try {
+      const persone = await firstValueFrom(this.http.get<PersonaScelta[]>(`${this.apiUrl}/people`));
+      await this.db.meta.put({ key: chiave, value: JSON.stringify(persone) });
+      return persone;
+    } catch {
+      const copia = await this.db.meta.get(chiave);
+      return copia ? (JSON.parse(copia.value) as PersonaScelta[]) : [];
+    }
+  }
 
   /** Elenco per codice. Dal server se raggiungibile (e aggiorna la copia locale), altrimenti dalla copia locale. */
   async load(): Promise<Cantiere[]> {
@@ -125,7 +166,7 @@ export class CantieriService {
     void this.sync.flush();
   }
 
-  async saveNomine(c: Cantiere, appointments: Record<string, string>): Promise<void> {
+  async saveNomine(c: Cantiere, appointments: Record<string, Nomina>): Promise<void> {
     await this.db.sites.update(c.id, { appointments });
     await this.sync.enqueue(
       'sites',

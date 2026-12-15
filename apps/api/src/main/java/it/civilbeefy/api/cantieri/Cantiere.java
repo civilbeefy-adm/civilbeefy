@@ -131,6 +131,10 @@ public class Cantiere {
         this.thresholds = d.thresholds();
     }
 
+    public void impostaResponsabile(String utente) {
+        this.managerId = utente;
+    }
+
     public void aggiornaNomine(Map<String, Object> nomine) {
         this.appointments = nomine;
     }

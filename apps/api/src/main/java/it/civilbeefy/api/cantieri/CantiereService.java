@@ -3,10 +3,13 @@ package it.civilbeefy.api.cantieri;
 import java.time.Clock;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.UUID;
 
 import it.civilbeefy.api.accesso.AmbitiDati;
 import it.civilbeefy.api.accesso.AmbitoRisorse;
+import it.civilbeefy.api.accesso.RubricaUtentiService;
+import it.civilbeefy.api.accesso.UtenteRubrica;
 import it.civilbeefy.api.tenant.ContestoTenant;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -25,11 +28,27 @@ public class CantiereService {
     private final CantiereRepository repository;
     private final AmbitiDati ambiti;
     private final Clock clock;
+    private final RubricaUtentiService rubrica;
 
-    public CantiereService(CantiereRepository repository, AmbitiDati ambiti, Clock clock) {
+    public CantiereService(CantiereRepository repository, AmbitiDati ambiti, Clock clock,
+                           RubricaUtentiService rubrica) {
         this.repository = repository;
         this.ambiti = ambiti;
         this.clock = clock;
+        this.rubrica = rubrica;
+    }
+
+    /** Persone tra cui scegliere una nomina: solo identificativo e nome, nessun altro dato personale. */
+    @Transactional(readOnly = true)
+    public List<PersonaScelta> persone() {
+        return rubrica.list().stream().map(u -> new PersonaScelta(u.userId(), nomeDi(u))).toList();
+    }
+
+    public record PersonaScelta(String id, String name) {
+    }
+
+    private static String nomeDi(UtenteRubrica u) {
+        return u.name() != null && !u.name().isBlank() ? u.name() : u.username() != null ? u.username() : u.userId();
     }
 
     @Transactional(readOnly = true)
@@ -81,7 +100,14 @@ public class CantiereService {
         }
         if (input.appointments() != null) {
             richiedi(permessi, MODIFICA_NOMINE);
-            c.aggiornaNomine(input.appointments());
+            Set<String> utenti = rubrica.list().stream().map(UtenteRubrica::userId).collect(Collectors.toSet());
+            var nomine = Nomine.normalizza(input.appointments(), utenti);
+            c.aggiornaNomine(nomine);
+            // Il capocantiere nominato tra gli utenti è anche il responsabile del cantiere (ambito «assegnati»).
+            String capo = Nomine.utenteCapocantiere(nomine);
+            if (capo != null) {
+                c.impostaResponsabile(capo);
+            }
         }
         if (input.contacts() != null) {
             richiedi(permessi, MODIFICA_CONTATTI);

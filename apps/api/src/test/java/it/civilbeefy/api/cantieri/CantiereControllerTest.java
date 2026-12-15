@@ -94,7 +94,7 @@ class CantiereControllerTest extends TestIntegrazioneBase {
         mvc.perform(get("/api/sites").with(admin(tenantA)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].appointments.rup").value("Mario Bianchi"));
+                .andExpect(jsonPath("$[0].appointments.rup.name").value("Mario Bianchi"));
     }
 
     @Test
@@ -162,10 +162,59 @@ class CantiereControllerTest extends TestIntegrazioneBase {
 
         mvc.perform(put("/api/sites/" + id).with(soloNomine).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"appointments\":{\"rup\":\"Nuovo\"}}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.appointments.rup").value("Nuovo"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.appointments.rup.name").value("Nuovo"));
         mvc.perform(put("/api/sites/" + id).with(soloNomine).contentType(MediaType.APPLICATION_JSON)
                         .content(corpo("C-01", null)))
                 .andExpect(status().isForbidden());
         mvc.perform(delete("/api/sites/" + id).with(soloNomine)).andExpect(status().isForbidden());
+    }
+
+    private void inRubrica(UUID tenant, String utente, String nome) {
+        ContestoTenant.runAs(tenant, () -> jdbc.update(
+                "INSERT INTO app_users (tenant_id, user_id, username, name, email, roles) VALUES (?, ?, ?, ?, ?, ?)",
+                tenant, utente, utente, nome, utente + "@example.com", new String[] { "capocantiere" }));
+    }
+
+    @Test
+    void appointmentsTakeNameOrUserAndCapocantiereBecomesManager() throws Exception {
+        inRubrica(tenantA, "u-capo", "Luca Rossi");
+        UUID id = UUID.randomUUID();
+        salva(tenantA, id, corpo("C-01", null));
+
+        mvc.perform(put("/api/sites/" + id).with(admin(tenantA)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"appointments\":{\"capocantiere\":{\"name\":\"Luca Rossi\",\"user_id\":\"u-capo\"},"
+                                + "\"rup\":\"Esterno\",\"dl\":{\"name\":\" \"}}}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.appointments.capocantiere.user_id").value("u-capo"))
+                .andExpect(jsonPath("$.appointments.rup.name").value("Esterno"))
+                .andExpect(jsonPath("$.appointments.dl").doesNotExist())
+                .andExpect(jsonPath("$.managerId").value("u-capo"));
+    }
+
+    @Test
+    void appointmentWithUnknownOrOtherTenantUserIsRejected() throws Exception {
+        inRubrica(tenantB, "u-altro", "Altro Tenant");
+        UUID id = UUID.randomUUID();
+        salva(tenantA, id, corpo("C-01", null));
+
+        mvc.perform(put("/api/sites/" + id).with(admin(tenantA)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"appointments\":{\"capocantiere\":{\"name\":\"X\",\"user_id\":\"u-altro\"}}}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void peopleListNeedsPermissionAndExposesOnlyIdAndName() throws Exception {
+        inRubrica(tenantA, "u-capo", "Luca Rossi");
+        inRubrica(tenantB, "u-altro", "Altro Tenant");
+
+        mvc.perform(get("/api/sites/people").with(admin(tenantA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value("u-capo"))
+                .andExpect(jsonPath("$[0].name").value("Luca Rossi"))
+                .andExpect(jsonPath("$[0].email").doesNotExist());
+        mvc.perform(get("/api/sites/people").with(JwtDiTest.person(tenantA, "u-x", "X", "x@example.com",
+                        "cantieri-elenco:view")))
+                .andExpect(status().isForbidden());
     }
 }
