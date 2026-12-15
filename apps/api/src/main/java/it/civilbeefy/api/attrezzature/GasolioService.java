@@ -138,48 +138,62 @@ public class GasolioService {
         }
         boolean carico = MovimentoGasolio.CARICO.equals(input.kind());
         if (!carico) {
-            boolean stessoMezzo = esistente.filter(e -> e.getEquipmentId().equals(input.equipmentId())).isPresent();
-            controllaMezzo(tenantId, input, stessoMezzo, cisterna);
+            // Stesso mezzo e stesso giorno: si corregge anche se il mezzo nel frattempo ha lasciato il cantiere.
+            boolean giaValido = esistente.filter(e -> e.getEquipmentId().equals(input.equipmentId())
+                    && e.getMovementDate().equals(input.movementDate())).isPresent();
+            controllaMezzo(tenantId, input, giaValido, cisterna);
         }
-        BigDecimal giacenza = movimenti.giacenza(tenantId, cisterna.getId(), id);
-        if (carico && giacenza.add(input.liters()).compareTo(cisterna.getCapacityLiters()) > 0) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "La cisterna ne contiene al massimo "
-                    + cisterna.getCapacityLiters().subtract(giacenza).toPlainString() + " litri in più");
+        if (!prezzi && esistente.filter(e -> e.isCarico() && e.getUnitPrice() != null
+                && (e.getLiters().compareTo(input.liters()) != 0
+                        || !e.getMovementDate().equals(input.movementDate()))).isPresent()) {
+            // Litri e data di un carico con il prezzo fanno il costo del cantiere: li cambia chi mette il prezzo.
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Questo carico ha già il prezzo: litri e data li corregge l'Amministrativo o il Manager");
         }
-        if (carico && giacenza.add(input.liters()).signum() < 0) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Questo gasolio è già stato dato ai mezzi: i litri non possono scendere tanto");
-        }
-        if (!carico && input.liters().compareTo(giacenza) > 0) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "In cisterna ci sono solo " + giacenza.toPlainString() + " litri");
-        }
+        BigDecimal senza = movimenti.giacenza(tenantId, cisterna.getId(), id);
+        controllaGiacenza(cisterna, carico ? senza.add(input.liters()) : senza.subtract(input.liters()), carico);
         MovimentoGasolio m = esistente.orElseGet(
                 () -> new MovimentoGasolio(id, tenantId, cisterna, input.kind(), utente, at));
         m.aggiorna(input, prezzi, utente, at);
         return MovimentoGasolioDto.from(movimenti.saveAndFlush(m), vedePrezzi(autorita));
     }
 
-    /** Cancellazione logica, idempotente; un carico non si cancella se il gasolio è già stato dato ai mezzi. */
+    /**
+     * Cancellazione logica, idempotente. Anche togliere un movimento tiene la giacenza tra zero e la capacità (un carico
+     * già dato ai mezzi resta, un rifornimento non fa traboccare la cisterna); un carico con il prezzo lo toglie solo
+     * chi ha il permesso dei prezzi.
+     */
     @Transactional
-    public void cancellaMovimento(UUID id, String utente) {
+    public void cancellaMovimento(UUID id, String utente, Set<String> autorita) {
         UUID tenantId = ContestoTenant.require();
         movimenti.findByIdAndTenantId(id, tenantId).filter(m -> !m.isDeleted()).ifPresent(m -> {
             ore.controllaCantiere(tenantId, m.getSiteId(), utente, HttpStatus.NOT_FOUND);
-            if (m.isCarico()) {
-                cisterne.blocca(m.getTankId(), tenantId);
-                if (movimenti.giacenza(tenantId, m.getTankId(), id).signum() < 0) {
-                    throw new ResponseStatusException(HttpStatus.CONFLICT,
-                            "Questo gasolio è già stato dato ai mezzi: cancella prima i rifornimenti");
-                }
+            if (m.isCarico() && m.getUnitPrice() != null && !autorita.contains(PREZZI)) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "Questo carico ha già il prezzo: lo toglie l'Amministrativo o il Manager");
             }
+            Cisterna cisterna = cisterne.blocca(m.getTankId(), tenantId).orElseThrow();
+            controllaGiacenza(cisterna, movimenti.giacenza(tenantId, m.getTankId(), id), m.isCarico());
             m.markDeleted(utente, clock.instant());
         });
         movimenti.flush();
     }
 
+    /** La giacenza dopo il movimento resta tra zero e la capacità; il messaggio dice quale limite si supera. */
+    private static void controllaGiacenza(Cisterna cisterna, BigDecimal dopo, boolean carico) {
+        if (dopo.signum() < 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, carico
+                    ? "Questo gasolio è già stato dato ai mezzi: correggi prima i rifornimenti"
+                    : "In cisterna non ci sono abbastanza litri");
+        }
+        if (dopo.compareTo(cisterna.getCapacityLiters()) > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "La cisterna conterrebbe "
+                    + dopo.toPlainString() + " litri, più della sua capacità");
+        }
+    }
+
     /** Il rifornimento va a un mezzo con scheda che sta sul cantiere della cisterna (come le ore delle macchine). */
-    private void controllaMezzo(UUID tenantId, MovimentoGasolioDto.Input input, boolean stessoMezzo,
+    private void controllaMezzo(UUID tenantId, MovimentoGasolioDto.Input input, boolean giaValido,
                                 Cisterna cisterna) {
         if (input.equipmentId() == null) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Scegli il mezzo da rifornire");
@@ -188,7 +202,7 @@ public class GasolioService {
                 .filter(a -> !a.isDeleted() && a.isDetailed())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
                         "Il gasolio si dà solo ai mezzi con scheda"));
-        if (!stessoMezzo && !ore.segnabile(tenantId, mezzo, cisterna.getSiteId(), input.movementDate())) {
+        if (!giaValido && !ore.segnabile(tenantId, mezzo, cisterna.getSiteId(), input.movementDate())) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
                     "Il mezzo non sta su questo cantiere in quel giorno");
         }

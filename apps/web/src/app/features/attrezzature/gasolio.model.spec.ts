@@ -47,4 +47,13 @@ describe('registro gasolio', () => {
     expect(e1).toEqual({ equipmentId: 'e1', litri: 400, rifornimenti: 3, litriOra: 10 });
     expect(e2.litriOra).toBeNull();
   });
+
+  it('conta anche i litri dei rifornimenti senza contaore tra due letture', () => {
+    const lista = [
+      mov({ movementDate: '2026-12-01', hourMeter: 100 }),
+      mov({ movementDate: '2026-12-02', liters: 50 }),
+      mov({ movementDate: '2026-12-03', liters: 50, hourMeter: 120 }),
+    ];
+    expect(consumi(lista)[0].litriOra).toBe(5);
+  });
 });

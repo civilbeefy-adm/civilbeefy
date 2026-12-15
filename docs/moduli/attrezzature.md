@@ -142,14 +142,16 @@ Decisioni di Alex del 14/12/2026 sul registro gasolio (1.16d):
 Scelte provvisorie del registro gasolio (da confermare):
 - **G1. Chi vede i prezzi**: come il resto delle Attrezzature, anche il Capocantiere (chi vede i costi); Operaio e
   Caposquadra no.
-- **G2. Consumo medio**: litri dal secondo rifornimento in poi diviso le ore del **contaore** tra il primo e l'ultimo
-  rifornimento con lettura (metodo «pieno su pieno»); senza almeno due letture il consumo resta «—». Calcolato sui
+- **G2. Consumo medio**: litri dati dopo il primo rifornimento con lettura del **contaore**, fino all'ultimo con
+  lettura (compresi quelli senza lettura in mezzo), diviso le ore tra le due letture (metodo «pieno su pieno»); senza almeno due letture il consumo resta «—». Calcolato sui
   movimenti del cantiere scelto.
 - **G3. Chi aggiunge le cisterne**: chi tiene l'inventario del cantiere (Capocantiere, Manager, Proprietà).
 - **G4. Giacenza**: una sola giacenza attuale (non per data): un rifornimento registrato in ritardo con una data
   vecchia si controlla sul gasolio che c'è oggi.
 - **G5. Mezzi di subappaltatori e cottimisti**: per ora non si riforniscono (arriveranno con la 1.12g, spostata in
   Attrezzature).
+- **G6. Carichi con il prezzo**: una volta che l'Amministrativo o il Manager ha messo il prezzo, litri e data del carico
+  li corregge (o il carico lo cancella) solo chi ha `fuel:price`, perché cambierebbero il costo del cantiere.
 
 ## Fuori scopo (per ora)
 Import da Excel e fatture di manutenzione

@@ -10,10 +10,13 @@ import { Attrezzatura, oggiIso } from './attrezzature.model';
 import { Cisterna, MovimentoGasolio, TipoMovimento, litri } from './gasolio.model';
 import { DatiCisterna, DatiMovimento } from './gasolio.service';
 
-function numero(v: unknown): number | null {
+/** Numero scritto all'italiana, arrotondato ai decimali che accetta il server (1 per litri e ore, 4 per il prezzo). */
+function numero(v: unknown, decimali = 1): number | null {
   if (v === null || v === undefined || v === '') return null;
   const n = Number(String(v).replace(',', '.'));
-  return Number.isFinite(n) ? n : null;
+  if (!Number.isFinite(n)) return null;
+  const f = 10 ** decimali;
+  return Math.round(n * f) / f;
 }
 
 export interface DatiDialogoCisterna {
@@ -265,7 +268,7 @@ export class MovimentoGasolioDialog {
       equipmentId: this.rifornimento ? this.mezzo : null,
       hourMeter: this.rifornimento ? numero(this.contaore) : null,
       supplier: this.rifornimento ? null : this.fornitore.trim() || null,
-      unitPrice: this.rifornimento ? null : numero(this.prezzo),
+      unitPrice: this.rifornimento ? null : numero(this.prezzo, 4),
       notes: this.note.trim() || null,
     });
   }

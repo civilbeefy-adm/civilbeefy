@@ -156,6 +156,18 @@ class GasolioControllerTest extends TestIntegrazioneBase {
     }
 
     @Test
+    void removingOrReducingARefuelCannotOverfillTheTank() throws Exception {
+        carico(admin(tenantA), UUID.randomUUID(), "1000", "1.5").andExpect(status().isOk());
+        UUID rifornimento = UUID.randomUUID();
+        rifornimento(admin(tenantA), rifornimento, escavatore, "400").andExpect(status().isOk());
+        carico(admin(tenantA), UUID.randomUUID(), "400", "1.5").andExpect(status().isOk());
+        // La cisterna è piena: togliere o ridurre il rifornimento la farebbe traboccare.
+        rifornimento(admin(tenantA), rifornimento, escavatore, "10").andExpect(status().isConflict());
+        mvc.perform(delete("/api/fuel-movements/" + rifornimento).with(admin(tenantA)))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
     void onlyMachinesWithACardOnTheSiteAreRefuelled() throws Exception {
         carico(admin(tenantA), UUID.randomUUID(), "500", "null").andExpect(status().isOk());
         UUID nonCaricato = attrezzatura("""
@@ -178,6 +190,7 @@ class GasolioControllerTest extends TestIntegrazioneBase {
                 .andExpect(jsonPath("$[0].supplier").isEmpty());
         mvc.perform(get("/api/accounting/industrial-costs?siteId=" + sito).with(admin(tenantA)))
                 .andExpect(jsonPath("$.warnings[0]").value("1 carico di gasolio senza prezzo"));
+        cisternaDa(operaio(), UUID.randomUUID(), 500).andExpect(status().isForbidden());
         // L'amministrativo inserisce il prezzo, ma non registra litri né cisterne.
         carico(amministrativo(), id, "999", "1.62").andExpect(status().isOk())
                 .andExpect(jsonPath("$.unitPrice").value(1.62))
@@ -185,6 +198,9 @@ class GasolioControllerTest extends TestIntegrazioneBase {
         carico(amministrativo(), UUID.randomUUID(), "100", "1.62").andExpect(status().isForbidden());
         cisternaDa(amministrativo(), UUID.randomUUID(), 500).andExpect(status().isForbidden());
         mvc.perform(delete("/api/fuel-movements/" + id).with(amministrativo())).andExpect(status().isForbidden());
+        // Con il prezzo, l'operaio non cambia più i litri del carico né lo cancella: farebbe cambiare il costo.
+        carico(operaio(), id, "450", "null").andExpect(status().isForbidden());
+        mvc.perform(delete("/api/fuel-movements/" + id).with(operaio())).andExpect(status().isForbidden());
         // Costo del cantiere: 500 l × 1,62 € = 810 €.
         mvc.perform(get("/api/accounting/industrial-costs?siteId=" + sito).with(admin(tenantA)))
                 .andExpect(status().isOk())

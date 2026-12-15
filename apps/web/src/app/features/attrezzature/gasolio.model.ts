@@ -60,8 +60,8 @@ export interface ConsumoMezzo {
 }
 
 /**
- * Consumo medio di ogni mezzo, come nella Beta: dal secondo rifornimento in poi, litri dati diviso le ore segnate dal
- * contaore tra il primo e l'ultimo rifornimento con lettura. Il primo non conta: è il gasolio che c'era prima.
+ * Consumo medio di ogni mezzo, come nella Beta: litri dati dopo il primo rifornimento con lettura del contaore, fino
+ * all'ultimo con lettura, diviso le ore tra le due letture. Il primo non conta: è il gasolio che c'era prima.
  */
 export function consumi(movimenti: readonly MovimentoGasolio[]): ConsumoMezzo[] {
   const perMezzo = new Map<string, MovimentoGasolio[]>();
@@ -71,16 +71,17 @@ export function consumi(movimenti: readonly MovimentoGasolio[]): ConsumoMezzo[] 
     }
   }
   return [...perMezzo.entries()].map(([equipmentId, lista]) => {
-    const letti = lista
-      .filter((m) => m.hourMeter != null)
-      .sort(
-        (a, b) =>
-          a.movementDate.localeCompare(b.movementDate) || (a.hourMeter ?? 0) - (b.hourMeter ?? 0),
-      );
+    const ordinati = [...lista].sort(
+      (a, b) =>
+        a.movementDate.localeCompare(b.movementDate) || (a.hourMeter ?? 0) - (b.hourMeter ?? 0),
+    );
+    const primo = ordinati.findIndex((m) => m.hourMeter != null);
+    const ultimo = ordinati.map((m) => m.hourMeter != null).lastIndexOf(true);
     let litriOra: number | null = null;
-    if (letti.length >= 2) {
-      const ore = (letti[letti.length - 1].hourMeter ?? 0) - (letti[0].hourMeter ?? 0);
-      const litri = letti.slice(1).reduce((s, m) => s + m.liters, 0);
+    if (primo >= 0 && ultimo > primo) {
+      const ore = (ordinati[ultimo].hourMeter ?? 0) - (ordinati[primo].hourMeter ?? 0);
+      // Tutti i litri dati dopo la prima lettura, fino all'ultima compresa (anche quelli senza contaore).
+      const litri = ordinati.slice(primo + 1, ultimo + 1).reduce((s, m) => s + m.liters, 0);
       litriOra = ore > 0 ? Math.round((litri / ore) * 10) / 10 : null;
     }
     return {

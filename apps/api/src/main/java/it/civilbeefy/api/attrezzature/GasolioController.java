@@ -74,7 +74,7 @@ public class GasolioController {
     @DeleteMapping("/api/fuel-movements/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAuthority('attrezzature-gasolio:edit')")
-    public void cancellaMovimento(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
-        service.cancellaMovimento(id, jwt.getSubject());
+    public void cancellaMovimento(@AuthenticationPrincipal Jwt jwt, Authentication auth, @PathVariable UUID id) {
+        service.cancellaMovimento(id, jwt.getSubject(), AttrezzaturaController.permessi(auth));
     }
 }

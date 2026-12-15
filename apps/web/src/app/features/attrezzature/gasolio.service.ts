@@ -18,7 +18,7 @@ export type DatiMovimento = Omit<MovimentoGasolio, 'id' | 'siteId' | 'version' |
 /**
  * Registro gasolio (voce 1.16d). Letture dal server e, offline, dalla copia locale; scritture solo dalla outbox
  * (`PUT`/`DELETE` idempotenti su `/api/fuel-tanks` e `/api/fuel-movements`). Giacenza e capacità le ricontrolla il
- * server: un movimento offline che le supera viene rifiutato e compare tra i conflitti.
+ * server: un movimento offline che le supera viene rifiutato e resta nella coda come «modifica rifiutata dal server».
  */
 @Injectable({ providedIn: 'root' })
 export class GasolioService {
