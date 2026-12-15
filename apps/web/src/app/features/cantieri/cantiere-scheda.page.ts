@@ -1,6 +1,7 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -19,7 +20,10 @@ import {
   DatiCantiere,
   ETICHETTE_STATO,
   NOMINE,
+  Nomina,
+  PersonaScelta,
   StatoCantiere,
+  nominaDi,
 } from './cantieri.service';
 import { datiMancanti } from './cantieri.completezza';
 import { SemaforoBadge } from './semaforo-badge.component';
@@ -36,6 +40,7 @@ function quota(valore: number, massimo: number): number {
   imports: [
     FormsModule,
     RouterLink,
+    MatAutocompleteModule,
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,
@@ -287,16 +292,38 @@ function quota(valore: number, massimo: number): number {
                   </p>
                   <div class="griglia">
                     @for (n of nomine; track n.chiave) {
-                      <mat-form-field class="s6"
+                      <mat-form-field class="s12"
                         ><mat-label>{{ n.etichetta }}</mat-label>
-                        <mat-icon matPrefix aria-hidden="true">badge</mat-icon>
+                        <mat-icon matPrefix aria-hidden="true">{{
+                          appuntamenti[n.chiave]?.user_id ? 'account_circle' : 'badge'
+                        }}</mat-icon>
                         <input
                           matInput
                           [name]="n.chiave"
-                          [(ngModel)]="appuntamenti[n.chiave]"
+                          [ngModel]="appuntamenti[n.chiave]?.name ?? ''"
+                          (ngModelChange)="scrivi(n.chiave, $event)"
+                          [matAutocomplete]="elenco"
                           maxlength="200"
+                          autocomplete="off"
                           placeholder="Non nominato"
-                      /></mat-form-field>
+                          [attr.data-testid]="'nomina-' + n.chiave"
+                        />
+                        <mat-autocomplete
+                          #elenco="matAutocomplete"
+                          (optionSelected)="scegli(n.chiave, $event.option.value)"
+                        >
+                          @for (p of proposte(n.chiave); track p.id) {
+                            <mat-option [value]="p">{{ p.name }}</mat-option>
+                          }
+                        </mat-autocomplete>
+                        <mat-hint>{{
+                          appuntamenti[n.chiave]?.user_id
+                            ? 'Utente dell'azienda'
+                            : appuntamenti[n.chiave]?.name
+                              ? 'Nome inserito a mano'
+                              : 'Scegli un utente o scrivi un nome nuovo'
+                        }}</mat-hint>
+                      </mat-form-field>
                     }
                   </div>
                 </fieldset>
@@ -663,7 +690,8 @@ export class CantiereSchedaPage implements OnInit {
   readonly contatti = signal<Contatto[]>([]);
   scheda = 0;
   dati = {} as DatiCantiere;
-  appuntamenti: Record<string, string> = {};
+  appuntamenti: Record<string, Nomina> = {};
+  persone: PersonaScelta[] = [];
   private fotoDati = '';
   private fotoNomine = '';
   private fotoContatti = '';
@@ -690,6 +718,9 @@ export class CantiereSchedaPage implements OnInit {
     const c = await this.service.get(this.route.snapshot.paramMap.get('id') ?? '');
     if (c) {
       this.imposta(c);
+      if (this.puoModificare('cantieri-nomine')) {
+        this.persone = await this.service.persone();
+      }
     }
     this.caricamento.set(false);
   }
@@ -727,6 +758,27 @@ export class CantiereSchedaPage implements OnInit {
     return JSON.stringify(this.appuntamenti) !== this.fotoNomine;
   }
 
+  /** Scrive a mano il nome di una nomina: se non coincide più con l'utente scelto, torna nome libero. */
+  scrivi(chiave: string, testo: string): void {
+    const attuale = this.appuntamenti[chiave];
+    const persona = attuale?.user_id
+      ? this.persone.find((p) => p.id === attuale.user_id)
+      : undefined;
+    this.appuntamenti[chiave] =
+      persona && persona.name === testo ? { name: testo, user_id: persona.id } : { name: testo };
+  }
+
+  /** Sceglie un utente dell'azienda per una nomina. */
+  scegli(chiave: string, persona: PersonaScelta): void {
+    this.appuntamenti[chiave] = { name: persona.name, user_id: persona.id };
+  }
+
+  /** Utenti che corrispondono a quanto scritto nel campo. */
+  proposte(chiave: string): PersonaScelta[] {
+    const testo = (this.appuntamenti[chiave]?.name ?? '').trim().toLowerCase();
+    return this.persone.filter((p) => !testo || p.name.toLowerCase().includes(testo)).slice(0, 20);
+  }
+
   contattiSporchi(): boolean {
     return JSON.stringify(this.contatti()) !== this.fotoContatti;
   }
@@ -757,11 +809,18 @@ export class CantiereSchedaPage implements OnInit {
   async salvaNomine(): Promise<void> {
     const c = this.cantiere();
     if (!c) return;
-    const pulite = Object.fromEntries(
-      Object.entries(this.appuntamenti).filter(([, v]) => v?.trim()),
+    const pulite: Record<string, Nomina> = Object.fromEntries(
+      Object.entries(this.appuntamenti)
+        .map(([k, v]) => [k, { ...v, name: v.name.trim() }] as const)
+        .filter(([, v]) => v.name || v.user_id),
     );
     await this.service.saveNomine(c, pulite);
-    this.cantiere.set({ ...c, appointments: pulite });
+    // Il capocantiere scelto tra gli utenti diventa anche il responsabile del cantiere (lo fa il server).
+    const capo = pulite['capocantiere']?.user_id;
+    const aggiornato = { ...c, appointments: pulite, ...(capo ? { managerId: capo } : {}) };
+    this.cantiere.set(aggiornato);
+    if (capo) this.dati = { ...this.dati, managerId: capo };
+    this.fotoDati = capo ? JSON.stringify(this.dati) : this.fotoDati;
     this.appuntamenti = { ...pulite };
     this.fotoNomine = JSON.stringify(this.appuntamenti);
     this.snack.open('Nomine salvate', 'Chiudi', { duration: 3000 });
@@ -796,7 +855,9 @@ export class CantiereSchedaPage implements OnInit {
     this.cantiere.set(c);
     const { id: _id, appointments, contacts, version: _v, ...dati } = c;
     this.dati = { ...dati, thresholds: { ...c.thresholds } };
-    this.appuntamenti = { ...appointments };
+    this.appuntamenti = Object.fromEntries(
+      Object.entries(appointments).map(([k, v]) => [k, nominaDi(v)]),
+    );
     this.contatti.set(contacts.map((k) => ({ ...k })));
     this.fotoDati = JSON.stringify(this.dati);
     this.fotoNomine = JSON.stringify(this.appuntamenti);
