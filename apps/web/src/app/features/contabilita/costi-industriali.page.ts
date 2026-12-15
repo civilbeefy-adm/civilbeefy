@@ -46,6 +46,7 @@ const FONTI: Record<RigaCosto['source'], string> = {
   ddt: 'DDT',
   rental: 'Noleggio',
   purchase: 'Acquisto',
+  fuel: 'Gasolio',
   manual: 'A mano',
 };
 
@@ -829,6 +830,9 @@ export class CostiIndustrialiPage implements OnInit {
       return `${numero(r.quantity)} ${r.quantity === 1 ? 'giorno' : 'giorni'} × ${euro(r.unitCost ?? 0)} dal ${dataIt(r.date)}`;
     }
     if (r.source === 'purchase') return r.date ? `Acquistata il ${dataIt(r.date)}` : 'Acquisto';
+    if (r.source === 'fuel') {
+      return `${numero(r.quantity)} l × ${euro(r.unitCost ?? 0)}/l, caricato il ${dataIt(r.date)}`;
+    }
     if (r.source === 'sal') return `SAL confermato del ${dataIt(r.date)}`;
     return dataIt(r.date);
   }

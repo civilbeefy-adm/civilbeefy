@@ -215,7 +215,8 @@ class GestioneRuoliApiTest extends TestIntegrazioneBase {
                 .filter(n -> "admin".equals(n.get("code").asText())).findFirst().orElseThrow();
         assertThat(admin.get("permissions").size())
                 .isEqualTo(new CatalogoPermessi(List.of(new PermessiNucleo(), new PermessiMenu(),
-            new it.civilbeefy.api.contabilita.PermessiContabilita())).tutti().size());
+            new it.civilbeefy.api.contabilita.PermessiContabilita(),
+            new it.civilbeefy.api.attrezzature.PermessiAttrezzature())).tutti().size());
         // Né un'azienda può toccare i ruoli di un'altra: il codice non esiste nella sua.
         mvc.perform(put("/api/roles/solo-beta").with(ada(acme)).contentType(JSON)
                 .content("{\"label\":\"X\",\"permissions\":[]}")).andExpect(status().isNotFound());
@@ -296,7 +297,7 @@ class GestioneRuoliApiTest extends TestIntegrazioneBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.customized").value(true))
                 .andExpect(jsonPath("$.version").value(1))
-                .andExpect(jsonPath("$.templateVersion").value(5))
+                .andExpect(jsonPath("$.templateVersion").value(6))
                 .andExpect(jsonPath("$.permissions.length()").value(1));
         // Stessa richiesta: nessun cambiamento, né versione né audit.
         mvc.perform(put("/api/roles/operaio").with(ada(acme)).contentType(JSON).content(corpo))

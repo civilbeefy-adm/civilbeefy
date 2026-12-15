@@ -29,7 +29,8 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>le ditte di subappalto e cottimo con almeno un SAL confermato sul cantiere contano per i SAL, non per le ore;</li>
  *   <li>i DDT compresi in un SAL confermato di fornitura e posa non contano nei materiali (sono già nel SAL).</li>
  * </ol>
- * I mezzi di proprietà costano ore × costo orario (ore attrezzature, 1.16c); i noleggi restano a canone.
+ * I mezzi di proprietà costano ore × costo orario (ore attrezzature, 1.16c); i noleggi restano a canone; il gasolio
+ * costa litri × prezzo dei carichi nelle cisterne (1.16d).
  */
 @Service
 public class CostiIndustrialiService {
@@ -273,6 +274,31 @@ public class CostiIndustrialiService {
                 }, tenantId, siteId, dal, dal, al, al);
         if (!senzaCostoOrario.isEmpty()) {
             avvisi.add("Mezzi di proprietà con ore ma senza costo orario: " + String.join(", ", senzaCostoOrario));
+        }
+        // Gasolio: litri × prezzo dei carichi nelle cisterne del cantiere; i rifornimenti ai mezzi spostano gasolio
+        // già pagato e non costano di nuovo (voce 1.16d).
+        int[] senzaPrezzo = { 0 };
+        jdbc.query("""
+                SELECT m.id, t.name, m.movement_date, m.liters, m.unit_price
+                FROM fuel_movements m
+                JOIN fuel_tanks t ON t.id = m.tank_id AND t.tenant_id = m.tenant_id
+                WHERE m.tenant_id = ? AND m.site_id = ? AND m.kind = 'load' AND m.deleted_at IS NULL
+                  AND (?::date IS NULL OR m.movement_date >= ?) AND (?::date IS NULL OR m.movement_date <= ?)
+                ORDER BY m.movement_date, t.name
+                """, rs -> {
+                    BigDecimal prezzo = rs.getBigDecimal("unit_price");
+                    if (prezzo == null) {
+                        senzaPrezzo[0]++;
+                        return;
+                    }
+                    BigDecimal litri = rs.getBigDecimal("liters");
+                    righe.get("equipment").add(new CostiIndustrialiDto.Riga("fuel", rs.getObject("id", UUID.class),
+                            "Gasolio · " + rs.getString("name"), rs.getObject("movement_date", LocalDate.class),
+                            litri, "l", prezzo, euro(litri.multiply(prezzo))));
+                }, tenantId, siteId, dal, dal, al, al);
+        if (senzaPrezzo[0] > 0) {
+            avvisi.add(senzaPrezzo[0] == 1 ? "1 carico di gasolio senza prezzo"
+                    : senzaPrezzo[0] + " carichi di gasolio senza prezzo");
         }
     }
 

@@ -106,7 +106,7 @@ public class OraMacchinaService {
         repository.flush();
     }
 
-    private void controllaCantiere(UUID tenantId, UUID siteId, String utente, HttpStatus errore) {
+    void controllaCantiere(UUID tenantId, UUID siteId, String utente, HttpStatus errore) {
         if (!attrezzature.esisteCantiere(tenantId, siteId)
                 || !ambiti.risorseVisibili(tenantId, utente, AttrezzaturaService.TIPO_CANTIERE).consente(siteId)) {
             throw new ResponseStatusException(errore, "Cantiere non trovato");
@@ -117,7 +117,7 @@ public class OraMacchinaService {
      * Di proprietà: caricato sul cantiere; a noleggio o acquistato: registrato per quel cantiere. In entrambi i casi
      * non dopo la vendita o la restituzione.
      */
-    private boolean segnabile(UUID tenantId, Attrezzatura mezzo, UUID siteId, LocalDate giorno) {
+    boolean segnabile(UUID tenantId, Attrezzatura mezzo, UUID siteId, LocalDate giorno) {
         LocalDate fine = mezzo.getSoldOn() != null ? mezzo.getSoldOn() : mezzo.getReturnedOn();
         if (fine != null && giorno.isAfter(fine)) {
             return false;

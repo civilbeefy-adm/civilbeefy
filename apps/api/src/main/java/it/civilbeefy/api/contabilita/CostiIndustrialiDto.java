@@ -22,7 +22,7 @@ public record CostiIndustrialiDto(UUID siteId, LocalDate from, LocalDate to, Lis
 
     /**
      * Riga di dettaglio. {@code source}: {@code hours} (ore × costo orario), {@code sal} (SAL confermato),
-     * {@code ddt} (materiale caricato dai DDT), {@code rental} (noleggio maturato), {@code purchase} (acquisto),
+     * {@code ddt} (materiale caricato dai DDT), {@code rental} (noleggio maturato), {@code purchase} (acquisto), {@code fuel} (carico di gasolio),
      * {@code manual} (costo scritto a mano: {@code refId} è l'id del costo, modificabile).
      */
     public record Riga(String source, UUID refId, String label, LocalDate date, BigDecimal quantity, String unit,
