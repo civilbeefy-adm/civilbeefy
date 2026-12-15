@@ -68,6 +68,7 @@ preset modificabili dall'amministratore azienda.
 - **1.8b** Personalizzazione sul server (V9, RLS, offline, test di isolamento tra tenant e `DELETE` ripetuto). Backend nel pacchetto `preferenzedashboard/` (`GET /api/dashboard/preferences`, `PUT`/`DELETE …/{id}`); frontend ✅: «Personalizza» con trascinamento e frecce (alternativa da tastiera), «Stretto / Medio / Largo», «Mostrato / Nascosto», «Ripristina» con «Annulla»; tabella Dexie `dashboard_preferences`, scritture solo dalla outbox.
 - **1.8c** Barra «Chiedi» con l'assistente (🔐).
 - **1.8d** Numeri veri dai moduli fatti (sezione «Numeri veri» sotto) ✅. Poi, nella PR del modulo: fatturato e incassi dalla Contabilità attiva (1.17c), costi industriali nel semaforo e nei costi operativi (1.17a), gasolio e ore dei mezzi (1.16c-d).
+- **1.8e** Numeri dalla Contabilità e dai mezzi (sezione «Numeri dalla Contabilità» sotto): SAL, fatturato, incassato e scaduto nel blocco Numeri; costi industriali più spese generali nel semaforo; Costi operativi con le stesse regole dei costi industriali.
 
 ## Fatto quando
 Per 1.8a: pagina e blocchi con test, segnaposto verificati, menu e permessi aggiornati, README e
@@ -111,3 +112,35 @@ Ogni blocco tiene l'ultima risposta (Dexie `dashboard_views`, `version(12)`, svu
 ### Fuori scopo
 Barra «Chiedi» con l'assistente IA (1.8c), procedura guidata di primo accesso della Beta, avvisi cisterne gasolio,
 piano pagamenti e piano finanziario (dopo 1.17b-c).
+
+## Numeri dalla Contabilità (voce 1.8e)
+
+> Decisioni di Alex del 15/12/2026. Prende il posto dei valori a mano della scheda cantiere ora che esistono la
+> Contabilità (1.17a-d) e le ore e il gasolio dei mezzi (1.16c-d). Nessuna tabella nuova: solo letture, nel pacchetto
+> `cruscotto/`, con gli stessi permessi e lo stesso ambito dei cantieri della 1.8d.
+
+**E1. Blocco «Numeri»: SAL e fatturato affiancati.** Per cantiere e in totale due colonne:
+- **SAL**: somma dei SAL della contabilità attiva (`active_documents.kind = 'sal'`) più le liste in economia
+  collegate (regola 9), al netto IVA. Il **portafoglio** si calcola sui SAL (importo lavori − SAL).
+- **Fatturato**: somma delle fatture (`kind = 'invoice'`) al netto IVA.
+- Se un cantiere non ha alcun documento in Contabilità, il fatturato resta il valore a mano della scheda
+  (`invoiced_manual`) e la pagina lo dice («a mano»); `invoicedSource` diventa per cantiere.
+
+**E2. Incassi nel blocco «Numeri».** Per cantiere e in totale: **incassato** (documenti segnati incassati) e
+**scaduto non incassato** (documenti con scadenza passata e non incassati), con link alla Contabilità attiva del
+cantiere. Stessa base del fatturato (netti).
+
+**E3. Semaforo dei costi: costi industriali più spese generali.** Il costo di ogni cantiere è il totale dei costi
+industriali (1.17a: manodopera, subappalto/SAL, materiali, attrezzature e noli con mezzi di proprietà e gasolio,
+costi a mano) dall'inizio del cantiere a oggi, **più le spese generali %** del cantiere (`overhead_pct`); senza utile.
+Si confronta, come oggi, con il costo di gara × avanzamento. Il costo a mano della scheda (`costs_manual`) si usa solo
+se il cantiere non ha alcun dato di costo; `costSource` diventa per cantiere (`industrial` / `manual`).
+
+**E4. Blocco «Costi operativi»: stesse regole dei costi industriali**, così Dashboard e Contabilità danno lo stesso
+numero sullo stesso periodo: «Mezzi di proprietà» = ore × costo orario (1.16c) più gasolio (1.16d); «Costi vari» dai
+costi a mano (`site_costs`); subappalto dai SAL confermati per le ditte che ne hanno uno, dalle ore per le altre;
+materiali esclusi i DDT compresi in un SAL di fornitura e posa. Il calcolo si riusa da `contabilita/`
+(`CostiIndustrialiService`) invece di duplicarlo.
+
+Fatto quando: test di integrazione del cruscotto con documenti, costi e SAL di prova (stessi totali della
+Contabilità, fallback a mano, ambito dei cantieri), test web dei blocchi, documentazione e roadmap aggiornate.
