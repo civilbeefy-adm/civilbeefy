@@ -111,7 +111,7 @@ public class CantiereService {
         }
         if (input.contacts() != null) {
             richiedi(permessi, MODIFICA_CONTATTI);
-            c.aggiornaContatti(input.contacts());
+            c.aggiornaContatti(PersonaleEsterno.normalizza(input.contacts(), c.getContacts()));
         }
         c.tocca(utente, at);
         return CantiereDto.from(repository.saveAndFlush(c));

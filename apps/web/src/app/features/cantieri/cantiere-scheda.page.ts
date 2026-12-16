@@ -17,6 +17,8 @@ import {
   Cantiere,
   CantieriService,
   Contatto,
+  ETICHETTE_RUOLI_ESTERNI,
+  RUOLI_ESTERNI,
   DatiCantiere,
   ETICHETTE_STATO,
   NOMINE,
@@ -288,7 +290,7 @@ function quota(valore: number, massimo: number): number {
                   <p class="aiuto">
                     Le figure dell'impresa per questo cantiere. Lascia vuoto un incarico non ancora
                     assegnato. RUP, direttore dei lavori, CSE e le altre figure esterne stanno in
-                    «Contatti esterni».
+                    «Personale esterno».
                   </p>
                   <div class="griglia">
                     @for (n of nomine; track n.chiave) {
@@ -342,19 +344,40 @@ function quota(valore: number, massimo: number): number {
             </mat-tab>
           }
           @if (vede('cantieri-contatti')) {
-            <mat-tab label="Contatti esterni">
+            <mat-tab label="Personale esterno">
               <div class="form">
                 <fieldset [disabled]="!puoModificare('cantieri-contatti')">
-                  <legend>Referenti esterni</legend>
+                  <legend>Personale esterno</legend>
+                  <p class="aiuto">
+                    Figure esterne al cantiere che non accedono a Civil Beefy: qui si tiene solo la
+                    loro anagrafica.
+                  </p>
                   @for (k of contatti(); track $index) {
                     <div class="contatto">
                       <mat-form-field subscriptSizing="dynamic"
                         ><mat-label>Ruolo</mat-label>
-                        <input matInput [name]="'r' + $index" [(ngModel)]="k.role" maxlength="100"
+                        <mat-select [name]="'r' + $index" [(ngModel)]="k.role">
+                          @for (r of ruoliPer(k.role); track r) {
+                            <mat-option [value]="r">{{ etichettaRuolo(r) }}</mat-option>
+                          }
+                        </mat-select></mat-form-field
+                      >
+                      <mat-form-field subscriptSizing="dynamic"
+                        ><mat-label>Nome e cognome</mat-label>
+                        <input
+                          matInput
+                          [name]="'n' + $index"
+                          [(ngModel)]="k.name"
+                          maxlength="200"
+                          required
                       /></mat-form-field>
                       <mat-form-field subscriptSizing="dynamic"
-                        ><mat-label>Nome</mat-label>
-                        <input matInput [name]="'n' + $index" [(ngModel)]="k.name" maxlength="200"
+                        ><mat-label>Azienda o studio</mat-label>
+                        <input
+                          matInput
+                          [name]="'a' + $index"
+                          [(ngModel)]="k.company"
+                          maxlength="200"
                       /></mat-form-field>
                       <mat-form-field subscriptSizing="dynamic"
                         ><mat-label>Telefono</mat-label>
@@ -378,7 +401,7 @@ function quota(valore: number, massimo: number): number {
                         <button
                           mat-icon-button
                           type="button"
-                          aria-label="Rimuovi contatto"
+                          aria-label="Rimuovi persona"
                           (click)="rimuoviContatto($index)"
                         >
                           <mat-icon>close</mat-icon>
@@ -389,8 +412,8 @@ function quota(valore: number, massimo: number): number {
                     <div class="vuoto">
                       <mat-icon aria-hidden="true">contacts</mat-icon>
                       <p>
-                        Nessun contatto esterno: direttore lavori, committente, coordinatore
-                        sicurezza.
+                        Nessuna persona esterna: RUP, direttore dei lavori, CSE, CSP, collaudatore,
+                        progettista.
                       </p>
                     </div>
                   }
@@ -398,7 +421,7 @@ function quota(valore: number, massimo: number): number {
                 @if (puoModificare('cantieri-contatti')) {
                   <div class="azioni">
                     <button mat-button type="button" (click)="aggiungiContatto()">
-                      <mat-icon>add</mat-icon>Aggiungi contatto
+                      <mat-icon>add</mat-icon>Aggiungi persona
                     </button>
                     <span class="spacer"></span>
                     @if (contattiSporchi()) {
@@ -413,7 +436,7 @@ function quota(valore: number, massimo: number): number {
                       [disabled]="!contattiSporchi()"
                       data-testid="save-contatti"
                     >
-                      Salva contatti
+                      Salva personale esterno
                     </button>
                   </div>
                 }
@@ -791,8 +814,17 @@ export class CantiereSchedaPage implements OnInit {
     return JSON.stringify(this.contatti()) !== this.fotoContatti;
   }
 
+  /** Ruoli del menu; un ruolo vecchio non più previsto (testo libero) resta scelto come «Altro: …». */
+  ruoliPer(ruolo: string): string[] {
+    return !ruolo || RUOLI_ESTERNI.includes(ruolo) ? [...RUOLI_ESTERNI] : [...RUOLI_ESTERNI, ruolo];
+  }
+
+  etichettaRuolo(ruolo: string): string {
+    return ETICHETTE_RUOLI_ESTERNI[ruolo] ?? `Altro: ${ruolo}`;
+  }
+
   aggiungiContatto(): void {
-    this.contatti.update((l) => [...l, { role: '', name: '' }]);
+    this.contatti.update((l) => [...l, { role: RUOLI_ESTERNI[0], name: '' }]);
   }
 
   rimuoviContatto(i: number): void {
@@ -837,12 +869,12 @@ export class CantiereSchedaPage implements OnInit {
   async salvaContatti(): Promise<void> {
     const c = this.cantiere();
     if (!c) return;
-    const pulite = this.contatti().filter((k) => k.name.trim() || k.role.trim());
+    const pulite = this.contatti().filter((k) => k.name.trim());
     await this.service.saveContatti(c, pulite);
     this.cantiere.set({ ...c, contacts: pulite });
     this.contatti.set(pulite);
     this.fotoContatti = JSON.stringify(pulite);
-    this.snack.open('Contatti salvati', 'Chiudi', { duration: 3000 });
+    this.snack.open('Personale esterno salvato', 'Chiudi', { duration: 3000 });
   }
 
   async elimina(): Promise<void> {

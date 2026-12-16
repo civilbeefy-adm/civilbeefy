@@ -47,7 +47,7 @@ Richiesta di Jorge, 16/12/2026, implementata (migrazione `V36`). La scheda *Nomi
 - **Dati esistenti**: migrazione che sposta le nomine `rup`, `dl`, `cse`, `collaudatore` con un nome in `contacts` come righe di personale esterno (stesso ruolo, solo se non c'è già una riga con quel ruolo e quel nome) e le toglie da `appointments`; `rspp` e `preposto` restano nel JSON ma non si mostrano più. La migrazione `V36` si limita a leggere e riscrivere due colonne JSONB, senza toccare RLS.
 
 ## Personale esterno (voce 1.9f)
-La scheda *Contatti esterni* diventa **Personale esterno**: l'anagrafica delle figure **esterne** al cantiere che **non accedono a Civil Beefy** (nessun utente collegato: si inserisce solo l'anagrafica).
+Implementata. La scheda *Contatti esterni* diventa **Personale esterno**: l'anagrafica delle figure **esterne** al cantiere che **non accedono a Civil Beefy** (nessun utente collegato: si inserisce solo l'anagrafica).
 - **Ruoli** (menu, non più testo libero): RUP, Direttore dei lavori, Coordinatore per la sicurezza in esecuzione (CSE), Coordinatore per la sicurezza in progettazione (CSP), Collaudatore, Progettista. Un ruolo può comparire più volte (più progettisti). Una riga già salvata con un ruolo diverso (ad esempio «Committente») resta leggibile e modificabile come «Altro: …».
 - **Anagrafica** per riga: nome e cognome (obbligatorio), azienda o studio, telefono, email. Offline come oggi (`contacts` nel cantiere, outbox).
 - Il permesso resta `cantieri-contatti` (`…:view`/`…:edit`): cambia l'etichetta della voce in «Scheda cantiere · Personale esterno», non la chiave. Il backend valida l'elenco (al massimo 50 righe, ruolo tra quelli ammessi o già presente, campi con lunghezza massima).
