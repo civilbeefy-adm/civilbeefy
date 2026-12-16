@@ -78,14 +78,9 @@ export type DatiCantiere = Omit<Cantiere, 'id' | 'appointments' | 'contacts' | '
 
 /** Incarichi di cantiere con la loro etichetta (chiave → titolo), nell'ordine in cui compaiono. */
 export const NOMINE: readonly { chiave: string; etichetta: string }[] = [
+  { chiave: 'responsabile_commessa', etichetta: 'Responsabile di commessa' },
+  { chiave: 'dt', etichetta: 'Direttore di cantiere' },
   { chiave: 'capocantiere', etichetta: 'Capocantiere' },
-  { chiave: 'rup', etichetta: 'Responsabile unico del progetto (RUP)' },
-  { chiave: 'dl', etichetta: 'Direttore dei lavori' },
-  { chiave: 'dt', etichetta: 'Direttore tecnico di cantiere' },
-  { chiave: 'cse', etichetta: 'Coordinatore per la sicurezza in esecuzione (CSE)' },
-  { chiave: 'rspp', etichetta: 'Responsabile del servizio di prevenzione (RSPP)' },
-  { chiave: 'preposto', etichetta: 'Preposto' },
-  { chiave: 'collaudatore', etichetta: 'Collaudatore' },
 ];
 
 /**
