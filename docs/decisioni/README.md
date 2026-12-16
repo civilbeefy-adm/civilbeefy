@@ -60,9 +60,9 @@ Il numero si prenota con `.github/scripts/task.sh prendi <id> --adr`. L'indice s
 | 0057 | [Il web non è più una PWA offline: l'offline resta alle app](0057-web-senza-service-worker.md) | accettata |
 | 0058 | [Processo giornaliero dei pagamenti e coda email della piattaforma](0058-processo-giornaliero-pagamenti.md) | accettata |
 | 0059 | [Restyling dell'interfaccia: Material denso, non una nuova libreria](0059-restyling-material-denso.md) | accettata |
-| 0060 | [La squadra di cantiere è un'entità](0060-squadra-di-cantiere.md) | superata da 0065 |
+| 0060 | [La squadra di cantiere è un'entità](0060-squadra-di-cantiere.md) | superata da 0066 |
 | 0061 | [Menu «pannello»: terza disposizione del menu](0061-menu-pannello-terza-disposizione.md) | accettata |
 | 0062 | [Rapportino, lista da fare e cantiere della persona seguono la squadra](0062-rapportini-e-lista-su-squadre.md) | accettata |
-| 0063 | [Il caposquadra si imposta dopo la creazione della squadra](0063-caposquadra-si-imposta-dopo.md) | superata da 0065 |
+| 0063 | [Il caposquadra si imposta dopo la creazione della squadra](0063-caposquadra-si-imposta-dopo.md) | superata da 0066 |
 | 0064 | [Cantiere corrente nell'intestazione](0064-cantiere-corrente-nell-intestazione.md) | accettata |
-| 0065 | [La squadra è il caposquadra con le persone assegnate a lui](0065-squadra-del-caposquadra.md) | accettata |
+| 0066 | [La squadra è il caposquadra con le persone assegnate a lui](0066-squadra-del-caposquadra.md) | accettata |

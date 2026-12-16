@@ -1,4 +1,4 @@
-# ADR 0065 — La squadra è il caposquadra con le persone assegnate a lui
+# ADR 0066 — La squadra è il caposquadra con le persone assegnate a lui
 
 - **Stato**: accettata (voce 1.12q della roadmap; indicazioni di Jorge del 16/12/2026, prototipo validato
   `docs/proposte/gestione-squadre-caposquadra.html`)
