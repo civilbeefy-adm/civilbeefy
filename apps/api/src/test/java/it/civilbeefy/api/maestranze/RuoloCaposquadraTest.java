@@ -180,7 +180,8 @@ class RuoloCaposquadraTest extends TestIntegrazioneBase {
     void aCardWithoutUserGivesNoRole() throws Exception {
         salva(tenantA, UUID.randomUUID(), capo(null)).andExpect(status().isOk());
         Integer scritture = ContestoTenant.callAs(tenantA, () -> jdbc.queryForObject(
-                "SELECT count(*) FROM audit_ruoli WHERE tenant_id = ? AND source = 'system'", Integer.class, tenantA));
+                "SELECT count(*) FROM audit_ruoli WHERE tenant_id = ? AND details->>'reason' = 'team_leader'", Integer.class,
+                tenantA));
         assertThat(scritture).isZero();
     }
 
