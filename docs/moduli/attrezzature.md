@@ -165,7 +165,9 @@ Decisioni definitive del registro gasolio (risposte di Alex del 15/12/2026, scel
 
 ## Fuori scopo (per ora)
 Import da Excel e fatture di manutenzione
-lette con IA (1.16e, con Fornitori), avvisi di scadenza via email.
+lette con IA (1.16e, con Fornitori), avvisi di scadenza via email. **Mezzi di subappaltatori e cottimisti** con le
+loro ore (voce 1.12g): Alex ha deciso il 14/12/2026 che stanno qui in Attrezzature e non in Maestranze; vanno
+progettati in questa scheda (domande da fare ad Alex) prima del codice.
 
 ## Fatto quando
 1.16a: migrazione V21 con RLS, test (isolamento tra aziende, `DELETE` ripetuto, quantità non superata, cantiere

@@ -3,7 +3,10 @@
 > Stato: **bozza** da confermare con Jorge (scritta da Alex con Claude). Voce **1.12** di [roadmap.md](../roadmap.md),
 > divisa in quattro parti: **1.12a** elenco personale ✅, **1.12b** ore del giorno e conferma ✅, **1.12c** squadre e
 > cassa integrazione ✅, **1.12d** foto delle attività ✅ (1.12b-d in un'unica PR impilata su 1.12a, ADR 0042);
-> **1.12e** cassa integrazione proposta da operaio e caposquadra, con il motivo ✅. Fonte: Beta di Alex (modulo `mae`) e il suo documento di
+> **1.12e** cassa integrazione proposta da operaio e caposquadra, con il motivo ✅; **1.12i** import ed export in
+> Excel dell'elenco e filtri «In questo cantiere» / «In altri cantieri» ✅. **Alex ha confermato il 14/12/2026** le
+> voci 1.12f, 1.12h e 1.12i (si possono sviluppare anche con la scheda in bozza); la **1.12g** (mezzi di subappaltatori
+> e cottimisti) non si fa qui: «i mezzi li inseriremo in Attrezzature», da progettare nella voce 1.16. Fonte: Beta di Alex (modulo `mae`) e il suo documento di
 > specifica (`Jorge.md`, §5.4, §8.1, §15.2). È la priorità n. 1 per le prove di fine dicembre 2026.
 
 **Scopo.** In cantiere, ogni giorno, l'operaio (dal telefono) segna le sue ore e cosa ha fatto, il caposquadra le
@@ -77,6 +80,20 @@ Nessun permesso nuovo: le voci di menu esistono già in `VociMenu` (`maestranze-
   prevista del cantiere, modificabili dalla scheda. Scheda in sola lettura →
   «Modifica» (o «Elimina» con conferma), «Aggiungi persona», selezione multipla con «Impegna sul cantiere» e
   «Rilascia», nomina del caposquadra dalla scheda. Su telefono le righe vanno su due livelli.
+  **Dalla 1.12i**: scelto un cantiere, compaiono i filtri **«In questo cantiere»** (chi è impegnato lì, come prima) e
+  **«In altri cantieri»** (chi è impegnato su un altro cantiere), con i conteggi, combinabili con gli altri filtri.
+  Menu **«Excel»**: «Esporta in Excel» scarica un vero file .xlsx delle persone mostrate (con i filtri) con le colonne
+  Cognome, Nome, Tipo, Ditta, Qualifica, Costo orario, Telefono, Email, Attiva, Cantiere («Disponibile» se libera),
+  In cantiere dal, Fino al, Caposquadra, Note; «Importa da Excel» (solo `maestranze-elenco:edit`) legge un .xlsx o
+  .csv con le stesse colonne (servono almeno Cognome e Nome) e mostra l'anteprima riga per riga: nuova, da
+  aggiornare, invariata o scartata con il motivo (tipo sconosciuto, ditta mancante per subappalto e cottimo, costo,
+  email o date non valide, cantiere non trovato tra quelli aperti, persona ripetuta nel file, omonimi senza email né
+  ditta). Chi è già in elenco si riconosce dall'**email** o da **cognome, nome e ditta** e viene aggiornato, non
+  duplicato; una cella vuota non cancella il dato che c'è; «Disponibile» nella colonna Cantiere rilascia la persona;
+  un cantiere nuovo vale da oggi fino alla fine prevista del cantiere, se le date non sono nel file. La colonna
+  Caposquadra è solo informativa (il caposquadra si nomina dalla scheda o dalle squadre) e il cantiere di chi è in
+  squadra non cambia (avviso «si cambia da Gestione squadre»). Le righe confermate passano dalla outbox come le
+  modifiche a mano: nessun endpoint nuovo, funziona anche offline.
 - **Le mie ore** (1.12b, telefono): giorno con frecce ‹ ›, ore con pulsanti + e −, lavorazione svolta (testo),
   cassa integrazione con + e − e il motivo da scegliere (1.12e; senza motivo non si invia), stato dell'invio
   (orologio / spunta), pulsante «Invia al capocantiere».
@@ -115,11 +132,13 @@ prove di fine dicembre, ciascuno con una voce di roadmap (1.12e-1.12l):
 2. Ore del subappalto e del cottimo: **entrambe** le strade, le invia la persona (se ha un utente collegato) oppure le
    scrive il capocantiere (1.12f).
 3. Mezzi di subappaltatori e cottimisti: **collegati ad Attrezzature**, non un elenco a parte in Maestranze (1.12g).
+   Il 14/12/2026 Alex ha precisato: «i mezzi li inseriremo in Attrezzature» → la 1.12g passa alla voce 1.16
+   (Attrezzature), da progettare; in Maestranze non si scrive codice per i mezzi.
 4. Costo nel riepilogo della settimana: lo vedono Manager, Amministrativo, Proprietà **e Capocantiere** (1.12h).
 5. Amministrativo: gestisce l'elenco personale e i costi (`maestranze-elenco:edit`, 1.12h). Chiude la domanda aperta
    in «Ruoli e permessi».
 6. Elenco personale: import ed export in Excel, «In cantiere dal», filtri «In questo cantiere» e «In altri cantieri»
-   (1.12i). Dettatura a voce della lavorazione se fattibile con gli strumenti disponibili, altrimenti si decide con
+   (1.12i ✅). Dettatura a voce della lavorazione se fattibile con gli strumenti disponibili, altrimenti si decide con
    Jorge (1.12l).
 In più rispetto alla Beta su GitHub: foto delle attività nelle ore, funzionamento offline, filtro «Non attivi».
 
@@ -210,8 +229,8 @@ usava «il caposquadra X»:
 ## Fuori scopo (per ora)
 Scheda completa HR (contratto, IBAN, scadenze, vestiario), corsi e attestati letti con IA, ferie e malattia,
 richieste di personale (voce 1.20), pull da `sync/changes`, scelta dell'utente collegato da un elenco (oggi si scrive
-l'identificativo, come il responsabile del cantiere). Import da Excel, mezzi dei subappaltatori, dettatura e invio
-delle ore da parte dei subappaltatori non sono più fuori scopo: voci 1.12f-1.12l.
+l'identificativo, come il responsabile del cantiere). Import da Excel (1.12i ✅), dettatura e invio delle ore da parte
+dei subappaltatori non sono più fuori scopo: voci 1.12f-1.12l. I mezzi dei subappaltatori stanno in Attrezzature.
 
 ## Note e dipendenze
 Dipende da Cantieri (1.9): `site_id` è una chiave esterna verso `sites`, senza dipendenze Java tra i pacchetti
@@ -229,3 +248,6 @@ e giallo, squadra, cassa integrazione, stessa riga con due id, tipi visibili al 
 una squadra al giorno, cantiere fisso, solo personale della ditta, cambio di caposquadra), documentazione e ADR 0060.
 1.12e: migrazione V28, test (proposta con motivo obbligatorio e valido, al massimo 24 ore, conferma o modifica del
 capocantiere in giallo, caposquadra solo per la sua squadra), motivo nel CSV, documentazione.
+1.12i: solo frontend, nessuna migrazione; test della logica (`personale.excel.spec.ts`: export, riconoscimento senza
+duplicati, riga esportata e reimportata invariata, cantiere e rilascio, chi è in squadra, righe scartate con il
+motivo) e dei filtri (`personale.filtri.spec.ts`), documentazione.
