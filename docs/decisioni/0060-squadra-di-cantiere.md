@@ -1,6 +1,6 @@
 # ADR 0060 — La squadra di cantiere è un'entità
 
-- **Stato**: accettata (voce 1.12m della roadmap; risposte di Alex del 14/12/2026); il punto 5 è modificato dall'[ADR 0063](0063-caposquadra-si-imposta-dopo.md): il caposquadra si imposta dopo
+- **Stato**: superata dall'[ADR 0065](0065-squadra-del-caposquadra.md) (16/12/2026); era accettata (voce 1.12m della roadmap; risposte di Alex del 14/12/2026); il punto 5 è modificato dall'[ADR 0063](0063-caposquadra-si-imposta-dopo.md): il caposquadra si imposta dopo
 - **Data**: 2026-12-14
 
 ## Contesto

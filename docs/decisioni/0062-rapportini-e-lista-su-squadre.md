@@ -1,6 +1,6 @@
 # ADR 0062 — Rapportino, lista da fare e cantiere della persona seguono la squadra
 
-- **Stato**: accettata (voce 1.12o della roadmap; risposte di Jorge del 14/12/2026)
+- **Stato**: accettata (voce 1.12o della roadmap; risposte di Jorge del 14/12/2026); la chiave della squadra torna l'id del caposquadra con l'[ADR 0065](0065-squadra-del-caposquadra.md)
 - **Data**: 2026-12-14
 
 ## Contesto
