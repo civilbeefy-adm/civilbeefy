@@ -122,7 +122,7 @@ const FORMATO_CHIUSURA = new Intl.DateTimeFormat('it-IT', {
                 >
                 <span>Confermale prima di chiudere il rapportino.</span>
               </div>
-              <a mat-button routerLink="/maestranze/personale">Vai alle ore</a>
+              <a mat-button routerLink="/maestranze/squadre">Vai alle ore</a>
             </div>
           }
 
@@ -295,7 +295,7 @@ const FORMATO_CHIUSURA = new Intl.DateTimeFormat('it-IT', {
               <div class="vuoto piccolo">
                 <mat-icon aria-hidden="true">engineering</mat-icon>
                 <p>Nessuna ora segnata su questo cantiere per il giorno scelto.</p>
-                <a mat-button routerLink="/maestranze/personale">Vai alle ore della ditta</a>
+                <a mat-button routerLink="/maestranze/squadre">Vai alle ore della ditta</a>
               </div>
             }
 

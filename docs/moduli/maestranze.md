@@ -57,7 +57,8 @@ Nessun permesso nuovo: le voci di menu esistono già in `VociMenu` (`maestranze-
 - **Elenco personale (1.12a)**: `GET /api/workers` e `GET /api/workers/{id}` con `maestranze-elenco:view`, `PUT`/`DELETE /api/workers/{id}` con
   `maestranze-elenco:edit`. L'elenco è di tutta l'azienda (nessun ambito «assegnati»): serve per spostare le persone
   tra i cantieri. Contiene il costo orario, quindi l'operaio e il caposquadra non lo leggono.
-- **Ore** (1.12b-c): `GET /api/work-hours/mine` (`maestranze-ore:view`), `GET /api/work-hours/team`
+- **Ore** (1.12b-c): `GET /api/work-hours/mine` (`maestranze-ore:view`; dalla 1.12r con i compagni della squadra di
+  oggi tra le persone, senza le loro ore), `GET /api/work-hours/team`
   (`maestranze-squadra:view`), `GET /api/work-hours?siteId=&from=&to=` (`maestranze-personale:view` per la ditta,
   `maestranze-subappalto:view` per subappalto e cottimo), `PUT /api/work-hours/{id}` con `role` = `worker` o `manager`
   nel corpo, `DELETE /api/work-hours/{id}` (solo capocantiere). Nessun costo orario nelle risposte.
@@ -94,16 +95,11 @@ Nessun permesso nuovo: le voci di menu esistono già in `VociMenu` (`maestranze-
   Caposquadra è solo informativa (il caposquadra si nomina dalla scheda o dalle squadre) e il cantiere di chi è in
   squadra non cambia (avviso «si cambia da Gestione squadre»). Le righe confermate passano dalla outbox come le
   modifiche a mano: nessun endpoint nuovo, funziona anche offline.
-- **Le mie ore** (1.12b, telefono): giorno con frecce ‹ ›, ore con pulsanti + e −, lavorazione svolta (testo),
-  cassa integrazione con + e − e il motivo da scegliere (1.12e; senza motivo non si invia), stato dell'invio
-  (orologio / spunta), pulsante «Invia al capocantiere».
-- **La mia squadra** (1.12c, caposquadra): elenco della squadra, «Metti le mie ore e attività a tutta la squadra»
-  (anche la cassa integrazione con il motivo, 1.12e), poi correzione persona per persona, «Invia al capocantiere».
-- **Personale della ditta** (1.12b, capocantiere): tabella del giorno o della settimana con ore operaio e ore
-  capocantiere affiancate, giallo dove differiscono, «Conferma le ore del giorno», cassa integrazione (1.12c; dalla
-  1.12e la proposta dell'operaio compare nel campo vuoto, il capocantiere la conferma o scrive ore e motivo suoi),
-  filtri, ordine per persone o per squadre. Su PC si scrive da tastiera.
-- **Subappalto e cottimo** (1.12b): stessa tabella, con «Aggiungi dall'elenco» per la giornata.
+- **Le mie ore**, **La mia squadra** e **Personale della ditta** (1.12b-c, 1.12e): dalla 1.12r sono dentro
+  «Gestione squadre», vedi [sotto](#ore-in-gestione-squadre-voce-112r).
+- **Subappalto e cottimo** (1.12b): tabella del giorno o della settimana con ore operaio e ore capocantiere
+  affiancate, giallo dove differiscono, «Conferma le ore del giorno», cassa integrazione e «Aggiungi dall'elenco» per la
+  giornata.
 - Esporta in Excel delle ore (CSV).
 
 ## Offline
@@ -175,6 +171,30 @@ caposquadra (`workers.team_leader_id`); il suo id è quello del caposquadra e il
   rapportino e `assignee_teams` della lista da fare tornano l'id del caposquadra: V38 ha convertito i dati di 1.12o; gli
   id di squadre senza caposquadra restano com'erano. Vedi [rapportini](rapportini.md).
 - **Punto aperto**: subappalto e cottimo nelle squadre.
+
+## Ore in Gestione squadre (voce 1.12r)
+[ADR 0067](../decisioni/0067-ore-in-gestione-squadre.md), decisioni di Jorge del 16/12/2026 sul prototipo
+[`docs/proposte/gestione-squadre-ore.html`](../proposte/gestione-squadre-ore.html). «Gestione squadre» sostituisce
+«Le mie ore», «La mia squadra» e «Personale della ditta» (le vecchie rotte portano lì); «Subappalto e cottimo» resta a
+parte. Rotta e voce di menu ammettono `maestranze-elenco`, `-ore`, `-squadra` o `-personale` (`view`).
+
+- **Capocantiere** (`maestranze-elenco:view`): giorno con ‹ ›, ogni squadra a tutta larghezza con «Squadra di …» su
+  una riga, «Aggiungi persona», «Conferma la squadra (n)» e «Revoca caposquadra»; per ogni persona una riga con le ore
+  inviate dall'operaio (anche la cassa integrazione con il motivo), le ore con − e + già riempite con quelle inviate,
+  «+ Cassa integrazione» con ore e motivo, lo stato a parole e «Conferma» (dopo la conferma «Modifica»). Quello che
+  cambia si salva dopo un attimo ed è in giallo se diverso dalle ore inviate. Le persone della ditta senza squadra di
+  questo cantiere hanno le stesse righe; le altre (disponibili, subappalto, cottimo) solo il nome con le etichette.
+  Il menu della persona ha «Aggiungi alla squadra di …» e «Nomina caposquadra». «Esporta in Excel» scarica le ore della
+  ditta del giorno (CSV). Le ore richiedono `maestranze-personale` (`:edit` per correggere e confermare).
+- **Caposquadra** (`maestranze-squadra`, se oggi guida una squadra): la sua squadra; scrive e invia la riga di ognuno.
+- **Operaio** (`maestranze-ore`): la sua squadra di oggi; la propria riga («Le tue ore», cassa integrazione con il
+  motivo, «Invia») e dei compagni solo il nome. Senza squadra solo la propria riga; senza cantiere un messaggio.
+- **Sotto ogni riga**, a richiesta: lavorazione svolta (l'operaio la scrive, il capocantiere la legge) e «Foto della
+  lavorazione» (allegati `work_hours` in una finestra a parte, dopo che le ore sono salvate).
+- **Compiti del giorno** della lista da fare sopra la squadra, per operaio e caposquadra (`compiti-del-giorno.component.ts`).
+- **Codice**: `gestione-squadre.page.ts`, `riga-ore.component.ts`, funzioni pure in `ore-squadre.model.ts`; scritture
+  da `OreService` (outbox). Tolti `mie-ore.page.ts` e `squadra.page.ts`; `ore-cantiere.page.ts` resta solo per
+  subappalto e cottimo. Tolti anche il riepilogo dei sette giorni e la vista della settimana per la ditta.
 
 Prima di 1.12q (storia): con 1.12m–1.12p ([ADR 0060](../decisioni/0060-squadra-di-cantiere.md),
 [0062](../decisioni/0062-rapportini-e-lista-su-squadre.md), [0063](../decisioni/0063-caposquadra-si-imposta-dopo.md))

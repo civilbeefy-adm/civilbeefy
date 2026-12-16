@@ -37,7 +37,7 @@ public class OraLavoroController {
         this.service = service;
     }
 
-    /** «Le mie ore» dell'operaio: da {@code from} a {@code to} (predefinito: oggi). */
+    /** Le ore dell'operaio, con i nomi dei compagni di squadra: da {@code from} a {@code to} (predefinito: oggi). */
     @GetMapping("/mine")
     @PreAuthorize("hasAuthority('maestranze-ore:view')")
     public OraLavoroDto.Vista mine(@AuthenticationPrincipal Jwt jwt,
@@ -46,7 +46,7 @@ public class OraLavoroController {
         return service.mie(from, to, jwt.getSubject());
     }
 
-    /** «La mia squadra» del caposquadra. */
+    /** Le ore della squadra del caposquadra. */
     @GetMapping("/team")
     @PreAuthorize("hasAuthority('maestranze-squadra:view')")
     public OraLavoroDto.Vista team(@AuthenticationPrincipal Jwt jwt,

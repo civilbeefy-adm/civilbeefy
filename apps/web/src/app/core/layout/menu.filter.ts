@@ -16,7 +16,9 @@ export function filtraMenu(voci: readonly VoceMenu[], vis: Visibilita): VoceMenu
   const risultato: VoceMenu[] = [];
   for (const v of voci) {
     if (
-      (v.permesso && !vis.permessi.has(v.permesso)) ||
+      (v.permesso &&
+        !vis.permessi.has(v.permesso) &&
+        !v.ancheCon?.some((a) => vis.permessi.has(`${a.chiave}:view`))) ||
       (v.funzionalita && !vis.funzionalita.has(v.funzionalita))
     ) {
       continue;

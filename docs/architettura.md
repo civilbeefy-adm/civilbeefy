@@ -76,8 +76,8 @@ Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md), con un file
   (filtri come funzioni pure in `personale.filtri.ts`, scheda in `persona.dialog.ts`), tabella Dexie `workers`, scritture
   dalla outbox verso `PUT /api/workers/{id}`; nel backend il pacchetto `maestranze/` verifica cantiere e caposquadra sulla
   stessa azienda con query proprie, senza dipendere dal pacchetto `cantieri/`. Ore del giorno (1.12b-d, ADR 0042):
-  pagine `mie-ore.page.ts` (telefono), `squadra.page.ts` (caposquadra) e `ore-cantiere.page.ts` (capocantiere,
-  «Personale della ditta» e «Subappalto e cottimo»), tabelle Dexie `work_hours` e `work_hours_views`, scritture dalla
+  dalla 1.12r (ADR 0067) dentro `gestione-squadre.page.ts` con una riga per persona (`riga-ore.component.ts`) per
+  capocantiere, caposquadra e operaio, e `ore-cantiere.page.ts` per «Subappalto e cottimo», tabelle Dexie `work_hours` e `work_hours_views`, scritture dalla
   outbox verso `PUT /api/work-hours/{id}` con il ruolo di chi scrive; foto della lavorazione come allegati
   `work_hours`, con il controllo di riga che il modulo registra in `PermessiEntitaDominio`.
   Squadre (1.12q, ADR 0066): la squadra è il caposquadra con le persone assegnate a lui (`workers.team_leader_id`),
@@ -91,7 +91,7 @@ Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md), con un file
   Racconti a voce (1.13b, ADR 0047): `racconti.dialog.ts` registra un WAV a 16 kHz (`registratore-wav.ts`) e lo
   invia come allegato `daily_report_dictations`; nel backend `RaccontoService` trascrive all'evento
   `AllegatoConfermato` e propone lo smistamento con il modulo `ia/`, e `RapportinoService` cancella l'audio alla
-  chiusura. Lista da fare (1.13c): `lista-da-fare.page.ts` e `compito.dialog.ts`, compiti in cima a «Le mie ore»,
+  chiusura. Lista da fare (1.13c): `lista-da-fare.page.ts` e `compito.dialog.ts`, compiti sopra la squadra in «Gestione squadre» (`compiti-del-giorno.component.ts`),
   tabelle Dexie `todo_tasks`, `todo_task_outcomes`, `todo_task_views`; `CompitoService` manda le notifiche.
 - **Materiali e DDT** (voce 1.14a, [modulo](moduli/materiali-ddt.md), ADR 0044): pagine `carica-ddt.page.ts`
   (telefono di chi scarica: foto, cantiere, invio), `ddt.page.ts` (elenco con «Da controllare»), `ddt-scheda.page.ts`

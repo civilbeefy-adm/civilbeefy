@@ -169,7 +169,7 @@ export class OperativaOggiBlocco {
         id: 'mie-ore',
         numero: null,
         testo: 'Le ore di oggi non sono ancora inviate',
-        link: '/maestranze/ore',
+        link: '/maestranze/squadre',
         azione: 'Inserisci',
         urgente: true,
       });
@@ -179,7 +179,7 @@ export class OperativaOggiBlocco {
       o?.myTasksOpen,
       'compito da fare',
       'compiti da fare',
-      '/maestranze/ore',
+      '/maestranze/squadre',
       'Apri',
     );
     aggiungi(
@@ -187,7 +187,7 @@ export class OperativaOggiBlocco {
       o?.hoursToConfirm,
       'giornata di ore da confermare',
       'giornate di ore da confermare',
-      '/maestranze/personale',
+      '/maestranze/squadre',
       'Conferma',
     );
     aggiungi(

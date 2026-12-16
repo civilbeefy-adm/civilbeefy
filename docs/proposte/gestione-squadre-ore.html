@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proposta — Gestione squadre con le ore</title>
+<style>
+  :root { --primary:#0b5c8e; --primary-soft:#d6e8f7; --accent:#f2b300; --accent-soft:#fff3c4; --bg:#f5f7f9; --card:#fff;
+          --line:#dde3e8; --text:#1d2a33; --muted:#5f6d78; --ok:#1e7b45; --ok-soft:#dff3e6; --warn-soft:#fff1b8; --err:#a33; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: system-ui, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); font-size:14px; }
+  .topbar { background:var(--primary); color:#fff; display:flex; align-items:center; gap:16px; padding:0 20px; height:56px; }
+  .topbar .brand { font-weight:600; font-size:18px; }
+  .topbar .cantiere { margin-left:auto; background:rgba(255,255,255,.15); padding:6px 12px; border-radius:18px; }
+  main { padding:24px 32px; max-width:1180px; margin:0 auto; }
+  h1 { margin:0; font-size:24px; font-weight:500; }
+  .testa { display:flex; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:16px; }
+  .giorno { display:flex; align-items:center; gap:4px; margin-left:auto; background:#fff; border:1px solid var(--line); border-radius:20px; padding:2px; }
+  .giorno span { padding:0 10px; font-weight:500; min-width:180px; text-align:center; }
+  .simula { background:#fff8e1; border:1px dashed var(--accent); padding:10px 14px; border-radius:8px; margin-bottom:20px; display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+  h2 { font-size:16px; font-weight:500; margin:24px 0 12px; }
+  .squadra { background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; margin-bottom:16px; }
+  .squadra > header { display:flex; align-items:center; gap:12px; padding:10px 16px; background:var(--primary-soft); }
+  .squadra > header .nome { font-weight:600; color:var(--primary); white-space:nowrap; }
+  .squadra > header .sotto { color:var(--muted); font-size:12px; white-space:nowrap; }
+  .squadra > header .spazio { flex:1; }
+  .riga { display:grid; grid-template-columns: minmax(200px,1fr) 190px 170px minmax(190px,1fr) 260px; gap:16px; align-items:center;
+          padding:12px 16px; border-top:1px solid #edf1f4; }
+  .riga.io { background:#f7fbff; }
+  .riga.sola { grid-template-columns: 1fr; }
+  .persona { display:flex; align-items:center; gap:10px; min-width:0; }
+  .avatar { width:34px; height:34px; border-radius:50%; background:#cfdde8; color:var(--primary); display:flex; align-items:center; justify-content:center; font-weight:600; font-size:12px; flex:none; }
+  .avatar.capo { background:var(--accent); color:#3a2c00; }
+  .n { font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .q { font-size:12px; color:var(--muted); }
+  .inviate { font-size:12px; color:var(--muted); }
+  .inviate b { display:block; font-size:14px; color:var(--text); font-weight:500; margin-top:2px; }
+  .stepper { display:flex; align-items:center; gap:4px; }
+  .stepper label { font-size:12px; color:var(--muted); margin-right:6px; }
+  .stepper button { width:32px; height:32px; border-radius:8px; border:1px solid #b9c4cc; background:#fff; font-size:18px; cursor:pointer; color:var(--text); }
+  .stepper button:hover { background:var(--primary-soft); }
+  .stepper output { width:48px; height:32px; border:1px solid #b9c4cc; border-radius:8px; display:flex; align-items:center; justify-content:center; font-weight:600; background:#fff; }
+  .stepper output.diversa { background:var(--warn-soft); border-color:var(--accent); }
+  .cig { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .cig select { font:inherit; padding:5px 6px; border:1px solid #b9c4cc; border-radius:8px; }
+  button.testo { font:inherit; border:none; background:transparent; color:var(--primary); font-weight:500; cursor:pointer; padding:6px 10px; border-radius:16px; white-space:nowrap; }
+  button.testo:hover { background:var(--primary-soft); }
+  button.pieno { font:inherit; border:none; background:var(--primary); color:#fff; font-weight:500; cursor:pointer; padding:8px 16px; border-radius:18px; white-space:nowrap; }
+  button.pieno:hover { background:#094b74; }
+  button[disabled] { opacity:.45; cursor:not-allowed; }
+  .stato { font-size:12px; border-radius:10px; padding:3px 10px; white-space:nowrap; font-weight:500; }
+  .stato.da-inviare { background:#eef1f3; color:var(--muted); }
+  .stato.inviate { background:var(--primary-soft); color:var(--primary); }
+  .stato.diverse { background:var(--warn-soft); color:#6b5300; }
+  .stato.confermate { background:var(--ok-soft); color:var(--ok); }
+  .azioni { display:flex; align-items:center; gap:8px; justify-content:flex-end; min-width:190px; }
+  .vuoto { color:var(--muted); font-style:italic; padding:12px 16px; }
+  .note { margin-top:32px; background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px 20px; line-height:1.55; }
+  .note h2 { margin:0 0 6px; font-size:15px; }
+  .note ol, .note ul { margin:6px 0 14px; padding-left:20px; }
+  .toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:#323232; color:#fff; padding:10px 18px; border-radius:6px; opacity:0; transition:opacity .2s; pointer-events:none; }
+  .toast.on { opacity:1; }
+  @media (max-width: 860px) {
+    main { padding:16px; }
+    .riga { grid-template-columns: 1fr; gap:10px; }
+    .azioni { justify-content:flex-start; }
+  }
+</style>
+</head>
+<body>
+<div class="topbar"><span class="brand">Civil Beefy</span><span class="cantiere">Cantiere: Via Roma 12 — Bergamo ▾</span></div>
+<main>
+  <div class="simula">
+    <b>Solo per la prova:</b> vedi la pagina come
+    <label><input type="radio" name="ruolo" value="cc" checked> Capocantiere</label>
+    <label><input type="radio" name="ruolo" value="op"> Operaio (Luca Bianchi)</label>
+  </div>
+  <div class="testa">
+    <h1 id="titolo">Gestione squadre</h1>
+    <div class="giorno"><button class="testo" onclick="giorno(-1)" aria-label="Giorno prima">‹</button><span id="data"></span><button class="testo" onclick="giorno(1)" aria-label="Giorno dopo">›</button></div>
+  </div>
+  <div id="contenuto"></div>
+
+  <div class="note">
+    <h2>Come funziona (proposta)</h2>
+    <ul>
+      <li><b>Una squadra per riga</b>, a tutta larghezza: il nome «Squadra di …» sta su una riga sola e ogni persona è una riga con le sue ore.</li>
+      <li><b>Operaio</b>: apre Gestione squadre e vede solo la sua squadra. Nella sua riga scrive ore lavorate e, se serve, cassa integrazione con il motivo, poi «Invia al capocantiere». Le righe dei colleghi mostrano solo i nomi.</li>
+      <li><b>Capocantiere</b>: vede tutte le squadre del cantiere. Per ogni persona vede le ore inviate dall'operaio e il campo delle sue ore, già riempito con quelle inviate. Può confermarle così o cambiarle; se le cambia, il valore diventa giallo. «Conferma» per la singola persona, «Conferma la squadra» per tutte quelle inviate.</li>
+      <li>Il giorno si cambia con ‹ ›; nei giorni passati si correggono le ore non ancora confermate.</li>
+    </ul>
+    <h2>Decisioni di Jorge (16/12/2026)</h2>
+    <ol>
+      <li><b>Caposquadra</b>: oltre alla sua riga scrive e invia anche le ore degli operai della sua squadra, come oggi in «La mia squadra».</li>
+      <li><b>Persone senza squadra</b>: il capocantiere scrive anche le loro ore. Un operaio senza squadra vede solo la sua riga.</li>
+      <li><b>Lavorazione svolta</b>: entra nella riga.</li>
+      <li><b>Pagine attuali</b>: Gestione squadre sostituisce «Le mie ore», «La mia squadra» e «Personale della ditta». Nella riga dell'operaio vanno lavorazione svolta e foto della lavorazione, sopra la squadra i compiti del giorno con il loro esito, e il capocantiere tiene l'esportazione in Excel. Il riepilogo degli ultimi sette giorni si toglie.</li>
+      <li><b>Subappalto e cottimo</b>: le ore restano nella pagina «Subappalto e cottimo».</li>
+    </ol>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+const MOTIVI = { rain:'Pioggia', snow_frost:'Neve o gelo', wind:'Vento forte', heat:'Caldo eccessivo', other:'Altro' };
+const persone = [
+  { id:1, n:'Mario Verdi', q:'Capo operaio', capo:true, di:1, op:{ore:8,cig:0,motivo:null,inviate:true}, cc:null, conf:false },
+  { id:2, n:'Luca Bianchi', q:'Muratore', capo:false, di:1, op:{ore:null,cig:0,motivo:null,inviate:false}, cc:null, conf:false },
+  { id:3, n:'Ahmed Benali', q:'Manovale', capo:false, di:1, op:{ore:6,cig:2,motivo:'rain',inviate:true}, cc:null, conf:false },
+  { id:4, n:'Giuseppe Neri', q:'Carpentiere', capo:true, di:4, op:{ore:8,cig:0,motivo:null,inviate:true}, cc:{ore:8,cig:0,motivo:null}, conf:true },
+  { id:5, n:'Paolo Colombo', q:'Ferraiolo', capo:false, di:4, op:{ore:8,cig:0,motivo:null,inviate:true}, cc:{ore:7,cig:0,motivo:null}, conf:false },
+  { id:6, n:'Stefano Ricci', q:'Muratore', capo:false, di:null, op:{ore:null,cig:0,motivo:null,inviate:false}, cc:null, conf:false },
+  { id:7, n:'Andrea Galli', q:'Escavatorista', capo:false, di:null, op:{ore:8,cig:0,motivo:null,inviate:true}, cc:null, conf:false },
+];
+const IO = 2;
+let offset = 0, cigAperta = new Set();
+const $ = id => document.getElementById(id);
+const capocantiere = () => document.querySelector('input[name=ruolo]:checked').value === 'cc';
+const iniziali = n => n.split(' ').map(p => p[0]).join('').slice(0,2);
+const toast = t => { const e=$('toast'); e.textContent=t; e.classList.add('on'); clearTimeout(e._t); e._t=setTimeout(()=>e.classList.remove('on'),2200); };
+const fmtCig = v => v.cig ? ` · CIG ${v.cig} h (${MOTIVI[v.motivo] ?? 'motivo?'})` : '';
+
+function giorno(d) { offset = Math.min(0, offset + d); render(); }
+function dataEtichetta() {
+  const g = new Date(); g.setDate(g.getDate() + offset);
+  const s = g.toLocaleDateString('it-IT', { weekday:'long', day:'numeric', month:'long' });
+  return (offset === 0 ? 'Oggi, ' : offset === -1 ? 'Ieri, ' : '') + s;
+}
+function valCC(p) { return p.cc ?? { ore: p.op.ore ?? 0, cig: p.op.cig, motivo: p.op.motivo }; }
+function stato(p) {
+  if (p.conf) return ['confermate','Confermate'];
+  const v = valCC(p);
+  if (p.cc && p.op.inviate && (p.cc.ore !== p.op.ore || p.cc.cig !== p.op.cig)) return ['diverse','Diverse da quelle inviate'];
+  if (p.op.inviate) return ['inviate','Inviate, da confermare'];
+  return ['da-inviare','Non inviate'];
+}
+
+function stepper(id, campo, val, diversa, etichetta) {
+  return `<div class="stepper"><label>${etichetta}</label>
+    <button onclick="cambia(${id},'${campo}',-1)" aria-label="Meno">−</button>
+    <output class="${diversa ? 'diversa' : ''}">${val}</output>
+    <button onclick="cambia(${id},'${campo}',1)" aria-label="Più">+</button></div>`;
+}
+function cigBlocco(p, v, chi) {
+  if (!cigAperta.has(p.id) && !v.cig) return `<button class="testo" onclick="apriCig(${p.id})">+ Cassa integrazione</button>`;
+  return `<div class="cig">${stepper(p.id, 'cig', v.cig, chi==='cc' && p.op.inviate && v.cig !== p.op.cig, 'CIG')}
+    <select onchange="motivo(${p.id}, this.value)"><option value="">Motivo…</option>${Object.entries(MOTIVI).map(([k,t]) => `<option value="${k}" ${v.motivo===k?'selected':''}>${t}</option>`).join('')}</select></div>`;
+}
+
+function rigaCC(p) {
+  const v = valCC(p), [cls, txt] = stato(p);
+  const diversa = p.op.inviate && v.ore !== p.op.ore;
+  return `<div class="riga">
+    <div class="persona"><div class="avatar ${p.capo?'capo':''}">${iniziali(p.n)}</div><div style="min-width:0"><div class="n">${p.n}</div><div class="q">${p.capo?'Caposquadra · ':''}${p.q}</div></div></div>
+    <div class="inviate">Inviate dall'operaio<b>${p.op.inviate ? `${p.op.ore} h${fmtCig(p.op)}` : '—'}</b></div>
+    ${p.conf ? `<div class="inviate">Confermate<b>${v.ore} h${fmtCig(v)}</b></div><div></div>` : `${stepper(p.id,'ore',v.ore,diversa,'Ore')}${cigBlocco(p, v, 'cc')}`}
+    <div class="azioni"><span class="stato ${cls}">${txt}</span>
+      ${p.conf ? `<button class="testo" onclick="riapri(${p.id})">Modifica</button>` : `<button class="testo" onclick="conferma(${p.id})" ${v.cig && !v.motivo ? 'disabled title="Scegli il motivo della cassa integrazione"' : ''}>Conferma</button>`}
+    </div></div>`;
+}
+function rigaOp(p) {
+  if (p.id !== IO) return `<div class="riga sola"><div class="persona"><div class="avatar ${p.capo?'capo':''}">${iniziali(p.n)}</div><div><div class="n">${p.n}</div><div class="q">${p.capo?'Caposquadra · ':''}${p.q}</div></div></div></div>`;
+  const v = { ore: p.op.ore ?? 0, cig: p.op.cig, motivo: p.op.motivo }, [cls, txt] = stato(p);
+  const bloccata = p.conf;
+  return `<div class="riga io">
+    <div class="persona"><div class="avatar">${iniziali(p.n)}</div><div><div class="n">${p.n} (tu)</div><div class="q">${p.q}</div></div></div>
+    ${bloccata ? `<div class="inviate">Confermate dal capocantiere<b>${valCC(p).ore} h${fmtCig(valCC(p))}</b></div><div></div><div></div>` : `<div></div>${stepper(p.id,'ore',v.ore,false,'Le tue ore')}${cigBlocco(p, v, 'op')}`}
+    <div class="azioni"><span class="stato ${cls}">${txt}</span>
+      ${bloccata ? '' : `<button class="pieno" onclick="invia(${p.id})" ${v.cig && !v.motivo ? 'disabled title="Scegli il motivo della cassa integrazione"' : ''}>${p.op.inviate ? 'Invia di nuovo' : 'Invia al capocantiere'}</button>`}
+    </div></div>`;
+}
+
+function render() {
+  $('data').textContent = dataEtichetta();
+  const cc = capocantiere();
+  const capi = persone.filter(p => p.capo);
+  let html = '';
+  if (cc) {
+    html += capi.map(c => {
+      const membri = persone.filter(p => p.di === c.id);
+      const daConf = membri.filter(p => !p.conf && p.op.inviate).length;
+      return `<section class="squadra"><header><span class="nome">Squadra di ${c.n}</span><span class="sotto">${membri.length} persone</span><span class="spazio"></span>
+        <button class="testo" onclick="confermaSquadra(${c.id})" ${daConf ? '' : 'disabled'}>Conferma la squadra (${daConf})</button>
+        <button class="testo">Revoca caposquadra</button></header>${membri.map(rigaCC).join('')}</section>`;
+    }).join('');
+    const libere = persone.filter(p => p.di === null && !p.capo);
+    html += `<h2>Persone senza squadra</h2><section class="squadra">${libere.map(rigaCC).join('') || '<div class="vuoto">Nessuna</div>'}</section>`;
+    $('titolo').textContent = 'Gestione squadre';
+  } else {
+    const io = persone.find(p => p.id === IO);
+    const c = persone.find(p => p.id === io.di);
+    const membri = persone.filter(p => p.di === c.id);
+    html = `<section class="squadra"><header><span class="nome">La tua squadra: Squadra di ${c.n}</span><span class="sotto">${membri.length} persone</span></header>${membri.map(rigaOp).join('')}</section>`;
+    $('titolo').textContent = 'Gestione squadre';
+  }
+  $('contenuto').innerHTML = html;
+}
+
+function trova(id) { return persone.find(p => p.id === id); }
+function cambia(id, campo, d) {
+  const p = trova(id);
+  if (capocantiere()) { p.cc = { ...valCC(p) }; p.cc[campo] = Math.max(0, Math.min(24, p.cc[campo] + d)); }
+  else { p.op[campo] = Math.max(0, Math.min(24, (p.op[campo] ?? 0) + d)); p.op.inviate = false; }
+  render();
+}
+function motivo(id, m) { const p = trova(id); if (capocantiere()) { p.cc = { ...valCC(p), motivo: m || null }; } else { p.op.motivo = m || null; p.op.inviate = false; } render(); }
+function apriCig(id) { cigAperta.add(id); render(); }
+function invia(id) { const p = trova(id); p.op.ore = p.op.ore ?? 0; p.op.inviate = true; render(); toast('Ore inviate al capocantiere'); }
+function conferma(id) { const p = trova(id); p.cc = valCC(p); p.conf = true; render(); toast(`Ore di ${p.n} confermate`); }
+function riapri(id) { trova(id).conf = false; render(); }
+function confermaSquadra(capo) { persone.filter(p => p.di === capo && p.op.inviate && !p.conf).forEach(p => { p.cc = valCC(p); p.conf = true; }); render(); toast('Ore della squadra confermate'); }
+document.querySelectorAll('input[name=ruolo]').forEach(r => r.addEventListener('change', render));
+render();
+</script>
+</body>
+</html>

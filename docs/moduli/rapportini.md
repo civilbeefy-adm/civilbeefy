@@ -71,7 +71,7 @@ su una copia vecchia diventano un conflitto da risolvere, non una sovrascrittura
     campo «Lavorazioni». Pulsante «Inserisci nel rapportino» che copia le lavorazioni già scritte dagli operai e dal
     capocantiere nelle ore del giorno (si possono poi correggere). «Togli questa ditta» con conferma;
   - «+ Aggiungi una ditta presente ma senza ore segnate»; campo «Note del giorno» (visite, prove, ordini di servizio);
-  - avviso se ci sono ore **non ancora confermate** per quel giorno, con il link a «Personale della ditta»;
+  - avviso se ci sono ore **non ancora confermate** per quel giorno, con il link a «Gestione squadre»;
   - «Chiudi il rapportino» / «Riapri per modificare»; «Esporta in Excel» (CSV, come le ore).
   - Su telefono la dettatura usa per ora il microfono della tastiera del telefono (vedi domanda 3).
 - **Archivio rapportini** (`/rapportini/archivio`): settimana corrente in vista, con un giorno per riga (meteo,
@@ -211,7 +211,7 @@ Tabella `todo_task_outcomes` (stessa migrazione): l'esito mandato da chi lavora,
 - **Nuovo compito** (stessa scheda per Manager e capocantiere): titolo, descrizione estesa, giorno, squadre e operai
   (a spunta, dall'elenco del cantiere), attrezzature (dall'inventario del cantiere), foto, «📍 Usa la mia posizione».
   Il Manager preme «Invia al capocantiere»; il capocantiere «Assegna».
-- **Le mie ore** (operaio e caposquadra): in cima i compiti di oggi per lui o per la sua squadra, con foto, posizione
+- **Le mie ore** (operaio e caposquadra; dalla 1.12r sopra la squadra in «Gestione squadre»): in cima i compiti di oggi per lui o per la sua squadra, con foto, posizione
   (link alla mappa) e attrezzature; per ognuno «Fatto» o «Non fatto» con una nota e una foto facoltative, che
   partono insieme alle ore con «Invia al capocantiere».
 

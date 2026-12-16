@@ -13,6 +13,11 @@ export interface VoceMenu {
   rotta?: string;
   /** Permesso richiesto (vale anche per i figli). */
   permesso?: string;
+  /**
+   * Permessi in alternativa a `permesso`: ne basta uno perché la voce compaia. Ciascuno ha la sua etichetta
+   * nell'editor dei ruoli (es. le ore dentro «Gestione squadre», voce 1.12r).
+   */
+  ancheCon?: readonly { chiave: string; etichetta: string }[];
   /** Funzionalità di piano richiesta (vale anche per i figli). */
   funzionalita?: string;
   /** La voce resta attiva anche sulle sotto-rotte (es. `/notifiche/:id`). */
@@ -61,18 +66,17 @@ export const MENU: VoceMenu[] = [
     etichetta: 'Maestranze',
     icona: 'engineering',
     figli: [
-      { etichetta: 'Le mie ore', rotta: '/maestranze/ore', permesso: 'maestranze-ore:view' },
+      {
+        etichetta: 'Gestione squadre',
+        rotta: '/maestranze/squadre',
+        permesso: 'maestranze-elenco:view',
+        ancheCon: [
+          { chiave: 'maestranze-ore', etichetta: 'Gestione squadre, le mie ore' },
+          { chiave: 'maestranze-squadra', etichetta: 'Gestione squadre, ore della squadra' },
+          { chiave: 'maestranze-personale', etichetta: 'Gestione squadre, ore della ditta' },
+        ],
+      },
       voce('Ferie e malattia', '/maestranze/ferie', 'maestranze-ferie'),
-      {
-        etichetta: 'La mia squadra',
-        rotta: '/maestranze/squadra',
-        permesso: 'maestranze-squadra:view',
-      },
-      {
-        etichetta: 'Personale della ditta',
-        rotta: '/maestranze/personale',
-        permesso: 'maestranze-personale:view',
-      },
       {
         etichetta: 'Subappalto e cottimo',
         rotta: '/maestranze/subappalto',
@@ -81,11 +85,6 @@ export const MENU: VoceMenu[] = [
       {
         etichetta: 'Elenco personale',
         rotta: '/maestranze/elenco',
-        permesso: 'maestranze-elenco:view',
-      },
-      {
-        etichetta: 'Gestione squadre',
-        rotta: '/maestranze/squadre',
         permesso: 'maestranze-elenco:view',
       },
       voce('Richieste', '/maestranze/richieste', 'maestranze-richieste'),
@@ -226,6 +225,7 @@ export const MENU: VoceMenu[] = [
 export function permessiInOrdineDiMenu(voci: readonly VoceMenu[] = MENU): string[] {
   return voci.flatMap((v) => [
     ...(v.permesso && !v.figli ? [v.permesso] : []),
+    ...(v.ancheCon ?? []).map((a) => `${a.chiave}:view`),
     ...permessiInOrdineDiMenu(v.figli ?? []),
   ]);
 }
@@ -238,6 +238,10 @@ export function etichettePermessiDelMenu(voci: readonly VoceMenu[] = MENU): Reco
     if (v.rotta && v.permesso?.endsWith(':view')) {
       etichette[v.permesso] = `${v.etichetta}: consultare`;
       etichette[v.permesso.replace(/:view$/, ':edit')] = `${v.etichetta}: modificare`;
+    }
+    for (const a of v.ancheCon ?? []) {
+      etichette[`${a.chiave}:view`] = `${a.etichetta}: consultare`;
+      etichette[`${a.chiave}:edit`] = `${a.etichetta}: modificare`;
     }
   };
   voci.forEach(visita);

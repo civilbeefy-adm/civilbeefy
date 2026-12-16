@@ -66,3 +66,4 @@ Il numero si prenota con `.github/scripts/task.sh prendi <id> --adr`. L'indice s
 | 0063 | [Il caposquadra si imposta dopo la creazione della squadra](0063-caposquadra-si-imposta-dopo.md) | superata da 0066 |
 | 0064 | [Cantiere corrente nell'intestazione](0064-cantiere-corrente-nell-intestazione.md) | accettata |
 | 0066 | [La squadra è il caposquadra con le persone assegnate a lui](0066-squadra-del-caposquadra.md) | accettata |
+| 0067 | [Le ore del giorno si segnano in «Gestione squadre»](0067-ore-in-gestione-squadre.md) | accettata |
