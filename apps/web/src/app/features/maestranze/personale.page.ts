@@ -36,6 +36,7 @@ import {
   nomeCompleto,
   oggiIso,
 } from './personale.service';
+import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
 
 const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
   { chiave: 'company', etichetta: 'Ditta' },
@@ -123,18 +124,6 @@ const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
             />
             <mat-icon matSuffix aria-hidden="true">search</mat-icon>
           </mat-form-field>
-          <mat-form-field subscriptSizing="dynamic" class="cantiere">
-            <mat-label>Cantiere</mat-label>
-            <mat-select
-              [ngModel]="cantiere()"
-              (ngModelChange)="cantiere.set($event); dove.set('questo')"
-            >
-              <mat-option value="">Tutti</mat-option>
-              @for (c of cantieri(); track c.id) {
-                <mat-option [value]="c.id">{{ c.etichetta }}</mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
           @if (cantiere()) {
             <mat-button-toggle-group
               class="dove"
@@ -150,6 +139,10 @@ const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
               <mat-button-toggle value="altri"
                 ><span class="conta">{{ contaCantiere().altri }}</span> In altri
                 cantieri</mat-button-toggle
+              >
+              <mat-button-toggle value="tutti"
+                ><span class="conta">{{ contaCantiere().tutti }}</span> Tutta
+                l'azienda</mat-button-toggle
               >
             </mat-button-toggle-group>
           }
@@ -584,6 +577,7 @@ const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
   `,
 })
 export class PersonalePage implements OnInit {
+  private readonly corrente = inject(CantiereCorrenteService);
   private readonly service = inject(PersonaleService);
   private readonly cantieriService = inject(CantieriService);
   private readonly utentiService = inject(UtentiService);
@@ -599,7 +593,8 @@ export class PersonalePage implements OnInit {
 
   readonly ricerca = signal('');
   readonly gruppo = signal<Gruppo>('');
-  readonly cantiere = signal('');
+  /** Il cantiere scelto nell'intestazione (ADR 0064). */
+  readonly cantiere = computed(() => this.corrente.id() ?? '');
   readonly dove = signal<Dove>('questo');
   readonly caricamento = signal(true);
   readonly persone = signal<Persona[]>([]);
@@ -657,8 +652,7 @@ export class PersonalePage implements OnInit {
   azzera(): void {
     this.ricerca.set('');
     this.gruppo.set('');
-    this.cantiere.set('');
-    this.dove.set('questo');
+    this.dove.set('tutti');
   }
 
   /** Le persone mostrate (con i filtri) in un file .xlsx. */

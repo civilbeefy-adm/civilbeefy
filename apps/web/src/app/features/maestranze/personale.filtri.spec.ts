@@ -59,7 +59,10 @@ describe("filtri dell'elenco personale", () => {
     expect(filtra(persone, base).map((p) => p.lastName)).toEqual(['Rossi']);
     expect(filtra(persone, { ...base, dove: 'altri' }).map((p) => p.lastName)).toEqual(['Verdi']);
     expect(filtra(persone, { ...base, cantiere: '', dove: 'altri' })).toHaveLength(3);
-    expect(conteggiCantiere(persone, 's1')).toEqual({ questo: 1, altri: 1 });
+    expect(conteggiCantiere(persone, 's1')).toEqual(
+      expect.objectContaining({ questo: 1, altri: 1 }),
+    );
+    expect(filtra(persone, { ...base, dove: 'tutti' })).toHaveLength(3);
   });
 
   it('cerca per nome, qualifica e ditta', () => {

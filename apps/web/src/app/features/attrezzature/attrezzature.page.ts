@@ -38,6 +38,7 @@ import {
 } from './attrezzature.model';
 import { AttrezzatureService } from './attrezzature.service';
 import { CaricaDialog, DatiDialogoCarica, EsitoDialogoCarica } from './carica.dialog';
+import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
 
 export type Modo = 'parco' | 'inventario' | 'noleggi';
 
@@ -52,8 +53,6 @@ const TITOLI: Record<Modo, string> = {
   inventario: 'Inventario di cantiere',
   noleggi: 'Noleggi e acquisti',
 };
-
-const CHIAVE_CANTIERE = 'attrezzature.cantiere';
 
 /**
  * Attrezzature (voce 1.16a), una pagina per tre voci di menu:
@@ -105,26 +104,6 @@ const CHIAVE_CANTIERE = 'attrezzature.cantiere';
           <mat-icon aria-hidden="true">cloud_off</mat-icon>Sei offline: vedi i dati dell'ultimo
           aggiornamento. Le modifiche partono quando torna la rete.
         </p>
-      }
-
-      @if (modo !== 'parco') {
-        <div class="scelta-cantiere">
-          <mat-form-field subscriptSizing="dynamic">
-            <mat-label>Cantiere</mat-label>
-            <mat-select
-              [ngModel]="cantiere()"
-              (ngModelChange)="scegliCantiere($event)"
-              data-testid="site-select"
-            >
-              @if (modo === 'noleggi') {
-                <mat-option value="">Tutti i cantieri</mat-option>
-              }
-              @for (c of cantieri(); track c.id) {
-                <mat-option [value]="c.id">{{ c.etichetta }}</mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
-        </div>
       }
 
       @if (caricamento()) {
@@ -327,11 +306,6 @@ const CHIAVE_CANTIERE = 'attrezzature.cantiere';
       border-radius: var(--mat-sys-corner-medium);
       background: var(--mat-sys-surface-container-high);
       color: var(--mat-sys-on-surface-variant);
-    }
-    .scelta-cantiere mat-form-field {
-      width: 360px;
-      max-width: 100%;
-      margin-bottom: 16px;
     }
     .sintesi {
       display: flex;
@@ -595,6 +569,7 @@ const CHIAVE_CANTIERE = 'attrezzature.cantiere';
   `,
 })
 export class AttrezzaturePage implements OnInit {
+  private readonly corrente = inject(CantiereCorrenteService);
   private readonly service = inject(AttrezzatureService);
   private readonly cantieriService = inject(CantieriService);
   private readonly profile = inject(ProfiloService);
@@ -618,7 +593,8 @@ export class AttrezzaturePage implements OnInit {
   readonly tutte = signal<Attrezzatura[]>([]);
   readonly segnalazioni = signal<Segnalazione[]>([]);
   readonly cantieri = signal<Opzione[]>([]);
-  readonly cantiere = signal('');
+  /** Il parco è dell'azienda; inventario e noleggi seguono il cantiere dell'intestazione (ADR 0064). */
+  readonly cantiere = computed(() => (this.modo === 'parco' ? '' : (this.corrente.id() ?? '')));
   readonly filtro = signal('');
   readonly ricerca = signal('');
 
@@ -711,20 +687,9 @@ export class AttrezzaturePage implements OnInit {
       this.tutte.set(attrezzature.attrezzature);
       this.offline.set(attrezzature.offline);
       this.cantieri.set(cantieri);
-      const ricordato = localStorage.getItem(CHIAVE_CANTIERE);
-      if (this.modo === 'inventario') {
-        const scelto = cantieri.find((c) => c.id === ricordato) ?? cantieri[0];
-        this.cantiere.set(scelto?.id ?? '');
-      }
     } finally {
       this.caricamento.set(false);
     }
-  }
-
-  scegliCantiere(id: string): void {
-    this.cantiere.set(id);
-    this.filtro.set('');
-    if (id) localStorage.setItem(CHIAVE_CANTIERE, id);
   }
 
   private async caricaCantieri(): Promise<Opzione[]> {

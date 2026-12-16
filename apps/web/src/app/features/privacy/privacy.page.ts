@@ -188,12 +188,6 @@ export class PrivacyPage {
       duration: 'fino a quando non la cambi',
     },
     {
-      name: 'Ultimo cantiere scelto (localStorage, chiavi attrezzature.cantiere, materiali.usato.cantiere e contabilita.cantiere)',
-      purpose:
-        'Riapre Attrezzature, Materiale usato e Contabilità sul cantiere che stavi guardando.',
-      duration: 'fino a quando non lo cambi',
-    },
-    {
       name: 'Indirizzo del server (localStorage, solo app desktop)',
       purpose: 'Server della tua azienda scelto al primo avvio.',
       duration: 'fino a «Cambia server»',

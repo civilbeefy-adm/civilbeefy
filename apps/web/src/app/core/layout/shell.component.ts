@@ -19,6 +19,7 @@ import { LogoutService } from '../autenticazione/logout.service';
 import { isPackagedDesktopApp } from '../platform';
 import { BrandingService } from '../branding/branding.service';
 import { LogoComponent } from '../branding/logo.component';
+import { SelettoreCantiereComponent } from '../cantiere-corrente/selettore-cantiere.component';
 import { SelettoreTemaComponent } from '../tema/selettore-tema.component';
 import { AbilitazioniService } from '../abilitazioni/abilitazioni.service';
 import { CampanellaNotificheComponent } from '../notifiche/campanella-notifiche.component';
@@ -59,6 +60,7 @@ import { SincronizzazioneService } from '../sincronizzazione/sincronizzazione.se
     MenuPannelloComponent,
     SelettoreLayoutComponent,
     SelettoreTemaComponent,
+    SelettoreCantiereComponent,
   ],
   template: `
     <a class="skip-link" href="#contenuto" (click)="vaiAlContenuto($event)">Vai al contenuto</a>
@@ -71,6 +73,9 @@ import { SincronizzazioneService } from '../sincronizzazione/sincronizzazione.se
       <a routerLink="/" class="brand">
         <app-logo />
       </a>
+      @if (profile.me()?.tenant) {
+        <app-selettore-cantiere class="cantiere-corrente" />
+      }
       <span class="spacer"></span>
       @if (profile.me()?.tenant; as tenant) {
         @if (profile.hasPermission('company:manage')) {
@@ -231,6 +236,10 @@ import { SincronizzazioneService } from '../sincronizzazione/sincronizzazione.se
     }
     main:focus {
       outline: none;
+    }
+    .cantiere-corrente {
+      margin-left: 16px;
+      min-width: 0;
     }
     .tenant {
       display: flex;

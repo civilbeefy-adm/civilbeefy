@@ -13,7 +13,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { openConfirm } from '../../shared/dialogo-conferma';
-import { Cantiere, CantieriService } from '../cantieri/cantieri.service';
+import { CantieriService } from '../cantieri/cantieri.service';
 import { SceltaGiornoComponent, formatoOre, motivoMancante, oltreLaGiornata } from './ore-comandi';
 import {
   MOTIVI_CIG,
@@ -33,6 +33,7 @@ import {
   oreEffettive,
 } from './ore.service';
 import { ETICHETTE_TIPO } from './personale.service';
+import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
 
 type Modo = 'personale' | 'subappalto';
 type Filtro = '' | 'daConfermare' | 'diverse';
@@ -82,20 +83,6 @@ interface Riga {
         </section>
       } @else {
         <div class="filtri">
-          <mat-form-field subscriptSizing="dynamic" class="cantiere">
-            <mat-label>Cantiere</mat-label>
-            <mat-select
-              [ngModel]="siteId()"
-              (ngModelChange)="siteId.set($event)"
-              data-testid="hours-site"
-            >
-              @for (c of cantieri(); track c.id) {
-                <mat-option [value]="c.id"
-                  >{{ c.code ? c.code + ' · ' : '' }}{{ c.name }}</mat-option
-                >
-              }
-            </mat-select>
-          </mat-form-field>
           <mat-button-toggle-group
             aria-label="Periodo"
             hideSingleSelectionIndicator
@@ -620,6 +607,7 @@ interface Riga {
   `,
 })
 export class OreCantierePage implements OnInit {
+  private readonly corrente = inject(CantiereCorrenteService);
   private readonly route = inject(ActivatedRoute);
   private readonly service = inject(OreService);
   private readonly cantieriService = inject(CantieriService);
@@ -633,8 +621,8 @@ export class OreCantierePage implements OnInit {
   protected readonly periodo = signal<'giorno' | 'settimana'>('giorno');
   protected readonly filtro = signal<Filtro>('');
   protected readonly ordine = signal<'persone' | 'squadre'>('persone');
-  protected readonly siteId = signal<string | null>(null);
-  protected readonly cantieri = signal<Cantiere[]>([]);
+  protected readonly siteId = this.corrente.id;
+  protected readonly cantieri = this.corrente.cantieri;
   protected readonly vista = signal<VistaOre | null>(null);
   protected readonly caricamento = signal(true);
   protected readonly offline = signal(false);
@@ -749,11 +737,8 @@ export class OreCantierePage implements OnInit {
 
   async ngOnInit(): Promise<void> {
     await this.profilo.load();
-    const cantieri = (await this.cantieriService.load()).filter((c) => c.status !== 'closed');
-    this.cantieri.set(cantieri);
-    if (cantieri.length > 0) {
-      this.siteId.set(cantieri[0].id);
-    } else {
+    const cantieri = await this.cantieriService.load();
+    if (cantieri.length === 0) {
       this.caricamento.set(false);
     }
   }

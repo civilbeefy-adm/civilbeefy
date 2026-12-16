@@ -7,7 +7,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { RouterLink } from '@angular/router';
 import { ProfiloService } from '../../core/profilo/profilo.service';
-import { Cantiere, CantieriService } from '../cantieri/cantieri.service';
+import { CantieriService } from '../cantieri/cantieri.service';
 import {
   Attrezzatura,
   OraMacchina,
@@ -19,6 +19,7 @@ import {
 import { AttrezzatureService } from './attrezzature.service';
 import { oreValide } from './mezzi-giorno.component';
 import { OreMacchineService } from './ore-macchine.service';
+import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
 
 const GIORNO = new Intl.DateTimeFormat('it-IT', { weekday: 'short', day: 'numeric' });
 const PERIODO = new Intl.DateTimeFormat('it-IT', {
@@ -64,14 +65,6 @@ function spostaGiorni(iso: string, giorni: number): string {
       </div>
 
       <div class="comandi">
-        <mat-form-field subscriptSizing="dynamic" class="cantiere">
-          <mat-label>Cantiere</mat-label>
-          <mat-select [ngModel]="siteId()" (ngModelChange)="siteId.set($event)">
-            @for (c of cantieri(); track c.id) {
-              <mat-option [value]="c.id">{{ c.code ? c.code + ' · ' : '' }}{{ c.name }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
         <div class="settimana" role="group" aria-label="Settimana">
           <button
             mat-icon-button
@@ -294,6 +287,7 @@ function spostaGiorni(iso: string, giorni: number): string {
   `,
 })
 export class OreAttrezzaturePage implements OnInit {
+  private readonly corrente = inject(CantiereCorrenteService);
   private readonly cantieriService = inject(CantieriService);
   private readonly attrezzature = inject(AttrezzatureService);
   private readonly service = inject(OreMacchineService);
@@ -302,8 +296,7 @@ export class OreAttrezzaturePage implements OnInit {
 
   protected readonly oggi = oggiIso();
   protected readonly settimanaDi = settimanaDi;
-  protected readonly cantieri = signal<Cantiere[]>([]);
-  protected readonly siteId = signal<string | null>(null);
+  protected readonly siteId = this.corrente.id;
   protected readonly lunedi = signal(settimanaDi(oggiIso())[0]);
   protected readonly mezzi = signal<Attrezzatura[]>([]);
   protected readonly ore = signal<OraMacchina[]>([]);
@@ -370,11 +363,7 @@ export class OreAttrezzaturePage implements OnInit {
         .catch(() => [] as Attrezzatura[]),
     ]);
     this.mezzi.set(mezzi);
-    const aperti = cantieri.filter((c) => c.status !== 'closed');
-    this.cantieri.set(aperti);
-    if (aperti.length) {
-      this.siteId.set(aperti[0].id);
-    } else {
+    if (!cantieri.length) {
       this.caricamento.set(false);
     }
   }

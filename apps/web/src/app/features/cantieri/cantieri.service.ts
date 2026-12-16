@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_URL } from '../../core/api/api-url';
 import { ProfiloService } from '../../core/profilo/profilo.service';
@@ -113,6 +113,9 @@ export class CantieriService {
   private readonly db = inject(LOCAL_DB);
   private readonly sync = inject(SincronizzazioneService);
   private readonly profile = inject(ProfiloService);
+  private readonly ultimoElenco = signal<Cantiere[] | null>(null);
+  /** Ultimo elenco letto (null finché non se n'è letto uno): lo segue il cantiere corrente nell'intestazione. */
+  readonly elenco = this.ultimoElenco.asReadonly();
 
   /**
    * Persone tra cui scegliere una nomina. Dal server se raggiungibile (e tiene l'ultima copia nei dati locali,
@@ -204,6 +207,8 @@ export class CantieriService {
   }
 
   private async fromLocal(): Promise<Cantiere[]> {
-    return (await this.db.sites.orderBy('code').toArray()) as unknown as Cantiere[];
+    const elenco = (await this.db.sites.orderBy('code').toArray()) as unknown as Cantiere[];
+    this.ultimoElenco.set(elenco);
+    return elenco;
   }
 }

@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import {
@@ -24,6 +24,7 @@ import {
   UNITA,
   csvMateriali,
 } from './materiali.service';
+import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
 
 /** Scheda di un materiale: nuovo a mano o «Modifica dati». */
 @Component({
@@ -190,15 +191,6 @@ export class MaterialeDialog {
           <mat-label>Cerca</mat-label>
           <mat-icon matIconPrefix>search</mat-icon>
           <input matInput [ngModel]="q()" (ngModelChange)="q.set($event)" />
-        </mat-form-field>
-        <mat-form-field subscriptSizing="dynamic">
-          <mat-label>Quantità del cantiere</mat-label>
-          <mat-select [ngModel]="siteId()" (ngModelChange)="siteId.set($event); carica()">
-            <mat-option [value]="null">Tutti i miei cantieri</mat-option>
-            @for (c of cantieri(); track c.id) {
-              <mat-option [value]="c.id">{{ c.code ? c.code + ' · ' : '' }}{{ c.name }}</mat-option>
-            }
-          </mat-select>
         </mat-form-field>
         @if (categorie().length > 0) {
           <mat-form-field subscriptSizing="dynamic">
@@ -442,6 +434,7 @@ export class MaterialeDialog {
   `,
 })
 export class ElencoMaterialiPage implements OnInit {
+  private readonly corrente = inject(CantiereCorrenteService);
   private readonly service = inject(MaterialiService);
   private readonly cantieriService = inject(CantieriService);
   private readonly profilo = inject(ProfiloService);
@@ -450,8 +443,8 @@ export class ElencoMaterialiPage implements OnInit {
 
   protected readonly euro = euro;
   protected readonly materiali = signal<Materiale[]>([]);
-  protected readonly cantieri = signal<Cantiere[]>([]);
-  protected readonly siteId = signal<string | null>(null);
+  /** Le quantità sono quelle del cantiere scelto nell'intestazione (ADR 0064). */
+  protected readonly siteId = this.corrente.id;
   protected readonly q = signal('');
   protected readonly categoria = signal<string | null>(null);
   protected readonly soloDaCompletare = signal(false);
@@ -486,9 +479,17 @@ export class ElencoMaterialiPage implements OnInit {
     );
   });
 
+  constructor() {
+    effect(() => {
+      this.siteId();
+      if (this.corrente.pronto()) {
+        untracked(() => void this.carica());
+      }
+    });
+  }
+
   async ngOnInit(): Promise<void> {
-    this.cantieri.set(await this.cantieriService.load().catch(() => [] as Cantiere[]));
-    await this.carica();
+    await this.cantieriService.load().catch(() => [] as Cantiere[]);
   }
 
   protected async carica(): Promise<void> {

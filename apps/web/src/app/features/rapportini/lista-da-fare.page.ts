@@ -13,7 +13,7 @@ import { ProfiloService } from '../../core/profilo/profilo.service';
 import { openConfirm } from '../../shared/dialogo-conferma';
 import { AttrezzatureService } from '../attrezzature/attrezzature.service';
 import { sulCantiere } from '../attrezzature/attrezzature.model';
-import { Cantiere, CantieriService } from '../cantieri/cantieri.service';
+import { CantieriService } from '../cantieri/cantieri.service';
 import { SceltaGiornoComponent } from '../maestranze/ore-comandi';
 import { giornoIso } from '../maestranze/ore.service';
 import { PersonaleService, nomeCompleto } from '../maestranze/personale.service';
@@ -29,6 +29,7 @@ import {
   linkMappa,
 } from './compiti.service';
 import { DatiDialogoFoto, FotoDialog } from './foto.dialog';
+import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
 
 const FORMATO_GIORNO = new Intl.DateTimeFormat('it-IT', {
   weekday: 'long',
@@ -91,16 +92,6 @@ function datiDi(c: Compito): DatiCompito {
         </section>
       } @else {
         <div class="filtri">
-          <mat-form-field subscriptSizing="dynamic" class="cantiere">
-            <mat-label>Cantiere</mat-label>
-            <mat-select [ngModel]="siteId()" (ngModelChange)="siteId.set($event)">
-              @for (c of cantieri(); track c.id) {
-                <mat-option [value]="c.id"
-                  >{{ c.code ? c.code + ' · ' : '' }}{{ c.name }}</mat-option
-                >
-              }
-            </mat-select>
-          </mat-form-field>
           <app-scelta-giorno [(giorno)]="giorno" [conCalendario]="true" />
         </div>
 
@@ -521,6 +512,7 @@ function datiDi(c: Compito): DatiCompito {
   `,
 })
 export class ListaDaFarePage implements OnInit {
+  private readonly corrente = inject(CantiereCorrenteService);
   private readonly service = inject(CompitiService);
   private readonly cantieriService = inject(CantieriService);
   private readonly personale = inject(PersonaleService);
@@ -532,8 +524,8 @@ export class ListaDaFarePage implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly snack = inject(MatSnackBar);
 
-  protected readonly cantieri = signal<Cantiere[]>([]);
-  protected readonly siteId = signal<string | null>(null);
+  protected readonly cantieri = this.corrente.cantieri;
+  protected readonly siteId = this.corrente.id;
   protected readonly giorno = signal(giornoIso());
   protected readonly compiti = signal<Compito[]>([]);
   protected readonly offline = signal(false);
@@ -587,12 +579,13 @@ export class ListaDaFarePage implements OnInit {
     if (data && /^\d{4}-\d{2}-\d{2}$/.test(data)) {
       this.giorno.set(data);
     }
-    const cantieri = (await this.cantieriService.load()).filter((c) => c.status !== 'closed');
-    this.cantieri.set(cantieri);
-    const scelto = cantieri.find((c) => c.id === query.get('site')) ?? cantieri[0];
-    if (scelto) {
-      this.siteId.set(scelto.id);
-    } else {
+    const cantieri = await this.cantieriService.load();
+    // Un link con il cantiere (notifiche, archivio) lo rende il cantiere corrente (ADR 0064).
+    const richiesto = cantieri.find((c) => c.id === query.get('site'));
+    if (richiesto) {
+      this.corrente.scegli(richiesto.id);
+    }
+    if (cantieri.length === 0) {
       this.caricamento.set(false);
     }
   }

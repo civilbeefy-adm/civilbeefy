@@ -12,7 +12,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { openConfirm } from '../../shared/dialogo-conferma';
 import { MezziGiornoComponent } from '../attrezzature/mezzi-giorno.component';
-import { Cantiere, CantieriService } from '../cantieri/cantieri.service';
+import { CantieriService } from '../cantieri/cantieri.service';
 import { SceltaGiornoComponent, formatoOre } from '../maestranze/ore-comandi';
 import { giornoIso } from '../maestranze/ore.service';
 import { DatiDialogoRacconti, RaccontiDialog } from './racconti.dialog';
@@ -28,6 +28,7 @@ import {
   csvRapportino,
   gruppiConDitteAggiunte,
 } from './rapportini.service';
+import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
 
 const FORMATO_CHIUSURA = new Intl.DateTimeFormat('it-IT', {
   day: 'numeric',
@@ -75,20 +76,6 @@ const FORMATO_CHIUSURA = new Intl.DateTimeFormat('it-IT', {
         </section>
       } @else {
         <div class="filtri">
-          <mat-form-field subscriptSizing="dynamic" class="cantiere">
-            <mat-label>Cantiere</mat-label>
-            <mat-select
-              [ngModel]="siteId()"
-              (ngModelChange)="siteId.set($event)"
-              data-testid="report-site"
-            >
-              @for (c of cantieri(); track c.id) {
-                <mat-option [value]="c.id"
-                  >{{ c.code ? c.code + ' · ' : '' }}{{ c.name }}</mat-option
-                >
-              }
-            </mat-select>
-          </mat-form-field>
           <app-scelta-giorno [(giorno)]="giorno" [massimo]="oggi" [conCalendario]="true" />
         </div>
 
@@ -641,6 +628,7 @@ const FORMATO_CHIUSURA = new Intl.DateTimeFormat('it-IT', {
   `,
 })
 export class RapportinoGiornoPage implements OnInit {
+  private readonly corrente = inject(CantiereCorrenteService);
   private readonly service = inject(RapportiniService);
   private readonly cantieriService = inject(CantieriService);
   private readonly profilo = inject(ProfiloService);
@@ -658,8 +646,8 @@ export class RapportinoGiornoPage implements OnInit {
   protected readonly oggi = giornoIso();
   protected readonly formato = formatoOre;
 
-  protected readonly cantieri = signal<Cantiere[]>([]);
-  protected readonly siteId = signal<string | null>(null);
+  protected readonly cantieri = this.corrente.cantieri;
+  protected readonly siteId = this.corrente.id;
   protected readonly giorno = signal(giornoIso());
   protected readonly dati = signal<GiornoRapportino | null>(null);
   protected readonly offline = signal(false);
@@ -729,12 +717,13 @@ export class RapportinoGiornoPage implements OnInit {
     if (data && /^\d{4}-\d{2}-\d{2}$/.test(data) && data <= this.oggi) {
       this.giorno.set(data);
     }
-    const cantieri = (await this.cantieriService.load()).filter((c) => c.status !== 'closed');
-    this.cantieri.set(cantieri);
-    const scelto = cantieri.find((c) => c.id === query.get('site')) ?? cantieri[0];
-    if (scelto) {
-      this.siteId.set(scelto.id);
-    } else {
+    const cantieri = await this.cantieriService.load();
+    // Un link con il cantiere (notifiche, archivio) lo rende il cantiere corrente (ADR 0064).
+    const richiesto = cantieri.find((c) => c.id === query.get('site'));
+    if (richiesto) {
+      this.corrente.scegli(richiesto.id);
+    }
+    if (cantieri.length === 0) {
       this.caricamento.set(false);
     }
   }

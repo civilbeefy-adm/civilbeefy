@@ -5,9 +5,10 @@ export type Gruppo = '' | TipoPersona | 'disponibili' | 'impegnati' | 'inattivi'
 
 /**
  * Rispetto al cantiere scelto (voce 1.12i): le persone impegnate lì («In questo cantiere», come prima della voce) o
- * quelle impegnate su un altro cantiere («In altri cantieri», per sapere chi spostare). Senza cantiere non conta.
+ * quelle impegnate su un altro cantiere («In altri cantieri», per sapere chi spostare). Con «Tutta l'azienda» (ADR 0064:
+ * il cantiere è quello dell'intestazione) si vede l'intero elenco, anche chi è disponibile. Senza cantiere non conta.
  */
-export type Dove = 'questo' | 'altri';
+export type Dove = 'questo' | 'altri' | 'tutti';
 
 export interface Filtri {
   gruppo: Gruppo;
@@ -20,7 +21,7 @@ export interface Filtri {
 
 /** Vero se la persona è impegnata sul cantiere scelto (`questo`) o su un altro (`altri`). */
 export function nelCantiere(p: Persona, cantiere: string, dove: Dove = 'questo'): boolean {
-  if (!cantiere) {
+  if (!cantiere || dove === 'tutti') {
     return true;
   }
   return dove === 'questo' ? p.siteId === cantiere : !!p.siteId && p.siteId !== cantiere;
@@ -66,6 +67,7 @@ export function conteggiCantiere(
 ): Record<Dove, number> {
   const attive = persone.filter((p) => p.active);
   return {
+    tutti: attive.length,
     questo: attive.filter((p) => nelCantiere(p, cantiere, 'questo')).length,
     altri: attive.filter((p) => nelCantiere(p, cantiere, 'altri')).length,
   };

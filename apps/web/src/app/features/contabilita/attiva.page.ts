@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -27,8 +27,8 @@ import {
 } from './attiva.model';
 import { DatiContratto, dataIt, oggiIso } from './contabilita.model';
 import { ContabilitaService } from './contabilita.service';
-import { CHIAVE_CANTIERE_CONTABILITA } from './costi-industriali.page';
 import { DatiDialogoDocumento, DocumentoDialog, EsitoDialogoDocumento } from './documento.dialog';
+import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
 
 /**
  * Contabilità attiva (voce 1.17c): SAL, fatture, liste in economia, riserve e accordi bonari verso il committente, per
@@ -78,19 +78,6 @@ import { DatiDialogoDocumento, DocumentoDialog, EsitoDialogoDocumento } from './
           aggiornamento. Le modifiche partono quando torna la rete.
         </p>
       }
-
-      <mat-form-field subscriptSizing="dynamic" class="cantiere">
-        <mat-label>Cantiere</mat-label>
-        <mat-select
-          [ngModel]="cantiere()"
-          (ngModelChange)="scegliCantiere($event)"
-          data-testid="site-select"
-        >
-          @for (c of cantieri(); track c.id) {
-            <mat-option [value]="c.id">{{ c.code ? c.code + ' · ' : '' }}{{ c.name }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
 
       @if (caricamento()) {
         <div class="elenco scheletro" aria-busy="true" aria-label="Caricamento dei documenti">
@@ -598,6 +585,7 @@ import { DatiDialogoDocumento, DocumentoDialog, EsitoDialogoDocumento } from './
   `,
 })
 export class AttivaPage implements OnInit {
+  private readonly corrente = inject(CantiereCorrenteService);
   private readonly service = inject(ContabilitaService);
   private readonly profile = inject(ProfiloService);
   private readonly dialog = inject(MatDialog);
@@ -617,7 +605,8 @@ export class AttivaPage implements OnInit {
   protected readonly caricamento = signal(true);
   protected readonly offline = signal(false);
   protected readonly cantieri = signal<DatiContratto[]>([]);
-  protected readonly cantiere = signal('');
+  /** Il cantiere scelto nell'intestazione (ADR 0064). */
+  protected readonly cantiere = computed(() => this.corrente.id() ?? '');
   protected readonly tutti = signal<DocumentoAttivo[]>([]);
   protected readonly filtro = signal<FiltroAttiva>('tutte');
 
@@ -664,22 +653,30 @@ export class AttivaPage implements OnInit {
     return accordoDi(d, this.delCantiere());
   }
 
+  constructor() {
+    // Al cambio di cantiere nell'intestazione si riparte dal nuovo (il primo caricamento è in ngOnInit).
+    let precedente: string | undefined;
+    effect(() => {
+      const id = this.cantiere();
+      if (precedente !== undefined && id !== precedente) {
+        untracked(() => void this.cambioCantiere());
+      }
+      precedente = id;
+    });
+  }
+
   async ngOnInit(): Promise<void> {
     try {
       const [cantieri] = await Promise.all([this.service.datiContratto(), this.ricarica()]);
       const aperti = cantieri.filter((c) => c.status !== 'closed');
       this.cantieri.set(aperti);
-      const ricordato = localStorage.getItem(CHIAVE_CANTIERE_CONTABILITA);
-      this.cantiere.set((aperti.find((c) => c.id === ricordato) ?? aperti[0])?.id ?? '');
     } finally {
       this.caricamento.set(false);
     }
   }
 
-  protected scegliCantiere(id: string): void {
-    this.cantiere.set(id);
+  private cambioCantiere(): void {
     this.filtro.set('tutte');
-    localStorage.setItem(CHIAVE_CANTIERE_CONTABILITA, id);
   }
 
   private async ricarica(): Promise<void> {
