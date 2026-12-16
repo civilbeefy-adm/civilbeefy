@@ -1,465 +1,441 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import {
+  MatAutocompleteModule,
+  MatAutocompleteSelectedEvent,
+} from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
-import { MatExpansionModule } from '@angular/material/expansion';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
-import { MatSelectModule } from '@angular/material/select';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { firstValueFrom } from 'rxjs';
+import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { openConfirm } from '../../shared/dialogo-conferma';
-import { CantieriService } from '../cantieri/cantieri.service';
-import { Persona, PersonaleService, nomeCompleto, oggiIso } from './personale.service';
+import { ETICHETTE_TIPO, Persona, PersonaleService, nomeCompleto } from './personale.service';
 import {
-  DatiDialogoPeriodo,
-  EsitoPeriodo,
-  ModoPeriodo,
-  SquadraPeriodoDialog,
-} from './squadra-periodo.dialog';
-import { DatiDialogoSquadra, SquadraFormDialog } from './squadra-form.dialog';
-import {
-  DatiSquadra,
-  MembroSquadra,
-  Squadra,
-  contaAttivi,
-  dataItaliana,
-  periodiDi,
-  personeLibere,
-  raggruppaPerCantiere,
-  statoPeriodo,
+  SquadraDiCapo,
+  assegnabile,
+  corrisponde,
+  nomeSquadra,
+  personeSenzaSquadra,
+  squadreDelCantiere,
 } from './squadre.model';
 import { SquadreService } from './squadre.service';
-import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
 
-interface CantiereOpzione {
-  id: string;
-  etichetta: string;
-}
+/** Quanti suggerimenti mostra l'autocompletamento. */
+const SUGGERIMENTI = 8;
 
 /**
- * Gestione squadre (voce 1.12n): per ogni cantiere le sue squadre, con caposquadra, persone in squadra oggi e
- * periodi dal–al (aggiungere, chiudere, cambiare squadra) e lo storico. Gestisce il capocantiere con i permessi
- * `maestranze-elenco:view` e `:edit`; le regole le applica il server (ADR 0060).
+ * Gestione squadre (voce 1.12q, ADR 0066). Sul cantiere scelto nell'intestazione: in alto le squadre, cioè i
+ * caposquadra con le persone assegnate a loro; in basso le persone del cantiere e quelle disponibili che non sono in
+ * una squadra, con ricerca. Chi ha `maestranze-elenco:edit` (il capocantiere) nomina e revoca i caposquadra e sposta
+ * le persone; gli altri vedono la pagina in sola lettura. Le regole le applica il server.
  */
 @Component({
   selector: 'app-gestione-squadre',
   imports: [
     FormsModule,
+    MatAutocompleteModule,
     MatButtonModule,
-    MatExpansionModule,
     MatFormFieldModule,
     MatIconModule,
+    MatInputModule,
     MatMenuModule,
-    MatSelectModule,
-    MatSlideToggleModule,
   ],
   template: `
     <div class="page">
       <div class="page-header">
         <h1>Gestione squadre</h1>
-        <span class="subtitle">{{ attive() }} {{ attive() === 1 ? 'attiva' : 'attive' }}</span>
-        <span class="spacer"></span>
-        @if (puoModificare()) {
-          <button
-            mat-flat-button
-            (click)="nuova()"
-            [disabled]="cantieri().length === 0"
-            data-testid="new-squad"
-          >
-            <mat-icon>group_add</mat-icon>Nuova squadra
-          </button>
+        @if (cantiere()) {
+          <span class="subtitle">
+            {{ squadre().length }} {{ squadre().length === 1 ? 'squadra' : 'squadre' }}
+          </span>
         }
       </div>
 
-      @if (squadre().length > 0) {
-        <div class="filtri">
-          <mat-slide-toggle
-            [ngModel]="conDisattivate()"
-            (ngModelChange)="conDisattivate.set($event)"
-          >
-            Mostra le squadre disattivate
-          </mat-slide-toggle>
-          <mat-slide-toggle [ngModel]="conStorico()" (ngModelChange)="conStorico.set($event)">
-            Mostra lo storico
-          </mat-slide-toggle>
+      @if (!cantiere()) {
+        <p class="vuoto">Scegli un cantiere in alto per vederne le squadre.</p>
+      } @else if (caricamento()) {
+        <div class="squadre" aria-busy="true">
+          <div class="scheletro"></div>
+          <div class="scheletro"></div>
         </div>
-      }
-
-      @if (caricamento()) {
-        <div class="gruppo" aria-busy="true" aria-label="Caricamento delle squadre">
-          <div class="scheletro" aria-hidden="true"></div>
-          <div class="scheletro" aria-hidden="true"></div>
-        </div>
-      } @else if (squadre().length === 0) {
-        <section class="vuoto">
-          <mat-icon aria-hidden="true">groups</mat-icon>
-          <h2>Nessuna squadra</h2>
-          @if (puoModificare() && cantieri().length > 0) {
-            <p>
-              Una squadra lavora su un cantiere, ha un caposquadra e le persone della ditta con il
-              periodo in cui ne fanno parte.
-            </p>
-            <button mat-flat-button (click)="nuova()">
-              <mat-icon>group_add</mat-icon>Crea la prima squadra
-            </button>
-          } @else if (puoModificare()) {
-            <p>Per creare una squadra serve almeno un cantiere visibile.</p>
-          } @else {
-            <p>Le squadre create dal capocantiere compariranno qui.</p>
-          }
-        </section>
-      } @else if (gruppi().length === 0) {
-        <section class="vuoto">
-          <mat-icon aria-hidden="true">groups</mat-icon>
-          <h2>Nessuna squadra su questo cantiere</h2>
-          @if (conDisattivate()) {
-            <p>Cambia cantiere dall'intestazione per vedere le squadre degli altri.</p>
-          } @else {
-            <button mat-button (click)="azzera()">Mostra anche le disattivate</button>
-          }
-        </section>
       } @else {
-        @for (g of gruppi(); track g.siteId) {
-          <section class="gruppo">
-            <h2>{{ nomeCantiere(g.siteId) }}</h2>
-            <mat-accordion multi>
-              @for (s of g.squadre; track s.id) {
-                <mat-expansion-panel
-                  [class.spenta]="!s.active"
-                  [expanded]="espansa().has(s.id)"
-                  (opened)="apertura(s.id, true)"
-                  (closed)="apertura(s.id, false)"
-                >
-                  <mat-expansion-panel-header>
-                    <mat-panel-title>
-                      <span class="nome">{{ s.name }}</span>
-                      @if (!s.active) {
-                        <span class="etichetta"
-                          ><mat-icon aria-hidden="true">block</mat-icon>Disattivata</span
-                        >
-                      }
-                    </mat-panel-title>
-                    <mat-panel-description>
-                      @if (s.leaderId) {
-                        <span class="capo"
-                          ><mat-icon aria-hidden="true">star</mat-icon
-                          >{{ nomePersona(s.leaderId) }}</span
-                        >
-                      } @else {
-                        <span class="capo senza"
-                          ><mat-icon aria-hidden="true">star_border</mat-icon>Caposquadra da
-                          impostare</span
-                        >
-                      }
-                      <span class="num"
-                        >{{ inSquadra(s) }} {{ inSquadra(s) === 1 ? 'persona' : 'persone' }}</span
-                      >
-                    </mat-panel-description>
-                  </mat-expansion-panel-header>
-
-                  @if (s.notes) {
-                    <p class="note">{{ s.notes }}</p>
-                  }
-                  @if (!s.leaderId && s.active && puoModificare() && periodi(s).length > 0) {
-                    <p class="nessuno" role="note">
-                      Scegli chi guida la squadra dal menu di una persona, «Imposta caposquadra».
-                      Può guidarla chi è segnato caposquadra nell'elenco personale.
-                    </p>
-                  }
-
-                  @if (periodi(s).length === 0) {
-                    <p class="nessuno">
-                      Nessuna persona in squadra{{ conStorico() ? '' : ' oggi' }}.
-                    </p>
-                  } @else {
-                    <div class="elenco" role="list">
-                      <div class="intestazione">
-                        <span>Persona</span><span>In squadra dal</span><span>Fino al</span
-                        ><span>Stato</span><span></span>
-                      </div>
-                      @for (m of periodi(s); track m.id) {
-                        <div class="riga" role="listitem" [class.chiuso]="stato(m) === 'chiuso'">
-                          <span class="col-nome">
-                            <span class="titolo">{{ nomePersona(m.workerId) }}</span>
-                            @if (m.role === 'leader') {
-                              <span class="etichetta"
-                                ><mat-icon aria-hidden="true">star</mat-icon>Caposquadra</span
-                              >
-                            }
-                          </span>
-                          <span class="col-dal num"
-                            ><span class="mobile">Dal </span>{{ data(m.validFrom) }}</span
-                          >
-                          <span class="col-al num">
-                            @if (m.validUntil) {
-                              <span class="mobile">Al </span>{{ data(m.validUntil) }}
-                            } @else {
-                              Senza fine
-                            }
-                          </span>
-                          <span class="col-stato">{{ testoStato(m) }}</span>
-                          <span class="col-azioni">
-                            @if (
-                              puoModificare() &&
-                              stato(m) !== 'chiuso' &&
-                              m.role === 'worker' &&
-                              s.active
-                            ) {
-                              <button
-                                mat-icon-button
-                                [matMenuTriggerFor]="menuMembro"
-                                [attr.aria-label]="'Azioni per ' + nomePersona(m.workerId)"
-                              >
-                                <mat-icon>more_vert</mat-icon>
-                              </button>
-                              <mat-menu #menuMembro="matMenu">
-                                @if (puoGuidare(m) && stato(m) === 'in-corso') {
-                                  <button mat-menu-item (click)="impostaCaposquadra(s, m)">
-                                    <mat-icon>star</mat-icon>Imposta caposquadra
-                                  </button>
-                                }
-                                <button mat-menu-item (click)="periodo('chiudi', s, m)">
-                                  <mat-icon>event_busy</mat-icon>Chiudi il periodo
-                                </button>
-                                <button mat-menu-item (click)="periodo('cambia', s, m)">
-                                  <mat-icon>swap_horiz</mat-icon>Cambia squadra
-                                </button>
-                              </mat-menu>
-                            }
-                          </span>
-                        </div>
-                      }
-                    </div>
-                  }
-
+        <section aria-labelledby="t-squadre">
+          <h2 id="t-squadre">Squadre</h2>
+          @if (squadre().length === 0) {
+            <p class="vuoto">
+              Nessun caposquadra su questo cantiere.
+              @if (puoModificare()) {
+                Nominane uno dall'elenco qui sotto.
+              }
+            </p>
+          }
+          <div class="squadre">
+            @for (s of squadre(); track s.capo.id) {
+              <article class="squadra" [attr.aria-label]="nome(s.capo)" data-testid="squad">
+                <header>
+                  <span class="avatar capo" aria-hidden="true">{{ iniziali(s.capo) }}</span>
+                  <div class="testo">
+                    <h3>{{ nome(s.capo) }}</h3>
+                    <span class="dettaglio">
+                      {{ s.capo.qualification || 'Caposquadra' }}, {{ s.membri.length }}
+                      {{ s.membri.length === 1 ? 'persona' : 'persone' }}
+                    </span>
+                  </div>
                   @if (puoModificare()) {
-                    <div class="azioni-squadra">
-                      @if (s.active) {
+                    <button mat-button (click)="revoca(s)" data-testid="revoke">
+                      Revoca caposquadra
+                    </button>
+                  }
+                </header>
+                <ul class="membri">
+                  @for (m of s.membri; track m.id) {
+                    <li [class.appena]="appena() === m.id">
+                      <span class="avatar" aria-hidden="true">{{ iniziali(m) }}</span>
+                      <span class="testo">
+                        <span class="nome">{{ nomeCompleto(m) }}</span>
+                        @if (m.qualification) {
+                          <span class="dettaglio">{{ m.qualification }}</span>
+                        }
+                      </span>
+                      @if (puoModificare()) {
                         <button
-                          mat-stroked-button
-                          (click)="periodo('aggiungi', s)"
-                          data-testid="add-member"
+                          mat-icon-button
+                          (click)="togli(m)"
+                          [attr.aria-label]="'Togli ' + nomeCompleto(m) + ' dalla squadra'"
                         >
-                          <mat-icon>person_add</mat-icon>Aggiungi persona
+                          <mat-icon>close</mat-icon>
                         </button>
                       }
-                      <span class="spacer"></span>
-                      <button mat-button (click)="modifica(s)">
-                        <mat-icon>edit</mat-icon>Modifica squadra
-                      </button>
-                      <button mat-button (click)="elimina(s)">
-                        <mat-icon>delete</mat-icon>Elimina
-                      </button>
-                    </div>
+                    </li>
+                  } @empty {
+                    <li class="nessuno">Nessuna persona in squadra.</li>
                   }
-                </mat-expansion-panel>
+                </ul>
+                @if (puoModificare()) {
+                  <mat-form-field class="aggiungi" subscriptSizing="dynamic">
+                    <mat-label>Aggiungi persona</mat-label>
+                    <mat-icon matPrefix>person_add</mat-icon>
+                    <input
+                      #campo
+                      matInput
+                      [matAutocomplete]="acSquadra"
+                      (input)="scrivi(s.capo.id, campo.value)"
+                      data-testid="add-member"
+                    />
+                    <mat-autocomplete
+                      #acSquadra="matAutocomplete"
+                      (optionSelected)="
+                        aggiungi($event, s.capo); campo.value = ''; scrivi(s.capo.id, '')
+                      "
+                    >
+                      @for (p of candidati(s.capo.id); track p.id) {
+                        <mat-option [value]="p.id">
+                          {{ nomeCompleto(p) }}
+                          @if (p.qualification) {
+                            <span class="opzione-dettaglio">{{ p.qualification }}</span>
+                          }
+                        </mat-option>
+                      } @empty {
+                        <mat-option disabled>Nessuna persona libera</mat-option>
+                      }
+                    </mat-autocomplete>
+                  </mat-form-field>
+                }
+              </article>
+            }
+          </div>
+        </section>
+
+        <section aria-labelledby="t-libere">
+          <h2 id="t-libere">Persone senza squadra</h2>
+          <p class="aiuto">
+            Le persone di questo cantiere e quelle disponibili che non sono in una squadra.
+          </p>
+          <mat-form-field class="ricerca" subscriptSizing="dynamic">
+            <mat-label>Cerca per nome, qualifica o ditta</mat-label>
+            <mat-icon matPrefix>search</mat-icon>
+            <input
+              matInput
+              [ngModel]="ricerca()"
+              (ngModelChange)="ricerca.set($event)"
+              [matAutocomplete]="acRicerca"
+              data-testid="search"
+            />
+            @if (ricerca()) {
+              <button
+                matSuffix
+                mat-icon-button
+                aria-label="Cancella la ricerca"
+                (click)="ricerca.set('')"
+              >
+                <mat-icon>close</mat-icon>
+              </button>
+            }
+            <mat-autocomplete #acRicerca="matAutocomplete">
+              @for (p of suggerimenti(); track p.id) {
+                <mat-option [value]="nomeCompleto(p)">
+                  {{ nomeCompleto(p) }}
+                  <span class="opzione-dettaglio">{{ p.qualification || tipo(p) }}</span>
+                </mat-option>
               }
-            </mat-accordion>
-          </section>
-        }
+            </mat-autocomplete>
+          </mat-form-field>
+
+          <div class="elenco" role="list">
+            @for (p of visibili(); track p.id) {
+              <div
+                class="riga"
+                role="listitem"
+                [class.appena]="appena() === p.id"
+                data-testid="free-person"
+              >
+                <span class="avatar" aria-hidden="true">{{ iniziali(p) }}</span>
+                <span class="testo">
+                  <span class="nome">{{ nomeCompleto(p) }}</span>
+                  <span class="dettaglio">{{ p.qualification || '—' }}</span>
+                </span>
+                <span class="etichette">
+                  <span class="etichetta">{{
+                    p.kind === 'company' ? 'Ditta' : p.companyName || tipo(p)
+                  }}</span>
+                  @if (!p.siteId) {
+                    <span class="etichetta disponibile">Disponibile</span>
+                  }
+                </span>
+                <span class="azioni">
+                  @if (puoModificare()) {
+                    @if (!assegnabile(p)) {
+                      <span class="nota">Solo il personale della ditta entra in una squadra</span>
+                    } @else {
+                      @if (squadre().length > 0) {
+                        <button mat-stroked-button [matMenuTriggerFor]="menuSquadre">
+                          <mat-icon>group_add</mat-icon>Aggiungi a squadra
+                        </button>
+                        <mat-menu #menuSquadre="matMenu">
+                          @for (s of squadre(); track s.capo.id) {
+                            <button mat-menu-item (click)="assegna(p, s.capo)">
+                              {{ nome(s.capo) }}
+                            </button>
+                          }
+                        </mat-menu>
+                      }
+                      <button mat-button (click)="nomina(p)" data-testid="appoint">
+                        Nomina caposquadra
+                      </button>
+                    }
+                  }
+                </span>
+              </div>
+            } @empty {
+              <p class="vuoto">
+                {{
+                  ricerca()
+                    ? 'Nessuna persona corrisponde alla ricerca.'
+                    : 'Tutte le persone del cantiere sono in una squadra.'
+                }}
+              </p>
+            }
+          </div>
+        </section>
       }
     </div>
   `,
   styles: `
-    .filtri {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 12px 24px;
-      margin-bottom: 20px;
+    section {
+      margin-bottom: 32px;
     }
-    .cantiere {
-      width: 280px;
-      max-width: 100%;
-    }
-    .spacer {
-      flex: 1;
-    }
-    .gruppo {
-      margin-bottom: 28px;
-    }
-    .gruppo h2 {
+    h2 {
       margin: 0 0 12px;
       font: var(--mat-sys-title-medium);
     }
+    h3 {
+      margin: 0;
+      font: var(--mat-sys-title-small);
+      color: var(--mat-sys-on-primary-container);
+    }
+    .aiuto,
+    .vuoto,
+    .nessuno,
+    .nota {
+      color: var(--mat-sys-on-surface-variant);
+    }
+    .aiuto {
+      margin: -4px 0 12px;
+      font: var(--mat-sys-body-medium);
+    }
+    .vuoto {
+      font: var(--mat-sys-body-medium);
+    }
+    .nota {
+      font: var(--mat-sys-body-small);
+    }
+    .squadre {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 16px;
+    }
     .scheletro {
-      height: 56px;
-      margin-bottom: 8px;
-      border-radius: var(--mat-sys-corner-medium);
+      height: 180px;
+      border-radius: var(--mat-sys-corner-large);
       background: var(--mat-sys-surface-container-high);
     }
-    mat-expansion-panel.spenta .nome {
-      color: var(--mat-sys-on-surface-variant);
-    }
-    .nome,
-    .titolo {
-      overflow-wrap: anywhere;
-    }
-    .nome {
-      font-weight: 600;
-    }
-    mat-panel-title {
-      flex: 1 1 40%;
-      align-items: center;
-      gap: 12px;
-    }
-    mat-panel-description {
-      flex: 1 1 60%;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-    }
-    .capo {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
-    .capo.senza {
-      color: var(--mat-sys-on-surface-variant);
-    }
-    .capo mat-icon,
-    .etichetta mat-icon {
-      font-size: 16px;
-      width: 16px;
-      height: 16px;
-    }
-    .etichetta {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 2px 8px;
-      border-radius: var(--mat-sys-corner-full);
-      background: var(--mat-sys-surface-container-highest);
-      color: var(--mat-sys-on-surface-variant);
-      font: var(--mat-sys-label-small);
-      font-weight: 400;
-    }
-    .num {
-      font-variant-numeric: tabular-nums;
-    }
-    .note,
-    .nessuno {
-      margin: 0 0 12px;
-      color: var(--mat-sys-on-surface-variant);
-    }
-    .elenco {
+    .squadra {
       display: flex;
       flex-direction: column;
+      border: 1px solid var(--mat-sys-outline-variant);
+      border-radius: var(--mat-sys-corner-large);
+      background: var(--mat-sys-surface-container-low);
+      overflow: hidden;
+    }
+    .squadra header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 8px 12px 16px;
+      background: var(--mat-sys-primary-container);
+    }
+    .squadra header .dettaglio {
+      color: var(--mat-sys-on-primary-container);
+    }
+    .squadra header button {
+      margin-left: auto;
+      white-space: nowrap;
+    }
+    .testo {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      flex: 1;
+    }
+    .nome {
+      font: var(--mat-sys-body-large);
+    }
+    .dettaglio {
+      font: var(--mat-sys-body-small);
+      color: var(--mat-sys-on-surface-variant);
+    }
+    .avatar {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+      width: 36px;
+      height: 36px;
+      border-radius: var(--mat-sys-corner-full);
+      background: var(--mat-sys-secondary-container);
+      color: var(--mat-sys-on-secondary-container);
+      font: var(--mat-sys-label-large);
+    }
+    .avatar.capo {
+      width: 40px;
+      height: 40px;
+      background: var(--mat-sys-tertiary);
+      color: var(--mat-sys-on-tertiary);
+    }
+    .membri {
+      list-style: none;
+      margin: 0;
+      padding: 4px 8px 4px 16px;
+      flex: 1;
+    }
+    .membri li {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 52px;
+      border-bottom: 1px solid var(--mat-sys-outline-variant);
+    }
+    .membri li:last-child {
+      border-bottom: none;
+    }
+    .membri li.nessuno {
+      font: var(--mat-sys-body-medium);
+    }
+    .aggiungi {
+      margin: 4px 16px 16px;
+    }
+    .opzione-dettaglio {
+      margin-left: 8px;
+      color: var(--mat-sys-on-surface-variant);
+      font: var(--mat-sys-body-small);
+    }
+    .ricerca {
+      width: min(100%, 480px);
       margin-bottom: 12px;
+    }
+    .elenco {
       border: 1px solid var(--mat-sys-outline-variant);
       border-radius: var(--mat-sys-corner-medium);
       overflow: hidden;
     }
-    .intestazione,
+    .elenco .vuoto {
+      margin: 0;
+      padding: 16px;
+    }
     .riga {
-      display: grid;
-      grid-template-columns: minmax(180px, 2fr) 1fr 1fr 1fr 48px;
+      display: flex;
       align-items: center;
       gap: 12px;
       padding: 8px 12px 8px 16px;
-    }
-    .intestazione {
-      background: var(--mat-sys-surface-container);
-      color: var(--mat-sys-on-surface-variant);
-      font: var(--mat-sys-label-medium);
-    }
-    .riga {
       border-top: 1px solid var(--mat-sys-outline-variant);
-      min-height: 48px;
     }
-    .riga.chiuso {
-      color: var(--mat-sys-on-surface-variant);
+    .riga:first-child {
+      border-top: none;
     }
-    .col-nome {
+    .etichette {
       display: flex;
+      gap: 6px;
       flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
     }
-    .titolo {
-      font-weight: 500;
-    }
-    .mobile {
-      display: none;
-    }
-    .azioni-squadra {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-    }
-    .vuoto {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 8px;
-      padding: 48px 16px;
-      text-align: center;
+    .etichetta {
+      padding: 2px 10px;
+      border-radius: var(--mat-sys-corner-full);
+      background: var(--mat-sys-surface-container-highest);
       color: var(--mat-sys-on-surface-variant);
+      font: var(--mat-sys-label-small);
     }
-    .vuoto mat-icon {
-      font-size: 48px;
-      width: 48px;
-      height: 48px;
+    .etichetta.disponibile {
+      background: var(--mat-sys-secondary-container);
+      color: var(--mat-sys-on-secondary-container);
     }
-    .vuoto h2 {
-      margin: 0;
-      font: var(--mat-sys-title-large);
-      color: var(--mat-sys-on-surface);
+    .azioni {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+      justify-content: flex-end;
+      min-width: 200px;
     }
-    .vuoto p {
-      max-width: 52ch;
-      margin: 0 0 8px;
+    /* Chi ha appena cambiato posto si fa notare un momento: dice dove è finito. */
+    .appena {
+      animation: appena 1.2s ease-out;
     }
-    @media (max-width: 900px) {
-      mat-panel-title,
-      mat-panel-description {
-        flex: 1 1 0;
-        min-width: 0;
+    @keyframes appena {
+      from {
+        background: var(--mat-sys-tertiary-container);
       }
-      mat-panel-description {
-        flex-direction: column;
-        align-items: flex-end;
-        gap: 2px;
-        text-align: right;
+      to {
+        background: transparent;
       }
-      .intestazione {
-        display: none;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .appena {
+        animation: none;
       }
+    }
+    @media (max-width: 720px) {
       .riga {
-        grid-template-columns: 1fr auto;
-        grid-template-areas:
-          'nome azioni'
-          'dal azioni'
-          'al azioni'
-          'stato azioni';
-        gap: 2px 8px;
+        flex-wrap: wrap;
       }
-      .col-nome {
-        grid-area: nome;
-      }
-      .col-dal {
-        grid-area: dal;
-      }
-      .col-al {
-        grid-area: al;
-      }
-      .col-stato {
-        grid-area: stato;
-        color: var(--mat-sys-on-surface-variant);
-        font: var(--mat-sys-body-small);
-      }
-      .col-azioni {
-        grid-area: azioni;
-        align-self: center;
-      }
-      .mobile {
-        display: inline;
-        color: var(--mat-sys-on-surface-variant);
+      .azioni {
+        min-width: 0;
+        width: 100%;
+        justify-content: flex-start;
       }
     }
   `,
@@ -467,35 +443,31 @@ interface CantiereOpzione {
 export class GestioneSquadrePage implements OnInit {
   private readonly corrente = inject(CantiereCorrenteService);
   private readonly service = inject(SquadreService);
-  private readonly personaleService = inject(PersonaleService);
-  private readonly cantieriService = inject(CantieriService);
+  private readonly personale = inject(PersonaleService);
   private readonly profile = inject(ProfiloService);
   private readonly dialog = inject(MatDialog);
   private readonly snack = inject(MatSnackBar);
 
-  readonly oggi = oggiIso();
-  readonly caricamento = signal(true);
-  readonly squadre = signal<Squadra[]>([]);
-  readonly membri = signal<MembroSquadra[]>([]);
-  readonly persone = signal<Persona[]>([]);
-  readonly cantieri = signal<CantiereOpzione[]>([]);
-  /** Le squadre del cantiere scelto nell'intestazione (ADR 0064). */
-  readonly cantiere = computed(() => this.corrente.id() ?? '');
-  readonly conDisattivate = signal(false);
-  readonly conStorico = signal(false);
-  readonly espansa = signal<Set<string>>(new Set());
+  readonly nomeCompleto = nomeCompleto;
+  readonly nome = nomeSquadra;
+  readonly assegnabile = assegnabile;
 
-  readonly attive = computed(() => this.squadre().filter((s) => s.active).length);
-  readonly gruppi = computed(() => {
-    const filtro = this.cantiere();
-    const visibili = this.squadre().filter(
-      (s) => (this.conDisattivate() || s.active) && (!filtro || s.siteId === filtro),
-    );
-    return raggruppaPerCantiere(
-      visibili,
-      this.cantieri().map((c) => c.id),
-    );
-  });
+  readonly caricamento = signal(true);
+  readonly persone = signal<Persona[]>([]);
+  readonly ricerca = signal('');
+  /** Testo dei campi «Aggiungi persona», per caposquadra. */
+  private readonly testi = signal<Record<string, string>>({});
+  /** L'ultima persona spostata: la si evidenzia dove è finita. */
+  readonly appena = signal<string | null>(null);
+
+  /** Il cantiere scelto nell'intestazione (ADR 0064). */
+  readonly cantiere = computed(() => this.corrente.id() ?? '');
+  readonly squadre = computed(() => squadreDelCantiere(this.persone(), this.cantiere()));
+  readonly libere = computed(() => personeSenzaSquadra(this.persone(), this.cantiere()));
+  readonly visibili = computed(() => this.libere().filter((p) => corrisponde(p, this.ricerca())));
+  readonly suggerimenti = computed(() =>
+    this.ricerca().trim() ? this.visibili().slice(0, SUGGERIMENTI) : [],
+  );
 
   puoModificare(): boolean {
     return this.profile.hasPermission('maestranze-elenco:edit');
@@ -503,186 +475,77 @@ export class GestioneSquadrePage implements OnInit {
 
   async ngOnInit(): Promise<void> {
     try {
-      const [dati, persone, cantieri] = await Promise.all([
-        this.service.load(),
-        this.personaleService.load(),
-        this.caricaCantieri(),
-      ]);
-      this.squadre.set(dati.squadre);
-      this.membri.set(dati.membri);
-      this.persone.set(persone);
-      this.cantieri.set(cantieri);
+      await this.ricarica();
     } finally {
       this.caricamento.set(false);
     }
   }
 
-  /** Cantieri non chiusi; chi non vede i cantieri non può creare squadre né filtrarle per cantiere. */
-  private async caricaCantieri(): Promise<CantiereOpzione[]> {
-    if (!this.profile.hasPermission('cantieri-elenco:view')) {
-      return [];
+  private async ricarica(): Promise<void> {
+    this.persone.set(await this.personale.load());
+  }
+
+  iniziali(p: Persona): string {
+    return `${p.firstName.charAt(0)}${p.lastName.charAt(0)}`.toUpperCase();
+  }
+
+  tipo(p: Persona): string {
+    return ETICHETTE_TIPO[p.kind];
+  }
+
+  scrivi(capoId: string, testo: string): void {
+    this.testi.update((t) => ({ ...t, [capoId]: testo }));
+  }
+
+  /** Le persone libere della ditta che corrispondono a ciò che si scrive nel campo della squadra. */
+  candidati(capoId: string): Persona[] {
+    const testo = this.testi()[capoId] ?? '';
+    return this.libere()
+      .filter((p) => assegnabile(p) && corrisponde(p, testo))
+      .slice(0, SUGGERIMENTI);
+  }
+
+  async aggiungi(evento: MatAutocompleteSelectedEvent, capo: Persona): Promise<void> {
+    const p = this.persone().find((x) => x.id === evento.option.value);
+    if (p) {
+      await this.assegna(p, capo);
     }
-    return (await this.cantieriService.load())
-      .filter((c) => c.status !== 'closed')
-      .map((c) => ({ id: c.id, etichetta: `${c.code ? c.code + ' · ' : ''}${c.name}` }));
   }
 
-  nomeCantiere(id: string): string {
-    return this.cantieri().find((c) => c.id === id)?.etichetta ?? 'Cantiere';
+  async assegna(p: Persona, capo: Persona): Promise<void> {
+    await this.service.assegna(p, capo);
+    await this.dopo(p.id, `${nomeCompleto(p)} è nella ${nomeSquadra(capo).toLowerCase()}`);
   }
 
-  nomePersona(id: string): string {
-    const p = this.persone().find((x) => x.id === id);
-    return p ? nomeCompleto(p) : 'Persona non visibile';
+  async togli(p: Persona): Promise<void> {
+    await this.service.togli(p);
+    await this.dopo(p.id, `${nomeCompleto(p)} è tornato tra le persone senza squadra`);
   }
 
-  data(iso: string): string {
-    return dataItaliana(iso);
+  async nomina(p: Persona): Promise<void> {
+    await this.service.nomina(p, this.cantiere());
+    await this.dopo(null, `${nomeCompleto(p)} è caposquadra`);
   }
 
-  inSquadra(s: Squadra): number {
-    return contaAttivi(this.membri(), s.id, this.oggi);
-  }
-
-  /** Periodi mostrati: quelli in corso e futuri, e con «Mostra lo storico» anche i chiusi. */
-  periodi(s: Squadra): MembroSquadra[] {
-    return periodiDi(this.membri(), s.id, this.oggi).filter(
-      (m) => this.conStorico() || this.stato(m) !== 'chiuso',
-    );
-  }
-
-  stato(m: MembroSquadra) {
-    return statoPeriodo(m, this.oggi);
-  }
-
-  testoStato(m: MembroSquadra): string {
-    return { 'in-corso': 'In squadra', futuro: 'Dal giorno indicato', chiuso: 'Storico' }[
-      this.stato(m)
-    ];
-  }
-
-  apertura(id: string, aperta: boolean): void {
-    this.espansa.update((set) => {
-      const nuovo = new Set(set);
-      if (aperta) nuovo.add(id);
-      else nuovo.delete(id);
-      return nuovo;
-    });
-  }
-
-  azzera(): void {
-    this.conDisattivate.set(true);
-  }
-
-  /** Può guidare una squadra chi nell'elenco personale è segnato caposquadra (ditta, attivo). */
-  puoGuidare(m: MembroSquadra): boolean {
-    const p = this.persone().find((x) => x.id === m.workerId);
-    return !!p && p.teamLeader && p.active && p.kind === 'company';
-  }
-
-  /** Sceglie chi guida la squadra: se ce n'era un altro, esce dalla squadra (si rimette come persona se serve). */
-  async impostaCaposquadra(s: Squadra, m: MembroSquadra): Promise<void> {
-    if (s.leaderId && s.leaderId !== m.workerId) {
+  async revoca(s: SquadraDiCapo): Promise<void> {
+    if (s.membri.length > 0) {
       const ok = await openConfirm(this.dialog, {
-        title: 'Cambiare il caposquadra?',
-        message: `${this.nomePersona(s.leaderId)} non guiderà più ${s.name} e uscirà dalla squadra da oggi. Per tenerlo in squadra aggiungilo come persona.`,
-        confirm: 'Cambia caposquadra',
+        title: 'Revocare il caposquadra?',
+        message:
+          `${nomeCompleto(s.capo)} non guiderà più la squadra. ` +
+          `${s.membri.length === 1 ? 'La persona della squadra torna' : `Le ${s.membri.length} persone della squadra tornano`} ` +
+          'tra quelle senza squadra.',
+        confirm: 'Revoca caposquadra',
       });
       if (!ok) return;
     }
-    await this.service.impostaCaposquadra(s, m.workerId);
+    await this.service.revoca(s.capo);
+    await this.dopo(s.capo.id, `${nomeCompleto(s.capo)} non è più caposquadra`);
+  }
+
+  private async dopo(spostata: string | null, messaggio: string): Promise<void> {
     await this.ricarica();
-    this.snack.open(`${this.nomePersona(m.workerId)} guida ${s.name}`, undefined, {
-      duration: 3000,
-    });
-  }
-
-  async nuova(): Promise<void> {
-    await this.apriForm();
-  }
-
-  async modifica(s: Squadra): Promise<void> {
-    await this.apriForm(s);
-  }
-
-  private async apriForm(squadra?: Squadra): Promise<void> {
-    const data: DatiDialogoSquadra = {
-      squadra,
-      cantieri: this.cantieri(),
-      siteId: this.cantiere() || undefined,
-      membriAttivi: squadra ? this.inSquadra(squadra) : 0,
-    };
-    const ref = this.dialog.open<SquadraFormDialog, DatiDialogoSquadra, DatiSquadra>(
-      SquadraFormDialog,
-      { data, width: '560px', maxWidth: '95vw', autoFocus: 'first-tabbable' },
-    );
-    const dati = await firstValueFrom(ref.afterClosed());
-    if (!dati) return;
-    const creata = await this.service.salvaSquadra(dati, squadra);
-    this.apertura(creata.id, true);
-    await this.ricarica();
-    this.snack.open(squadra ? 'Squadra salvata' : 'Squadra creata', undefined, { duration: 3000 });
-  }
-
-  async elimina(s: Squadra): Promise<void> {
-    const ok = await openConfirm(this.dialog, {
-      title: 'Eliminare questa squadra?',
-      message: `${s.name} e i periodi dei suoi membri spariscono dall'elenco. Per tenere lo storico disattivala.`,
-      confirm: 'Elimina',
-    });
-    if (!ok) return;
-    await this.service.eliminaSquadra(s);
-    await this.ricarica();
-    this.snack.open('Squadra eliminata', undefined, { duration: 3000 });
-  }
-
-  async periodo(modo: ModoPeriodo, s: Squadra, m?: MembroSquadra): Promise<void> {
-    const data: DatiDialogoPeriodo = {
-      modo,
-      oggi: this.oggi,
-      squadraId: s.id,
-      squadraNome: s.name,
-      periodo: m,
-      nomePersona: m ? this.nomePersona(m.workerId) : undefined,
-      // Solo persone libere: chi ha già un periodo in corso o futuro in una squadra non compare.
-      persone: personeLibere(this.persone(), this.membri(), this.oggi).map((p) => ({
-        id: p.id,
-        etichetta: nomeCompleto(p),
-      })),
-      altreSquadre: this.squadre()
-        .filter((x) => x.active && x.id !== s.id)
-        .map((x) => ({ id: x.id, etichetta: `${x.name} · ${this.nomeCantiere(x.siteId)}` })),
-      membri: this.membri(),
-    };
-    const ref = this.dialog.open<SquadraPeriodoDialog, DatiDialogoPeriodo, EsitoPeriodo>(
-      SquadraPeriodoDialog,
-      { data, width: '520px', maxWidth: '95vw', autoFocus: 'first-tabbable' },
-    );
-    const esito = await firstValueFrom(ref.afterClosed());
-    if (!esito) return;
-    let messaggio = 'Persona aggiunta alla squadra';
-    if (esito.modo === 'aggiungi') {
-      await this.service.aggiungiMembro({
-        squadId: s.id,
-        workerId: esito.workerId,
-        validFrom: esito.dal,
-        validUntil: esito.al,
-        role: 'worker',
-      });
-    } else if (esito.modo === 'chiudi' && m) {
-      await this.service.chiudiPeriodo(m, esito.ultimoGiorno);
-      messaggio = 'Periodo chiuso';
-    } else if (esito.modo === 'cambia' && m) {
-      await this.service.cambiaSquadra(m, esito.squadraId, esito.ultimoGiorno);
-      messaggio = 'Squadra cambiata';
-    }
-    await this.ricarica();
-    this.snack.open(messaggio, undefined, { duration: 3000 });
-  }
-
-  private async ricarica(): Promise<void> {
-    const dati = await this.service.load();
-    this.squadre.set(dati.squadre);
-    this.membri.set(dati.membri);
+    this.appena.set(spostata);
+    this.snack.open(messaggio, 'OK', { duration: 3000 });
   }
 }

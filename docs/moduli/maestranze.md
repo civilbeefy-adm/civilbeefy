@@ -142,89 +142,41 @@ prove di fine dicembre, ciascuno con una voce di roadmap (1.12e-1.12l):
    Jorge (1.12l).
 In più rispetto alla Beta su GitHub: foto delle attività nelle ore, funzionamento offline, filtro «Non attivi».
 
-## Squadre di cantiere (voce 1.12m)
-Prima la squadra non era un'entità: era «il caposquadra X e chi punta a lui» (`team_leader_id`), senza nome, cantiere
-proprio né storico. Dal diagramma UML delle entità e dalle risposte di Alex del 14/12/2026 ([ADR 0060](../decisioni/0060-squadra-di-cantiere.md)):
+## Squadra del caposquadra (voce 1.12q)
+[ADR 0066](../decisioni/0066-squadra-del-caposquadra.md), indicazioni di Jorge del 16/12/2026 sul prototipo
+[`docs/proposte/gestione-squadre-caposquadra.html`](../proposte/gestione-squadre-caposquadra.html). Supera 1.12m–1.12p:
+la squadra **non è più un'entità**. È il caposquadra (`workers.team_leader`) con le persone che lo hanno come
+caposquadra (`workers.team_leader_id`); il suo id è quello del caposquadra e il nome è «Squadra di *Nome Cognome*».
 
-**Tabelle** (**V32**, RLS e colonne di sincronizzazione):
-- `squadre`: `site_id` (cantiere), `name` (es. «Squadra Rossi»), `leader_id` (persona caposquadra, `team_leader`,
-  della ditta e attiva), `active`, `notes`.
-- `squadra_membri`: `squad_id`, `worker_id`, `valid_from`, `valid_until` (facoltativa), `role` (`leader` / `worker`).
-  Dà lo storico: una persona cambia squadra senza perdere il passato.
+- **Database (V38)**: tolte `squadre` e `squadra_membri`. `caposquadra_di(tenant, persona)` dà il caposquadra della
+  squadra di una persona (lei stessa se è caposquadra; solo ditta, caposquadra attivo e con cantiere);
+  `cantiere_persona()` restituisce il cantiere del caposquadra per chi è in squadra, altrimenti quello della scheda.
+- **Storico**: `team_leader_history` (RLS, non sincronizzata) registra chi era caposquadra e chi era sotto quale
+  caposquadra, su quale cantiere, dal… al… (`TIMESTAMPTZ`). La scrive solo il trigger `workers_storico_caposquadra` a
+  ogni cambio di `team_leader`, `team_leader_id`, `site_id`, `active` o cancellazione; V38 vi ha copiato i periodi
+  delle squadre (con `squad_name`). Per ora non ha API né pagina.
+- **Regole (server, `PersonaService`)**: sotto un caposquadra va solo una persona della ditta che non guida una squadra,
+  e prende il cantiere del caposquadra (il campo cantiere inviato si ignora). Salvando un caposquadra le sue persone lo
+  seguono sul cantiere; se non è più caposquadra, non è più attivo o viene cancellato tornano libere (`team_leader_id`
+  nullo) sul cantiere dove sono. Nessun permesso nuovo: serve `maestranze-elenco:edit` (il capocantiere).
+- **Pagina «Gestione squadre»** (`/maestranze/squadre`, `gestione-squadre.page.ts`, guardia `maestranze-elenco:view`)
+  sul cantiere dell'intestazione: in alto le schede delle squadre (caposquadra, persone con «✕» per toglierle, campo
+  «Aggiungi persona» con autocompletamento, «Revoca caposquadra» con conferma se ha persone); in basso le **persone
+  senza squadra** del cantiere e quelle disponibili (senza cantiere), con ricerca e autocompletamento per nome,
+  qualifica, ditta o tipo, e per ogni persona della ditta «Aggiungi a squadra» e «Nomina caposquadra» (da disponibile
+  prende il cantiere da oggi). Subappalto e cottimo si vedono ma non si assegnano. Senza `:edit` la pagina è in sola
+  lettura. Ogni azione è un salvataggio della scheda persona dalla outbox (`squadre.service.ts`, funzioni pure in
+  `squadre.model.ts`); le tabelle Dexie `squads` e `squad_members` sono tolte (`version(18)`).
+- **Ore, rapportini, lista da fare**: `AppartenenzeSquadra` ricava la squadra dal caposquadra (situazione di oggi);
+  `PersonaDto` e `PersonaOre` portano ancora `squadId` (= id del caposquadra) e `squadName`. Il `group_key` del
+  rapportino e `assignee_teams` della lista da fare tornano l'id del caposquadra: V38 ha convertito i dati di 1.12o; gli
+  id di squadre senza caposquadra restano com'erano. Vedi [rapportini](rapportini.md).
+- **Punto aperto**: subappalto e cottimo nelle squadre.
 
-**Regole** (decise da Alex):
-1. Una persona sta in **una sola squadra al giorno**: i periodi non si sovrappongono (409). Per cambiare squadra si
-   chiude il periodo e se ne apre un altro dal giorno dopo.
-2. Una squadra **non cambia cantiere**: se ne crea una nuova e la vecchia si disattiva (422 al tentativo). Disattivandola, i periodi
-   ancora aperti dei suoi membri finiscono ieri (o spariscono se iniziavano oggi), così le persone entrano subito nella nuova.
-3. Il **costo orario resta sulla persona**; la squadra non ha costo.
-4. Il cantiere della persona della ditta **è quello della sua squadra** (voce 1.12o, [ADR 0062](../decisioni/0062-rapportini-e-lista-su-squadre.md)):
-   chi non è in squadra, perché senza caposquadra non può entrarci, conserva il cantiere salvato nella scheda.
-5. In squadra c'è **solo il personale della ditta**; subappalto e cottimo restano fuori squadra (422), con la scheda
-   della ditta nel rapportino. *(Risposta «sì» di Alex alla domanda sulle squadre dei subappaltatori, letta come
-   conferma della proposta «fuori squadra»: da riconfermare se l'intenzione era l'opposto.)*
-6. La **gestione è del capocantiere** (di default); nessun permesso nuovo: `maestranze-elenco:view` per leggere e
-   `maestranze-elenco:edit` per scrivere, che il modello «capocantiere» ha già. Un'azienda può darli ad altri dai Ruoli. Con un ruolo a dati «assegnati» vede e modifica solo le squadre dei suoi cantieri (le altre: elenco
-   senza di esse, 404 in scrittura, `DELETE` senza effetto).
-7. Il caposquadra è un membro `leader` creato dal servizio quando lo si imposta o lo si cambia (il vecchio periodo si
-   chiude il giorno prima; se era iniziato oggi sparisce). `leader` solo per il caposquadra della squadra. Dalla voce
-   1.12p ([ADR 0063](../decisioni/0063-caposquadra-si-imposta-dopo.md)) la squadra **nasce senza caposquadra** (`leader_id`
-   facoltativo, V34): lo si sceglie dopo, dalla tabella dei membri.
-
-**API** (permessi sopra; upsert idempotente `PUT`, `DELETE` logico idempotente → 204): `GET /api/squads`,
-`PUT|DELETE /api/squads/{id}`, `GET /api/squad-members`, `PUT|DELETE /api/squad-members/{id}`. Cancellare una squadra
-toglie anche i suoi membri. Cantiere e persone si verificano sulla stessa azienda nel servizio, perché le chiavi esterne
-non applicano la RLS.
-
-**Dati esistenti**: la migrazione V32 crea «Squadra <cognome>» per ogni caposquadra attivo della ditta con un cantiere,
-con lui (`leader`) e le persone della ditta che lo hanno come `team_leader_id` (periodo da `site_from`, o da oggi, fino a
-`site_until`). Non modifica `workers`.
-
-## Pagina «Gestione squadre» (voce 1.12n)
-Voce di menu **Maestranze → Gestione squadre** (`/maestranze/squadre`, `features/maestranze/gestione-squadre.page.ts`),
-distinta da «La mia squadra» (`/maestranze/squadra`, le ore della squadra del caposquadra). Guardia
-`maestranze-elenco:view`; le scritture si vedono solo con `maestranze-elenco:edit`. Nessun permesso nuovo.
-
-- **Elenco**: squadre raggruppate per cantiere, ciascuna con caposquadra e numero di persone in squadra oggi; filtro per
-  cantiere e interruttori «Mostra le squadre disattivate» e «Mostra lo storico» (i periodi chiusi).
-- **Squadra**: nome, cantiere, attiva, note; il caposquadra non è nel popup: si imposta dopo dalla tabella dei membri
-  («Imposta caposquadra», solo per chi è segnato caposquadra nell'elenco personale; il precedente esce dalla squadra). Il cantiere si sceglie
-  solo alla creazione. Disattivandola un avviso dice quante persone escono; la copia locale chiude i periodi aperti come
-  fa il server.
-- **Membri**: «Aggiungi persona» (solo personale della ditta, periodo dal–al), «Chiudi il periodo» (ultimo giorno in
-  squadra) e «Cambia squadra» (chiude qui e apre il periodo nella nuova squadra il giorno dopo). Il caposquadra non si
-  sposta da qui: si cambia dalla squadra. Le sovrapposizioni si segnalano prima di inviare; il server resta
-  l'arbitro (409, 422).
-- **Offline**: tabelle Dexie `squads` e `squad_members` (`version(16)`), con i nomi delle entità del backend perché la
-  outbox e `sync/changes` le trovano da lì; scritture solo da `enqueue()` (`squadre.service.ts`), cancellate all'uscita
-  con tutte le altre. Il caposquadra come membro `leader` lo crea il server: offline compare dopo la prima
-  sincronizzazione.
-
-## Correzioni dopo la prova (voce 1.12p)
-[ADR 0063](../decisioni/0063-caposquadra-si-imposta-dopo.md): il caposquadra si imposta dopo (V34, `leader_id`
-facoltativo; senza, la squadra non ha chi scrive le ore dei suoi e non riceve compiti di squadra); «Aggiungi persona»
-propone solo persone **libere** (nessun periodo in corso o futuro in una squadra); l'etichetta del primo campo dei popup
-non è più tagliata (spazio sopra il contenuto di ogni finestra).
-
-## Rapportino, lista da fare e cantiere sulle squadre (voce 1.12o)
-[ADR 0062](../decisioni/0062-rapportini-e-lista-su-squadre.md). La squadra è l'entità di 1.12m in ogni punto che prima
-usava «il caposquadra X»:
-- **Cantiere della persona**: per la ditta è quello della squadra in cui sta nel giorno; senza squadra resta quello
-  della scheda (`site_id`, `site_from`, `site_until`), modificabile dall'elenco personale. Chi è in squadra non lo cambia
-  da lì (il server ignora il campo, la scheda mostra il cantiere della squadra in sola lettura con il rimando a
-  «Gestione squadre»). `GET /api/workers` restituisce `siteId` effettivo e, per chi è in squadra, `squadId` e
-  `squadName`; l'elenco mostra per ogni persona della ditta il cantiere e la squadra, o «Senza squadra».
-  Con un ruolo a dati «assegnati» il **nome** di una squadra di un cantiere fuori ambito non arriva (resta `squadId`: la
-  persona è «in una squadra di un altro cantiere» e non si sposta da lì), come `/api/squads` non la elenca.
-- **Ore**: «La mia squadra» è la squadra di cui il caposquadra è il capo oggi. Il caposquadra scrive le ore di chi è
-  nella sua squadra **quel giorno**; per una riga nuova il cantiere deve essere quello della squadra della persona in
-  quel giorno (422 altrimenti). `PersonaOre` porta `squadId`, `squadName` e `teamLeaderId` (il caposquadra della
-  squadra, nullo per lui stesso).
-- **Rapportino e lista da fare**: vedi [rapportini](rapportini.md).
-- **Dati esistenti**: V33 traduce `group_key`, la fotografia dei rapportini chiusi e `assignee_teams`; il resto resta
-  come era e si legge come vecchio id del caposquadra.
-- `workers.team_leader_id` non è più usato: il campo «Il suo caposquadra» è tolto dalla scheda persona. La colonna
-  resta in tabella.
+Prima di 1.12q (storia): con 1.12m–1.12p ([ADR 0060](../decisioni/0060-squadra-di-cantiere.md),
+[0062](../decisioni/0062-rapportini-e-lista-su-squadre.md), [0063](../decisioni/0063-caposquadra-si-imposta-dopo.md))
+la squadra era un'entità con nome, cantiere fisso, membri e periodi dal–al, gestita da una pagina che creava squadre e
+periodi.
 
 ## Fuori scopo (per ora)
 Scheda completa HR (contratto, IBAN, scadenze, vestiario), corsi e attestati letti con IA, ferie e malattia,
