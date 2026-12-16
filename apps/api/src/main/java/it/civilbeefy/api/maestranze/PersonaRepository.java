@@ -1,10 +1,12 @@
 package it.civilbeefy.api.maestranze;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 /** Soggetto a RLS: il filtro per tenant è difesa in profondità. */
@@ -36,4 +38,56 @@ public interface PersonaRepository extends JpaRepository<Persona, UUID> {
     @Query(value = "select exists (select 1 from sites where id = :siteId and tenant_id = :tenantId "
             + "and deleted_at is null)", nativeQuery = true)
     boolean esisteCantiere(UUID tenantId, UUID siteId);
+
+    /**
+     * La squadra di oggi di ogni persona che ne ha una (ADR 0066): il caposquadra ({@code caposquadra_di}, V38), il
+     * suo nome e il suo cantiere con il periodo. Il caposquadra è nella propria squadra.
+     */
+    @Query(value = """
+            select cast(w.id as text) as workerId, cast(l.id as text) as leaderId,
+                   trim(l.first_name || ' ' || l.last_name) as leaderName, cast(l.site_id as text) as siteId,
+                   l.site_from as validFrom, l.site_until as validUntil
+            from workers w join workers l on l.tenant_id = w.tenant_id and l.id = caposquadra_di(w.tenant_id, w.id)
+            where w.tenant_id = :tenantId and w.deleted_at is null
+            """, nativeQuery = true)
+    List<Appartenenza> appartenenze(UUID tenantId);
+
+    /** Come {@link #appartenenze} per una sola persona. */
+    @Query(value = """
+            select cast(w.id as text) as workerId, cast(l.id as text) as leaderId,
+                   trim(l.first_name || ' ' || l.last_name) as leaderName, cast(l.site_id as text) as siteId,
+                   l.site_from as validFrom, l.site_until as validUntil
+            from workers w join workers l on l.tenant_id = w.tenant_id and l.id = caposquadra_di(w.tenant_id, w.id)
+            where w.tenant_id = :tenantId and w.id = :workerId and w.deleted_at is null
+            """, nativeQuery = true)
+    Optional<Appartenenza> appartenenzaDi(UUID tenantId, UUID workerId);
+
+    /** Le persone di un caposquadra prendono il suo cantiere (ADR 0066, punto 3): cambiano versione per i client. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = """
+            update workers set site_id = :siteId, site_from = :siteFrom, site_until = :siteUntil,
+                   version = version + 1, updated_at = now(), updated_by = :utente
+            where tenant_id = :tenantId and team_leader_id = :leaderId and deleted_at is null
+              and (site_id is distinct from :siteId or site_from is distinct from :siteFrom
+                   or site_until is distinct from :siteUntil)
+            """, nativeQuery = true)
+    int seguonoIlCaposquadra(UUID tenantId, UUID leaderId, UUID siteId, LocalDate siteFrom, LocalDate siteUntil,
+                             String utente);
+
+    /** Revoca del caposquadra: le sue persone tornano libere, sul cantiere dove sono (ADR 0066, punto 4). */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = """
+            update workers set team_leader_id = null, version = version + 1, updated_at = now(), updated_by = :utente
+            where tenant_id = :tenantId and team_leader_id = :leaderId and deleted_at is null
+            """, nativeQuery = true)
+    int liberaLaSquadra(UUID tenantId, UUID leaderId, String utente);
+
+    interface Appartenenza {
+        String getWorkerId();
+        String getLeaderId();
+        String getLeaderName();
+        String getSiteId();
+        LocalDate getValidFrom();
+        LocalDate getValidUntil();
+    }
 }

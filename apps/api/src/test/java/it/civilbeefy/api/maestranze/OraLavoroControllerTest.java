@@ -84,24 +84,16 @@ class OraLavoroControllerTest extends TestIntegrazioneBase {
         inSquadra(tenantA, squadraVerdi, mario);
     }
 
-    /** Crea una squadra del cantiere (il servizio vi mette il caposquadra) e ne anticipa l'inizio di 30 giorni. */
-    private UUID squadra(UUID tenant, UUID sito, UUID capo, String nome) throws Exception {
-        UUID id = UUID.randomUUID();
-        mvc.perform(put("/api/squads/" + id).with(admin(tenant)).contentType(MediaType.APPLICATION_JSON).content(
-                "{\"siteId\":\"%s\",\"name\":\"%s\",\"leaderId\":\"%s\",\"active\":true}"
-                        .formatted(sito, nome, capo))).andExpect(status().isOk());
-        ContestoTenant.runAs(tenant, () -> jdbc.update(
-                "UPDATE squadra_membri SET valid_from = ? WHERE squad_id = ? AND role = 'leader'",
-                java.sql.Date.valueOf(LocalDate.now().minusDays(30)), id));
-        return id;
+    /** La squadra è il caposquadra (ADR 0066): lo mette sul cantiere e ne restituisce l'id. */
+    private UUID squadra(UUID tenant, UUID sito, UUID capo, String nome) {
+        ContestoTenant.runAs(tenant, () -> jdbc.update("UPDATE workers SET site_id = ? WHERE id = ?", sito, capo));
+        return capo;
     }
 
-    /** Mette una persona in squadra da 30 giorni fa, senza fine. */
-    private void inSquadra(UUID tenant, UUID squadra, UUID persona) throws Exception {
-        mvc.perform(put("/api/squad-members/" + UUID.randomUUID()).with(admin(tenant))
-                .contentType(MediaType.APPLICATION_JSON).content(
-                "{\"squadId\":\"%s\",\"workerId\":\"%s\",\"validFrom\":\"%s\",\"validUntil\":null,\"role\":\"worker\"}"
-                        .formatted(squadra, persona, LocalDate.now().minusDays(30)))).andExpect(status().isOk());
+    /** Mette una persona nella squadra del caposquadra (senza toccare il cantiere della sua scheda). */
+    private void inSquadra(UUID tenant, UUID squadra, UUID persona) {
+        ContestoTenant.runAs(tenant, () -> jdbc.update("UPDATE workers SET team_leader_id = ? WHERE id = ?", squadra,
+                persona));
     }
 
     private JwtRequestPostProcessor admin(UUID tenant) {
@@ -365,10 +357,8 @@ class OraLavoroControllerTest extends TestIntegrazioneBase {
 
     @Test
     void theTeamLeaderOnlyWritesForPeopleInHisSquadThatDay() throws Exception {
-        // Mario esce dalla squadra: da quel giorno il caposquadra non scrive più per lui.
-        ContestoTenant.runAs(tenantA, () -> jdbc.update(
-                "UPDATE squadra_membri SET valid_until = ? WHERE worker_id = ?",
-                java.sql.Date.valueOf(LocalDate.now().minusDays(10)), mario));
+        // Mario esce dalla squadra: il caposquadra non scrive più per lui.
+        ContestoTenant.runAs(tenantA, () -> jdbc.update("UPDATE workers SET team_leader_id = NULL WHERE id = ?", mario));
         ore(caposquadra(), UUID.randomUUID(), operaioScrive(mario, sito, "8", true)).andExpect(status().isForbidden());
         mvc.perform(get("/api/work-hours/team").param("from", oggi).with(caposquadra()))
                 .andExpect(jsonPath("$.people.length()").value(1));
@@ -377,7 +367,7 @@ class OraLavoroControllerTest extends TestIntegrazioneBase {
     @Test
     void thePeopleOfTheViewKnowTheirSquadAndLeader() throws Exception {
         mvc.perform(get("/api/work-hours/team").param("from", oggi).with(caposquadra()))
-                .andExpect(jsonPath("$.me.squadName").value("Squadra Verdi"))
+                .andExpect(jsonPath("$.me.squadName").value("Squadra di Mario Verdi"))
                 .andExpect(jsonPath("$.people[?(@.lastName=='Rossi')].teamLeaderId").value(capo.toString()))
                 .andExpect(jsonPath("$.people[?(@.lastName=='Rossi')].squadId").value(squadraVerdi.toString()));
     }

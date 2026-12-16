@@ -1,5 +1,6 @@
 package it.civilbeefy.api.maestranze;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -211,59 +212,87 @@ class PersonaControllerTest extends TestIntegrazioneBase {
     }
 
 
-    private UUID squadra(UUID tenant, UUID sito, UUID capo) throws Exception {
-        UUID id = UUID.randomUUID();
-        mvc.perform(put("/api/squads/" + id).with(admin(tenant)).contentType(MediaType.APPLICATION_JSON).content(
-                "{\"siteId\":\"%s\",\"name\":\"Squadra Verdi\",\"leaderId\":\"%s\",\"active\":true}"
-                        .formatted(sito, capo))).andExpect(status().isOk());
-        return id;
+    /** La squadra è il caposquadra (ADR 0066): lo mette sul cantiere e ne restituisce l'id. */
+    private UUID squadra(UUID tenant, UUID sito, UUID capo) {
+        ContestoTenant.runAs(tenant, () -> jdbc.update("UPDATE workers SET site_id = ? WHERE id = ?", sito, capo));
+        return capo;
     }
 
-    private UUID membro(UUID tenant, UUID squadra, UUID persona, String dal, String al) throws Exception {
-        UUID id = UUID.randomUUID();
-        mvc.perform(put("/api/squad-members/" + id).with(admin(tenant)).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"squadId\":\"%s\",\"workerId\":\"%s\",\"validFrom\":\"%s\",\"validUntil\":%s,\"role\":\"worker\"}"
-                        .formatted(squadra, persona, dal, al == null ? "null" : "\"" + al + "\"")))
-                .andExpect(status().isOk());
-        return id;
+    private int periodiNelloStorico(UUID persona) {
+        Integer n = ContestoTenant.callAs(tenantA, () -> jdbc.queryForObject(
+                "SELECT count(*) FROM team_leader_history WHERE worker_id = ?", Integer.class, persona));
+        return n == null ? 0 : n;
     }
 
     @Test
-    void aPersonInASquadHasTheSquadSiteAndCannotChangeItFromTheList() throws Exception {
+    void aPersonUnderATeamLeaderFollowsHimAndGoesBackFreeWhenHeIsRevoked() throws Exception {
         UUID sitoSalvato = cantiere(tenantA);
         UUID sitoSquadra = cantiere(tenantA);
         UUID altro = cantiere(tenantA);
         UUID capo = UUID.randomUUID();
-        salva(tenantA, capo, corpo("Verdi", ",\"teamLeader\":true")).andExpect(status().isOk());
+        salva(tenantA, capo, corpo("Verdi", ",\"teamLeader\":true,\"siteId\":\"" + sitoSquadra + "\""))
+                .andExpect(status().isOk());
         UUID mario = UUID.randomUUID();
         salva(tenantA, mario, corpo("Rossi", ",\"siteId\":\"" + sitoSalvato + "\"")).andExpect(status().isOk());
-        UUID squadra = squadra(tenantA, sitoSquadra, capo);
-        UUID periodo = membro(tenantA, squadra, mario, java.time.LocalDate.now().minusDays(5).toString(), null);
 
-        // In squadra: cantiere e squadra sono quelli della squadra, non quelli salvati nella scheda.
-        mvc.perform(get("/api/workers/" + mario).with(admin(tenantA)))
+        // Sotto il caposquadra prende il suo cantiere, anche se il corpo ne dice un altro.
+        salva(tenantA, mario, corpo("Rossi", ",\"siteId\":\"" + altro + "\",\"teamLeaderId\":\"" + capo + "\""))
+                .andExpect(status().isOk())
                 .andExpect(jsonPath("$.siteId").value(sitoSquadra.toString()))
-                .andExpect(jsonPath("$.squadId").value(squadra.toString()))
-                .andExpect(jsonPath("$.squadName").value("Squadra Verdi"));
-        // Dall'elenco non si cambia: la risposta dice ancora il cantiere della squadra e il salvato non cambia.
-        salva(tenantA, mario, corpo("Rossi", ",\"siteId\":\"" + altro + "\",\"version\":0"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.siteId").value(sitoSquadra.toString()));
-        // Il caposquadra è nella sua squadra come membro leader.
+                .andExpect(jsonPath("$.squadId").value(capo.toString()))
+                .andExpect(jsonPath("$.squadName").value("Squadra di Mario Verdi"));
+        // Il caposquadra è nella sua squadra.
         mvc.perform(get("/api/workers/" + capo).with(admin(tenantA)))
-                .andExpect(jsonPath("$.squadId").value(squadra.toString()));
+                .andExpect(jsonPath("$.squadId").value(capo.toString()));
 
-        // Uscito dalla squadra (ieri), torna il cantiere salvato nella scheda e si può cambiare.
-        mvc.perform(put("/api/squad-members/" + periodo).with(admin(tenantA)).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"squadId\":\"%s\",\"workerId\":\"%s\",\"validFrom\":\"%s\",\"validUntil\":\"%s\",\"role\":\"worker\"}"
-                        .formatted(squadra, mario, java.time.LocalDate.now().minusDays(5),
-                                java.time.LocalDate.now().minusDays(1)))).andExpect(status().isOk());
+        // Il caposquadra cambia cantiere: la sua squadra lo segue.
+        salva(tenantA, capo, corpo("Verdi", ",\"teamLeader\":true,\"siteId\":\"" + altro + "\""))
+                .andExpect(status().isOk());
         mvc.perform(get("/api/workers/" + mario).with(admin(tenantA)))
-                .andExpect(jsonPath("$.siteId").value(sitoSalvato.toString()))
-                .andExpect(jsonPath("$.squadId").doesNotExist());
-        salva(tenantA, mario, corpo("Rossi", ",\"siteId\":\"" + altro + "\""))
-                .andExpect(status().isOk())
                 .andExpect(jsonPath("$.siteId").value(altro.toString()));
+
+        // Revocato: le sue persone tornano libere, sul cantiere dove sono.
+        salva(tenantA, capo, corpo("Verdi", ",\"siteId\":\"" + altro + "\"")).andExpect(status().isOk());
+        mvc.perform(get("/api/workers/" + mario).with(admin(tenantA)))
+                .andExpect(jsonPath("$.teamLeaderId").doesNotExist())
+                .andExpect(jsonPath("$.squadId").doesNotExist())
+                .andExpect(jsonPath("$.siteId").value(altro.toString()));
+
+        // Lo storico ha un periodo per ogni situazione (in squadra sul primo cantiere, poi sul secondo).
+        assertThat(periodiNelloStorico(mario)).isEqualTo(2);
+        assertThat(periodiNelloStorico(capo)).isEqualTo(2);
+    }
+
+    @Test
+    void onlyCompanyPeopleWhoDoNotLeadATeamGoUnderATeamLeader() throws Exception {
+        UUID sito = cantiere(tenantA);
+        UUID capo = UUID.randomUUID();
+        salva(tenantA, capo, corpo("Verdi", ",\"teamLeader\":true,\"siteId\":\"" + sito + "\"")).andExpect(status().isOk());
+        UUID altroCapo = UUID.randomUUID();
+        salva(tenantA, altroCapo, corpo("Gialli", ",\"teamLeader\":true,\"teamLeaderId\":\"" + capo + "\""))
+                .andExpect(status().isUnprocessableEntity());
+        mvc.perform(put("/api/workers/" + UUID.randomUUID()).with(admin(tenantA)).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"kind":"subcontract","companyName":"Edil Sud","firstName":"Luca","lastName":"Neri",
+                         "hourlyCost":20,"active":true,"teamLeaderId":"%s"}
+                        """.formatted(capo))).andExpect(status().isUnprocessableEntity());
+        UUID semplice = UUID.randomUUID();
+        salva(tenantA, semplice, corpo("Bianchi", "")).andExpect(status().isOk());
+        salva(tenantA, UUID.randomUUID(), corpo("Blu", ",\"teamLeaderId\":\"" + semplice + "\""))
+                .andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void deletingATeamLeaderFreesHisPeople() throws Exception {
+        UUID sito = cantiere(tenantA);
+        UUID capo = UUID.randomUUID();
+        salva(tenantA, capo, corpo("Verdi", ",\"teamLeader\":true,\"siteId\":\"" + sito + "\"")).andExpect(status().isOk());
+        UUID mario = UUID.randomUUID();
+        salva(tenantA, mario, corpo("Rossi", ",\"teamLeaderId\":\"" + capo + "\"")).andExpect(status().isOk());
+        mvc.perform(delete("/api/workers/" + capo).with(admin(tenantA))).andExpect(status().isNoContent());
+        mvc.perform(get("/api/workers/" + mario).with(admin(tenantA)))
+                .andExpect(jsonPath("$.teamLeaderId").doesNotExist())
+                .andExpect(jsonPath("$.siteId").value(sito.toString()));
     }
 
     @Test
@@ -309,7 +338,7 @@ class PersonaControllerTest extends TestIntegrazioneBase {
 
         // La squadra del proprio cantiere si vede con il nome; quella di un altro cantiere solo come «in squadra».
         mvc.perform(get("/api/workers").with(cc))
-                .andExpect(jsonPath("$[?(@.lastName=='Verdi')].squadName").value("Squadra Verdi"))
+                .andExpect(jsonPath("$[?(@.lastName=='Verdi')].squadName").value("Squadra di Mario Verdi"))
                 .andExpect(jsonPath("$[?(@.lastName=='Bianchi')].squadId").value(sqAltra.toString()))
                 .andExpect(jsonPath("$[?(@.lastName=='Bianchi')].squadName",
                         org.hamcrest.Matchers.contains(org.hamcrest.Matchers.nullValue())));
@@ -318,9 +347,9 @@ class PersonaControllerTest extends TestIntegrazioneBase {
                 .andExpect(jsonPath("$.squadName").doesNotExist());
         mvc.perform(get("/api/workers/" + capoMio).with(cc))
                 .andExpect(jsonPath("$.squadId").value(sqMia.toString()))
-                .andExpect(jsonPath("$.squadName").value("Squadra Verdi"));
+                .andExpect(jsonPath("$.squadName").value("Squadra di Mario Verdi"));
         // L'amministratore (ambito «tutti») le vede tutte.
         mvc.perform(get("/api/workers/" + capoAltro).with(admin(tenantA)))
-                .andExpect(jsonPath("$.squadName").value("Squadra Verdi"));
+                .andExpect(jsonPath("$.squadName").value("Squadra di Mario Bianchi"));
     }
 }

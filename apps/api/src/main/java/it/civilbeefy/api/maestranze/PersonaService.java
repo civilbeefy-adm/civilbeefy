@@ -56,23 +56,21 @@ public class PersonaService {
     /**
      * Upsert idempotente. Il cantiere e il caposquadra devono essere di questa azienda (le chiavi esterne non
      * applicano la RLS, quindi si verifica qui); un utente si collega a una sola persona.
+     *
+     * <p>Squadre (ADR 0066): si mette sotto un caposquadra solo una persona della ditta che non guida una squadra, e
+     * prende il cantiere del caposquadra. Quando si salva un caposquadra le sue persone lo seguono sul cantiere; se non
+     * è più caposquadra (o non è più attivo) tornano libere.
      */
     @Transactional
-    public PersonaDto upsert(UUID id, PersonaDto.Input rich, String utente) {
+    public PersonaDto upsert(UUID id, PersonaDto.Input input, String utente) {
         UUID tenantId = ContestoTenant.require();
-        var squadra = appartenenze.di(tenantId, id, appartenenze.oggi()).orElse(null);
         var esistente = repository.findByIdAndTenantId(id, tenantId).filter(e -> !e.isDeleted());
-        // Chi è in squadra ha il cantiere della squadra: da qui non si cambia (si cambia dalle squadre, voce 1.12o).
-        PersonaDto.Input input = squadra != null && esistente.isPresent()
-                ? rich.conImpegno(esistente.get().getSiteId(), esistente.get().getSiteFrom(),
-                        esistente.get().getSiteUntil())
-                : rich;
+        if (input.teamLeaderId() != null) {
+            input = sottoIlCaposquadra(tenantId, id, input,
+                    esistente.map(Persona::getTeamLeaderId).orElse(null));
+        }
         if (input.siteId() != null && input.active() && !repository.esisteCantiere(tenantId, input.siteId())) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Cantiere non trovato");
-        }
-        if (input.teamLeaderId() != null && (input.teamLeaderId().equals(id)
-                || !repository.existsByTenantIdAndIdAndTeamLeaderTrueAndDeletedAtIsNull(tenantId, input.teamLeaderId()))) {
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Caposquadra non valido");
         }
         if (input.userId() != null && !input.userId().isBlank()
                 && repository.existsByTenantIdAndUserIdAndDeletedAtIsNullAndIdNot(tenantId, input.userId().strip(), id)) {
@@ -81,7 +79,35 @@ public class PersonaService {
         var at = clock.instant();
         Persona p = repository.findByIdAndTenantId(id, tenantId).orElseGet(() -> new Persona(id, tenantId, utente, at));
         p.aggiorna(input, utente, at);
-        return daiDati(tenantId, utente, repository.saveAndFlush(p), squadra);
+        p = repository.saveAndFlush(p);
+        if (p.isTeamLeader() && p.isActive()) {
+            repository.seguonoIlCaposquadra(tenantId, id, p.getSiteId(), p.getSiteFrom(), p.getSiteUntil(), utente);
+        } else {
+            repository.liberaLaSquadra(tenantId, id, utente);
+        }
+        return daiDati(tenantId, utente, p, appartenenze.di(tenantId, id, appartenenze.oggi()).orElse(null));
+    }
+
+    /**
+     * Controlla il caposquadra indicato e restituisce il corpo con il suo cantiere. Una persona di subappalto o cottimo
+     * che lo aveva già prima di 1.12q si salva ancora com'è; non se ne aggiungono altre (punto aperto).
+     */
+    private PersonaDto.Input sottoIlCaposquadra(UUID tenantId, UUID id, PersonaDto.Input input, UUID primaDiOra) {
+        Persona capo = repository.findByIdAndTenantId(input.teamLeaderId(), tenantId)
+                .filter(c -> !c.isDeleted() && c.isTeamLeader() && !c.getId().equals(id))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Caposquadra non valido"));
+        if (input.teamLeader()) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    "Un caposquadra non può stare nella squadra di un altro");
+        }
+        if (!PersonaDto.DITTA.equals(input.kind())) {
+            if (input.teamLeaderId().equals(primaDiOra)) {
+                return input;
+            }
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    "Nelle squadre entra solo il personale della ditta");
+        }
+        return input.conImpegno(capo.getSiteId(), capo.getSiteFrom(), capo.getSiteUntil());
     }
 
     private PersonaDto daiDati(UUID tenantId, String utente, Persona p, AppartenenzeSquadra.Squadra squadra) {
@@ -126,5 +152,6 @@ public class PersonaService {
         UUID tenantId = ContestoTenant.require();
         repository.findByIdAndTenantId(id, tenantId).ifPresent(p -> p.markDeleted(utente, clock.instant()));
         repository.flush();
+        repository.liberaLaSquadra(tenantId, id, utente);
     }
 }

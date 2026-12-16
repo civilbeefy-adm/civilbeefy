@@ -45,13 +45,11 @@ public interface RapportinoRepository extends JpaRepository<Rapportino, UUID> {
                    h.confirmed_at is not null as confirmed,
                    coalesce(h.manager_activity, h.worker_activity) as activity
             from work_hours h join workers w on w.id = h.worker_id and w.tenant_id = h.tenant_id
-            left join lateral (select s.id, s.name, s.leader_id
-                               from squadra_membri m join squadre s on s.id = m.squad_id and s.tenant_id = m.tenant_id
-                               where m.tenant_id = h.tenant_id and m.worker_id = h.worker_id
-                                 and m.deleted_at is null and s.deleted_at is null and s.site_id = h.site_id
-                                 and m.valid_from <= h.work_date
-                                 and (m.valid_until is null or m.valid_until >= h.work_date)
-                               limit 1) sq on w.kind = 'company'
+            left join lateral (select l.id, 'Squadra di ' || trim(l.first_name || ' ' || l.last_name) as name,
+                                      l.id as leader_id
+                               from workers l
+                               where l.tenant_id = h.tenant_id and l.id = caposquadra_di(h.tenant_id, h.worker_id)
+                                 and l.site_id = h.site_id) sq on w.kind = 'company'
             where h.tenant_id = :tenantId and h.site_id = :siteId and h.work_date = :date and h.deleted_at is null
               and (coalesce(h.manager_hours, h.worker_hours, 0) > 0
                    or coalesce(h.cig_hours, h.worker_cig_hours, 0) > 0)

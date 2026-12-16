@@ -159,17 +159,13 @@ public class CruscottoService {
         return new Oggi(oggi, oreDaConfermare, ddt, segnalazioni, compiti, mieiCompiti, oreDaInviare, rapportini);
     }
 
-    /** La persona dell'utente e la squadra in cui sta oggi (voce 1.12o). */
+    /** La persona dell'utente e la squadra in cui sta, cioè il suo caposquadra (ADR 0066). */
     private record Persona(UUID id, UUID squadraId) {
     }
 
     private Persona persona(UUID tenantId, String utente, LocalDate oggi) {
         List<Persona> trovate = jdbc.query("""
-                SELECT w.id, (SELECT m.squad_id FROM squadra_membri m JOIN squadre s ON s.id = m.squad_id
-                              AND s.tenant_id = m.tenant_id
-                              WHERE m.tenant_id = w.tenant_id AND m.worker_id = w.id AND m.deleted_at IS NULL
-                                AND s.deleted_at IS NULL AND m.valid_from <= :oggi
-                                AND (m.valid_until IS NULL OR m.valid_until >= :oggi) LIMIT 1)
+                SELECT w.id, caposquadra_di(w.tenant_id, w.id)
                 FROM workers w
                 WHERE w.tenant_id = :t AND w.user_id = :u AND w.active AND w.deleted_at IS NULL LIMIT 1
                 """, base(tenantId).addValue("u", utente).addValue("oggi", oggi),

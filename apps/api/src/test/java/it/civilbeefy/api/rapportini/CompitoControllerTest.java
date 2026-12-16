@@ -94,24 +94,16 @@ class CompitoControllerTest extends TestIntegrazioneBase {
                         """)).andExpect(status().isOk());
     }
 
-    /** Crea una squadra del cantiere (il servizio vi mette il caposquadra) e ne anticipa l'inizio di 30 giorni. */
-    private UUID squadra(UUID tenant, UUID sito, UUID capo, String nome) throws Exception {
-        UUID id = UUID.randomUUID();
-        mvc.perform(put("/api/squads/" + id).with(admin(tenant)).contentType(MediaType.APPLICATION_JSON).content(
-                "{\"siteId\":\"%s\",\"name\":\"%s\",\"leaderId\":\"%s\",\"active\":true}"
-                        .formatted(sito, nome, capo))).andExpect(status().isOk());
-        ContestoTenant.runAs(tenant, () -> jdbc.update(
-                "UPDATE squadra_membri SET valid_from = ? WHERE squad_id = ? AND role = 'leader'",
-                java.sql.Date.valueOf(LocalDate.now().minusDays(30)), id));
-        return id;
+    /** La squadra è il caposquadra (ADR 0066): lo mette sul cantiere e ne restituisce l'id. */
+    private UUID squadra(UUID tenant, UUID sito, UUID capo, String nome) {
+        ContestoTenant.runAs(tenant, () -> jdbc.update("UPDATE workers SET site_id = ? WHERE id = ?", sito, capo));
+        return capo;
     }
 
-    /** Mette una persona in squadra da 30 giorni fa, senza fine. */
-    private void inSquadra(UUID tenant, UUID squadra, UUID persona) throws Exception {
-        mvc.perform(put("/api/squad-members/" + UUID.randomUUID()).with(admin(tenant))
-                .contentType(MediaType.APPLICATION_JSON).content(
-                "{\"squadId\":\"%s\",\"workerId\":\"%s\",\"validFrom\":\"%s\",\"validUntil\":null,\"role\":\"worker\"}"
-                        .formatted(squadra, persona, LocalDate.now().minusDays(30)))).andExpect(status().isOk());
+    /** Mette una persona nella squadra del caposquadra. */
+    private void inSquadra(UUID tenant, UUID squadra, UUID persona) {
+        ContestoTenant.runAs(tenant, () -> jdbc.update("UPDATE workers SET team_leader_id = ? WHERE id = ?", squadra,
+                persona));
     }
 
     private void assegna(UUID tenant, String utente, String codice) {
@@ -342,18 +334,16 @@ class CompitoControllerTest extends TestIntegrazioneBase {
 
     @Test
     void aTeamMustBeAnActiveSquadOfTheSameSiteInTheSameCompany() throws Exception {
-        // Il vecchio id del caposquadra non è più una squadra.
-        compito(capocantiere(tenantA), UUID.randomUUID(), sito, ",\"assigneeTeams\":[\"%s\"]".formatted(capo))
+        // Una persona che non è caposquadra non è una squadra.
+        compito(capocantiere(tenantA), UUID.randomUUID(), sito, ",\"assigneeTeams\":[\"%s\"]".formatted(luca))
                 .andExpect(status().isUnprocessableEntity());
         // Una squadra di un altro cantiere.
         UUID capoB = persona(UUID.randomUUID(), "Blu", ",\"teamLeader\":true");
         UUID squadraAltroSito = squadra(tenantA, altroSito, capoB, "Squadra Blu");
         compito(capocantiere(tenantA), UUID.randomUUID(), sito,
                 ",\"assigneeTeams\":[\"%s\"]".formatted(squadraAltroSito)).andExpect(status().isUnprocessableEntity());
-        // Una squadra disattivata.
-        mvc.perform(put("/api/squads/" + squadra).with(admin(tenantA)).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"siteId\":\"%s\",\"name\":\"Squadra Verdi\",\"leaderId\":\"%s\",\"active\":false}"
-                        .formatted(sito, capo))).andExpect(status().isOk());
+        // Un caposquadra revocato.
+        ContestoTenant.runAs(tenantA, () -> jdbc.update("UPDATE workers SET team_leader = false WHERE id = ?", capo));
         compito(capocantiere(tenantA), UUID.randomUUID(), sito, ",\"assigneeTeams\":[\"%s\"]".formatted(squadra))
                 .andExpect(status().isUnprocessableEntity());
     }
@@ -372,23 +362,10 @@ class CompitoControllerTest extends TestIntegrazioneBase {
 
     @Test
     void onlyThePeopleInTheSquadTodayAreNotified() throws Exception {
-        ContestoTenant.runAs(tenantA, () -> jdbc.update(
-                "UPDATE squadra_membri SET valid_until = ? WHERE worker_id = ?",
-                java.sql.Date.valueOf(LocalDate.now().minusDays(10)), mario));
+        ContestoTenant.runAs(tenantA, () -> jdbc.update("UPDATE workers SET team_leader_id = NULL WHERE id = ?", mario));
         compito(capocantiere(tenantA), UUID.randomUUID(), sito, ",\"assigneeTeams\":[\"%s\"]".formatted(squadra))
                 .andExpect(status().isOk());
         assertThat(notificheDi("u-capo")).containsExactly("Nuovo compito: Scavo plinti lato nord");
         assertThat(notificheDi("u-mario")).isEmpty();
-    }
-
-    @Test
-    void aSquadWithoutALeaderCannotBeAssignedATask() throws Exception {
-        // L'esito di una squadra lo segna il suo caposquadra: senza, il compito non si assegna alla squadra.
-        UUID senzaCapo = UUID.randomUUID();
-        mvc.perform(put("/api/squads/" + senzaCapo).with(admin(tenantA)).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"siteId\":\"%s\",\"name\":\"Squadra nuova\",\"leaderId\":null,\"active\":true}"
-                        .formatted(sito))).andExpect(status().isOk());
-        compito(capocantiere(tenantA), UUID.randomUUID(), sito, ",\"assigneeTeams\":[\"%s\"]".formatted(senzaCapo))
-                .andExpect(status().isUnprocessableEntity());
     }
 }
