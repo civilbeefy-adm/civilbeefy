@@ -38,6 +38,18 @@ vedere tutte le persone e metterle sotto un caposquadra.
    persona quel giorno), così chi cambia squadra non porta con sé le ore già scritte. Il resto (raggruppamento del
    rapportino, cantiere della persona) usa la situazione di oggi, come prima di 1.12m: un rapportino di un giorno
    passato riaperto dopo un cambio di squadra raggruppa secondo le squadre di oggi.
+9. **Ruolo del caposquadra** (voce 1.12s, aggiunta il 16/12/2026 dopo la prova): la nomina dà all'utente collegato
+   alla scheda (`user_id`) il ruolo `caposquadra`, la revoca o la cancellazione della scheda lo tolgono. Chi ha il solo
+   `operaio` lo scambia, chi ha altri ruoli li tiene, chi resta senza ruoli torna `operaio`. È un'azione di sistema
+   (`audit_ruoli` con origine `system` e come attore chi ha nominato) limitata a quei due ruoli, quindi senza la regola
+   «nessuna escalation»: nominare è già consentito a chi ha `maestranze-elenco:edit`. L'utente deve esistere
+   nell'azienda: il `user_id` della scheda è scritto da chi gestisce il personale, e un identificativo inventato o di
+   un'altra azienda non riceve ruoli; se il provider di identità non risponde, la nomina vale senza ruolo (log). Il
+   legame va in un solo verso: un ruolo tolto da «Utenti» non revoca il caposquadra, e i caposquadra nominati prima di
+   1.12s non sono stati allineati. La revoca toglie `caposquadra` anche se era stato assegnato a mano.
+   **Rischio accettato**: chi ha `maestranze-elenco:edit` può dare `caposquadra` a qualunque utente dell'azienda (anche
+   a sé) collegandolo a una scheda e nominandola. Va bene finché il ruolo resta vicino al modello; un'azienda che
+   aggiunge permessi forti al proprio `caposquadra` li rende raggiungibili da chi gestisce il personale.
 
 ## Conseguenze
 - Più semplice: una sola fonte (la scheda persona) per squadra e cantiere, scritta con l'outbox delle persone.

@@ -11,6 +11,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { openConfirm } from '../../shared/dialogo-conferma';
@@ -64,6 +65,7 @@ const SUGGERIMENTI = 8;
     MatIconModule,
     MatInputModule,
     MatMenuModule,
+    MatTooltipModule,
     RigaOreComponent,
     SceltaGiornoComponent,
   ],
@@ -112,6 +114,15 @@ const SUGGERIMENTI = 8;
               <article class="squadra" [attr.aria-label]="nome(s.capo)" data-testid="squad">
                 <header>
                   <h3>{{ nome(s.capo) }}</h3>
+                  @if (puoModificare() && !s.capo.userId) {
+                    <mat-icon
+                      class="senza-utente"
+                      [matTooltip]="senzaUtente(s.capo)"
+                      [attr.aria-label]="senzaUtente(s.capo)"
+                      data-testid="leader-without-user"
+                      >no_accounts</mat-icon
+                    >
+                  }
                   <span class="conta">
                     {{ s.membri.length + 1 }} {{ s.membri.length === 0 ? 'persona' : 'persone' }}
                   </span>
@@ -367,6 +378,9 @@ const SUGGERIMENTI = 8;
       font: var(--mat-sys-title-medium);
       white-space: nowrap;
     }
+    .senza-utente {
+      color: var(--mat-sys-error);
+    }
     .conta {
       font: var(--mat-sys-body-medium);
     }
@@ -572,7 +586,15 @@ export class GestioneSquadrePage implements OnInit {
 
   async nomina(p: Persona): Promise<void> {
     await this.service.nomina(p, this.cantiere());
-    await this.dopo(null, `${nomeCompleto(p)} è caposquadra`);
+    // La nomina dà il ruolo «Caposquadra» all'utente della scheda (voce 1.12s): senza utente non entra come caposquadra.
+    const senzaRuolo = p.userId
+      ? ''
+      : ', ma senza utente collegato non riceve il ruolo Caposquadra';
+    await this.dopo(null, `${nomeCompleto(p)} è caposquadra${senzaRuolo}`);
+  }
+
+  senzaUtente(p: Persona): string {
+    return `${nomeCompleto(p)} non ha un utente collegato: non riceve il ruolo Caposquadra`;
   }
 
   async revoca(s: SquadraDiCapo): Promise<void> {
