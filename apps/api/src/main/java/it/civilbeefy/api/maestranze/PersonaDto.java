@@ -20,6 +20,9 @@ public record PersonaDto(UUID id, String kind, String firstName, String lastName
                          UUID teamLeaderId, String userId, String notes, long version, UUID squadId,
                          String squadName) {
 
+    /** {@code kind} del personale della ditta: il solo che entra nelle squadre (ADR 0066). */
+    static final String DITTA = "company";
+
     public record Input(
             @NotNull @Pattern(regexp = "company|subcontract|piecework") String kind,
             @NotBlank @Size(max = 100) String firstName,
@@ -49,7 +52,7 @@ public record PersonaDto(UUID id, String kind, String firstName, String lastName
             return siteFrom == null || siteUntil == null || !siteUntil.isBefore(siteFrom);
         }
 
-        /** Lo stesso corpo con un altro impegno sul cantiere (chi è in squadra non lo cambia da qui, voce 1.12o). */
+        /** Lo stesso corpo con un altro impegno sul cantiere (chi è in squadra ha quello del caposquadra, ADR 0066). */
         Input conImpegno(UUID sito, LocalDate dal, LocalDate al) {
             return new Input(kind, firstName, lastName, qualification, companyName, hourlyCost, phone, email, active,
                     sito, dal, al, teamLeader, teamLeaderId, userId, notes);
@@ -57,8 +60,8 @@ public record PersonaDto(UUID id, String kind, String firstName, String lastName
     }
 
     /**
-     * La persona come la vede il client. Se oggi è in squadra, cantiere e periodo sono quelli della squadra (voce
-     * 1.12o); altrimenti restano quelli salvati nella scheda. Il nome di una squadra di un cantiere fuori dall'ambito
+     * La persona come la vede il client. Se è in squadra, cantiere e periodo sono quelli del caposquadra (ADR 0066);
+     * altrimenti restano quelli salvati nella scheda. Il nome di una squadra di un cantiere fuori dall'ambito
      * dell'utente non si rivela ({@code nomeVisibile} falso): resta l'id, che dice solo che la persona è in squadra.
      */
     static PersonaDto from(Persona p, AppartenenzeSquadra.Squadra squadra, boolean nomeVisibile) {

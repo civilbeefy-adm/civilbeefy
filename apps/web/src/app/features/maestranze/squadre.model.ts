@@ -1,111 +1,81 @@
-/** Squadra di cantiere come la restituisce `GET /api/squads` (voce 1.12m). */
-export interface Squadra {
-  id: string;
-  siteId: string;
-  name: string;
-  /** Nullo finché non si sceglie chi guida la squadra (voce 1.12p). */
-  leaderId: string | null;
-  active: boolean;
-  notes: string | null;
-  version: number;
+import { ETICHETTE_TIPO, Persona, nomeCompleto } from './personale.service';
+
+/**
+ * Squadre (voce 1.12q, ADR 0066): la squadra è un caposquadra con le persone che lo hanno come caposquadra. Non è
+ * un'entità: si ricava dall'elenco personale.
+ */
+export interface SquadraDiCapo {
+  capo: Persona;
+  membri: Persona[];
 }
 
-/** Campi modificabili: è anche il corpo di `PUT /api/squads/{id}`. */
-export type DatiSquadra = Omit<Squadra, 'id' | 'version'>;
+const perNome = (a: Persona, b: Persona) => nomeCompleto(a).localeCompare(nomeCompleto(b), 'it');
 
-export type RuoloMembro = 'leader' | 'worker';
-
-/** Periodo di appartenenza come lo restituisce `GET /api/squad-members`. */
-export interface MembroSquadra {
-  id: string;
-  squadId: string;
-  workerId: string;
-  validFrom: string;
-  validUntil: string | null;
-  role: RuoloMembro;
-  version: number;
+/** Solo il personale della ditta entra nelle squadre (ADR 0066, punto 5; subappalto e cottimo: punto aperto). */
+export function assegnabile(p: Persona): boolean {
+  return p.active && p.kind === 'company';
 }
 
-export type DatiMembro = Omit<MembroSquadra, 'id' | 'version'>;
-
-export type StatoPeriodo = 'in-corso' | 'futuro' | 'chiuso';
-
-/** Cantiere con le sue squadre, nell'ordine in cui la pagina le mostra. */
-export interface GruppoCantiere {
-  siteId: string;
-  squadre: Squadra[];
+/** Un caposquadra che guida davvero una squadra: attivo, della ditta e con un cantiere (come `caposquadra_di`, V38). */
+function guida(p: Persona): boolean {
+  return assegnabile(p) && p.teamLeader && p.siteId !== null;
 }
 
-/** Giorno `yyyy-MM-dd` spostato di `n` giorni (calcolo a mezzogiorno locale: nessuno slittamento per il fuso). */
-export function spostaGiorno(iso: string, n: number): string {
-  const [a, m, g] = iso.split('-').map(Number);
-  const d = new Date(a, m - 1, g + n, 12);
-  const p = (x: number) => String(x).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+/** «Squadra di Mario Rossi» (nome prima del cognome, come lo scrive il server). */
+export function nomeSquadra(capo: Pick<Persona, 'firstName' | 'lastName'>): string {
+  return `Squadra di ${capo.firstName} ${capo.lastName}`.trim();
 }
 
-export function statoPeriodo(m: MembroSquadra, oggi: string): StatoPeriodo {
-  if (m.validFrom > oggi) return 'futuro';
-  if (m.validUntil !== null && m.validUntil < oggi) return 'chiuso';
-  return 'in-corso';
-}
-
-/** Vero se il periodo copre il giorno (estremi compresi; senza fine è aperto). */
-export function attivoIl(m: MembroSquadra, giorno: string): boolean {
-  return m.validFrom <= giorno && (m.validUntil === null || m.validUntil >= giorno);
-}
-
-/** Periodi di una squadra: in corso e futuri per primi (il caposquadra in testa), poi lo storico dal più recente. */
-export function periodiDi(membri: MembroSquadra[], squadId: string, oggi: string): MembroSquadra[] {
-  const rango = (m: MembroSquadra) =>
-    statoPeriodo(m, oggi) === 'chiuso' ? 2 : m.role === 'leader' ? 0 : 1;
-  return membri
-    .filter((m) => m.squadId === squadId)
-    .sort((a, b) => rango(a) - rango(b) || b.validFrom.localeCompare(a.validFrom));
-}
-
-/** Numero di persone in squadra oggi. */
-export function contaAttivi(membri: MembroSquadra[], squadId: string, oggi: string): number {
-  return membri.filter((m) => m.squadId === squadId && attivoIl(m, oggi)).length;
+/** Le squadre dei caposquadra del cantiere, in ordine di nome, ciascuna con le sue persone. */
+export function squadreDelCantiere(persone: readonly Persona[], siteId: string): SquadraDiCapo[] {
+  return persone
+    .filter((p) => guida(p) && p.siteId === siteId)
+    .sort(perNome)
+    .map((capo) => ({
+      capo,
+      membri: persone
+        .filter((p) => p.active && !p.teamLeader && p.teamLeaderId === capo.id)
+        .sort(perNome),
+    }));
 }
 
 /**
- * Periodo della stessa persona che si sovrappone a `da`–`a` (fine vuota = senza fine), se c'è. Il server rifiuta
- * con 409: qui serve a dirlo prima, anche offline. `escludi` è il periodo che si sta modificando.
+ * Le persone attive del cantiere e quelle disponibili (senza cantiere) che non guidano né stanno in una squadra.
+ * Chi ha ancora come caposquadra qualcuno che non guida più una squadra conta come libero.
  */
-export function sovrapposto(
-  membri: MembroSquadra[],
-  workerId: string,
-  da: string,
-  a: string | null,
-  escludi: string[] = [],
-): MembroSquadra | undefined {
-  return membri.find(
-    (m) =>
-      m.workerId === workerId &&
-      !escludi.includes(m.id) &&
-      m.validFrom <= (a ?? '9999-12-31') &&
-      (m.validUntil ?? '9999-12-31') >= da,
-  );
+export function personeSenzaSquadra(persone: readonly Persona[], siteId: string): Persona[] {
+  const capi = new Set(persone.filter(guida).map((p) => p.id));
+  return persone
+    .filter(
+      (p) =>
+        p.active &&
+        !capi.has(p.id) &&
+        !(p.teamLeaderId !== null && capi.has(p.teamLeaderId)) &&
+        (p.siteId === siteId || p.siteId === null),
+    )
+    .sort(perNome);
 }
 
-/** Squadre per cantiere: prima le attive, poi per nome; i cantieri seguono l'ordine di `ordineCantieri`. */
-export function raggruppaPerCantiere(
-  squadre: Squadra[],
-  ordineCantieri: string[],
-): GruppoCantiere[] {
-  const perCantiere = new Map<string, Squadra[]>();
-  for (const s of squadre) {
-    perCantiere.set(s.siteId, [...(perCantiere.get(s.siteId) ?? []), s]);
+/** Ricerca per nome, cognome, qualifica, ditta o tipo, senza badare a maiuscole e accenti. */
+export function corrisponde(p: Persona, testo: string): boolean {
+  const cerca = normalizza(testo);
+  if (!cerca) {
+    return true;
   }
-  const noti = ordineCantieri.filter((id) => perCantiere.has(id));
-  const altri = [...perCantiere.keys()].filter((id) => !ordineCantieri.includes(id));
-  return [...noti, ...altri].map((siteId) => ({
-    siteId,
-    squadre: perCantiere
-      .get(siteId)!
-      .sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name, 'it')),
-  }));
+  const dove = normalizza(
+    [nomeCompleto(p), p.firstName, p.qualification, p.companyName, ETICHETTE_TIPO[p.kind]].join(
+      ' ',
+    ),
+  );
+  return cerca.split(/\s+/).every((parola) => dove.includes(parola));
+}
+
+function normalizza(s: string): string {
+  return s
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .trim();
 }
 
 const FORMATO_DATA = new Intl.DateTimeFormat('it-IT', {
@@ -118,19 +88,4 @@ const FORMATO_DATA = new Intl.DateTimeFormat('it-IT', {
 export function dataItaliana(iso: string): string {
   const [a, m, g] = iso.split('-').map(Number);
   return FORMATO_DATA.format(new Date(a, m - 1, g, 12));
-}
-
-/**
- * Le persone della ditta attive e libere: nessun periodo in corso o futuro in una squadra, questa o un'altra (una
- * persona sta in una sola squadra al giorno). Sono le sole che si propongono quando si aggiunge qualcuno a una squadra.
- */
-export function personeLibere<T extends { id: string; kind: string; active: boolean }>(
-  persone: T[],
-  membri: MembroSquadra[],
-  oggi: string,
-): T[] {
-  const occupate = new Set(
-    membri.filter((m) => statoPeriodo(m, oggi) !== 'chiuso').map((m) => m.workerId),
-  );
-  return persone.filter((p) => p.kind === 'company' && p.active && !occupate.has(p.id));
 }

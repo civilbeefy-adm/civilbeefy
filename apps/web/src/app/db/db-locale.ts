@@ -113,8 +113,6 @@ export class DbLocale extends Dexie {
   fileCache!: Table<FileInCache, string>;
   sites!: Table<CantiereLocale, string>;
   workers!: Table<PersonaLocale, string>;
-  squads!: Table<SquadraLocale, string>;
-  squad_members!: Table<MembroSquadraLocale, string>;
   work_hours!: Table<OraLocale, string>;
   work_hours_views!: Table<VistaOreLocale, string>;
   daily_reports!: Table<RapportinoLocale, string>;
@@ -246,6 +244,17 @@ export class DbLocale extends Dexie {
       fuel_tanks: 'id, tenantId, siteId',
       fuel_movements: 'id, tenantId, siteId, tankId',
     });
+    // Maestranze, squadre (voce 1.12q, ADR 0066): la squadra è il caposquadra della scheda persona, non più
+    // un'entità: le tabelle della 1.12n si tolgono, con le loro modifiche ancora in coda (il server non ha più
+    // `/api/squads` né `/api/squad-members`).
+    this.version(18)
+      .stores({
+        squads: null,
+        squad_members: null,
+      })
+      .upgrade((tx) =>
+        tx.table('outbox').where('entity').anyOf('squads', 'squad-members').delete(),
+      );
   }
 }
 
@@ -339,20 +348,6 @@ export interface LavorazioneLocale {
 }
 
 export interface PersonaLocale {
-  id: string;
-  tenantId?: string;
-  [campo: string]: unknown;
-}
-
-/** Squadra di cantiere nella copia locale (vedi `features/maestranze/squadre.model.ts`). */
-export interface SquadraLocale {
-  id: string;
-  tenantId?: string;
-  [campo: string]: unknown;
-}
-
-/** Periodo di appartenenza di una persona a una squadra nella copia locale. */
-export interface MembroSquadraLocale {
   id: string;
   tenantId?: string;
   [campo: string]: unknown;

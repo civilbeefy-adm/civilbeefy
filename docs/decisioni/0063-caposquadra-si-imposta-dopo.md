@@ -1,6 +1,6 @@
 # ADR 0063 — Il caposquadra si imposta dopo la creazione della squadra
 
-- **Stato**: accettata (voce 1.12p della roadmap; indicazione di Jorge del 14/12/2026 dopo la prova di Gestione squadre)
+- **Stato**: superata da 0066 (16/12/2026, [ADR 0066](0066-squadra-del-caposquadra.md)); era accettata (voce 1.12p della roadmap; indicazione di Jorge del 14/12/2026 dopo la prova di Gestione squadre)
 - **Data**: 2026-12-14
 
 ## Contesto

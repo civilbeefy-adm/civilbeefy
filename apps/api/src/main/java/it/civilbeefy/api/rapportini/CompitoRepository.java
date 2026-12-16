@@ -44,27 +44,26 @@ public interface CompitoRepository extends JpaRepository<Compito, UUID> {
     List<Giri> giri(UUID tenantId, Collection<UUID> ids);
 
     /**
-     * La persona collegata all'utente, attiva (come «Le mie ore»), con la squadra in cui sta nel giorno e il suo
-     * caposquadra (voce 1.12o).
+     * La persona collegata all'utente, attiva (come «Le mie ore»), con la squadra in cui sta e il suo
+     * caposquadra (ADR 0066).
      */
     @Query(value = """
             select cast(w.id as text) as id, w.team_leader as teamLeader, trim(w.first_name || ' ' || w.last_name) as name,
-                   cast(sq.id as text) as squadId, cast(sq.leader_id as text) as squadLeaderId
+                   cast(caposquadra_di(w.tenant_id, w.id) as text) as squadId,
+                   cast(caposquadra_di(w.tenant_id, w.id) as text) as squadLeaderId
             from workers w
-            left join lateral (select s.id, s.leader_id
-                               from squadra_membri m join squadre s on s.id = m.squad_id and s.tenant_id = m.tenant_id
-                               where m.tenant_id = w.tenant_id and m.worker_id = w.id
-                                 and m.deleted_at is null and s.deleted_at is null
-                                 and m.valid_from <= :giorno and (m.valid_until is null or m.valid_until >= :giorno)
-                               limit 1) sq on true
             where w.tenant_id = :tenantId and w.user_id = :userId and w.active and w.deleted_at is null limit 1
             """, nativeQuery = true)
-    Optional<Persona> persona(UUID tenantId, String userId, LocalDate giorno);
+    Optional<Persona> persona(UUID tenantId, String userId);
 
-    /** Squadre dell'azienda (anche non attive: un compito vecchio mostra ancora il nome). */
-    @Query(value = "select cast(id as text) as id, name, cast(site_id as text) as siteId, active, "
-            + "cast(leader_id as text) as leaderId from squadre where tenant_id = :tenantId and id in (:ids) "
-            + "and deleted_at is null", nativeQuery = true)
+    /**
+     * Squadre dell'azienda, cioè i caposquadra (ADR 0066), anche non più attivi: un compito vecchio mostra ancora il
+     * nome. {@code active} è vero se la squadra può ricevere compiti; {@code leaderId} è nullo se non è più caposquadra.
+     */
+    @Query(value = "select cast(id as text) as id, 'Squadra di ' || trim(first_name || ' ' || last_name) as name, "
+            + "cast(site_id as text) as siteId, (team_leader and active) as active, "
+            + "case when team_leader then cast(id as text) end as leaderId from workers "
+            + "where tenant_id = :tenantId and id in (:ids) and deleted_at is null", nativeQuery = true)
     List<SquadraBreve> squadre(UUID tenantId, Collection<UUID> ids);
 
     /** Persone dell'azienda (anche non attive: un compito vecchio mostra ancora il nome). */

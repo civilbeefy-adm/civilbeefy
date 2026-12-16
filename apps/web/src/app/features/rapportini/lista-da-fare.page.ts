@@ -17,7 +17,7 @@ import { CantieriService } from '../cantieri/cantieri.service';
 import { SceltaGiornoComponent } from '../maestranze/ore-comandi';
 import { giornoIso } from '../maestranze/ore.service';
 import { PersonaleService, nomeCompleto } from '../maestranze/personale.service';
-import { SquadreService } from '../maestranze/squadre.service';
+import { nomeSquadra, squadreDelCantiere } from '../maestranze/squadre.model';
 import { CompitoDialog, DatiDialogoCompito, EsitoDialogoCompito, Opzione } from './compito.dialog';
 import {
   CompitiService,
@@ -516,7 +516,6 @@ export class ListaDaFarePage implements OnInit {
   private readonly service = inject(CompitiService);
   private readonly cantieriService = inject(CantieriService);
   private readonly personale = inject(PersonaleService);
-  private readonly squadreService = inject(SquadreService);
   private readonly attrezzatureService = inject(AttrezzatureService);
   private readonly profilo = inject(ProfiloService);
   private readonly route = inject(ActivatedRoute);
@@ -679,9 +678,8 @@ export class ListaDaFarePage implements OnInit {
     if (!siteId) {
       return;
     }
-    const [persone, { squadre }, { attrezzature }] = await Promise.all([
+    const [persone, { attrezzature }] = await Promise.all([
       this.personale.load().catch(() => []),
-      this.squadreService.load().catch(() => ({ squadre: [], membri: [] })),
       this.attrezzatureService.load().catch(() => ({ attrezzature: [], offline: true })),
     ]);
     const sulPosto = persone.filter((p) => p.active && p.siteId === siteId);
@@ -690,10 +688,11 @@ export class ListaDaFarePage implements OnInit {
       siteId,
       giorno: this.giorno() < giornoIso() ? giornoIso() : this.giorno(),
       ...parte,
-      // Le squadre del cantiere (voce 1.12o): l'id della squadra, non più quello del caposquadra.
-      squadre: squadre
-        .filter((q) => q.active && q.siteId === siteId)
-        .map<Opzione>((q) => ({ id: q.id, etichetta: q.name })),
+      // Le squadre del cantiere (ADR 0066): l'id della squadra è quello del caposquadra.
+      squadre: squadreDelCantiere(persone, siteId).map<Opzione>(({ capo }) => ({
+        id: capo.id,
+        etichetta: nomeSquadra(capo),
+      })),
       persone: sulPosto.map<Opzione>((p) => ({
         id: p.id,
         etichetta: nomeCompleto(p),

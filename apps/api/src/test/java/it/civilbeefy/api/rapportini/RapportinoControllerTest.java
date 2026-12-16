@@ -78,24 +78,16 @@ class RapportinoControllerTest extends TestIntegrazioneBase {
         inSquadra(tenantA, squadra, mario);
     }
 
-    /** Crea una squadra del cantiere (il servizio vi mette il caposquadra) e ne anticipa l'inizio di 30 giorni. */
-    private UUID squadra(UUID tenant, UUID sito, UUID capo, String nome) throws Exception {
-        UUID id = UUID.randomUUID();
-        mvc.perform(put("/api/squads/" + id).with(admin(tenant)).contentType(MediaType.APPLICATION_JSON).content(
-                "{\"siteId\":\"%s\",\"name\":\"%s\",\"leaderId\":\"%s\",\"active\":true}"
-                        .formatted(sito, nome, capo))).andExpect(status().isOk());
-        ContestoTenant.runAs(tenant, () -> jdbc.update(
-                "UPDATE squadra_membri SET valid_from = ? WHERE squad_id = ? AND role = 'leader'",
-                java.sql.Date.valueOf(LocalDate.now().minusDays(30)), id));
-        return id;
+    /** La squadra è il caposquadra (ADR 0066): lo mette sul cantiere e ne restituisce l'id. */
+    private UUID squadra(UUID tenant, UUID sito, UUID capo, String nome) {
+        ContestoTenant.runAs(tenant, () -> jdbc.update("UPDATE workers SET site_id = ? WHERE id = ?", sito, capo));
+        return capo;
     }
 
-    /** Mette una persona in squadra da 30 giorni fa, senza fine. */
-    private void inSquadra(UUID tenant, UUID squadra, UUID persona) throws Exception {
-        mvc.perform(put("/api/squad-members/" + UUID.randomUUID()).with(admin(tenant))
-                .contentType(MediaType.APPLICATION_JSON).content(
-                "{\"squadId\":\"%s\",\"workerId\":\"%s\",\"validFrom\":\"%s\",\"validUntil\":null,\"role\":\"worker\"}"
-                        .formatted(squadra, persona, LocalDate.now().minusDays(30)))).andExpect(status().isOk());
+    /** Mette una persona nella squadra del caposquadra. */
+    private void inSquadra(UUID tenant, UUID squadra, UUID persona) {
+        ContestoTenant.runAs(tenant, () -> jdbc.update("UPDATE workers SET team_leader_id = ? WHERE id = ?", squadra,
+                persona));
     }
 
     private void assegna(UUID tenant, String utente, String codice) {
@@ -177,7 +169,7 @@ class RapportinoControllerTest extends TestIntegrazioneBase {
                 .andExpect(jsonPath("$.unconfirmed").value(1))
                 .andExpect(jsonPath("$.groups.length()").value(3))
                 .andExpect(jsonPath("$.groups[0].kind").value("team"))
-                .andExpect(jsonPath("$.groups[0].label").value("Squadra Verdi (Rossi)"))
+                .andExpect(jsonPath("$.groups[0].label").value("Squadra di Mario Verdi (Rossi)"))
                 .andExpect(jsonPath("$.groups[0].hours").value(12))
                 .andExpect(jsonPath("$.groups[0].cigHours").value(4))
                 .andExpect(jsonPath("$.groups[0].suggestion").value("Casseri pilastri"))
@@ -334,7 +326,7 @@ class RapportinoControllerTest extends TestIntegrazioneBase {
         giorno(capocantiere(tenantA))
                 .andExpect(jsonPath("$.groups[0].kind").value("team"))
                 .andExpect(jsonPath("$.groups[0].key").value(squadra.toString()))
-                .andExpect(jsonPath("$.groups[0].label").value("Squadra Verdi (Rossi)"));
+                .andExpect(jsonPath("$.groups[0].label").value("Squadra di Mario Verdi (Rossi)"));
         // La fotografia di chiusura conserva la chiave della squadra.
         UUID id = UUID.randomUUID();
         rapportino(capocantiere(tenantA), id, "sunny", "closed").andExpect(status().isOk());
@@ -357,14 +349,12 @@ class RapportinoControllerTest extends TestIntegrazioneBase {
 
     @Test
     void aPersonRemovedFromTheSquadIsNoLongerGroupedWithIt() throws Exception {
-        ContestoTenant.runAs(tenantA, () -> jdbc.update(
-                "UPDATE squadra_membri SET valid_until = ? WHERE worker_id = ?",
-                java.sql.Date.valueOf(LocalDate.now().minusDays(10)), mario));
+        ContestoTenant.runAs(tenantA, () -> jdbc.update("UPDATE workers SET team_leader_id = NULL WHERE id = ?", mario));
         ore(capo, "8", "0", "Casseri", true);
         ore(mario, "4", "0", "Casseri", true);
         giorno(capocantiere(tenantA))
                 .andExpect(jsonPath("$.groups.length()").value(2))
-                .andExpect(jsonPath("$.groups[?(@.kind=='team')].label").value("Squadra Verdi"))
+                .andExpect(jsonPath("$.groups[?(@.kind=='team')].label").value("Squadra di Mario Verdi"))
                 .andExpect(jsonPath("$.groups[?(@.kind=='person')].key").value(mario.toString()));
     }
 }

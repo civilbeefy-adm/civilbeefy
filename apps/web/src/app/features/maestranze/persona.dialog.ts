@@ -439,9 +439,13 @@ export class PersonaDialog {
     return this.data.persona?.squadName ?? null;
   }
 
-  /** In squadra oggi, anche se il nome non è visibile (squadra di un cantiere fuori dall'ambito). */
+  /**
+   * Nella squadra di un caposquadra, anche se il nome non è visibile (squadra di un cantiere fuori dall'ambito). Il
+   * caposquadra no: il suo cantiere si cambia da qui e la squadra lo segue (ADR 0066).
+   */
   protected inSquadra(): boolean {
-    return !!this.data.persona?.squadId;
+    const p = this.data.persona;
+    return !!p?.squadId && p.squadId !== p.id;
   }
 
   protected testoSquadra(): string {

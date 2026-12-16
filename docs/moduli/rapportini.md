@@ -26,16 +26,17 @@ Tabella `daily_reports` (**V17**, un rapportino per **cantiere e giorno**; RLS, 
 
 Tabella `daily_report_works` (**V17**, lavorazioni; RLS, sincronizzazione): una riga per **gruppo** del rapportino,
 `report_id`, `group_kind` (`team` squadra della ditta, `company` ditta in subappalto o cottimo, `person` persona
-singola della ditta senza squadra), `group_key` (id della squadra, nome della ditta o id della persona; prima della voce 1.12o era l'id del caposquadra),
+singola della ditta senza squadra), `group_key` (id della squadra, cioè del caposquadra dalla voce 1.12q, nome della ditta o id della persona),
 `description` (testo delle lavorazioni). Una riga per gruppo, non un unico testo: due persone che
 scrivono su gruppi diversi non si sovrascrivono.
 
 **Presenti** (non si salvano finché il rapportino è aperto: si calcolano da `work_hours` del cantiere e del giorno):
-- persone della ditta raggruppate **per squadra e cantiere**: la squadra in cui stanno quel giorno **sul cantiere del
-  rapportino** (voce 1.12o, [ADR 0062](../decisioni/0062-rapportini-e-lista-su-squadre.md)), con la dicitura della Beta
-  «Squadra Rossi (Bianchi, Verdi)» (nome della squadra, poi gli altri presenti); chi della ditta non è in una squadra di
-  questo cantiere ha una scheda sua. Una chiave `team` che non è una squadra (dati di prima della V33) si legge come il
-  vecchio id del caposquadra;
+- persone della ditta raggruppate **per squadra e cantiere**: la squadra in cui stanno **sul cantiere del rapportino**,
+  cioè il loro caposquadra ([ADR 0066](../decisioni/0066-squadra-del-caposquadra.md); per 1.12o–1.12p era l'entità
+  squadra, [ADR 0062](../decisioni/0062-rapportini-e-lista-su-squadre.md)), con la dicitura «Squadra di Mario Rossi
+  (Bianchi, Verdi)» (nome della squadra, poi gli altri presenti); chi della ditta non è in una squadra di questo
+  cantiere ha una scheda sua. Una chiave `team` di una squadra di 1.12m senza caposquadra (V38 non l'ha convertita)
+  si mostra con l'etichetta salvata;
 - subappalto e cottimo raggruppati **per ditta** (`workers.company_name`);
 - per ognuno: ore effettive (quelle del capocantiere se ci sono, altrimenti dell'operaio) e cassa integrazione.
   **Nessun costo** nel rapportino.
