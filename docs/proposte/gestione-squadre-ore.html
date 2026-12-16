@@ -56,7 +56,7 @@
   .azioni { display:flex; align-items:center; gap:8px; justify-content:flex-end; min-width:190px; }
   .vuoto { color:var(--muted); font-style:italic; padding:12px 16px; }
   .note { margin-top:32px; background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px 20px; line-height:1.55; }
-  .note h3 { margin:0 0 6px; font-size:15px; }
+  .note h2 { margin:0 0 6px; font-size:15px; }
   .note ol, .note ul { margin:6px 0 14px; padding-left:20px; }
   .toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:#323232; color:#fff; padding:10px 18px; border-radius:6px; opacity:0; transition:opacity .2s; pointer-events:none; }
   .toast.on { opacity:1; }
@@ -82,14 +82,14 @@
   <div id="contenuto"></div>
 
   <div class="note">
-    <h3>Come funziona (proposta)</h3>
+    <h2>Come funziona (proposta)</h2>
     <ul>
       <li><b>Una squadra per riga</b>, a tutta larghezza: il nome «Squadra di …» sta su una riga sola e ogni persona è una riga con le sue ore.</li>
       <li><b>Operaio</b>: apre Gestione squadre e vede solo la sua squadra. Nella sua riga scrive ore lavorate e, se serve, cassa integrazione con il motivo, poi «Invia al capocantiere». Le righe dei colleghi mostrano solo i nomi.</li>
       <li><b>Capocantiere</b>: vede tutte le squadre del cantiere. Per ogni persona vede le ore inviate dall'operaio e il campo delle sue ore, già riempito con quelle inviate. Può confermarle così o cambiarle; se le cambia, il valore diventa giallo. «Conferma» per la singola persona, «Conferma la squadra» per tutte quelle inviate.</li>
       <li>Il giorno si cambia con ‹ ›; nei giorni passati si correggono le ore non ancora confermate.</li>
     </ul>
-    <h3>Da decidere prima di iniziare</h3>
+    <h2>Da decidere prima di iniziare</h2>
     <ol>
       <li><b>Caposquadra</b>: oggi scrive le ore per tutta la sua squadra (pagina «La mia squadra»). In Gestione squadre fa lo stesso, oppure vale come un operaio (solo la sua riga)?</li>
       <li><b>Persone senza squadra</b>: nel prototipo il capocantiere scrive anche le loro ore, nell'elenco sotto le squadre. Va bene? E un operaio senza squadra cosa vede: solo la sua riga?</li>
