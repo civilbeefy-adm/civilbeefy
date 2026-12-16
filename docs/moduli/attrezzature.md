@@ -180,12 +180,13 @@ Decisioni di Alex del 16/12/2026 (da costruire; dove cambiano una regola già fa
 24. **Notifiche**: segnalazioni aperte e ore da approvare si vedono con il numero in cerchio rosso.
 25. **Costi e capocantiere**: il capocantiere vede i costi delle attrezzature **nei rapportini**, ma **non i costi
     industriali** del cantiere (Contabilità). Manager, Amministrativo e Proprietà vedono tutto.
-26. **Noleggi riportati a ore**, per uniformarli ai mezzi di proprietà (cambia la decisione 14): dalla tariffa del
-    noleggio si ricava un costo orario e il costo è ore × costo orario, come per gli altri mezzi.
-    - noleggio **mensile**: tariffa ÷ giorni lavorativi del mese ÷ ore lavorative al giorno;
-    - noleggio **settimanale**: tariffa ÷ giorni lavorativi della settimana ÷ ore lavorative al giorno;
-    - noleggio **giornaliero**: tariffa ÷ ore lavorative al giorno.
-    Da chiarire: quante sono le ore lavorative al giorno (valore fisso, es. 8, o impostato per cantiere).
+26. **Noleggi a costo giornaliero** (precisa la decisione 14): il costo di un mezzo a noleggio è quello che l'azienda
+    paga, **indipendente dalle ore lavorate** (2 ore o 8 costano uguale). La tariffa si riporta a un costo per giorno
+    lavorativo e si conta per ogni giorno lavorativo del noleggio, fino alla restituzione:
+    - noleggio **mensile**: tariffa ÷ giorni lavorativi del mese;
+    - noleggio **settimanale**: tariffa ÷ giorni lavorativi della settimana;
+    - noleggio **giornaliero**: la tariffa stessa.
+    Le ore del mezzo a noleggio si segnano comunque (rapportino e registro), ma non cambiano il costo.
 
 In sospeso (Alex ci sta pensando, non si costruisce): **impegnare un mezzo dalla Lista da fare per un periodo**.
 L'idea che oggi lo convince di più è il **rapportino del giorno dopo**: il capocantiere prepara materiali, mezzi,
