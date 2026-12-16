@@ -3,7 +3,7 @@
 > Stato: implementato, restano pull incrementale e allegati (voce 1.9 🟨 in roadmap; scheda derivata dal prototipo «Cantieri e nomine»). Voce **1.9** di [roadmap.md](../roadmap.md).
 
 **Scopo.** Il direttore e i capocantiere vedono l'elenco dei cantieri con un semaforo costi/tempi, aprono la scheda
-di un cantiere e tengono aggiornati dati, nomine (RUP, direttore lavori, CSE…) e contatti esterni.
+di un cantiere e tengono aggiornati dati, nomine (le tre figure dell'impresa) e personale esterno (RUP, direttore lavori, CSE…).
 
 ## Entità e campi
 Tabella `sites` (RLS, colonne di sincronizzazione, codice facoltativo e unico tra i cantieri attivi quando indicato): `code`, `name`, `client`,
@@ -27,7 +27,7 @@ su un ruolo dai Ruoli dell'azienda).
 
 ## Schermate
 - **Elenco** (`/cantieri`): ricerca, filtri per stato e per semaforo, **ordinamento** per semaforo (predefinito, dai più critici), nome, codice (senza codice in fondo), avanzamento e importo — dal menu «Ordina per» con freccia di direzione o cliccando l'intestazione di colonna — e **paginazione** (10/25/50/100 per pagina, predefinito 25); tutto sul client, perché l'elenco è offline e il semaforo si calcola sul client; senza barra di sintesi. «Nuovo cantiere» apre un dialogo con il solo **nome** (obbligatorio): il cantiere si crea solo alla conferma, senza codice (il **codice è facoltativo**, vuoto = non indicato; l'unicità vale solo tra i codici indicati, migrazione `V27`); le righe con dati mancanti mostrano «Da completare».
-- **Scheda** (`/cantieri/:id`): tre schede, *Dati e semaforo*, *Nomine*, *Contatti esterni*, ciascuna visibile e
+- **Scheda** (`/cantieri/:id`): tre schede, *Dati e semaforo*, *Nomine*, *Personale esterno* (prima *Contatti esterni*, voce 1.9f), ciascuna visibile e
   modificabile secondo il suo permesso. Il semaforo si ricalcola mentre si modificano i dati. **Sopra le schede non c'è più il pannello di andamento** (avanzamento e tempi, costi, fatturazione): in scheda restano solo il richiamo «Cantiere da completare» e le tre schede; semaforo, avanzamento e importi si leggono nell'elenco e nella scheda *Dati e semaforo* (voce 1.9b). Finché mancano committente, indirizzo, importo, data di consegna o fine prevista, la scheda mostra un richiamo «Cantiere da completare» (scompare dopo «Salva dati»).
 
 ## Nomine in colonna con scelta da utenti (voce 1.9c)
@@ -39,6 +39,18 @@ Revisione della scheda *Nomine* (richiesta di Jorge, 15/12/2026), implementata c
 - L'elenco degli utenti oggi richiede `users:manage` (`GET /api/users`): il capocantiere non lo può leggere. Serve un **endpoint di sola scelta** (id, nome, ruolo; nessun altro dato personale) con permesso `cantieri-nomine:edit`. Offline si usa l'ultimo elenco scaricato (Dexie), il nome libero funziona sempre.
 - **Implementato**: il Capocantiere scelto tra gli utenti diventa anche `manager_id` (responsabile per l'ambito «assegnati»), lo imposta il server alla salvataggio delle nomine; un nome libero non lo cambia. Da confermare con Alex. Il campo «Responsabile» della scheda *Dati* è un menu con le stesse persone (o «Nessuno»; un responsabile non più in elenco resta selezionabile come «Utente non in elenco»): voce 1.9d, solo frontend, legge `GET /api/sites/people`.
 - L'elenco delle persone (`GET /api/sites/people`, permesso `cantieri-nomine:edit` o `cantieri-dati:edit`) legge la rubrica `app_users`: ci sono le persone che hanno già fatto accesso almeno una volta. Una persona mai entrata si inserisce come nome libero. Offline l'ultima copia sta nella tabella locale `meta` (chiave `cantieri-persone`, svuotata all'uscita).
+
+## Nomine ridotte alle figure dell'impresa (voce 1.9e)
+Richiesta di Jorge, 16/12/2026. La scheda *Nomine* tiene **solo le figure dell'impresa**, in questo ordine:
+**Responsabile di commessa**, **Direttore di cantiere**, **Capocantiere**. Gli altri incarichi (RUP, direttore dei lavori, CSE, RSPP, preposto, collaudatore) escono dalla scheda *Nomine*: RUP, direttore dei lavori, CSE e collaudatore passano al **personale esterno** (sotto). Il resto della scheda non cambia: scelta tra gli utenti dell'azienda o nome libero, formato `incarico → { name, user_id? }`, il Capocantiere scelto tra gli utenti resta il responsabile per l'ambito «assegnati».
+- Chiavi in `appointments`: `responsabile_commessa` (nuova), `dt` (era «Direttore tecnico di cantiere», l'etichetta diventa «Direttore di cantiere»; la chiave non cambia per non toccare i dati), `capocantiere`.
+- **Dati esistenti**: migrazione che sposta le nomine `rup`, `dl`, `cse`, `collaudatore` con un nome in `contacts` come righe di personale esterno (stesso ruolo, solo se non c'è già una riga con quel ruolo e quel nome) e le toglie da `appointments`; `rspp` e `preposto` restano nel JSON ma non si mostrano più. La migrazione si limita a leggere e riscrivere due colonne JSONB, senza toccare RLS.
+
+## Personale esterno (voce 1.9f)
+La scheda *Contatti esterni* diventa **Personale esterno**: l'anagrafica delle figure **esterne** al cantiere che **non accedono a Civil Beefy** (nessun utente collegato: si inserisce solo l'anagrafica).
+- **Ruoli** (menu, non più testo libero): RUP, Direttore dei lavori, Coordinatore per la sicurezza in esecuzione (CSE), Coordinatore per la sicurezza in progettazione (CSP), Collaudatore, Progettista. Un ruolo può comparire più volte (più progettisti). Una riga già salvata con un ruolo diverso (ad esempio «Committente») resta leggibile e modificabile come «Altro: …».
+- **Anagrafica** per riga: nome e cognome (obbligatorio), azienda o studio, telefono, email. Offline come oggi (`contacts` nel cantiere, outbox).
+- Il permesso resta `cantieri-contatti` (`…:view`/`…:edit`): cambia l'etichetta della voce in «Scheda cantiere · Personale esterno», non la chiave. Il backend valida l'elenco (al massimo 50 righe, ruolo tra quelli ammessi o già presente, campi con lunghezza massima).
 
 ## Offline
 Tabella Dexie `sites` (cancellata all'uscita). L'elenco si legge dal server e, senza rete, dalla copia locale; le
