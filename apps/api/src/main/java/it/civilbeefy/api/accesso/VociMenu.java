@@ -59,7 +59,7 @@ public final class VociMenu {
             new Voce("cantieri-elenco", "cantieri", "Elenco cantieri", Area.CANTIERE),
             new Voce("cantieri-dati", "cantieri", "Scheda cantiere · Dati e semaforo", Area.CANTIERE),
             new Voce("cantieri-nomine", "cantieri", "Scheda cantiere · Nomine", Area.CANTIERE),
-            new Voce("cantieri-contatti", "cantieri", "Scheda cantiere · Contatti esterni", Area.CANTIERE),
+            new Voce("cantieri-contatti", "cantieri", "Scheda cantiere · Personale esterno", Area.CANTIERE),
 
             new Voce("maestranze-ore", "maestranze", "Le mie ore", Area.LAVORO),
             new Voce("maestranze-ferie", "maestranze", "Ferie e malattia", Area.LAVORO),

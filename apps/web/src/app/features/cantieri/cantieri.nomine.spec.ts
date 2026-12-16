@@ -1,4 +1,4 @@
-import { NOMINE, nominaDi } from './cantieri.service';
+import { ETICHETTE_RUOLI_ESTERNI, NOMINE, RUOLI_ESTERNI, nominaDi } from './cantieri.service';
 
 describe('nominaDi', () => {
   it('legge il vecchio formato (stringa) come nome libero', () => {
@@ -26,5 +26,21 @@ describe('NOMINE', () => {
       'Direttore di cantiere',
       'Capocantiere',
     ]);
+  });
+});
+
+describe('RUOLI_ESTERNI', () => {
+  it('ha i sei ruoli del personale esterno, ciascuno con la sua etichetta', () => {
+    expect(RUOLI_ESTERNI).toEqual([
+      'RUP',
+      'Direttore lavori',
+      'CSE',
+      'CSP',
+      'Collaudatore',
+      'Progettista',
+    ]);
+    for (const r of RUOLI_ESTERNI) {
+      expect(ETICHETTE_RUOLI_ESTERNI[r]).toBeTruthy();
+    }
   });
 });

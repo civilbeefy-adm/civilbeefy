@@ -76,7 +76,7 @@ class CantiereControllerTest extends TestIntegrazioneBase {
                 {"dati":{"code":"%s","name":"Ponte sul fiume","client":"Comune","amount":100000,"bidCost":80000,
                  "status":"running","progress":10,"managerId":%s,"costsManual":0,"invoicedManual":0,
                  "collectedManual":0,"thresholds":{}},
-                 "appointments":{"rup":"Mario Bianchi"},"contacts":[{"role":"DL","name":"Anna"}]}
+                 "appointments":{"rup":"Mario Bianchi"},"contacts":[{"role":"Direttore lavori","name":"Anna"}]}
                 """.formatted(codice, responsabile == null ? "null" : "\"" + responsabile + "\"");
     }
 

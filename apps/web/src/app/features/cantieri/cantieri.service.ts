@@ -39,7 +39,26 @@ export function nominaDi(valore: string | Nomina | null | undefined): Nomina {
     : { name: valore.name ?? '' };
 }
 
-/** Un contatto esterno del cantiere (elenco di ruolo, nome, azienda, telefono, email). */
+/** Ruoli del personale esterno (voce 1.9f), nell'ordine del menu; il valore è il testo salvato in `role`. */
+export const RUOLI_ESTERNI: readonly string[] = [
+  'RUP',
+  'Direttore lavori',
+  'CSE',
+  'CSP',
+  'Collaudatore',
+  'Progettista',
+];
+
+export const ETICHETTE_RUOLI_ESTERNI: Readonly<Record<string, string>> = {
+  RUP: 'Responsabile unico del progetto (RUP)',
+  'Direttore lavori': 'Direttore dei lavori',
+  CSE: 'Coordinatore per la sicurezza in esecuzione (CSE)',
+  CSP: 'Coordinatore per la sicurezza in progettazione (CSP)',
+  Collaudatore: 'Collaudatore',
+  Progettista: 'Progettista',
+};
+
+/** Persona esterna del cantiere, senza accesso all'app: ruolo, nome, azienda o studio, telefono, email. */
 export interface Contatto {
   role: string;
   name: string;
