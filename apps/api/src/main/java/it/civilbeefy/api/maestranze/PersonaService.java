@@ -81,7 +81,10 @@ public class PersonaService {
         p.aggiorna(input, utente, at);
         p = repository.saveAndFlush(p);
         if (p.isTeamLeader() && p.isActive()) {
-            repository.seguonoIlCaposquadra(tenantId, id, p.getSiteId(), p.getSiteFrom(), p.getSiteUntil(), utente);
+            // Un caposquadra rilasciato (senza cantiere) non guida una squadra: le sue persone restano dove sono.
+            if (p.getSiteId() != null) {
+                repository.seguonoIlCaposquadra(tenantId, id, p.getSiteId(), p.getSiteFrom(), p.getSiteUntil(), utente);
+            }
         } else {
             repository.liberaLaSquadra(tenantId, id, utente);
         }

@@ -751,9 +751,10 @@ export class PersonalePage implements OnInit {
   }
 
   async impegna(siteId: string | null): Promise<void> {
-    // Chi è in squadra ha il cantiere della squadra: si sposta dalla pagina Gestione squadre.
+    // Chi è nella squadra di un caposquadra ha il suo cantiere: si sposta dalla pagina Gestione squadre. Il
+    // caposquadra invece si sposta da qui, e la sua squadra lo segue (ADR 0066).
     const attive = this.selezionate().filter((p) => p.active);
-    const scelte = attive.filter((p) => !p.squadId);
+    const scelte = attive.filter((p) => !p.squadId || p.squadId === p.id);
     const inSquadra = attive.length - scelte.length;
     const fine = this.cantieri().find((c) => c.id === siteId)?.fine ?? null;
     await this.service.assegnaCantiere(scelte, siteId, fine);
