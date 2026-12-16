@@ -20,10 +20,11 @@ doveva sceglierlo di nuovo a ogni pagina, e passando da una pagina all'altra pot
 4. **Le pagine non scelgono più il cantiere.** Leggono `CantiereCorrenteService.id` e si ricaricano quando cambia.
    Spariscono le tendine «Cantiere» e le opzioni «Tutti i cantieri». Un link con il cantiere (`?site=` dei rapportini,
    `?cantiere=` del Gantt, per esempio dalle notifiche) rende quel cantiere il corrente.
-5. **Restano aziendali**, senza cantiere: utenti, ruoli, dati dell'azienda, elenco cantieri (la fase iniziale, quando
-   un cantiere non c'è ancora), parco attrezzature di proprietà e dashboard (aggregati del server su tutti i cantieri).
-   Personale mostra «In questo cantiere» come prima scelta, con «In altri cantieri» e «Tutta l'azienda» per spostare
-   o impegnare persone.
+5. **Solo la dashboard vede tutti i cantieri** (aggregati del server). Restano fuori dal cantiere solo le pagine
+   della fase iniziale e di amministrazione: utenti, ruoli, dati dell'azienda, elenco cantieri (quando un cantiere non
+   c'è ancora). Personale mostra le persone del cantiere corrente e quelle disponibili (su nessun cantiere), non quelle
+   di altri cantieri; il parco attrezzature mostra i mezzi di proprietà su questo cantiere, quelli disponibili in
+   magazzino e i venduti, con le sole quantità del cantiere corrente.
 6. **Restano i campi che assegnano un record a un cantiere** (cantiere di un'attrezzatura, di una persona, di un DDT
    da correggere): non sono filtri ma dati del record. Le nuove squadre, segnalazioni e DDT nascono sul cantiere
    corrente.

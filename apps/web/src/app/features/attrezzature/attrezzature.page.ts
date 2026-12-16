@@ -214,7 +214,7 @@ const TITOLI: Record<Modo, string> = {
                       @if (a.soldOn) {
                         Venduta il {{ data(a.soldOn) }}
                       } @else {
-                        @for (c of a.assignments; track c.id) {
+                        @for (c of suQuestoCantiere(a); track c.id) {
                           <span
                             >{{ a.detailed ? '' : c.quantity + ' · '
                             }}{{ nomeCantiere(c.siteId) }}</span
@@ -593,8 +593,11 @@ export class AttrezzaturePage implements OnInit {
   readonly tutte = signal<Attrezzatura[]>([]);
   readonly segnalazioni = signal<Segnalazione[]>([]);
   readonly cantieri = signal<Opzione[]>([]);
-  /** Il parco è dell'azienda; inventario e noleggi seguono il cantiere dell'intestazione (ADR 0064). */
-  readonly cantiere = computed(() => (this.modo === 'parco' ? '' : (this.corrente.id() ?? '')));
+  /**
+   * Il cantiere dell'intestazione (ADR 0064). Il parco mostra i mezzi di proprietà su questo cantiere e quelli
+   * disponibili in magazzino, non quelli che stanno su altri cantieri.
+   */
+  readonly cantiere = computed(() => this.corrente.id() ?? '');
   readonly filtro = signal('');
   readonly ricerca = signal('');
 
@@ -606,7 +609,11 @@ export class AttrezzaturePage implements OnInit {
     const sito = this.cantiere();
     switch (this.modo) {
       case 'parco':
-        return lista.filter((a) => a.origin === 'owned');
+        return lista.filter(
+          (a) =>
+            a.origin === 'owned' &&
+            (!sito || !!a.soldOn || libere(a) > 0 || sulCantiere(a, sito) > 0),
+        );
       case 'inventario':
         return lista.filter((a) =>
           a.origin === 'owned'
@@ -645,7 +652,11 @@ export class AttrezzaturePage implements OnInit {
         return [
           { chiave: '', etichetta: 'Tutte', prova: (a) => !a.soldOn },
           { chiave: 'libere', etichetta: 'Disponibili', prova: (a) => !a.soldOn && libere(a) > 0 },
-          { chiave: 'cantieri', etichetta: 'Sui cantieri', prova: (a) => sulCantiere(a) > 0 },
+          {
+            chiave: 'cantieri',
+            etichetta: 'Su questo cantiere',
+            prova: (a) => sulCantiere(a, this.cantiere() || undefined) > 0,
+          },
           { chiave: 'scadenze', etichetta: 'Con scadenze', prova: conScadenze },
           {
             chiave: 'guaste',
@@ -723,6 +734,12 @@ export class AttrezzaturePage implements OnInit {
     this.offline.set(r.offline);
   }
 
+  /** Le quantità del mezzo sul cantiere corrente (le altre non si mostrano: ADR 0064). */
+  suQuestoCantiere(a: Attrezzatura): Attrezzatura['assignments'] {
+    const sito = this.cantiere();
+    return sito ? a.assignments.filter((c) => c.siteId === sito) : a.assignments;
+  }
+
   nomeCantiere(id: string | null): string {
     return this.cantieri().find((c) => c.id === id)?.etichetta ?? 'Cantiere non visibile';
   }
@@ -785,7 +802,7 @@ export class AttrezzaturePage implements OnInit {
     const data: DatiDialogoAttrezzatura = {
       attrezzatura: a,
       origine,
-      cantiere: this.cantiere() || null,
+      cantiere: this.modo === 'parco' ? null : this.cantiere() || null,
       cantieri: this.cantieri(),
       categorie: categorie(this.tutte()),
       puoModificare: this.puoModificare(origine),

@@ -3,28 +3,19 @@ import { Persona, TipoPersona, nomeCompleto } from './personale.service';
 /** Filtri dell'elenco: «disponibili» sono le persone attive non impegnate su nessun cantiere. */
 export type Gruppo = '' | TipoPersona | 'disponibili' | 'impegnati' | 'inattivi';
 
-/**
- * Rispetto al cantiere scelto (voce 1.12i): le persone impegnate lì («In questo cantiere», come prima della voce) o
- * quelle impegnate su un altro cantiere («In altri cantieri», per sapere chi spostare). Con «Tutta l'azienda» (ADR 0064:
- * il cantiere è quello dell'intestazione) si vede l'intero elenco, anche chi è disponibile. Senza cantiere non conta.
- */
-export type Dove = 'questo' | 'altri' | 'tutti';
-
 export interface Filtri {
   gruppo: Gruppo;
   ricerca: string;
-  /** Id del cantiere, oppure vuoto per tutti. */
+  /** Id del cantiere corrente, oppure vuoto per tutti (chi non vede i cantieri). */
   cantiere: string;
-  /** Vale solo con un cantiere scelto; se manca è «In questo cantiere». */
-  dove?: Dove;
 }
 
-/** Vero se la persona è impegnata sul cantiere scelto (`questo`) o su un altro (`altri`). */
-export function nelCantiere(p: Persona, cantiere: string, dove: Dove = 'questo'): boolean {
-  if (!cantiere || dove === 'tutti') {
-    return true;
-  }
-  return dove === 'questo' ? p.siteId === cantiere : !!p.siteId && p.siteId !== cantiere;
+/**
+ * Vero se la persona sta sul cantiere corrente o non è impegnata su nessun cantiere (disponibile): le persone di altri
+ * cantieri non si vedono, la panoramica di tutti i cantieri è solo nella dashboard (ADR 0064).
+ */
+export function nelCantiere(p: Persona, cantiere: string): boolean {
+  return !cantiere || !p.siteId || p.siteId === cantiere;
 }
 
 /** Vero se la persona rientra nel gruppo. Le persone non attive compaiono solo nel loro gruppo. */
@@ -49,7 +40,7 @@ export function filtra(persone: readonly Persona[], f: Filtri): Persona[] {
   return persone.filter(
     (p) =>
       nelGruppo(p, f.gruppo) &&
-      nelCantiere(p, f.cantiere, f.dove) &&
+      nelCantiere(p, f.cantiere) &&
       (!q ||
         [
           nomeCompleto(p),
@@ -58,19 +49,6 @@ export function filtra(persone: readonly Persona[], f: Filtri): Persona[] {
           p.companyName ?? '',
         ].some((v) => v.toLowerCase().includes(q))),
   );
-}
-
-/** Quante persone attive in questo cantiere e in altri cantieri, per le etichette del filtro (voce 1.12i). */
-export function conteggiCantiere(
-  persone: readonly Persona[],
-  cantiere: string,
-): Record<Dove, number> {
-  const attive = persone.filter((p) => p.active);
-  return {
-    tutti: attive.length,
-    questo: attive.filter((p) => nelCantiere(p, cantiere, 'questo')).length,
-    altri: attive.filter((p) => nelCantiere(p, cantiere, 'altri')).length,
-  };
 }
 
 /** Quante persone per ogni gruppo, per le etichette dei filtri. */
