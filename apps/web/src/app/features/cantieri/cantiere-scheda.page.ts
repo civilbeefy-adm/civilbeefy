@@ -282,50 +282,129 @@ function quota(valore: number, massimo: number): number {
               </form>
             </mat-tab>
           }
-          @if (vede('cantieri-nomine')) {
+          @if (vede('cantieri-nomine') || vede('cantieri-contatti')) {
             <mat-tab label="Nomine">
-              <form class="form" (ngSubmit)="salvaNomine()">
-                <fieldset [disabled]="!puoModificare('cantieri-nomine')">
-                  <legend>Incarichi di cantiere</legend>
-                  <p class="aiuto">
-                    Le figure dell'impresa per questo cantiere. Lascia vuoto un incarico non ancora
-                    assegnato. RUP, direttore dei lavori, CSE e le altre figure esterne stanno in
-                    «Personale esterno».
-                  </p>
-                  <div class="griglia">
-                    @for (n of nomine; track n.chiave) {
-                      <mat-form-field class="s12"
-                        ><mat-label>{{ n.etichetta }}</mat-label>
-                        <mat-icon matPrefix aria-hidden="true">{{
-                          appuntamenti[n.chiave]?.user_id ? 'account_circle' : 'badge'
-                        }}</mat-icon>
-                        <input
-                          matInput
-                          [name]="n.chiave"
-                          [ngModel]="appuntamenti[n.chiave]?.name ?? ''"
-                          (ngModelChange)="scrivi(n.chiave, $event)"
-                          [matAutocomplete]="elenco"
-                          maxlength="200"
-                          autocomplete="off"
-                          placeholder="Non nominato"
-                          [attr.data-testid]="'nomina-' + n.chiave"
-                        />
-                        <mat-autocomplete
-                          #elenco="matAutocomplete"
-                          (optionSelected)="scegli(n.chiave, $event.option.value)"
-                        >
-                          @for (p of proposte(n.chiave); track p.id) {
-                            <mat-option [value]="p">{{ p.name }}</mat-option>
+              <form class="form" (ngSubmit)="salvaNomineEdEsterni()">
+                @if (vede('cantieri-nomine')) {
+                  <fieldset [disabled]="!puoModificare('cantieri-nomine')">
+                    <legend>Incarichi dell'impresa</legend>
+                    <p class="aiuto">
+                      Le tre figure dell'impresa sono obbligatorie: scegli un utente dell'azienda o
+                      scrivi un nome.
+                    </p>
+                    <div class="colonna">
+                      @for (n of nomine; track n.chiave) {
+                        <mat-form-field subscriptSizing="dynamic"
+                          ><mat-label>{{ n.etichetta }}</mat-label>
+                          <mat-icon matPrefix aria-hidden="true">{{
+                            appuntamenti[n.chiave]?.user_id ? 'account_circle' : 'badge'
+                          }}</mat-icon>
+                          <input
+                            matInput
+                            [name]="n.chiave"
+                            [ngModel]="appuntamenti[n.chiave]?.name ?? ''"
+                            (ngModelChange)="scrivi(n.chiave, $event)"
+                            [matAutocomplete]="elenco"
+                            maxlength="200"
+                            autocomplete="off"
+                            required
+                            [attr.data-testid]="'nomina-' + n.chiave"
+                          />
+                          <mat-autocomplete
+                            #elenco="matAutocomplete"
+                            (optionSelected)="scegli(n.chiave, $event.option.value)"
+                          >
+                            @for (p of proposte(n.chiave); track p.id) {
+                              <mat-option [value]="p">{{ p.name }}</mat-option>
+                            }
+                          </mat-autocomplete>
+                          <mat-hint>{{ suggerimento(n.chiave) }}</mat-hint>
+                        </mat-form-field>
+                      }
+                    </div>
+                  </fieldset>
+                }
+                @if (vede('cantieri-contatti')) {
+                  <fieldset [disabled]="!puoModificare('cantieri-contatti')">
+                    <legend>Personale esterno</legend>
+                    <p class="aiuto">
+                      RUP, direttore dei lavori, coordinatori della sicurezza, collaudatore e
+                      progettista non accedono a Civil Beefy: si inserisce solo la loro anagrafica.
+                    </p>
+                    @for (k of contatti(); track $index) {
+                      <div class="esterno">
+                        <div class="riga-ruolo">
+                          <mat-form-field subscriptSizing="dynamic"
+                            ><mat-label>Ruolo</mat-label>
+                            <mat-select [name]="'r' + $index" [(ngModel)]="k.role">
+                              @for (r of ruoliPer(k.role); track r) {
+                                <mat-option [value]="r">{{ etichettaRuolo(r) }}</mat-option>
+                              }
+                            </mat-select></mat-form-field
+                          >
+                          <mat-form-field subscriptSizing="dynamic"
+                            ><mat-label>Nome e cognome</mat-label>
+                            <mat-icon matPrefix aria-hidden="true">badge</mat-icon>
+                            <input
+                              matInput
+                              [name]="'n' + $index"
+                              [(ngModel)]="k.name"
+                              maxlength="200"
+                              autocomplete="off"
+                          /></mat-form-field>
+                          @if (puoModificare('cantieri-contatti')) {
+                            <button
+                              mat-icon-button
+                              type="button"
+                              aria-label="Rimuovi persona"
+                              (click)="rimuoviContatto($index)"
+                            >
+                              <mat-icon>close</mat-icon>
+                            </button>
                           }
-                        </mat-autocomplete>
-                        <mat-hint>{{ suggerimento(n.chiave) }}</mat-hint>
-                      </mat-form-field>
+                        </div>
+                        <div class="riga-recapiti">
+                          <mat-form-field subscriptSizing="dynamic"
+                            ><mat-label>Azienda o studio</mat-label>
+                            <input
+                              matInput
+                              [name]="'a' + $index"
+                              [(ngModel)]="k.company"
+                              maxlength="200"
+                          /></mat-form-field>
+                          <mat-form-field subscriptSizing="dynamic"
+                            ><mat-label>Telefono</mat-label>
+                            <input
+                              matInput
+                              type="tel"
+                              [name]="'t' + $index"
+                              [(ngModel)]="k.phone"
+                              maxlength="50"
+                          /></mat-form-field>
+                          <mat-form-field subscriptSizing="dynamic"
+                            ><mat-label>Email</mat-label>
+                            <input
+                              matInput
+                              type="email"
+                              [name]="'e' + $index"
+                              [(ngModel)]="k.email"
+                              maxlength="200"
+                          /></mat-form-field>
+                        </div>
+                      </div>
+                    } @empty {
+                      <p class="vuoto-inline">Nessuna persona esterna inserita.</p>
                     }
-                  </div>
-                </fieldset>
-                @if (puoModificare('cantieri-nomine')) {
+                    @if (puoModificare('cantieri-contatti')) {
+                      <button mat-button type="button" (click)="aggiungiContatto()">
+                        <mat-icon>add</mat-icon>Aggiungi persona
+                      </button>
+                    }
+                  </fieldset>
+                }
+                @if (puoModificare('cantieri-nomine') || puoModificare('cantieri-contatti')) {
                   <div class="azioni">
-                    @if (nomineSporche()) {
+                    @if (nomineSporche() || contattiSporchi()) {
                       <span class="non-salvato"
                         ><mat-icon aria-hidden="true">edit</mat-icon>Modifiche non salvate</span
                       >
@@ -333,7 +412,7 @@ function quota(valore: number, massimo: number): number {
                     <button
                       mat-flat-button
                       type="submit"
-                      [disabled]="!nomineSporche()"
+                      [disabled]="!puoSalvareNomine()"
                       data-testid="save-nomine"
                     >
                       Salva nomine
@@ -341,106 +420,6 @@ function quota(valore: number, massimo: number): number {
                   </div>
                 }
               </form>
-            </mat-tab>
-          }
-          @if (vede('cantieri-contatti')) {
-            <mat-tab label="Personale esterno">
-              <div class="form">
-                <fieldset [disabled]="!puoModificare('cantieri-contatti')">
-                  <legend>Personale esterno</legend>
-                  <p class="aiuto">
-                    Figure esterne al cantiere che non accedono a Civil Beefy: qui si tiene solo la
-                    loro anagrafica.
-                  </p>
-                  @for (k of contatti(); track $index) {
-                    <div class="contatto">
-                      <mat-form-field subscriptSizing="dynamic"
-                        ><mat-label>Ruolo</mat-label>
-                        <mat-select [name]="'r' + $index" [(ngModel)]="k.role">
-                          @for (r of ruoliPer(k.role); track r) {
-                            <mat-option [value]="r">{{ etichettaRuolo(r) }}</mat-option>
-                          }
-                        </mat-select></mat-form-field
-                      >
-                      <mat-form-field subscriptSizing="dynamic"
-                        ><mat-label>Nome e cognome</mat-label>
-                        <input
-                          matInput
-                          [name]="'n' + $index"
-                          [(ngModel)]="k.name"
-                          maxlength="200"
-                          required
-                      /></mat-form-field>
-                      <mat-form-field subscriptSizing="dynamic"
-                        ><mat-label>Azienda o studio</mat-label>
-                        <input
-                          matInput
-                          [name]="'a' + $index"
-                          [(ngModel)]="k.company"
-                          maxlength="200"
-                      /></mat-form-field>
-                      <mat-form-field subscriptSizing="dynamic"
-                        ><mat-label>Telefono</mat-label>
-                        <input
-                          matInput
-                          type="tel"
-                          [name]="'t' + $index"
-                          [(ngModel)]="k.phone"
-                          maxlength="50"
-                      /></mat-form-field>
-                      <mat-form-field subscriptSizing="dynamic"
-                        ><mat-label>Email</mat-label>
-                        <input
-                          matInput
-                          type="email"
-                          [name]="'e' + $index"
-                          [(ngModel)]="k.email"
-                          maxlength="200"
-                      /></mat-form-field>
-                      @if (puoModificare('cantieri-contatti')) {
-                        <button
-                          mat-icon-button
-                          type="button"
-                          aria-label="Rimuovi persona"
-                          (click)="rimuoviContatto($index)"
-                        >
-                          <mat-icon>close</mat-icon>
-                        </button>
-                      }
-                    </div>
-                  } @empty {
-                    <div class="vuoto">
-                      <mat-icon aria-hidden="true">contacts</mat-icon>
-                      <p>
-                        Nessuna persona esterna: RUP, direttore dei lavori, CSE, CSP, collaudatore,
-                        progettista.
-                      </p>
-                    </div>
-                  }
-                </fieldset>
-                @if (puoModificare('cantieri-contatti')) {
-                  <div class="azioni">
-                    <button mat-button type="button" (click)="aggiungiContatto()">
-                      <mat-icon>add</mat-icon>Aggiungi persona
-                    </button>
-                    <span class="spacer"></span>
-                    @if (contattiSporchi()) {
-                      <span class="non-salvato"
-                        ><mat-icon aria-hidden="true">edit</mat-icon>Modifiche non salvate</span
-                      >
-                    }
-                    <button
-                      mat-flat-button
-                      type="button"
-                      (click)="salvaContatti()"
-                      [disabled]="!contattiSporchi()"
-                      data-testid="save-contatti"
-                    >
-                      Salva personale esterno
-                    </button>
-                  </div>
-                }
-              </div>
             </mat-tab>
           }
         </mat-tab-group>
@@ -616,13 +595,33 @@ function quota(valore: number, massimo: number): number {
       width: 18px;
       height: 18px;
     }
-    .contatto {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
-      align-items: center;
+    .colonna {
+      display: flex;
+      flex-direction: column;
       gap: 12px;
-      padding: 12px 0;
-      border-bottom: 1px solid var(--mat-sys-outline-variant);
+      margin-top: 8px;
+    }
+    .esterno {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 16px 0;
+      border-top: 1px solid var(--mat-sys-outline-variant);
+    }
+    .riga-ruolo {
+      display: grid;
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr) auto;
+      align-items: start;
+      gap: 12px;
+    }
+    .riga-recapiti {
+      display: grid;
+      grid-template-columns: minmax(0, 5fr) minmax(0, 3fr) minmax(0, 4fr);
+      gap: 12px;
+    }
+    .vuoto-inline {
+      margin: 0 0 8px;
+      color: var(--mat-sys-on-surface-variant);
     }
     .vuoto {
       display: flex;
@@ -662,15 +661,26 @@ function quota(valore: number, massimo: number): number {
       .griglia > .s9 {
         grid-column: span 12;
       }
-      .contatto {
-        grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+      .riga-recapiti {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
       }
     }
     @media (max-width: 560px) {
       .griglia > * {
         grid-column: span 12 !important;
       }
-      .contatto {
+      .riga-ruolo {
+        grid-template-columns: minmax(0, 1fr) auto;
+      }
+      .riga-ruolo > :nth-child(2) {
+        grid-column: 1 / -1;
+        grid-row: 2;
+      }
+      .riga-ruolo > button {
+        grid-column: 2;
+        grid-row: 1;
+      }
+      .riga-recapiti {
         grid-template-columns: 1fr;
       }
     }
@@ -801,13 +811,32 @@ export class CantiereSchedaPage implements OnInit {
   suggerimento(chiave: string): string {
     const n = this.appuntamenti[chiave];
     if (n?.user_id) return "Utente dell'azienda";
-    return n?.name ? 'Nome inserito a mano' : 'Scegli un utente o scrivi un nome nuovo';
+    return n?.name ? 'Nome inserito a mano' : 'Obbligatorio: scegli un utente o scrivi un nome';
   }
 
   /** Utenti che corrispondono a quanto scritto nel campo. */
   proposte(chiave: string): PersonaScelta[] {
     const testo = (this.appuntamenti[chiave]?.name ?? '').trim().toLowerCase();
     return this.persone.filter((p) => !testo || p.name.toLowerCase().includes(testo)).slice(0, 20);
+  }
+
+  /** Le tre nomine dell'impresa sono obbligatorie (solo per chi può modificarle). */
+  nomineMancanti(): boolean {
+    return (
+      this.puoModificare('cantieri-nomine') &&
+      NOMINE.some((n) => !(this.appuntamenti[n.chiave]?.name ?? '').trim())
+    );
+  }
+
+  puoSalvareNomine(): boolean {
+    return (this.nomineSporche() || this.contattiSporchi()) && !this.nomineMancanti();
+  }
+
+  async salvaNomineEdEsterni(): Promise<void> {
+    if (!this.puoSalvareNomine()) return;
+    if (this.puoModificare('cantieri-nomine') && this.nomineSporche()) await this.salvaNomine();
+    if (this.puoModificare('cantieri-contatti') && this.contattiSporchi())
+      await this.salvaContatti();
   }
 
   contattiSporchi(): boolean {

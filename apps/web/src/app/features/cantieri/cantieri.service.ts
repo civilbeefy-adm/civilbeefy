@@ -50,10 +50,10 @@ export const RUOLI_ESTERNI: readonly string[] = [
 ];
 
 export const ETICHETTE_RUOLI_ESTERNI: Readonly<Record<string, string>> = {
-  RUP: 'Responsabile unico del progetto (RUP)',
+  RUP: 'RUP (responsabile unico del progetto)',
   'Direttore lavori': 'Direttore dei lavori',
-  CSE: 'Coordinatore per la sicurezza in esecuzione (CSE)',
-  CSP: 'Coordinatore per la sicurezza in progettazione (CSP)',
+  CSE: 'CSE (sicurezza in esecuzione)',
+  CSP: 'CSP (sicurezza in progettazione)',
   Collaudatore: 'Collaudatore',
   Progettista: 'Progettista',
 };
