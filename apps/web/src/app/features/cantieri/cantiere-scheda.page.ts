@@ -286,8 +286,9 @@ function quota(valore: number, massimo: number): number {
                 <fieldset [disabled]="!puoModificare('cantieri-nomine')">
                   <legend>Incarichi di cantiere</legend>
                   <p class="aiuto">
-                    Chi ricopre ogni ruolo previsto dal cantiere. Lascia vuoto un incarico non
-                    ancora assegnato.
+                    Le figure dell'impresa per questo cantiere. Lascia vuoto un incarico non
+                    ancora assegnato. RUP, direttore dei lavori, CSE e le altre figure esterne
+                    stanno in «Contatti esterni».
                   </p>
                   <div class="griglia">
                     @for (n of nomine; track n.chiave) {

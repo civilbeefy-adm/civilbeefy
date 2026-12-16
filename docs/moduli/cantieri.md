@@ -41,10 +41,10 @@ Revisione della scheda *Nomine* (richiesta di Jorge, 15/12/2026), implementata c
 - L'elenco delle persone (`GET /api/sites/people`, permesso `cantieri-nomine:edit` o `cantieri-dati:edit`) legge la rubrica `app_users`: ci sono le persone che hanno già fatto accesso almeno una volta. Una persona mai entrata si inserisce come nome libero. Offline l'ultima copia sta nella tabella locale `meta` (chiave `cantieri-persone`, svuotata all'uscita).
 
 ## Nomine ridotte alle figure dell'impresa (voce 1.9e)
-Richiesta di Jorge, 16/12/2026. La scheda *Nomine* tiene **solo le figure dell'impresa**, in questo ordine:
+Richiesta di Jorge, 16/12/2026, implementata (migrazione `V36`). La scheda *Nomine* tiene **solo le figure dell'impresa**, in questo ordine:
 **Responsabile di commessa**, **Direttore di cantiere**, **Capocantiere**. Gli altri incarichi (RUP, direttore dei lavori, CSE, RSPP, preposto, collaudatore) escono dalla scheda *Nomine*: RUP, direttore dei lavori, CSE e collaudatore passano al **personale esterno** (sotto). Il resto della scheda non cambia: scelta tra gli utenti dell'azienda o nome libero, formato `incarico → { name, user_id? }`, il Capocantiere scelto tra gli utenti resta il responsabile per l'ambito «assegnati».
 - Chiavi in `appointments`: `responsabile_commessa` (nuova), `dt` (era «Direttore tecnico di cantiere», l'etichetta diventa «Direttore di cantiere»; la chiave non cambia per non toccare i dati), `capocantiere`.
-- **Dati esistenti**: migrazione che sposta le nomine `rup`, `dl`, `cse`, `collaudatore` con un nome in `contacts` come righe di personale esterno (stesso ruolo, solo se non c'è già una riga con quel ruolo e quel nome) e le toglie da `appointments`; `rspp` e `preposto` restano nel JSON ma non si mostrano più. La migrazione si limita a leggere e riscrivere due colonne JSONB, senza toccare RLS.
+- **Dati esistenti**: migrazione che sposta le nomine `rup`, `dl`, `cse`, `collaudatore` con un nome in `contacts` come righe di personale esterno (stesso ruolo, solo se non c'è già una riga con quel ruolo e quel nome) e le toglie da `appointments`; `rspp` e `preposto` restano nel JSON ma non si mostrano più. La migrazione `V36` si limita a leggere e riscrivere due colonne JSONB, senza toccare RLS.
 
 ## Personale esterno (voce 1.9f)
 La scheda *Contatti esterni* diventa **Personale esterno**: l'anagrafica delle figure **esterne** al cantiere che **non accedono a Civil Beefy** (nessun utente collegato: si inserisce solo l'anagrafica).

@@ -19,7 +19,12 @@ describe('nominaDi', () => {
 });
 
 describe('NOMINE', () => {
-  it('apre con il capocantiere', () => {
-    expect(NOMINE[0].chiave).toBe('capocantiere');
+  it("tiene solo le tre figure dell'impresa, nell'ordine della scheda", () => {
+    expect(NOMINE.map((n) => n.chiave)).toEqual(['responsabile_commessa', 'dt', 'capocantiere']);
+    expect(NOMINE.map((n) => n.etichetta)).toEqual([
+      'Responsabile di commessa',
+      'Direttore di cantiere',
+      'Capocantiere',
+    ]);
   });
 });
