@@ -126,7 +126,7 @@ public class UtentiAziendaService {
             throw e;
         }
         UtenteTenant user = conRuoli(created, new ArrayList<>(codici));
-        creaPersona(user, user.roles(), attore.id());
+        creaPersona(user, user.roles(), attore.id(), true);
         record(tenantId, attore.id(), actorName, "user.invite", Map.of("userId", user.id(), "username", user.username(),
                 "roles", input.roles()));
         // L'utente esiste già: se la posta non parte non è un errore dell'operazione, ma un invito da reinviare.
@@ -209,7 +209,7 @@ public class UtentiAziendaService {
         }
         List<String> ruoliOra = ruoli.ruoliPerUtente().getOrDefault(userId, List.of());
         if (nuoviRuoli != null) {
-            creaPersona(user, ruoliOra, attore.id());
+            creaPersona(user, ruoliOra, attore.id(), false);
         }
         return conRuoli(user, ruoliOra);
     }
@@ -219,11 +219,13 @@ public class UtentiAziendaService {
     /**
      * Gli utenti operaio e caposquadra compaiono nell'elenco personale di Maestranze (voce 1.12a). Un errore qui non
      * deve mai impedire di creare o modificare l'utente: si registra e basta (la riga si recupera con l'allineamento).
+     * Solo all'invito (email appena scritta dall'amministratore) una scheda esistente con la stessa email viene
+     * collegata invece di crearne una nuova (voce 1.12f).
      */
-    private void creaPersona(UtenteTenant u, List<String> codici, String attoreId) {
+    private void creaPersona(UtenteTenant u, List<String> codici, String attoreId, boolean invito) {
         try {
             persone.creaDaUtente(u.id(), u.username(), u.firstName(), u.lastName(), u.email(), u.enabled(), codici,
-                    attoreId);
+                    attoreId, invito);
         } catch (RuntimeException e) {
             LOG.warn("Scheda persona non creata per l'utente {}: {}", u.id(), e.toString());
         }

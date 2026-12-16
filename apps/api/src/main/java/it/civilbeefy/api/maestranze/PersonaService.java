@@ -172,11 +172,17 @@ public class PersonaService {
     /**
      * Crea la scheda persona di un utente con ruolo operaio o caposquadra (la crea una sola volta: se esiste già
      * una scheda collegata all'utente, anche cancellata, non fa nulla). Costo orario 0, da completare dall'ufficio.
-     * Ritorna vero se l'ha creata.
+     * Se nell'elenco c'è <b>una sola</b> scheda attiva senza utente con la stessa email (per esempio una persona del
+     * subappalto o del cottimo, voce 1.12f), collega quella invece di crearne una nuova: così la persona invia le sue
+     * ore sulla scheda che l'ufficio ha già. Il collegamento per email avviene solo con {@code collegaPerEmail}, cioè
+     * all'invito, quando un amministratore ha appena scritto l'email; mai nel cambio dei ruoli né nell'allineamento
+     * automatico: un utente che cambia da sé la propria email non deve potersi prendere la scheda di un altro.
+     * Ritorna vero se ha creato o collegato una scheda.
      */
     @Transactional
     public boolean creaDaUtente(String userId, String username, String nome, String cognome, String email,
-                                boolean attivo, java.util.Collection<String> ruoli, String utente) {
+                                boolean attivo, java.util.Collection<String> ruoli, String utente,
+                                boolean collegaPerEmail) {
         boolean capo = ruoli.contains(RUOLO_CAPOSQUADRA);
         if (!capo && !ruoli.contains(RUOLO_OPERAIO)) {
             return false;
@@ -186,6 +192,16 @@ public class PersonaService {
             return false;
         }
         var at = clock.instant();
+        if (collegaPerEmail && email != null && !email.isBlank()) {
+            var stessaEmail = repository
+                    .findByTenantIdAndEmailIgnoreCaseAndUserIdIsNullAndActiveTrueAndDeletedAtIsNull(tenantId, email.strip());
+            if (stessaEmail.size() == 1) {
+                Persona esistente = stessaEmail.get(0);
+                esistente.collegaUtente(userId, utente, at);
+                repository.saveAndFlush(esistente);
+                return true;
+            }
+        }
         String n = nome == null || nome.isBlank() ? username : nome;
         String c = cognome == null || cognome.isBlank() ? username : cognome;
         Persona p = new Persona(UUID.randomUUID(), tenantId, utente, at);
@@ -194,6 +210,13 @@ public class PersonaService {
                 null), utente, at);
         repository.saveAndFlush(p);
         return true;
+    }
+
+    /** Come sopra, senza collegare per email (allineamento automatico delle schede). */
+    @Transactional
+    public boolean creaDaUtente(String userId, String username, String nome, String cognome, String email,
+                                boolean attivo, java.util.Collection<String> ruoli, String utente) {
+        return creaDaUtente(userId, username, nome, cognome, email, attivo, ruoli, utente, false);
     }
 
     /** Cancellazione logica, idempotente: 204 anche se non esiste (non si rivela). Un caposquadra perde il ruolo. */

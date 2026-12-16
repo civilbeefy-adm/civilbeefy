@@ -187,6 +187,51 @@ class PersonaControllerTest extends TestIntegrazioneBase {
     }
 
     @Test
+    void anInvitedUserIsLinkedToTheExistingCardWithTheSameEmail() throws Exception {
+        UUID cottimista = UUID.randomUUID();
+        salva(tenantA, cottimista, """
+                {"kind":"piecework","firstName":"Ugo","lastName":"Gialli","companyName":"Gialli Ugo","hourlyCost":30,
+                 "email":"Ugo.Gialli@example.com","active":true}
+                """).andExpect(status().isOk());
+        // Stessa email in un'altra azienda: non conta.
+        salva(tenantB, UUID.randomUUID(), """
+                {"kind":"piecework","firstName":"Ugo","lastName":"Gialli","companyName":"Gialli Ugo","hourlyCost":30,
+                 "email":"ugo.gialli@example.com","active":true}
+                """).andExpect(status().isOk());
+
+        // Allineamento automatico: niente collegamento per email, nasce una scheda nuova (come prima).
+        boolean allineato = ContestoTenant.callAs(tenantA, () -> personaService.creaDaUtente("u-auto", "ugo2", "Ugo",
+                "Gialli", "ugo.gialli@example.com", true, java.util.List.of("operaio"), "admin"));
+        org.junit.jupiter.api.Assertions.assertTrue(allineato);
+        mvc.perform(get("/api/workers/" + cottimista).with(admin(tenantA))).andExpect(jsonPath("$.userId").doesNotExist());
+
+        // Invito: la scheda del cottimista con la stessa email si collega all'utente, senza doppioni.
+        boolean invitato = ContestoTenant.callAs(tenantA, () -> personaService.creaDaUtente("u-ugo", "ugo", "Ugo",
+                "Gialli", "ugo.gialli@example.com", true, java.util.List.of("operaio"), "admin", true));
+        org.junit.jupiter.api.Assertions.assertTrue(invitato);
+        mvc.perform(get("/api/workers/" + cottimista).with(admin(tenantA)))
+                .andExpect(jsonPath("$.userId").value("u-ugo"))
+                .andExpect(jsonPath("$.kind").value("piecework"))
+                .andExpect(jsonPath("$.hourlyCost").value(30));
+        mvc.perform(get("/api/workers").with(admin(tenantA))).andExpect(jsonPath("$.length()").value(2));
+        mvc.perform(get("/api/workers").with(admin(tenantB)))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].userId").doesNotExist());
+
+        // Due schede libere con la stessa email: nessuna scelta a caso, nasce una scheda nuova.
+        for (int i = 0; i < 2; i++) {
+            salva(tenantA, UUID.randomUUID(), """
+                    {"kind":"subcontract","firstName":"Pio","lastName":"Doppio","companyName":"Edil Sud","hourlyCost":30,
+                     "email":"pio@example.com","active":true}
+                    """).andExpect(status().isOk());
+        }
+        ContestoTenant.callAs(tenantA, () -> personaService.creaDaUtente("u-pio", "pio", "Pio", "Doppio",
+                "pio@example.com", true, java.util.List.of("operaio"), "admin", true));
+        mvc.perform(get("/api/workers").with(admin(tenantA)))
+                .andExpect(jsonPath("$[?(@.userId=='u-pio')].kind").value("company"));
+    }
+
+    @Test
     void subcontractRequiresTheCompanyName() throws Exception {
         String senzaDitta = """
                 {"kind":"subcontract","firstName":"Luca","lastName":"Gialli","hourlyCost":30,"active":true}

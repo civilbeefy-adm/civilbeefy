@@ -24,6 +24,7 @@ import {
   cigDiversa,
   cigEffettiva,
   csvOre,
+  daVerificare,
   etichettaMotivo,
   giornoIso,
   lunedi,
@@ -34,7 +35,7 @@ import {
 import { ETICHETTE_TIPO } from './personale.service';
 import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
 
-type Filtro = '' | 'daConfermare' | 'diverse';
+type Filtro = '' | 'daVerificare' | 'daConfermare' | 'diverse';
 
 interface Riga {
   persona: PersonaOre;
@@ -107,6 +108,9 @@ interface Riga {
               (change)="filtro.set($event.value)"
             >
               <mat-button-toggle value="">Tutti</mat-button-toggle>
+              <mat-button-toggle value="daVerificare"
+                >Da verificare ({{ daVerificareGiorno().length }})</mat-button-toggle
+              >
               <mat-button-toggle value="daConfermare">Da confermare</mat-button-toggle>
               <mat-button-toggle value="diverse">In giallo</mat-button-toggle>
             </mat-button-toggle-group>
@@ -163,7 +167,7 @@ interface Riga {
             <div class="tabella" role="table" aria-label="Ore del giorno">
               <div class="intestazione" role="row">
                 <span role="columnheader">Persona</span>
-                <span role="columnheader">Ore dell'operaio</span>
+                <span role="columnheader">Ore inviate</span>
                 <span role="columnheader">Ore capocantiere</span>
                 <span role="columnheader">Cassa integrazione</span>
                 <span role="columnheader">Stato</span>
@@ -178,12 +182,19 @@ interface Riga {
                         · {{ r.persona.companyName }}
                       }
                     </span>
+                    @if (r.persona.sendsOwnHours) {
+                      <span class="sotto app">
+                        <mat-icon aria-hidden="true">smartphone</mat-icon>Invia le ore dall'app
+                      </span>
+                    }
                   </span>
                   <span class="col-operaio" role="cell" [class.giallo]="!!r.ore && diverse(r.ore)">
                     <span class="num">{{
                       r.ore?.workerHours != null
                         ? formato(r.ore!.workerHours) + ' h'
-                        : 'Non segnate'
+                        : r.persona.sendsOwnHours
+                          ? 'Non ancora inviate'
+                          : 'Le scrive il capocantiere'
                     }}</span>
                     @if (r.ore?.workerActivity) {
                       <span class="sotto attivita" [matTooltip]="r.ore!.workerActivity!">{{
@@ -269,10 +280,26 @@ interface Riga {
                       >
                         <mat-icon>lock_open</mat-icon>
                       </button>
+                    } @else if (r.ore && verificare(r.ore)) {
+                      <span class="da-verificare">
+                        <mat-icon aria-hidden="true">rate_review</mat-icon>Da verificare
+                      </span>
                     } @else if (r.ore && effettive(r.ore) != null) {
                       <mat-icon aria-hidden="true">schedule</mat-icon>Da confermare
                     } @else {
                       <span class="assente">Nessuna ora</span>
+                    }
+                    @if (r.ore && !r.ore.confirmedAt && effettive(r.ore) != null) {
+                      <button
+                        mat-stroked-button
+                        type="button"
+                        class="conferma"
+                        (click)="salva(r, { confirmed: true })"
+                        [disabled]="bozzeCig()[r.persona.id] != null"
+                        [attr.aria-label]="'Conferma le ore di ' + nome(r.persona)"
+                      >
+                        Conferma
+                      </button>
                     }
                     @if (r.ore && !r.ore.confirmedAt) {
                       <button
@@ -297,10 +324,11 @@ interface Riga {
               </div>
             </div>
             <p class="legenda">
-              <span class="campione giallo" aria-hidden="true"></span>In giallo le ore dell'operaio
+              <span class="campione giallo" aria-hidden="true"></span>In giallo le ore inviate
               diverse da quelle del capocantiere: contano quelle del capocantiere. Un campo vuoto
-              conferma le ore dell'operaio; lo stesso vale per la cassa integrazione proposta, con
-              il suo motivo.
+              conferma le ore inviate; lo stesso vale per la cassa integrazione proposta, con il suo
+              motivo. «Da verificare»: ore inviate dalla persona dall'app, che aspettano il tuo
+              controllo.
             </p>
           }
         } @else {
@@ -391,7 +419,7 @@ interface Riga {
     .riga,
     .totale {
       display: grid;
-      grid-template-columns: minmax(0, 2fr) minmax(140px, 1.5fr) 112px 168px minmax(220px, 1fr);
+      grid-template-columns: minmax(0, 2fr) minmax(140px, 1.5fr) 112px 168px minmax(280px, 1fr);
       align-items: center;
       column-gap: 16px;
       padding: 0 20px;
@@ -470,6 +498,30 @@ interface Riga {
     }
     .assente {
       color: var(--mat-sys-on-surface-variant);
+    }
+    .da-verificare {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 10px 2px 8px;
+      border-radius: var(--mat-sys-corner-full);
+      background: var(--mat-sys-secondary-container);
+      color: var(--mat-sys-on-secondary-container);
+      font: var(--mat-sys-label-large);
+    }
+    .da-verificare mat-icon,
+    .app mat-icon {
+      width: 18px;
+      height: 18px;
+      font-size: 18px;
+    }
+    .app {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .conferma {
+      margin-left: auto;
     }
     .totale {
       min-height: 52px;
@@ -603,6 +655,7 @@ export class OreCantierePage implements OnInit {
   /** Ore di cassa integrazione scritte senza motivo: restano qui finché il motivo non è scelto. */
   protected readonly bozzeCig = signal<Record<string, number>>({});
   protected readonly effettive = oreEffettive;
+  protected readonly verificare = daVerificare;
 
   /** Persone del subappalto e del cottimo: la ditta ha le sue ore in «Gestione squadre» (voce 1.12r). */
   private readonly personeSubappalto = computed(() =>
@@ -619,12 +672,19 @@ export class OreCantierePage implements OnInit {
         (p) => ore.has(p.id) || aggiunte.has(p.id) || (p.active && p.siteId === this.siteId()),
       )
       .map((persona) => ({ persona, ore: ore.get(persona.id) }));
-    if (this.filtro() === 'daConfermare') {
+    if (this.filtro() === 'daVerificare') {
+      elenco = elenco.filter((r) => r.ore && daVerificare(r.ore));
+    } else if (this.filtro() === 'daConfermare') {
       elenco = elenco.filter((r) => r.ore && !r.ore.confirmedAt && oreEffettive(r.ore) != null);
     } else if (this.filtro() === 'diverse') {
       elenco = elenco.filter((r) => r.ore && (oreDiverse(r.ore) || cigDiversa(r.ore)));
     }
     return elenco;
+  });
+  /** Righe del giorno con ore inviate dalla persona e non ancora verificate (voce 1.12f), senza filtri. */
+  protected readonly daVerificareGiorno = computed(() => {
+    const persone = new Set(this.personeSubappalto().map((p) => p.id));
+    return this.righeDelGiorno().filter((r) => persone.has(r.workerId) && daVerificare(r));
   });
   protected readonly daConfermare = computed(() =>
     this.righe().filter((r) => r.ore && !r.ore.confirmedAt && oreEffettive(r.ore) != null),
@@ -646,7 +706,10 @@ export class OreCantierePage implements OnInit {
   });
   protected readonly sintesi = computed(() => {
     const c = this.cantieri().find((x) => x.id === this.siteId());
-    return c ? `${c.name}` : '';
+    const n = this.daVerificareGiorno().length;
+    const daVedere =
+      n === 0 ? '' : ` · ${n} ${n === 1 ? 'riga da verificare' : 'righe da verificare'}`;
+    return c ? `${c.name}${daVedere}` : '';
   });
   protected readonly giorniSettimana = computed(() => {
     const inizio = lunedi(this.giorno());

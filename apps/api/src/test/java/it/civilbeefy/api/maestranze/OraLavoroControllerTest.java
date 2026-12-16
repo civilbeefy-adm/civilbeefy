@@ -294,6 +294,44 @@ class OraLavoroControllerTest extends TestIntegrazioneBase {
         ore(soloDitta, UUID.randomUUID(), capocantiereScrive(subappalto, "4", "0", false)).andExpect(status().isForbidden());
     }
 
+    /** Voce 1.12f: la persona del subappalto con utente collegato invia le sue ore, il capocantiere le verifica. */
+    @Test
+    void aSubcontractWorkerSendsHisHoursAndTheManagerVerifiesThem() throws Exception {
+        UUID neri = persona(tenantA, "Neri", "piecework",
+                ",\"companyName\":\"Neri Pietro\",\"userId\":\"u-neri\",\"siteId\":\"" + sito + "\"");
+        UUID id = UUID.randomUUID();
+        ore(operaio("u-neri"), id, operaioScrive(neri, sito, "9", true))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.workerSentAt").exists())
+                .andExpect(jsonPath("$.confirmedAt").doesNotExist());
+        // Solo le sue: non quelle di un altro del subappalto né della ditta.
+        ore(operaio("u-neri"), UUID.randomUUID(), operaioScrive(subappalto, sito, "8", true))
+                .andExpect(status().isForbidden());
+        ore(operaio("u-neri"), UUID.randomUUID(), operaioScrive(luca, sito, "8", true)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/work-hours/mine").param("from", oggi).with(operaio("u-neri")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.me.kind").value("piecework"))
+                .andExpect(jsonPath("$.me.sendsOwnHours").value(false))
+                .andExpect(jsonPath("$.people.length()").value(1))
+                .andExpect(jsonPath("$.rows.length()").value(1));
+
+        // Il capocantiere vede le ore inviate, sa chi le invia da sé e non vede l'utente collegato.
+        mvc.perform(get("/api/work-hours").param("siteId", sito.toString()).param("from", oggi).with(capocantiere(tenantA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.people[?(@.id=='" + neri + "')].sendsOwnHours").value(true))
+                .andExpect(jsonPath("$.people[?(@.id=='" + subappalto + "')].sendsOwnHours").value(false))
+                .andExpect(jsonPath("$.people[0].userId").doesNotExist())
+                .andExpect(jsonPath("$.rows[?(@.workerId=='" + neri + "')].workerHours").value(9.0));
+        // Corregge e conferma: in giallo, e la persona non cambia più le ore.
+        ore(capocantiere(tenantA), id, capocantiereScrive(neri, "8", "0", true))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.differs").value(true))
+                .andExpect(jsonPath("$.effectiveHours").value(8));
+        ore(operaio("u-neri"), id, operaioScrive(neri, sito, "10", true)).andExpect(status().isConflict());
+        // Un capocantiere di un'altra azienda non la vede né la tocca.
+        ore(capocantiere(tenantB), id, capocantiereScrive(neri, "1", "0", true)).andExpect(status().isUnprocessableEntity());
+    }
+
     @Test
     void aTenantDoesNotSeeTheHoursOfAnother() throws Exception {
         UUID id = UUID.randomUUID();
