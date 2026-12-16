@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "roboto",
+        "createdAt": "2026-12-16T11:36:42.281Z",
+        "reason": "Claude: il prototipo imita l'app Angular Material, che usa Roboto"
+      }
+    ]
+  }
+}
