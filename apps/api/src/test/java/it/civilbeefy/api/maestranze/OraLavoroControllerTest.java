@@ -308,6 +308,21 @@ class OraLavoroControllerTest extends TestIntegrazioneBase {
         ore(operaio("u-neri"), UUID.randomUUID(), operaioScrive(subappalto, sito, "8", true))
                 .andExpect(status().isForbidden());
         ore(operaio("u-neri"), UUID.randomUUID(), operaioScrive(luca, sito, "8", true)).andExpect(status().isForbidden());
+        // Il pallino del menu: una riga da verificare, solo per chi gestisce il subappalto e solo nella sua azienda.
+        mvc.perform(get("/api/work-hours/to-verify/count").with(capocantiere(tenantA)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.count").value(1));
+        mvc.perform(get("/api/work-hours/to-verify/count").with(capocantiere(tenantB)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.count").value(0));
+        mvc.perform(get("/api/work-hours/to-verify/count").with(operaio("u-neri"))).andExpect(status().isForbidden());
+        // Un capocantiere con i soli cantieri assegnati non conta le righe di un cantiere che non è suo.
+        ContestoTenant.runAs(tenantA, () -> jdbc.update("INSERT INTO user_roles (tenant_id, user_id, role_id) "
+                + "SELECT tenant_id, 'u-cc-suoi', id FROM tenant_roles WHERE tenant_id = ? AND code = 'capocantiere'",
+                tenantA));
+        ContestoTenant.runAs(tenantA, () -> jdbc.update(
+                "UPDATE tenant_roles SET data_scope = 'assigned' WHERE tenant_id = ? AND code = 'capocantiere'", tenantA));
+        mvc.perform(get("/api/work-hours/to-verify/count").with(JwtDiTest.person(tenantA, "u-cc-suoi", "CC",
+                        "s@example.com", "maestranze-subappalto:view")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.count").value(0));
         mvc.perform(get("/api/work-hours/mine").param("from", oggi).with(operaio("u-neri")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.me.kind").value("piecework"))
@@ -328,6 +343,8 @@ class OraLavoroControllerTest extends TestIntegrazioneBase {
                 .andExpect(jsonPath("$.differs").value(true))
                 .andExpect(jsonPath("$.effectiveHours").value(8));
         ore(operaio("u-neri"), id, operaioScrive(neri, sito, "10", true)).andExpect(status().isConflict());
+        mvc.perform(get("/api/work-hours/to-verify/count").with(capocantiere(tenantA)))
+                .andExpect(jsonPath("$.count").value(0));
         // Un capocantiere di un'altra azienda non la vede né la tocca.
         ore(capocantiere(tenantB), id, capocantiereScrive(neri, "1", "0", true)).andExpect(status().isUnprocessableEntity());
     }

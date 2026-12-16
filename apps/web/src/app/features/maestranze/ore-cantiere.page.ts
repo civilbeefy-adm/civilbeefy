@@ -33,6 +33,7 @@ import {
   oreEffettive,
 } from './ore.service';
 import { ETICHETTE_TIPO } from './personale.service';
+import { OreDaVerificareService } from './ore-da-verificare.service';
 import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
 
 type Filtro = '' | 'daVerificare' | 'daConfermare' | 'diverse';
@@ -632,6 +633,7 @@ export class OreCantierePage implements OnInit {
   private readonly profilo = inject(ProfiloService);
   private readonly snack = inject(MatSnackBar);
   private readonly dialog = inject(MatDialog);
+  private readonly pallino = inject(OreDaVerificareService);
 
   protected readonly oggi = giornoIso();
   protected readonly giorno = signal(this.oggi);
@@ -875,6 +877,7 @@ export class OreCantierePage implements OnInit {
       await this.service.remove(r.ore);
       const id = r.ore.id;
       this.vista.update((v) => (v ? { ...v, rows: v.rows.filter((x) => x.id !== id) } : v));
+      void this.pallino.aggiornaDopoInvio();
     }
   }
 
@@ -907,6 +910,7 @@ export class OreCantierePage implements OnInit {
   }
 
   private sostituisci(nuove: RigaOre[]): void {
+    void this.pallino.aggiornaDopoInvio();
     const id = new Set(nuove.map((r) => r.id));
     this.vista.update((v) =>
       v ? { ...v, rows: [...v.rows.filter((r) => !id.has(r.id)), ...nuove] } : v,

@@ -65,6 +65,16 @@ public class OraLavoroController {
         return service.cantiere(siteId, from, to, jwt.getSubject(), permessi(auth));
     }
 
+    /** Numero delle righe di subappalto e cottimo da verificare (pallino del menu, voce 1.12f). */
+    @GetMapping("/to-verify/count")
+    @PreAuthorize("hasAuthority('maestranze-subappalto:view')")
+    public ConteggioDaVerificare toVerifyCount(@AuthenticationPrincipal Jwt jwt) {
+        return new ConteggioDaVerificare(service.daVerificare(jwt.getSubject()));
+    }
+
+    public record ConteggioDaVerificare(long count) {
+    }
+
     /** Upsert idempotente, compatibile con il reinvio dalla outbox. */
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyAuthority('maestranze-ore:edit', 'maestranze-squadra:edit', 'maestranze-personale:edit', "

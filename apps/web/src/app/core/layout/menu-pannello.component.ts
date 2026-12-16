@@ -182,6 +182,8 @@ interface Molla {
                 <span class="testo dissolve">{{ v.etichetta }}</span>
                 @if (v.rotta === '/notifiche' && badgeNotifiche() > 0) {
                   <span class="conteggio">{{ badgeNotifiche() }}</span>
+                } @else if (conteggioVoce(v.rotta) > 0) {
+                  <span class="conteggio">{{ conteggioVoce(v.rotta) }}</span>
                 }
               </a>
             }
@@ -625,6 +627,12 @@ interface Molla {
 export class MenuPannelloComponent {
   readonly voci = input.required<VoceMenu[]>();
   readonly badgeNotifiche = input(0);
+  /** Pallini con un numero su altre voci, per rotta (es. ore da verificare, voce 1.12f). */
+  readonly badgeVoci = input<Record<string, number>>({});
+
+  protected conteggioVoce(rotta: string | undefined): number {
+    return rotta ? (this.badgeVoci()[rotta] ?? 0) : 0;
+  }
   readonly stato = input<StatoPannello>('aperto');
   /** Emesso quando si sceglie una voce (il menu a scomparsa si chiude). */
   readonly scelta = output<void>();

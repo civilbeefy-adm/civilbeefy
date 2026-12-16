@@ -1,3 +1,4 @@
+import { OreDaVerificareService } from '../../features/maestranze/ore-da-verificare.service';
 import { DatiAziendaDialog } from '../../features/azienda/dati-azienda.dialog';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, computed, inject, viewChild } from '@angular/core';
@@ -155,7 +156,11 @@ import { SincronizzazioneService } from '../sincronizzazione/sincronizzazione.se
     </mat-toolbar>
 
     @if (barraSuperiore()) {
-      <app-menu-barra [voci]="nav()" [badgeNotifiche]="notifications.badge()" />
+      <app-menu-barra
+        [voci]="nav()"
+        [badgeNotifiche]="notifications.badge()"
+        [badgeVoci]="badgeVoci()"
+      />
     }
     <mat-sidenav-container class="container" autosize>
       @if (!barraSuperiore()) {
@@ -173,6 +178,7 @@ import { SincronizzazioneService } from '../sincronizzazione/sincronizzazione.se
             <app-menu-pannello
               [voci]="nav()"
               [badgeNotifiche]="notifications.badge()"
+              [badgeVoci]="badgeVoci()"
               [stato]="statoPannello()"
               (statoCambiato)="layout.impostaPannello($event)"
             />
@@ -180,6 +186,7 @@ import { SincronizzazioneService } from '../sincronizzazione/sincronizzazione.se
             <app-menu-comandi
               [voci]="nav()"
               [badgeNotifiche]="notifications.badge()"
+              [badgeVoci]="badgeVoci()"
               [ridotto]="ridotto()"
               [riducibile]="!handset()"
               (alterna)="layout.alternaRiduzione()"
@@ -352,6 +359,11 @@ export class ShellComponent {
   readonly branding = inject(BrandingService);
   readonly profile = inject(ProfiloService);
   readonly notifications = inject(NotificheService);
+  private readonly oreDaVerificare = inject(OreDaVerificareService);
+  /** Pallini con un numero sulle voci di menu diverse dalle notifiche. */
+  protected readonly badgeVoci = computed(() => ({
+    '/maestranze/subappalto': this.oreDaVerificare.conteggio(),
+  }));
   readonly sync = inject(SincronizzazioneService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
@@ -423,6 +435,7 @@ export class ShellComponent {
     void this.entitlements.load();
     void this.sync.refreshPending();
     this.sync.startPullPolling();
+    this.oreDaVerificare.avvia();
     // Foto scattate senza campo nella sessione precedente: partono appena c'è connessione.
     void this.attachments.uploadPending();
   }

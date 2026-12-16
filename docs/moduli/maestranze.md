@@ -233,8 +233,13 @@ collegato, oppure le scrive il capocantiere. Nessuna migrazione: si usano i camp
   collegato); stato **«Da verificare»** per le ore inviate che non ha ancora corretto né confermato (corrette e non
   confermate restano «Da confermare»), con filtro e conteggio; **«Conferma»** per la singola riga oltre a «Conferma le
   ore del giorno». Per chi non ha utente le ore le scrive lui («Le scrive il capocantiere»).
-- **Scelte provvisorie** (domande sulla issue): nessuna notifica al capocantiere quando arrivano ore da verificare;
-  la persona entra con il ruolo Operaio (nessun ruolo dedicato al subappalto).
+- **Pallino nel menu**: sulla voce «Subappalto e cottimo» un pallino con il numero delle righe da verificare sui
+  cantieri del suo ambito (`GET /api/work-hours/to-verify/count`, `maestranze-subappalto:view`, solo il numero),
+  aggiornato ogni minuto con la pagina visibile, al ritorno della rete e dopo ogni conferma o correzione
+  (`OreDaVerificareService`; i menu ricevono i pallini per rotta in `badgeVoci`). Nessuna notifica per ogni invio.
+- **Risposte di Alex del 16/12/2026** (issue #171): 1) pallino con il numero sulla voce di menu, niente notifica per
+  ogni invio; 2) la persona del subappalto entra con il ruolo **Operaio**, nessun ruolo dedicato; 3) il titolare della
+  ditta **non** invia le ore dei suoi operai: ognuno invia le sue oppure le scrive il capocantiere.
 
 ## Fuori scopo (per ora)
 Scheda completa HR (contratto, IBAN, scadenze, vestiario), corsi e attestati letti con IA, ferie e malattia,
@@ -259,9 +264,10 @@ una squadra al giorno, cantiere fisso, solo personale della ditta, cambio di cap
 1.12e: migrazione V28, test (proposta con motivo obbligatorio e valido, al massimo 24 ore, conferma o modifica del
 capocantiere in giallo, caposquadra solo per la sua squadra), motivo nel CSV, documentazione.
 1.12f: nessuna migrazione; test (`OraLavoroControllerTest`: la persona del cottimo invia solo le sue ore, il
-capocantiere le vede con «invia da sé», le corregge e conferma, poi la persona non le cambia, altra azienda esclusa;
+capocantiere le vede con «invia da sé», le corregge e conferma, poi la persona non le cambia, altra azienda esclusa,
+pallino che conta solo i cantieri dell'ambito;
 `PersonaControllerTest`: collegamento per email solo all'invito, una sola scheda, isolamento tra aziende) e della
-logica «Da verificare» (`ore.service.spec.ts`), documentazione.
+logica «Da verificare» (`ore.service.spec.ts`) e del pallino (`ore-da-verificare.service.spec.ts`), documentazione.
 1.12i: solo frontend, nessuna migrazione; test della logica (`personale.excel.spec.ts`: export, riconoscimento senza
 duplicati, riga esportata e reimportata invariata, cantiere e rilascio, chi è in squadra, righe scartate con il
 motivo) e dei filtri (`personale.filtri.spec.ts`), documentazione.

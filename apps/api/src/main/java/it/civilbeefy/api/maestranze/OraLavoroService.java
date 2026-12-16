@@ -119,6 +119,18 @@ public class OraLavoroService {
         return vista(tenantId, personaDi(tenantId, utente).orElse(null), elenco, righe, true);
     }
 
+    /**
+     * Quante righe di subappalto e cottimo aspettano la verifica del capocantiere sui cantieri del suo ambito (voce
+     * 1.12f, pallino sulla voce di menu «Subappalto e cottimo»). Solo un numero: nessun dato delle persone.
+     */
+    @Transactional(readOnly = true)
+    public long daVerificare(String utente) {
+        UUID tenantId = ContestoTenant.require();
+        var visibili = ambiti.risorseVisibili(tenantId, utente, TIPO_CANTIERE);
+        return repository.daVerificare(tenantId).stream().filter(c -> visibili.consente(c.getSiteId()))
+                .mapToLong(OraLavoroRepository.DaVerificare::getRighe).sum();
+    }
+
     /** Upsert idempotente (anche dalla outbox): scrive solo i campi del ruolo dichiarato in {@code input.role()}. */
     @Transactional
     public OraLavoroDto upsert(UUID id, OraLavoroDto.Input input, String utente, Set<String> autorita) {
