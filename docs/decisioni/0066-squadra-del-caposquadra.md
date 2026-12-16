@@ -44,8 +44,12 @@ vedere tutte le persone e metterle sotto un caposquadra.
    (`audit_ruoli` con origine `system` e come attore chi ha nominato) limitata a quei due ruoli, quindi senza la regola
    «nessuna escalation»: nominare è già consentito a chi ha `maestranze-elenco:edit`. L'utente deve esistere
    nell'azienda: il `user_id` della scheda è scritto da chi gestisce il personale, e un identificativo inventato o di
-   un'altra azienda non riceve ruoli. Il legame va in un solo verso: un ruolo tolto da «Utenti» non revoca il
-   caposquadra, e i caposquadra nominati prima di 1.12s non sono stati allineati.
+   un'altra azienda non riceve ruoli; se il provider di identità non risponde, la nomina vale senza ruolo (log). Il
+   legame va in un solo verso: un ruolo tolto da «Utenti» non revoca il caposquadra, e i caposquadra nominati prima di
+   1.12s non sono stati allineati. La revoca toglie `caposquadra` anche se era stato assegnato a mano.
+   **Rischio accettato**: chi ha `maestranze-elenco:edit` può dare `caposquadra` a qualunque utente dell'azienda (anche
+   a sé) collegandolo a una scheda e nominandola. Va bene finché il ruolo resta vicino al modello; un'azienda che
+   aggiunge permessi forti al proprio `caposquadra` li rende raggiungibili da chi gestisce il personale.
 
 ## Conseguenze
 - Più semplice: una sola fonte (la scheda persona) per squadra e cantiere, scritta con l'outbox delle persone.

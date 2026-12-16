@@ -45,8 +45,8 @@ import org.springframework.web.server.ResponseStatusException;
  * <p>Regole, tutte verificate qui e non nel frontend:
  * <ul>
  *   <li>L'azienda è sempre quella del token ({@link ContestoTenant}); nessun metodo riceve un id di azienda.</li>
- *   <li>Ogni scrittura è una sola transazione che prende il blocco di riga sull'azienda
- *       ({@code SELECT … FOR UPDATE}): le scritture della stessa azienda si serializzano anche tra istanze,
+ *   <li>Ogni scrittura è una sola transazione che prende il blocco sull'azienda (advisory e
+ *       {@code SELECT … FOR NO KEY UPDATE}): le scritture della stessa azienda si serializzano anche tra istanze,
  *       quindi il controllo «resta almeno un titolare del ruolo di sistema» non si può aggirare con due
  *       richieste concorrenti.</li>
  *   <li>Nessuna escalation: si può aggiungere a un ruolo, o assegnare, solo ciò che chi agisce ha già. Il
@@ -478,15 +478,16 @@ public class GestioneRuoliService {
         if (utente == null || !UTENTE.matcher(utente).matches()) {
             return;
         }
-        if (caposquadra && !utenti.esiste(tenantId, utente)) {
-            log.info("Nessun ruolo caposquadra: l'utente collegato alla scheda non è di questa azienda");
+        if (caposquadra && !esisteNellAzienda(tenantId, utente)) {
             return;
         }
         Contesto ctx = new Contesto(tenantId, new Attore(attore, List.of()), ORIGINE_SISTEMA, false, null);
         Map<String, Object> dettagli = Map.of("reason", "team_leader");
         boolean[] cambiato = {false};
         tx.executeWithoutResult(status -> {
-            bloccaAzienda(tenantId);
+            // Solo il blocco advisory: la riga dell'azienda è già in KEY SHARE (chiave esterna di workers) nella
+            // transazione del chiamante. Il ruolo di sistema qui non si tocca, quindi non serve altro.
+            bloccaRuoli(tenantId);
             Map<String, RuoloDb> azienda = ruoliPerCodice(tenantId);
             RuoloDb capo = azienda.get(CAPOSQUADRA);
             RuoloDb operaio = azienda.get(OPERAIO);
@@ -510,6 +511,22 @@ public class GestioneRuoliService {
         if (cambiato[0]) {
             espelliDopoIlCommit(tenantId, utente);
         }
+    }
+
+    /**
+     * L'utente esiste nel provider di identità per questa azienda. Se il provider non risponde la nomina resta valida
+     * senza ruolo (log): la scheda persona non deve fallire, né la outbox ripeterla all'infinito.
+     */
+    private boolean esisteNellAzienda(UUID tenantId, String utente) {
+        try {
+            if (utenti.esiste(tenantId, utente)) {
+                return true;
+            }
+            log.info("Nessun ruolo caposquadra: l'utente collegato alla scheda non è di questa azienda");
+        } catch (RuntimeException e) {
+            log.warn("Nessun ruolo caposquadra: provider di identità non raggiungibile ({})", e.getMessage());
+        }
+        return false;
     }
 
     private void espelliDopoIlCommit(UUID tenantId, String utente) {
@@ -763,13 +780,21 @@ public class GestioneRuoliService {
     // ---------------------------------------------------------------- interni
 
     private void bloccaAzienda(UUID tenantId) {
-        // Stesso blocco del riconciliatore dei modelli, che non può bloccare la riga dell'azienda (RLS del worker).
-        jdbc.query("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", rs -> {
-        }, "ruoli:" + tenantId);
-        List<UUID> righe = jdbc.queryForList("SELECT id FROM tenants WHERE id = ? FOR UPDATE", UUID.class, tenantId);
+        bloccaRuoli(tenantId);
+        // NO KEY UPDATE e non UPDATE: è compatibile con il KEY SHARE delle chiavi esterne verso tenants, così chi
+        // inserisce righe dell'azienda (es. una scheda persona che poi aspetta bloccaRuoli) non va in deadlock.
+        List<UUID> righe = jdbc.queryForList("SELECT id FROM tenants WHERE id = ? FOR NO KEY UPDATE", UUID.class,
+                tenantId);
         if (righe.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Azienda non trovata");
         }
+    }
+
+    /** Blocco advisory delle scritture sui ruoli dell'azienda; lo stesso del riconciliatore dei modelli. */
+    private void bloccaRuoli(UUID tenantId) {
+        // Il riconciliatore non può bloccare la riga dell'azienda (RLS del worker): basta questo per metterli in fila.
+        jdbc.query("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", rs -> {
+        }, "ruoli:" + tenantId);
     }
 
     private Contesto ctxAzienda(Attore attore) {

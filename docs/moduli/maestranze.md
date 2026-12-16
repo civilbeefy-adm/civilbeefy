@@ -176,7 +176,8 @@ caposquadra (`workers.team_leader_id`); il suo id è quello del caposquadra e il
   ruoli torna `operaio`. È un'azione di sistema (`GestioneRuoliService.allineaCaposquadra`, `audit_ruoli` con origine
   `system`, attore chi ha nominato, `details.reason = team_leader`) senza la regola «nessuna escalation», limitata a
   `caposquadra` e `operaio`; l'utente deve esistere nell'azienda (un `user_id` inventato o di un'altra azienda non
-  riceve ruoli). Conta solo la nomina, non lo stato attivo; i caposquadra nominati prima non sono stati allineati; un
+  riceve ruoli; provider di identità irraggiungibile: nomina senza ruolo). Rischio accettato nell'ADR: chi gestisce il
+  personale può dare `caposquadra` a qualunque utente dell'azienda. Conta solo la nomina, non lo stato attivo; i caposquadra nominati prima non sono stati allineati; un
   ruolo tolto da «Utenti» non revoca il caposquadra. Scheda senza utente: nessun ruolo, avviso alla nomina e icona
   `no_accounts` sulla scheda della squadra.
 - **Punto aperto**: subappalto e cottimo nelle squadre.
