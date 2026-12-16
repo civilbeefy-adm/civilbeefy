@@ -245,11 +245,16 @@ export class DbLocale extends Dexie {
       fuel_movements: 'id, tenantId, siteId, tankId',
     });
     // Maestranze, squadre (voce 1.12q, ADR 0066): la squadra è il caposquadra della scheda persona, non più
-    // un'entità: le tabelle della 1.12n si tolgono.
-    this.version(18).stores({
-      squads: null,
-      squad_members: null,
-    });
+    // un'entità: le tabelle della 1.12n si tolgono, con le loro modifiche ancora in coda (il server non ha più
+    // `/api/squads` né `/api/squad-members`).
+    this.version(18)
+      .stores({
+        squads: null,
+        squad_members: null,
+      })
+      .upgrade((tx) =>
+        tx.table('outbox').where('entity').anyOf('squads', 'squad-members').delete(),
+      );
   }
 }
 

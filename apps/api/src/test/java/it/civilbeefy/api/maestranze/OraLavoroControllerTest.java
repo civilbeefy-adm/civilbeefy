@@ -84,16 +84,26 @@ class OraLavoroControllerTest extends TestIntegrazioneBase {
         inSquadra(tenantA, squadraVerdi, mario);
     }
 
-    /** La squadra è il caposquadra (ADR 0066): lo mette sul cantiere e ne restituisce l'id. */
+    /**
+     * La squadra è il caposquadra (ADR 0066): lo mette sul cantiere e ne restituisce l'id. Il suo periodo nello
+     * storico parte da 30 giorni fa, così vale anche per le ore dei giorni passati.
+     */
     private UUID squadra(UUID tenant, UUID sito, UUID capo, String nome) {
         ContestoTenant.runAs(tenant, () -> jdbc.update("UPDATE workers SET site_id = ? WHERE id = ?", sito, capo));
+        retrodata(tenant, capo);
         return capo;
     }
 
-    /** Mette una persona nella squadra del caposquadra (senza toccare il cantiere della sua scheda). */
+    /** Mette una persona nella squadra del caposquadra da 30 giorni fa (senza toccare il cantiere della sua scheda). */
     private void inSquadra(UUID tenant, UUID squadra, UUID persona) {
         ContestoTenant.runAs(tenant, () -> jdbc.update("UPDATE workers SET team_leader_id = ? WHERE id = ?", squadra,
                 persona));
+        retrodata(tenant, persona);
+    }
+
+    private void retrodata(UUID tenant, UUID persona) {
+        ContestoTenant.runAs(tenant, () -> jdbc.update("UPDATE team_leader_history SET valid_from = valid_from - "
+                + "interval '30 days' WHERE worker_id = ? AND valid_until IS NULL", persona));
     }
 
     private JwtRequestPostProcessor admin(UUID tenant) {
@@ -357,8 +367,12 @@ class OraLavoroControllerTest extends TestIntegrazioneBase {
 
     @Test
     void theTeamLeaderOnlyWritesForPeopleInHisSquadThatDay() throws Exception {
-        // Mario esce dalla squadra: il caposquadra non scrive più per lui.
-        ContestoTenant.runAs(tenantA, () -> jdbc.update("UPDATE workers SET team_leader_id = NULL WHERE id = ?", mario));
+        // Mario è uscito dalla squadra 10 giorni fa: il caposquadra non scrive più per lui.
+        ContestoTenant.runAs(tenantA, () -> {
+            jdbc.update("UPDATE workers SET team_leader_id = NULL WHERE id = ?", mario);
+            jdbc.update("UPDATE team_leader_history SET valid_until = now() - interval '10 days' WHERE worker_id = ?",
+                    mario);
+        });
         ore(caposquadra(), UUID.randomUUID(), operaioScrive(mario, sito, "8", true)).andExpect(status().isForbidden());
         mvc.perform(get("/api/work-hours/team").param("from", oggi).with(caposquadra()))
                 .andExpect(jsonPath("$.people.length()").value(1));

@@ -82,6 +82,20 @@ public interface PersonaRepository extends JpaRepository<Persona, UUID> {
             """, nativeQuery = true)
     int liberaLaSquadra(UUID tenantId, UUID leaderId, String utente);
 
+    /**
+     * Vero se, in un momento del giorno (a Roma), {@code persona} stava nella squadra di {@code capo}, o era lei stessa
+     * il caposquadra: lo dice lo storico {@code team_leader_history} (V38).
+     */
+    @Query(value = """
+            select exists (select 1 from team_leader_history h
+                           where h.tenant_id = :tenantId and h.worker_id = :persona
+                             and ((not h.team_leader and h.leader_id = :capo) or (h.team_leader and h.worker_id = :capo))
+                             and h.valid_from < cast(cast(:giorno as date) + 1 as timestamp) at time zone 'Europe/Rome'
+                             and (h.valid_until is null
+                                  or h.valid_until > cast(cast(:giorno as date) as timestamp) at time zone 'Europe/Rome'))
+            """, nativeQuery = true)
+    boolean guidavaIl(UUID tenantId, UUID capo, UUID persona, LocalDate giorno);
+
     interface Appartenenza {
         String getWorkerId();
         String getLeaderId();

@@ -158,7 +158,8 @@ caposquadra (`workers.team_leader_id`); il suo id è quello del caposquadra e il
 - **Regole (server, `PersonaService`)**: sotto un caposquadra va solo una persona della ditta che non guida una squadra,
   e prende il cantiere del caposquadra (il campo cantiere inviato si ignora). Salvando un caposquadra le sue persone lo
   seguono sul cantiere; se non è più caposquadra, non è più attivo o viene cancellato tornano libere (`team_leader_id`
-  nullo) sul cantiere dove sono. Nessun permesso nuovo: serve `maestranze-elenco:edit` (il capocantiere).
+  nullo) sul cantiere dove sono. Il caposquadra deve essere attivo e della ditta. Nessun permesso nuovo: serve
+  `maestranze-elenco:edit` (il capocantiere); con dati «assegnati» solo sui propri cantieri (404 fuori ambito).
 - **Pagina «Gestione squadre»** (`/maestranze/squadre`, `gestione-squadre.page.ts`, guardia `maestranze-elenco:view`)
   sul cantiere dell'intestazione: in alto le schede delle squadre (caposquadra, persone con «✕» per toglierle, campo
   «Aggiungi persona» con autocompletamento, «Revoca caposquadra» con conferma se ha persone); in basso le **persone
@@ -166,8 +167,10 @@ caposquadra (`workers.team_leader_id`); il suo id è quello del caposquadra e il
   qualifica, ditta o tipo, e per ogni persona della ditta «Aggiungi a squadra» e «Nomina caposquadra» (da disponibile
   prende il cantiere da oggi). Subappalto e cottimo si vedono ma non si assegnano. Senza `:edit` la pagina è in sola
   lettura. Ogni azione è un salvataggio della scheda persona dalla outbox (`squadre.service.ts`, funzioni pure in
-  `squadre.model.ts`); le tabelle Dexie `squads` e `squad_members` sono tolte (`version(18)`).
-- **Ore, rapportini, lista da fare**: `AppartenenzeSquadra` ricava la squadra dal caposquadra (situazione di oggi);
+  `squadre.model.ts`); le tabelle Dexie `squads` e `squad_members` sono tolte (`version(18)`, che toglie anche le loro
+  modifiche rimaste in coda). Un caposquadra cambia cantiere dall'elenco personale e la sua squadra lo segue.
+- **Ore, rapportini, lista da fare**: `AppartenenzeSquadra` ricava la squadra dal caposquadra (situazione di oggi;
+  per le ore di un giorno passato il caposquadra ha diritto solo se lo storico dice che guidava la persona quel giorno);
   `PersonaDto` e `PersonaOre` portano ancora `squadId` (= id del caposquadra) e `squadName`. Il `group_key` del
   rapportino e `assignee_teams` della lista da fare tornano l'id del caposquadra: V38 ha convertito i dati di 1.12o; gli
   id di squadre senza caposquadra restano com'erano. Vedi [rapportini](rapportini.md).

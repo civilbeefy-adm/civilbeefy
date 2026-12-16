@@ -67,19 +67,24 @@ BEGIN
         FROM squadra_membri m JOIN squadre s ON s.id = m.squad_id AND s.tenant_id = m.tenant_id
         WHERE m.tenant_id = t AND m.deleted_at IS NULL AND s.deleted_at IS NULL AND m.valid_from <= oggi_roma();
 
-        -- 2. La scheda delle persone della ditta torna la fonte: il caposquadra è quello della squadra di oggi (nessuno
-        --    se non è in squadra o se la squadra non ha caposquadra), il cantiere quello della squadra.
+        -- 2. La scheda delle persone della ditta torna la fonte: il caposquadra è quello della squadra di oggi, il
+        --    cantiere quello della squadra. Nessun caposquadra se non è in squadra, se la squadra non ne ha uno valido
+        --    (caposquadra, attivo, della ditta) o se la persona è a sua volta caposquadra (1.12m lo permetteva: un
+        --    caposquadra non sta nella squadra di un altro, ADR 0066).
         UPDATE workers w
         SET team_leader_id = x.leader_id,
             site_id = COALESCE(x.site_id, w.site_id),
             version = w.version + 1, updated_at = now(), updated_by = 'migrazione V38'
         FROM (SELECT w2.id,
-                     CASE WHEN sq.leader_id = w2.id THEN NULL ELSE sq.leader_id END AS leader_id,
+                     CASE WHEN w2.team_leader OR NOT sq.capo_valido THEN NULL ELSE sq.leader_id END AS leader_id,
                      sq.site_id
               FROM workers w2
-              LEFT JOIN LATERAL (SELECT s.leader_id, s.site_id
+              LEFT JOIN LATERAL (SELECT s.leader_id, s.site_id,
+                                        COALESCE(l.team_leader AND l.active AND l.kind = 'company'
+                                                 AND l.deleted_at IS NULL, false) AS capo_valido
                                  FROM squadra_membri m
                                  JOIN squadre s ON s.id = m.squad_id AND s.tenant_id = m.tenant_id
+                                 LEFT JOIN workers l ON l.id = s.leader_id AND l.tenant_id = s.tenant_id
                                  WHERE m.tenant_id = w2.tenant_id AND m.worker_id = w2.id
                                    AND m.deleted_at IS NULL AND s.deleted_at IS NULL AND s.active
                                    AND m.valid_from <= oggi_roma()

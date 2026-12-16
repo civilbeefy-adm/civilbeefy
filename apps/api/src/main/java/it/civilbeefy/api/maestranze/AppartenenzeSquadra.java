@@ -13,8 +13,8 @@ import org.springframework.stereotype.Component;
 /**
  * Chi è in quale squadra (voce 1.12q, ADR 0066). È l'unico punto da cui ore, compiti ed elenco personale ricavano la
  * squadra di una persona e, per la ditta, il suo cantiere. La squadra è il caposquadra con le persone che lo hanno come
- * caposquadra: il suo id è quello del caposquadra. Vale la situazione di oggi: il giorno resta nella firma dei metodi
- * per chi li chiama già così, il passato si ricostruisce da {@code team_leader_history} (V38).
+ * caposquadra: il suo id è quello del caposquadra. Vale la situazione di oggi, tranne il diritto del caposquadra sui
+ * giorni passati, che si legge da {@code team_leader_history} (V38).
  */
 @Component
 public class AppartenenzeSquadra {
@@ -67,10 +67,14 @@ public class AppartenenzeSquadra {
     }
 
     /**
-     * Vero se {@code capo} guida la squadra in cui {@code persona} sta (anche se la persona è lui):
-     * è ciò che dà al caposquadra il diritto di scrivere le ore e gli esiti della sua squadra.
+     * Vero se {@code capo} guida la squadra in cui {@code persona} stava quel giorno (anche se la persona è lui): è
+     * ciò che dà al caposquadra il diritto di scrivere le ore e gli esiti della sua squadra. Per oggi e i giorni dopo
+     * vale la squadra di oggi; per i giorni passati lo storico, così chi cambia squadra non porta con sé il passato.
      */
     public boolean guidaLaSquadraDi(UUID tenantId, UUID capo, UUID persona, LocalDate giorno) {
+        if (giorno != null && giorno.isBefore(oggi())) {
+            return repository.guidavaIl(tenantId, capo, persona, giorno);
+        }
         Optional<Squadra> sua = di(tenantId, persona, giorno);
         return sua.isPresent() && capo.equals(sua.get().leaderId());
     }

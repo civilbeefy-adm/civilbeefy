@@ -280,6 +280,50 @@ class PersonaControllerTest extends TestIntegrazioneBase {
         salva(tenantA, semplice, corpo("Bianchi", "")).andExpect(status().isOk());
         salva(tenantA, UUID.randomUUID(), corpo("Blu", ",\"teamLeaderId\":\"" + semplice + "\""))
                 .andExpect(status().isUnprocessableEntity());
+        // Un caposquadra non attivo non ha una squadra; chi non è della ditta non la guida.
+        UUID fermo = UUID.randomUUID();
+        salva(tenantA, fermo, corpo("Fermi", ",\"teamLeader\":true,\"active\":false")).andExpect(status().isOk());
+        salva(tenantA, UUID.randomUUID(), corpo("Rosa", ",\"teamLeaderId\":\"" + fermo + "\""))
+                .andExpect(status().isUnprocessableEntity());
+        mvc.perform(put("/api/workers/" + UUID.randomUUID()).with(admin(tenantA)).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"kind":"piecework","companyName":"Rossi","firstName":"Ugo","lastName":"Rossi",
+                         "hourlyCost":20,"active":true,"teamLeader":true}
+                        """)).andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void aRoleWithAssignedDataManagesSquadsOnlyOnItsSites() throws Exception {
+        UUID mio = cantiereDi(tenantA, "u-cc");
+        UUID altro = cantiereDi(tenantA, "u-altro");
+        UUID capoMio = UUID.randomUUID();
+        UUID capoAltro = UUID.randomUUID();
+        salva(tenantA, capoMio, corpo("Verdi", ",\"teamLeader\":true,\"siteId\":\"" + mio + "\"")).andExpect(status().isOk());
+        salva(tenantA, capoAltro, corpo("Bianchi", ",\"teamLeader\":true,\"siteId\":\"" + altro + "\""))
+                .andExpect(status().isOk());
+        UUID libero = UUID.randomUUID();
+        salva(tenantA, libero, corpo("Rossi", "")).andExpect(status().isOk());
+        ContestoTenant.runAs(tenantA, () -> jdbc.update(
+                "INSERT INTO user_roles (tenant_id, user_id, role_id) "
+                        + "SELECT tenant_id, 'u-cc', id FROM tenant_roles WHERE tenant_id = ? AND code = 'capocantiere'",
+                tenantA));
+        ContestoTenant.runAs(tenantA, () -> jdbc.update(
+                "UPDATE tenant_roles SET data_scope = 'assigned' WHERE tenant_id = ? AND code = 'capocantiere'", tenantA));
+        JwtRequestPostProcessor cc = JwtDiTest.person(tenantA, "u-cc", "Capocantiere", "cc@example.com",
+                "maestranze-elenco:view", "maestranze-elenco:edit");
+
+        // Nella squadra di un altro cantiere no; caposquadra su un altro cantiere no; sul proprio sì.
+        mvc.perform(put("/api/workers/" + libero).with(cc).contentType(MediaType.APPLICATION_JSON)
+                .content(corpo("Rossi", ",\"teamLeaderId\":\"" + capoAltro + "\""))).andExpect(status().isNotFound());
+        mvc.perform(put("/api/workers/" + libero).with(cc).contentType(MediaType.APPLICATION_JSON)
+                .content(corpo("Rossi", ",\"teamLeader\":true,\"siteId\":\"" + altro + "\"")))
+                .andExpect(status().isNotFound());
+        mvc.perform(put("/api/workers/" + libero).with(cc).contentType(MediaType.APPLICATION_JSON)
+                .content(corpo("Rossi", ",\"teamLeaderId\":\"" + capoMio + "\"")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.siteId").value(mio.toString()));
+        // Il caposquadra di un altro cantiere non si revoca da qui.
+        mvc.perform(put("/api/workers/" + capoAltro).with(cc).contentType(MediaType.APPLICATION_JSON)
+                .content(corpo("Bianchi", ",\"siteId\":\"" + altro + "\""))).andExpect(status().isNotFound());
     }
 
     @Test

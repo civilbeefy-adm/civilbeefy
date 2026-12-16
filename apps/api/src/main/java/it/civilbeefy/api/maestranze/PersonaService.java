@@ -3,6 +3,7 @@ package it.civilbeefy.api.maestranze;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 import it.civilbeefy.api.accesso.AmbitiDati;
@@ -69,6 +70,14 @@ public class PersonaService {
             input = sottoIlCaposquadra(tenantId, id, input,
                     esistente.map(Persona::getTeamLeaderId).orElse(null));
         }
+        if (input.teamLeader() && !PersonaDto.DITTA.equals(input.kind())
+                && !esistente.map(Persona::isTeamLeader).orElse(false)) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    "Solo il personale della ditta guida una squadra");
+        }
+        if (cambiaLaSquadra(input, esistente.orElse(null))) {
+            nellAmbito(tenantId, utente, input.siteId(), esistente.map(Persona::getSiteId).orElse(null));
+        }
         if (input.siteId() != null && input.active() && !repository.esisteCantiere(tenantId, input.siteId())) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Cantiere non trovato");
         }
@@ -97,7 +106,8 @@ public class PersonaService {
      */
     private PersonaDto.Input sottoIlCaposquadra(UUID tenantId, UUID id, PersonaDto.Input input, UUID primaDiOra) {
         Persona capo = repository.findByIdAndTenantId(input.teamLeaderId(), tenantId)
-                .filter(c -> !c.isDeleted() && c.isTeamLeader() && !c.getId().equals(id))
+                .filter(c -> !c.isDeleted() && c.isTeamLeader() && c.isActive() && PersonaDto.DITTA.equals(c.getKind())
+                        && !c.getId().equals(id))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Caposquadra non valido"));
         if (input.teamLeader()) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
@@ -111,6 +121,32 @@ public class PersonaService {
                     "Nelle squadre entra solo il personale della ditta");
         }
         return input.conImpegno(capo.getSiteId(), capo.getSiteFrom(), capo.getSiteUntil());
+    }
+
+    /**
+     * Cambia una squadra: diventa o smette di essere caposquadra, cambia caposquadra, o un caposquadra cambia
+     * cantiere (e la sua squadra lo segue).
+     */
+    private static boolean cambiaLaSquadra(PersonaDto.Input input, Persona prima) {
+        if (prima == null) {
+            return input.teamLeader() || input.teamLeaderId() != null;
+        }
+        return input.teamLeader() != prima.isTeamLeader()
+                || !Objects.equals(input.teamLeaderId(), prima.getTeamLeaderId())
+                || (prima.isTeamLeader() && !Objects.equals(input.siteId(), prima.getSiteId()));
+    }
+
+    /**
+     * Le squadre si toccano solo sui cantieri nell'ambito dell'utente (ruoli a dati «assegnati»): quello dove la
+     * persona va e quello dove è. Fuori ambito il cantiere non si rivela (404), come altrove.
+     */
+    private void nellAmbito(UUID tenantId, String utente, UUID... cantieri) {
+        AmbitoRisorse ambito = ambiti.risorseVisibili(tenantId, utente, TIPO_CANTIERE);
+        for (UUID c : cantieri) {
+            if (c != null && !ambito.consente(c)) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Cantiere non trovato");
+            }
+        }
     }
 
     private PersonaDto daiDati(UUID tenantId, String utente, Persona p, AppartenenzeSquadra.Squadra squadra) {

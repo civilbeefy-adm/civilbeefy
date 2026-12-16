@@ -18,7 +18,9 @@ vedere tutte le persone e metterle sotto un caposquadra.
    (`workers.team_leader = true`) con le persone che lo hanno come caposquadra (`workers.team_leader_id`), come prima
    di 1.12m. Il suo nome è «Squadra di *nome del caposquadra*».
 2. **Chi la gestisce**: chi ha la modifica dell'elenco personale (`maestranze-elenco:edit`, cioè il capocantiere e chi
-   sta sopra di lui) nomina e revoca i caposquadra e assegna le persone. Nessun permesso nuovo.
+   sta sopra di lui) nomina e revoca i caposquadra e assegna le persone. Nessun permesso nuovo. Con un ruolo a dati
+   «assegnati» si toccano solo squadre dei propri cantieri (quello dove la persona va e quello dove è; 404 fuori).
+   Un caposquadra deve essere attivo e della ditta.
 3. **Cantiere**: la squadra sta sul cantiere del caposquadra. Una persona assegnata prende il cantiere del suo
    caposquadra; `cantiere_persona()` restituisce il cantiere del caposquadra per chi ne ha uno, altrimenti quello della
    scheda. La pagina mostra le persone del cantiere corrente e quelle disponibili (senza cantiere).
@@ -32,6 +34,10 @@ vedere tutte le persone e metterle sotto un caposquadra.
    `team_leader`, `team_leader_id`, `site_id` o cancellazione, così nessun percorso del codice la salta. La migrazione
    vi copia i periodi di `squadra_membri`. Per ora non ha API né pagina: è conservato per usi futuri. Ha `tenant_id` e
    la RLS come ogni tabella di dominio; non si sincronizza.
+8. **Giorni passati**: il diritto del caposquadra sulle ore di un giorno passato si legge dallo storico (guidava la
+   persona quel giorno), così chi cambia squadra non porta con sé le ore già scritte. Il resto (raggruppamento del
+   rapportino, cantiere della persona) usa la situazione di oggi, come prima di 1.12m: un rapportino di un giorno
+   passato riaperto dopo un cambio di squadra raggruppa secondo le squadre di oggi.
 
 ## Conseguenze
 - Più semplice: una sola fonte (la scheda persona) per squadra e cantiere, scritta con l'outbox delle persone.
