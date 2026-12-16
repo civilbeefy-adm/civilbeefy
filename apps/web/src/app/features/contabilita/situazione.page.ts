@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -23,7 +23,6 @@ import {
 } from './contabilita.model';
 import { ContabilitaService } from './contabilita.service';
 import { StoricoSituazioniComponent } from './storico-situazioni.component';
-import { CHIAVE_CANTIERE_CONTABILITA } from './costi-industriali.page';
 import {
   AllegatiVoceDialog,
   DatiDialogoAllegatiVoce,
@@ -52,6 +51,7 @@ import {
   percentuale,
 } from './situazione.model';
 import { stampaSituazione } from './stampa-situazione';
+import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
 
 /** Voci a cui si appendono allegati per la voce intera (le stesse chiavi accettate dal server). */
 const VOCI = ['a1', 'a2', 'a3', 'a4', 'a5', 'p1', 'p1e1', 'p1e2', 'p2', 'p3', 'p4', 'c'];
@@ -94,19 +94,6 @@ const VOCI = ['a1', 'a2', 'a3', 'a4', 'a5', 'p1', 'p1e1', 'p1e2', 'p2', 'p3', 'p
           numeri dell'ultimo aggiornamento. Le modifiche partono quando torna la rete.
         </p>
       }
-
-      <mat-form-field subscriptSizing="dynamic" class="cantiere">
-        <mat-label>Cantiere</mat-label>
-        <mat-select
-          [ngModel]="cantiere()"
-          (ngModelChange)="scegliCantiere($event)"
-          data-testid="site-select"
-        >
-          @for (c of cantieri(); track c.id) {
-            <mat-option [value]="c.id">{{ c.code ? c.code + ' · ' : '' }}{{ c.name }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
 
       @if (caricamento()) {
         <div class="scheletro" aria-busy="true" aria-label="Caricamento della situazione">
@@ -1107,6 +1094,7 @@ const VOCI = ['a1', 'a2', 'a3', 'a4', 'a5', 'p1', 'p1e1', 'p1e2', 'p2', 'p3', 'p
   `,
 })
 export class SituazionePage implements OnInit {
+  private readonly corrente = inject(CantiereCorrenteService);
   private readonly service = inject(ContabilitaService);
   private readonly profile = inject(ProfiloService);
   private readonly dialog = inject(MatDialog);
@@ -1140,7 +1128,8 @@ export class SituazionePage implements OnInit {
   protected readonly caricamento = signal(true);
   protected readonly offline = signal(false);
   protected readonly cantieri = signal<DatiContratto[]>([]);
-  protected readonly cantiere = signal('');
+  /** Il cantiere scelto nell'intestazione (ADR 0064). */
+  protected readonly cantiere = computed(() => this.corrente.id() ?? '');
   protected readonly situazioni = signal<Situazione[]>([]);
   private readonly sceltaId = signal('');
   protected readonly figure = signal<FigureSituazione | null>(null);
@@ -1160,23 +1149,31 @@ export class SituazionePage implements OnInit {
     () => this.modifica && this.scelta()?.status === 'draft',
   );
 
+  constructor() {
+    // Al cambio di cantiere nell'intestazione si riparte dal nuovo (il primo caricamento è in ngOnInit).
+    let precedente: string | undefined;
+    effect(() => {
+      const id = this.cantiere();
+      if (precedente !== undefined && id !== precedente) {
+        untracked(() => void this.cambioCantiere());
+      }
+      precedente = id;
+    });
+  }
+
   async ngOnInit(): Promise<void> {
     try {
       const cantieri = await this.service.datiContratto();
       const aperti = cantieri.filter((c) => c.status !== 'closed');
       this.cantieri.set(aperti);
-      const ricordato = localStorage.getItem(CHIAVE_CANTIERE_CONTABILITA);
-      this.cantiere.set((aperti.find((c) => c.id === ricordato) ?? aperti[0])?.id ?? '');
       if (this.cantiere()) await this.ricarica();
     } finally {
       this.caricamento.set(false);
     }
   }
 
-  protected async scegliCantiere(id: string): Promise<void> {
-    this.cantiere.set(id);
+  private async cambioCantiere(): Promise<void> {
     this.sceltaId.set('');
-    localStorage.setItem(CHIAVE_CANTIERE_CONTABILITA, id);
     this.caricamento.set(true);
     try {
       await this.ricarica();

@@ -18,7 +18,7 @@ export interface DatiDialogoSquadra {
   /** Assente per una squadra nuova. */
   squadra?: Squadra;
   cantieri: OpzioneSquadra[];
-  /** Cantiere proposto per una squadra nuova (quello su cui l'elenco è filtrato). */
+  /** Cantiere di una squadra nuova: quello scelto nell'intestazione (ADR 0064). */
   siteId?: string;
   /** Persone ancora in squadra oggi: avvisa che disattivare le fa uscire. */
   membriAttivi: number;
@@ -81,24 +81,6 @@ export interface DatiDialogoSquadra {
             [(ngModel)]="nome"
             data-testid="squad-name"
           />
-        </mat-form-field>
-
-        <mat-form-field>
-          <mat-label>Cantiere</mat-label>
-          <mat-select
-            name="siteId"
-            required
-            [(ngModel)]="siteId"
-            [disabled]="!!data.squadra"
-            data-testid="squad-site"
-          >
-            @for (c of data.cantieri; track c.id) {
-              <mat-option [value]="c.id">{{ c.etichetta }}</mat-option>
-            }
-          </mat-select>
-          @if (data.squadra) {
-            <mat-hint>Una squadra non cambia cantiere: creane una nuova.</mat-hint>
-          }
         </mat-form-field>
 
         <mat-form-field>

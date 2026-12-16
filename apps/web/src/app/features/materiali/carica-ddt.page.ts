@@ -14,6 +14,7 @@ import {
 } from '../../core/allegati/allegati.service';
 import { Cantiere, CantieriService } from '../cantieri/cantieri.service';
 import { Ddt, DdtService, ETICHETTE_STATO_DDT, StatoInvio } from './materiali.service';
+import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
 
 const FORMATO_CARICATO = new Intl.DateTimeFormat('it-IT', {
   weekday: 'short',
@@ -111,20 +112,6 @@ interface Pagina {
             }
           </ul>
 
-          <mat-form-field subscriptSizing="dynamic" class="campo">
-            <mat-label>Cantiere</mat-label>
-            <mat-select
-              [ngModel]="siteId()"
-              (ngModelChange)="siteId.set($event)"
-              data-testid="ddt-site"
-            >
-              @for (c of cantieri(); track c.id) {
-                <mat-option [value]="c.id"
-                  >{{ c.code ? c.code + ' · ' : '' }}{{ c.name }}</mat-option
-                >
-              }
-            </mat-select>
-          </mat-form-field>
           <mat-form-field subscriptSizing="dynamic" class="campo">
             <mat-label>Nota (facoltativa)</mat-label>
             <input
@@ -415,6 +402,7 @@ interface Pagina {
   `,
 })
 export class CaricaDdtPage implements OnInit, OnDestroy {
+  private readonly corrente = inject(CantiereCorrenteService);
   private readonly service = inject(DdtService);
   private readonly cantieriService = inject(CantieriService);
   private readonly snack = inject(MatSnackBar);
@@ -427,8 +415,9 @@ export class CaricaDdtPage implements OnInit, OnDestroy {
     confirmed: 'check_circle',
   };
 
-  protected readonly cantieri = signal<Cantiere[]>([]);
-  protected readonly siteId = signal<string | null>(null);
+  protected readonly cantieri = this.corrente.cantieri;
+  /** Il DDT va sul cantiere scelto nell'intestazione (ADR 0064). */
+  protected readonly siteId = this.corrente.id;
   protected readonly pagine = signal<Pagina[]>([]);
   protected readonly miei = signal<Ddt[]>([]);
   protected readonly inAttesa = signal<Set<string>>(new Set());
@@ -443,14 +432,7 @@ export class CaricaDdtPage implements OnInit, OnDestroy {
   );
 
   async ngOnInit(): Promise<void> {
-    const [cantieri] = await Promise.all([
-      this.cantieriService.load().catch(() => [] as Cantiere[]),
-      this.ricarica(),
-    ]);
-    this.cantieri.set(cantieri.filter((c) => c.status !== 'closed'));
-    if (!this.siteId() && this.cantieri().length === 1) {
-      this.siteId.set(this.cantieri()[0].id);
-    }
+    await Promise.all([this.cantieriService.load().catch(() => [] as Cantiere[]), this.ricarica()]);
   }
 
   ngOnDestroy(): void {
@@ -540,9 +522,6 @@ export class CaricaDdtPage implements OnInit, OnDestroy {
     this.miei.set(r.ddt);
     this.inAttesa.set(r.inAttesa);
     this.offline.set(r.offline);
-    if (!this.siteId() && r.cantiere) {
-      this.siteId.set(r.cantiere);
-    }
     this.caricamento.set(false);
   }
 }

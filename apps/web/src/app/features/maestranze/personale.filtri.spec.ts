@@ -1,11 +1,4 @@
-import {
-  conteggi,
-  conteggiCantiere,
-  filtra,
-  statoImpegno,
-  testoImpegno,
-  testoSquadra,
-} from './personale.filtri';
+import { conteggi, filtra, statoImpegno, testoImpegno, testoSquadra } from './personale.filtri';
 import { Persona } from './personale.service';
 
 function persona(campi: Partial<Persona>): Persona {
@@ -54,12 +47,13 @@ describe("filtri dell'elenco personale", () => {
     });
   });
 
-  it('separa chi è in questo cantiere da chi è in altri cantieri', () => {
+  it('mostra chi è sul cantiere corrente e chi è disponibile, non chi è su altri cantieri', () => {
     const base = { gruppo: '' as const, ricerca: '', cantiere: 's1' };
-    expect(filtra(persone, base).map((p) => p.lastName)).toEqual(['Rossi']);
-    expect(filtra(persone, { ...base, dove: 'altri' }).map((p) => p.lastName)).toEqual(['Verdi']);
-    expect(filtra(persone, { ...base, cantiere: '', dove: 'altri' })).toHaveLength(3);
-    expect(conteggiCantiere(persone, 's1')).toEqual({ questo: 1, altri: 1 });
+    expect(filtra(persone, base).map((p) => p.lastName)).toEqual(['Rossi', 'Bianchi']);
+    expect(filtra(persone, { ...base, gruppo: 'disponibili' }).map((p) => p.lastName)).toEqual([
+      'Bianchi',
+    ]);
+    expect(filtra(persone, { ...base, cantiere: '' })).toHaveLength(3);
   });
 
   it('cerca per nome, qualifica e ditta', () => {
@@ -76,7 +70,7 @@ describe("filtri dell'elenco personale", () => {
   it('filtra per cantiere e per persone disponibili', () => {
     expect(
       filtra(persone, { gruppo: '', ricerca: '', cantiere: 's2' }).map((p) => p.lastName),
-    ).toEqual(['Verdi']);
+    ).toEqual(['Bianchi', 'Verdi']);
     expect(
       filtra(persone, { gruppo: 'disponibili', ricerca: '', cantiere: '' }).map((p) => p.lastName),
     ).toEqual(['Bianchi']);

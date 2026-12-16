@@ -128,6 +128,9 @@ Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md), con un file
   disposizioni a scelta dell'utente (`LayoutService`, `SelettoreLayoutComponent` nella barra superiore, preferenza
   in `localStorage` `civil-beefy.layout`): barra laterale chiara con ricerca rapida, riducibile alle icone, barra
   orizzontale con tendine, oppure pannello tonale a tre stati (aperto, icone, chiuso; `MenuPannelloComponent`, ADR 0061). Il profilo sta solo nel menu utente in alto a destra.
+- **Cantiere corrente** (ADR 0064): si sceglie nell'intestazione (`core/cantiere-corrente/`) tra i cantieri visibili
+  all'utente, scelto da sé se è uno solo; le pagine di cantiere leggono `CantiereCorrenteService.id` e non hanno una
+  propria scelta del cantiere. La scelta resta nei metadati locali (IndexedDB) e si cancella all'uscita.
 - **Marchio**: tema Material 3 di prodotto; nome, logo e colore principale personalizzabili per
   installazione da `config.json` (`BrandingService`). Font e icone inclusi nell'app.
   Il logo di prodotto (`LogoComponent`) è disegnato in SVG con le variabili di sistema: marchio

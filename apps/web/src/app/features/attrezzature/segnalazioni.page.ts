@@ -25,8 +25,7 @@ import {
   EsitoDialogoSegnalazione,
   SegnalazioneDialog,
 } from './segnalazione.dialog';
-
-const CHIAVE_CANTIERE = 'attrezzature.cantiere';
+import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
 
 /**
  * Segnalazioni su attrezzature e mezzi (voce 1.16b). Dal telefono chiunque lavori in cantiere fa «Segnala un
@@ -77,15 +76,6 @@ const CHIAVE_CANTIERE = 'attrezzature.cantiere';
               ><span class="conta">{{ chiuse().length }}</span> Chiuse</mat-button-toggle
             >
           </mat-button-toggle-group>
-          <mat-form-field subscriptSizing="dynamic" class="cantiere">
-            <mat-label>Cantiere</mat-label>
-            <mat-select [ngModel]="filtroCantiere()" (ngModelChange)="filtroCantiere.set($event)">
-              <mat-option value="">Tutti</mat-option>
-              @for (c of cantieri(); track c.id) {
-                <mat-option [value]="c.id">{{ c.etichetta }}</mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
         </div>
       }
 
@@ -356,6 +346,7 @@ const CHIAVE_CANTIERE = 'attrezzature.cantiere';
   `,
 })
 export class SegnalazioniPage implements OnInit {
+  private readonly corrente = inject(CantiereCorrenteService);
   private readonly service = inject(AttrezzatureService);
   private readonly cantieriService = inject(CantieriService);
   private readonly profile = inject(ProfiloService);
@@ -373,16 +364,17 @@ export class SegnalazioniPage implements OnInit {
   readonly attrezzature = signal<Attrezzatura[]>([]);
   readonly cantieri = signal<Opzione[]>([]);
   readonly vista = signal<'aperte' | 'chiuse'>('aperte');
-  readonly filtroCantiere = signal('');
 
   readonly gestore = computed(() => this.profile.hasPermission('attrezzature-segnalazioni:edit'));
+  /** Le segnalazioni del cantiere scelto nell'intestazione (ADR 0064). */
   private readonly perCantiere = computed(() =>
-    this.segnalazioni().filter((s) => !this.filtroCantiere() || s.siteId === this.filtroCantiere()),
+    // Chi non vede i cantieri (nessun cantiere corrente) vede le sue segnalazioni come prima.
+    this.segnalazioni().filter((s) => !this.corrente.id() || s.siteId === this.corrente.id()),
   );
   readonly daGestire = computed(() => this.perCantiere().filter((s) => s.status !== 'closed'));
   readonly chiuse = computed(() => this.perCantiere().filter((s) => s.status === 'closed'));
   readonly visibili = computed(() => {
-    if (!this.gestore()) return this.segnalazioni();
+    if (!this.gestore()) return this.perCantiere();
     return this.vista() === 'aperte' ? this.daGestire() : this.chiuse();
   });
 
@@ -438,7 +430,7 @@ export class SegnalazioniPage implements OnInit {
       modo,
       attrezzature: this.attrezzature(),
       cantieri: this.cantieri(),
-      cantiere: localStorage.getItem(CHIAVE_CANTIERE),
+      cantiere: this.corrente.id(),
       gestore: this.gestore(),
       autore: !!s && s.reportedBy === me?.userId,
       costi:
@@ -488,7 +480,6 @@ export class SegnalazioniPage implements OnInit {
     if (!esito) return;
     if (esito.azione === 'nuova') {
       const me = this.profile.me();
-      if (esito.dati.siteId) localStorage.setItem(CHIAVE_CANTIERE, esito.dati.siteId);
       await this.service.segnala(esito.id, esito.dati, {
         id: me?.userId ?? '',
         nome: me?.name ?? null,

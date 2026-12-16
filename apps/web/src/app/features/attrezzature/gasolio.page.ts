@@ -10,7 +10,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { firstValueFrom } from 'rxjs';
 import { ProfiloService } from '../../core/profilo/profilo.service';
-import { Cantiere, CantieriService } from '../cantieri/cantieri.service';
+import { CantieriService } from '../cantieri/cantieri.service';
 import { Attrezzatura, dataIt, mezziConOre } from './attrezzature.model';
 import { AttrezzatureService } from './attrezzature.service';
 import {
@@ -31,6 +31,7 @@ import {
   quota,
 } from './gasolio.model';
 import { DatiCisterna, DatiMovimento, GasolioService } from './gasolio.service';
+import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
 
 const EURO = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' });
 
@@ -59,14 +60,6 @@ const EURO = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR'
       </div>
 
       <div class="comandi">
-        <mat-form-field subscriptSizing="dynamic" class="cantiere">
-          <mat-label>Cantiere</mat-label>
-          <mat-select [ngModel]="siteId()" (ngModelChange)="siteId.set($event)">
-            @for (c of cantieri(); track c.id) {
-              <mat-option [value]="c.id">{{ c.code ? c.code + ' · ' : '' }}{{ c.name }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
         <span class="spazio"></span>
         @if (movimenti().length) {
           <button mat-stroked-button type="button" (click)="esporta()">
@@ -491,6 +484,7 @@ const EURO = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR'
   `,
 })
 export class GasolioPage implements OnInit {
+  private readonly corrente = inject(CantiereCorrenteService);
   private readonly cantieriService = inject(CantieriService);
   private readonly attrezzature = inject(AttrezzatureService);
   private readonly service = inject(GasolioService);
@@ -503,8 +497,7 @@ export class GasolioPage implements OnInit {
   protected readonly quota = quota;
   protected readonly inRiserva = inRiserva;
   protected readonly dataIt = dataIt;
-  protected readonly cantieri = signal<Cantiere[]>([]);
-  protected readonly siteId = signal<string | null>(null);
+  protected readonly siteId = this.corrente.id;
   protected readonly mezzi = signal<Attrezzatura[]>([]);
   protected readonly cisterne = signal<Cisterna[]>([]);
   protected readonly movimenti = signal<MovimentoGasolio[]>([]);
@@ -564,11 +557,7 @@ export class GasolioPage implements OnInit {
         .catch(() => [] as Attrezzatura[]),
     ]);
     this.mezzi.set(mezzi);
-    const aperti = cantieri.filter((c) => c.status !== 'closed');
-    this.cantieri.set(aperti);
-    if (aperti.length) {
-      this.siteId.set(aperti[0].id);
-    } else {
+    if (!cantieri.length) {
       this.caricamento.set(false);
     }
   }
@@ -681,7 +670,7 @@ export class GasolioPage implements OnInit {
   }
 
   protected async esporta(): Promise<void> {
-    const cantiere = this.cantieri().find((c) => c.id === this.siteId());
+    const cantiere = this.corrente.cantiere();
     const nome = cantiere
       ? `${cantiere.code ? cantiere.code + ' ' : ''}${cantiere.name}`
       : 'cantiere';

@@ -33,6 +33,7 @@ import {
   statoPeriodo,
 } from './squadre.model';
 import { SquadreService } from './squadre.service';
+import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
 
 interface CantiereOpzione {
   id: string;
@@ -76,15 +77,6 @@ interface CantiereOpzione {
 
       @if (squadre().length > 0) {
         <div class="filtri">
-          <mat-form-field subscriptSizing="dynamic" class="cantiere">
-            <mat-label>Cantiere</mat-label>
-            <mat-select [ngModel]="cantiere()" (ngModelChange)="cantiere.set($event)">
-              <mat-option value="">Tutti</mat-option>
-              @for (c of cantieri(); track c.id) {
-                <mat-option [value]="c.id">{{ c.etichetta }}</mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
           <mat-slide-toggle
             [ngModel]="conDisattivate()"
             (ngModelChange)="conDisattivate.set($event)"
@@ -122,9 +114,13 @@ interface CantiereOpzione {
         </section>
       } @else if (gruppi().length === 0) {
         <section class="vuoto">
-          <mat-icon aria-hidden="true">filter_alt_off</mat-icon>
-          <h2>Nessuna squadra corrisponde ai filtri</h2>
-          <button mat-button (click)="azzera()">Azzera i filtri</button>
+          <mat-icon aria-hidden="true">groups</mat-icon>
+          <h2>Nessuna squadra su questo cantiere</h2>
+          @if (conDisattivate()) {
+            <p>Cambia cantiere dall'intestazione per vedere le squadre degli altri.</p>
+          } @else {
+            <button mat-button (click)="azzera()">Mostra anche le disattivate</button>
+          }
         </section>
       } @else {
         @for (g of gruppi(); track g.siteId) {
@@ -469,6 +465,7 @@ interface CantiereOpzione {
   `,
 })
 export class GestioneSquadrePage implements OnInit {
+  private readonly corrente = inject(CantiereCorrenteService);
   private readonly service = inject(SquadreService);
   private readonly personaleService = inject(PersonaleService);
   private readonly cantieriService = inject(CantieriService);
@@ -482,7 +479,8 @@ export class GestioneSquadrePage implements OnInit {
   readonly membri = signal<MembroSquadra[]>([]);
   readonly persone = signal<Persona[]>([]);
   readonly cantieri = signal<CantiereOpzione[]>([]);
-  readonly cantiere = signal('');
+  /** Le squadre del cantiere scelto nell'intestazione (ADR 0064). */
+  readonly cantiere = computed(() => this.corrente.id() ?? '');
   readonly conDisattivate = signal(false);
   readonly conStorico = signal(false);
   readonly espansa = signal<Set<string>>(new Set());
@@ -573,8 +571,7 @@ export class GestioneSquadrePage implements OnInit {
   }
 
   azzera(): void {
-    this.cantiere.set('');
-    this.conDisattivate.set(false);
+    this.conDisattivate.set(true);
   }
 
   /** Può guidare una squadra chi nell'elenco personale è segnato caposquadra (ditta, attivo). */

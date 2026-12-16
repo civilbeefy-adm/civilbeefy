@@ -36,7 +36,7 @@ import {
 } from '@worktile/gantt';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { openConfirm } from '../../shared/dialogo-conferma';
-import { Cantiere, CantieriService } from '../cantieri/cantieri.service';
+import { CantieriService } from '../cantieri/cantieri.service';
 import { BaselineNomeDialog } from './baseline-nome.dialog';
 import { BaselineService } from './baseline.service';
 import { CalendarioDialog } from './calendario.dialog';
@@ -64,6 +64,7 @@ import {
   TipoCollegamento,
   ordineAttivita,
 } from './gantt.service';
+import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
 
 const VISTE: readonly { valore: GanttViewType; etichetta: string }[] = [
   { valore: GanttViewType.week, etichetta: 'Settimane' },
@@ -121,20 +122,6 @@ const TIPO_DA_LIBRERIA = new Map<GanttLinkType, TipoCollegamento>([
 
       @if (cantieri().length > 0) {
         <div class="barra">
-          <mat-form-field subscriptSizing="dynamic" class="scelta-cantiere">
-            <mat-label>Cantiere</mat-label>
-            <mat-select
-              [ngModel]="cantiereId()"
-              (ngModelChange)="scegli($event)"
-              data-testid="gantt-site"
-            >
-              @for (c of cantieri(); track c.id) {
-                <mat-option [value]="c.id"
-                  >{{ c.code ? c.code + ' · ' : '' }}{{ c.name }}</mat-option
-                >
-              }
-            </mat-select>
-          </mat-form-field>
           @if (modo !== 'wbs') {
             <mat-button-toggle-group
               aria-label="Scala del tempo"
@@ -611,6 +598,7 @@ const TIPO_DA_LIBRERIA = new Map<GanttLinkType, TipoCollegamento>([
   `,
 })
 export class GanttPage implements OnInit {
+  private readonly corrente = inject(CantiereCorrenteService);
   private readonly service = inject(GanttService);
   private readonly baselineService = inject(BaselineService);
   private readonly stampa = inject(GanttPrintService);
@@ -631,8 +619,9 @@ export class GanttPage implements OnInit {
   ];
   protected readonly vista = signal<GanttViewType>(GanttViewType.month);
   protected readonly caricamento = signal(true);
-  protected readonly cantieri = signal<Cantiere[]>([]);
-  protected readonly cantiereId = signal<string | null>(null);
+  protected readonly cantieri = this.corrente.cantieri;
+  /** Il cronoprogramma è quello del cantiere scelto nell'intestazione (ADR 0064). */
+  protected readonly cantiereId = this.corrente.id;
   protected readonly attivita = signal<Attivita[]>([]);
   protected readonly calendario = signal<Calendario & { version: number }>({
     ...CALENDARIO_PREDEFINITO,
@@ -750,6 +739,12 @@ export class GanttPage implements OnInit {
   });
 
   constructor() {
+    effect(() => {
+      const id = this.cantiereId();
+      if (id) {
+        untracked(() => void this.scegli(id).finally(() => this.caricamento.set(false)));
+      }
+    });
     // Il diagramma si apre sulla prima attività (non su un tratto vuoto del calendario) e ci torna cambiando scala.
     effect(() => {
       const g = this.gantt();
@@ -771,17 +766,19 @@ export class GanttPage implements OnInit {
 
   async ngOnInit(): Promise<void> {
     const cantieri = await this.cantieriService.load();
-    this.cantieri.set(cantieri);
-    const richiesto = this.route.snapshot.queryParamMap.get('cantiere');
-    const scelto = cantieri.find((c) => c.id === richiesto) ?? cantieri[0];
-    if (scelto) {
-      await this.scegli(scelto.id);
+    // Un link con il cantiere lo rende il cantiere corrente (ADR 0064).
+    const richiesto = cantieri.find(
+      (c) => c.id === this.route.snapshot.queryParamMap.get('cantiere'),
+    );
+    if (richiesto) {
+      this.corrente.scegli(richiesto.id);
     }
-    this.caricamento.set(false);
+    if (!this.cantiereId()) {
+      this.caricamento.set(false);
+    }
   }
 
-  protected async scegli(id: string): Promise<void> {
-    this.cantiereId.set(id);
+  private async scegli(id: string): Promise<void> {
     this.chiusi.clear();
     void this.router.navigate([], { queryParams: { cantiere: id }, replaceUrl: true });
     const [lista, calendario, baselines] = await Promise.all([

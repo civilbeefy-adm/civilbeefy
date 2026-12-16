@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -36,9 +36,9 @@ import { ContabilitaService } from './contabilita.service';
 import { CostoDialog, DatiDialogoCosto, EsitoDialogoCosto } from './costo.dialog';
 import { DatiContrattoDialog, DatiDialogoContratto } from './dati-contratto.dialog';
 import { DatiDialogoImporta, ImportaCostiDialog } from './importa-costi.dialog';
+import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
 
 /** Cantiere scelto nelle pagine della Contabilità, ricordato sul dispositivo (scelta tecnica, vedi /privacy). */
-export const CHIAVE_CANTIERE_CONTABILITA = 'contabilita.cantiere';
 
 const FONTI: Record<RigaCosto['source'], string> = {
   hours: 'Ore',
@@ -104,19 +104,6 @@ const FONTI: Record<RigaCosto['source'], string> = {
       </div>
 
       <div class="comandi">
-        <mat-form-field subscriptSizing="dynamic" class="cantiere">
-          <mat-label>Cantiere</mat-label>
-          <mat-select
-            [ngModel]="cantiere()"
-            (ngModelChange)="scegliCantiere($event)"
-            data-testid="site-select"
-          >
-            @for (c of cantieri(); track c.id) {
-              <mat-option [value]="c.id">{{ c.code ? c.code + ' · ' : '' }}{{ c.name }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
-
         <mat-button-toggle-group
           class="modo"
           aria-label="Tipo di periodo"
@@ -711,6 +698,7 @@ const FONTI: Record<RigaCosto['source'], string> = {
   `,
 })
 export class CostiIndustrialiPage implements OnInit {
+  private readonly corrente = inject(CantiereCorrenteService);
   private readonly service = inject(ContabilitaService);
   private readonly materiali = inject(DdtService);
   private readonly profile = inject(ProfiloService);
@@ -726,7 +714,8 @@ export class CostiIndustrialiPage implements OnInit {
   protected readonly caricamento = signal(true);
   protected readonly offline = signal(false);
   protected readonly cantieri = signal<DatiContratto[]>([]);
-  protected readonly cantiere = signal('');
+  /** Il cantiere scelto nell'intestazione (ADR 0064). */
+  protected readonly cantiere = computed(() => this.corrente.id() ?? '');
   protected readonly modoPeriodo = signal<'mese' | 'dal'>('mese');
   protected readonly periodo = signal<Periodo>(mese(oggiIso()));
   protected readonly costi = signal<CostiIndustriali | null>(null);
@@ -752,17 +741,25 @@ export class CostiIndustrialiPage implements OnInit {
     return this.profile.hasPermission(permesso);
   }
 
+  constructor() {
+    // Al cambio di cantiere nell'intestazione si riparte dal nuovo (il primo caricamento è in ngOnInit).
+    let precedente: string | undefined;
+    effect(() => {
+      const id = this.cantiere();
+      if (precedente !== undefined && id !== precedente) {
+        untracked(() => void this.cambioCantiere());
+      }
+      precedente = id;
+    });
+  }
+
   async ngOnInit(): Promise<void> {
     const cantieri = (await this.service.datiContratto()).filter((c) => c.status !== 'closed');
     this.cantieri.set(cantieri);
-    const ricordato = localStorage.getItem(CHIAVE_CANTIERE_CONTABILITA);
-    this.cantiere.set((cantieri.find((c) => c.id === ricordato) ?? cantieri[0])?.id ?? '');
     await this.ricarica();
   }
 
-  protected async scegliCantiere(id: string): Promise<void> {
-    this.cantiere.set(id);
-    localStorage.setItem(CHIAVE_CANTIERE_CONTABILITA, id);
+  private async cambioCantiere(): Promise<void> {
     this.wbs = [];
     await this.ricarica();
   }

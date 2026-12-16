@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
@@ -14,8 +14,7 @@ import { openConfirm } from '../../shared/dialogo-conferma';
 import { CantieriService } from '../cantieri/cantieri.service';
 import { DdtService, Materiale, MaterialiService, VoceWbs } from './materiali.service';
 import { MaterialeUsato, MaterialeUsatoService } from './materiale-usato.service';
-
-const CHIAVE_CANTIERE = 'materiali.usato.cantiere';
+import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
 
 interface Opzione {
   id: string;
@@ -74,18 +73,6 @@ function dataIt(iso: string): string {
             <mat-icon aria-hidden="true">edit</mat-icon>Stai correggendo una riga
           </p>
         }
-        <mat-form-field>
-          <mat-label>Cantiere</mat-label>
-          <mat-select
-            [ngModel]="cantiere()"
-            (ngModelChange)="scegliCantiere($event)"
-            data-testid="used-site"
-          >
-            @for (c of cantieri(); track c.id) {
-              <mat-option [value]="c.id">{{ c.etichetta }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
         <mat-form-field>
           <mat-label>Materiale</mat-label>
           <input
@@ -352,6 +339,7 @@ function dataIt(iso: string): string {
   `,
 })
 export class MaterialeUsatoPage implements OnInit {
+  private readonly corrente = inject(CantiereCorrenteService);
   private readonly service = inject(MaterialeUsatoService);
   private readonly materialiService = inject(MaterialiService);
   private readonly ddt = inject(DdtService);
@@ -364,7 +352,8 @@ export class MaterialeUsatoPage implements OnInit {
   readonly caricamento = signal(true);
   readonly offline = signal(false);
   readonly cantieri = signal<Opzione[]>([]);
-  readonly cantiere = signal('');
+  /** Il cantiere scelto nell'intestazione (ADR 0064). */
+  readonly cantiere = computed(() => this.corrente.id() ?? '');
   readonly materiali = signal<Materiale[]>([]);
   readonly vociWbs = signal<VoceWbs[]>([]);
   readonly righe = signal<MaterialeUsato[]>([]);
@@ -388,7 +377,7 @@ export class MaterialeUsatoPage implements OnInit {
       .slice(0, 50);
   });
   readonly righeVisibili = computed(() =>
-    this.righe().filter((r) => !this.tutti() || !this.cantiere() || r.siteId === this.cantiere()),
+    this.righe().filter((r) => !this.cantiere() || r.siteId === this.cantiere()),
   );
   readonly perGiorno = computed(() => {
     const gruppi = new Map<string, MaterialeUsato[]>();
@@ -408,9 +397,6 @@ export class MaterialeUsatoPage implements OnInit {
       this.cantieri.set(cantieri);
       this.righe.set(righe.righe);
       this.offline.set(righe.offline);
-      const ricordato = localStorage.getItem(CHIAVE_CANTIERE);
-      const scelto = cantieri.find((c) => c.id === ricordato) ?? cantieri[0];
-      if (scelto) await this.scegliCantiere(scelto.id);
     } finally {
       this.caricamento.set(false);
     }
@@ -426,9 +412,16 @@ export class MaterialeUsatoPage implements OnInit {
     }
   }
 
-  async scegliCantiere(id: string): Promise<void> {
-    this.cantiere.set(id);
-    localStorage.setItem(CHIAVE_CANTIERE, id);
+  constructor() {
+    effect(() => {
+      const id = this.cantiere();
+      if (id) {
+        untracked(() => void this.scegliCantiere(id));
+      }
+    });
+  }
+
+  private async scegliCantiere(id: string): Promise<void> {
     this.wbs = null;
     const [materiali, wbs] = await Promise.all([
       this.materialiService.load(id).catch(() => ({ materiali: [] as Materiale[], offline: true })),

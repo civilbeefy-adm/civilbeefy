@@ -6,10 +6,11 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
-import { Cantiere, CantieriService } from '../cantieri/cantieri.service';
+import { CantieriService } from '../cantieri/cantieri.service';
 import { formatoOre } from '../maestranze/ore-comandi';
 import { giornoIso, lunedi } from '../maestranze/ore.service';
 import { METEO, RapportiniService, Riepilogo } from './rapportini.service';
+import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
 
 const FORMATO_GIORNO = new Intl.DateTimeFormat('it-IT', {
   weekday: 'long',
@@ -60,16 +61,6 @@ interface Mese {
         </section>
       } @else {
         <div class="filtri">
-          <mat-form-field subscriptSizing="dynamic" class="cantiere">
-            <mat-label>Cantiere</mat-label>
-            <mat-select [ngModel]="siteId()" (ngModelChange)="siteId.set($event)">
-              @for (c of cantieri(); track c.id) {
-                <mat-option [value]="c.id"
-                  >{{ c.code ? c.code + ' · ' : '' }}{{ c.name }}</mat-option
-                >
-              }
-            </mat-select>
-          </mat-form-field>
           <div class="settimana">
             <button
               mat-icon-button
@@ -356,6 +347,7 @@ interface Mese {
   `,
 })
 export class ArchivioRapportiniPage implements OnInit {
+  private readonly corrente = inject(CantiereCorrenteService);
   private readonly service = inject(RapportiniService);
   private readonly cantieriService = inject(CantieriService);
 
@@ -372,8 +364,8 @@ export class ArchivioRapportiniPage implements OnInit {
   };
   protected readonly lunediOggi = lunedi(giornoIso());
 
-  protected readonly cantieri = signal<Cantiere[]>([]);
-  protected readonly siteId = signal<string | null>(null);
+  protected readonly cantieri = this.corrente.cantieri;
+  protected readonly siteId = this.corrente.id;
   protected readonly settimana = signal(this.lunediOggi);
   protected readonly giorni = signal<Riepilogo[]>([]);
   protected readonly storico = signal<Riepilogo[] | null>(null);
@@ -434,12 +426,9 @@ export class ArchivioRapportiniPage implements OnInit {
   }
 
   async ngOnInit(): Promise<void> {
-    // Anche i cantieri chiusi: il loro archivio resta consultabile.
+    // Anche i cantieri chiusi si scelgono nell'intestazione: il loro archivio resta consultabile.
     const cantieri = await this.cantieriService.load();
-    this.cantieri.set(cantieri);
-    if (cantieri.length > 0) {
-      this.siteId.set(cantieri[0].id);
-    } else {
+    if (cantieri.length === 0) {
       this.caricamento.set(false);
     }
   }

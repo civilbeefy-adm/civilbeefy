@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -12,6 +12,7 @@ import { AllegatoNonAmmessoError, TIPI_AMMESSI } from '../../core/allegati/alleg
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { Cantiere, CantieriService } from '../cantieri/cantieri.service';
 import { Ddt, DdtService, StatoDdt } from './materiali.service';
+import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
 
 const FORMATO_GIORNO = new Intl.DateTimeFormat('it-IT', {
   day: 'numeric',
@@ -67,27 +68,13 @@ const FORMATO_GIORNO = new Intl.DateTimeFormat('it-IT', {
           >
             <mat-icon>edit_note</mat-icon>DDT senza foto
           </a>
-          <button
-            mat-flat-button
-            type="button"
-            (click)="camera.click()"
-            [disabled]="!siteId() && cantieri().length !== 1"
-          >
+          <button mat-flat-button type="button" (click)="camera.click()" [disabled]="!siteId()">
             <mat-icon>photo_camera</mat-icon>Fotografa il DDT
           </button>
         }
       </div>
 
       <div class="filtri">
-        <mat-form-field subscriptSizing="dynamic" class="cantiere">
-          <mat-label>Cantiere</mat-label>
-          <mat-select [ngModel]="siteId()" (ngModelChange)="siteId.set($event); carica()">
-            <mat-option [value]="null">Tutti i cantieri</mat-option>
-            @for (c of cantieri(); track c.id) {
-              <mat-option [value]="c.id">{{ c.code ? c.code + ' · ' : '' }}{{ c.name }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
         <mat-button-toggle-group
           [ngModel]="stato()"
           (ngModelChange)="stato.set($event); carica()"
@@ -323,6 +310,7 @@ const FORMATO_GIORNO = new Intl.DateTimeFormat('it-IT', {
   `,
 })
 export class DdtPage implements OnInit {
+  private readonly corrente = inject(CantiereCorrenteService);
   private readonly service = inject(DdtService);
   private readonly cantieriService = inject(CantieriService);
   private readonly profilo = inject(ProfiloService);
@@ -330,8 +318,9 @@ export class DdtPage implements OnInit {
   private readonly snack = inject(MatSnackBar);
 
   protected readonly accetta = TIPI_AMMESSI.join(',');
-  protected readonly cantieri = signal<Cantiere[]>([]);
-  protected readonly siteId = signal<string | null>(null);
+  protected readonly cantieri = this.corrente.cantieri;
+  /** I DDT del cantiere scelto nell'intestazione (ADR 0064). */
+  protected readonly siteId = this.corrente.id;
   protected readonly stato = signal<StatoDdt | null>('to_review');
   protected readonly q = signal('');
   protected readonly elenco = signal<Ddt[]>([]);
@@ -345,9 +334,17 @@ export class DdtPage implements OnInit {
   private readonly nomi = computed(() => new Map(this.cantieri().map((c) => [c.id, c.name])));
   private attesa: ReturnType<typeof setTimeout> | undefined;
 
+  constructor() {
+    effect(() => {
+      this.siteId();
+      if (this.corrente.pronto()) {
+        untracked(() => void this.carica());
+      }
+    });
+  }
+
   async ngOnInit(): Promise<void> {
-    this.cantieri.set(await this.cantieriService.load().catch(() => [] as Cantiere[]));
-    await this.carica();
+    await this.cantieriService.load().catch(() => [] as Cantiere[]);
   }
 
   protected async carica(): Promise<void> {
@@ -368,7 +365,6 @@ export class DdtPage implements OnInit {
   }
 
   protected togliFiltri(): void {
-    this.siteId.set(null);
     this.stato.set('to_review');
     this.q.set('');
     void this.carica();
@@ -379,7 +375,7 @@ export class DdtPage implements OnInit {
     const input = event.target as HTMLInputElement;
     const file = Array.from(input.files ?? []);
     input.value = '';
-    const siteId = this.siteId() ?? (this.cantieri().length === 1 ? this.cantieri()[0].id : null);
+    const siteId = this.siteId();
     if (file.length === 0) return;
     if (!siteId) {
       this.snack.open('Scegli prima il cantiere', undefined, { duration: 4000 });

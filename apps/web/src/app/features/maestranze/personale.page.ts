@@ -20,10 +20,9 @@ import { ImportaPersonaleDialog } from './importa-personale.dialog';
 import { ContestoImport, RigaImportPersona, esportaPersonale } from './personale.excel';
 import { DatiDialogoPersona, EsitoDialogoPersona, Opzione, PersonaDialog } from './persona.dialog';
 import {
-  Dove,
   Gruppo,
   conteggi,
-  conteggiCantiere,
+  nelCantiere,
   filtra,
   statoImpegno,
   testoImpegno,
@@ -36,6 +35,7 @@ import {
   nomeCompleto,
   oggiIso,
 } from './personale.service';
+import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
 
 const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
   { chiave: 'company', etichetta: 'Ditta' },
@@ -123,36 +123,6 @@ const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
             />
             <mat-icon matSuffix aria-hidden="true">search</mat-icon>
           </mat-form-field>
-          <mat-form-field subscriptSizing="dynamic" class="cantiere">
-            <mat-label>Cantiere</mat-label>
-            <mat-select
-              [ngModel]="cantiere()"
-              (ngModelChange)="cantiere.set($event); dove.set('questo')"
-            >
-              <mat-option value="">Tutti</mat-option>
-              @for (c of cantieri(); track c.id) {
-                <mat-option [value]="c.id">{{ c.etichetta }}</mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
-          @if (cantiere()) {
-            <mat-button-toggle-group
-              class="dove"
-              aria-label="Persone rispetto al cantiere scelto"
-              hideSingleSelectionIndicator
-              [value]="dove()"
-              (change)="dove.set($event.value); selezione.set([])"
-            >
-              <mat-button-toggle value="questo"
-                ><span class="conta">{{ contaCantiere().questo }}</span> In questo
-                cantiere</mat-button-toggle
-              >
-              <mat-button-toggle value="altri"
-                ><span class="conta">{{ contaCantiere().altri }}</span> In altri
-                cantieri</mat-button-toggle
-              >
-            </mat-button-toggle-group>
-          }
         </div>
       }
 
@@ -162,18 +132,9 @@ const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
             ><strong>{{ selezionate().length }}</strong> selezionate</span
           >
           <span class="spacer"></span>
-          <button
-            mat-stroked-button
-            [matMenuTriggerFor]="menuCantieri"
-            [disabled]="cantieri().length === 0"
-          >
-            <mat-icon>construction</mat-icon>Impegna sul cantiere
+          <button mat-stroked-button [disabled]="!cantiere()" (click)="impegna(cantiere())">
+            <mat-icon>construction</mat-icon>Impegna su questo cantiere
           </button>
-          <mat-menu #menuCantieri="matMenu">
-            @for (c of cantieri(); track c.id) {
-              <button mat-menu-item (click)="impegna(c.id)">{{ c.etichetta }}</button>
-            }
-          </mat-menu>
           <button mat-stroked-button (click)="impegna(null)">
             <mat-icon>logout</mat-icon>Rilascia
           </button>
@@ -310,12 +271,6 @@ const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
     }
     .cerca {
       flex: 1 1 280px;
-    }
-    .cantiere {
-      width: 260px;
-    }
-    .dove {
-      align-self: center;
     }
     .azioni-multiple {
       position: sticky;
@@ -584,6 +539,7 @@ const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
   `,
 })
 export class PersonalePage implements OnInit {
+  private readonly corrente = inject(CantiereCorrenteService);
   private readonly service = inject(PersonaleService);
   private readonly cantieriService = inject(CantieriService);
   private readonly utentiService = inject(UtentiService);
@@ -599,21 +555,23 @@ export class PersonalePage implements OnInit {
 
   readonly ricerca = signal('');
   readonly gruppo = signal<Gruppo>('');
-  readonly cantiere = signal('');
-  readonly dove = signal<Dove>('questo');
+  /** Il cantiere scelto nell'intestazione (ADR 0064). */
+  readonly cantiere = computed(() => this.corrente.id() ?? '');
   readonly caricamento = signal(true);
   readonly persone = signal<Persona[]>([]);
   readonly cantieri = signal<Opzione[]>([]);
   readonly selezione = signal<string[]>([]);
 
-  readonly conta = computed(() => conteggi(this.persone()));
-  readonly contaCantiere = computed(() => conteggiCantiere(this.persone(), this.cantiere()));
+  /** Le persone del cantiere corrente e quelle disponibili (ADR 0064). */
+  private readonly delCantiere = computed(() =>
+    this.persone().filter((p) => nelCantiere(p, this.cantiere())),
+  );
+  readonly conta = computed(() => conteggi(this.delCantiere()));
   readonly visibili = computed(() =>
     filtra(this.persone(), {
       gruppo: this.gruppo(),
       ricerca: this.ricerca(),
       cantiere: this.cantiere(),
-      dove: this.dove(),
     }),
   );
   readonly selezionate = computed(() => {
@@ -657,8 +615,6 @@ export class PersonalePage implements OnInit {
   azzera(): void {
     this.ricerca.set('');
     this.gruppo.set('');
-    this.cantiere.set('');
-    this.dove.set('questo');
   }
 
   /** Le persone mostrate (con i filtri) in un file .xlsx. */

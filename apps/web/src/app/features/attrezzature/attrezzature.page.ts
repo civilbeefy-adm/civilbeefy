@@ -38,6 +38,7 @@ import {
 } from './attrezzature.model';
 import { AttrezzatureService } from './attrezzature.service';
 import { CaricaDialog, DatiDialogoCarica, EsitoDialogoCarica } from './carica.dialog';
+import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
 
 export type Modo = 'parco' | 'inventario' | 'noleggi';
 
@@ -52,8 +53,6 @@ const TITOLI: Record<Modo, string> = {
   inventario: 'Inventario di cantiere',
   noleggi: 'Noleggi e acquisti',
 };
-
-const CHIAVE_CANTIERE = 'attrezzature.cantiere';
 
 /**
  * Attrezzature (voce 1.16a), una pagina per tre voci di menu:
@@ -105,26 +104,6 @@ const CHIAVE_CANTIERE = 'attrezzature.cantiere';
           <mat-icon aria-hidden="true">cloud_off</mat-icon>Sei offline: vedi i dati dell'ultimo
           aggiornamento. Le modifiche partono quando torna la rete.
         </p>
-      }
-
-      @if (modo !== 'parco') {
-        <div class="scelta-cantiere">
-          <mat-form-field subscriptSizing="dynamic">
-            <mat-label>Cantiere</mat-label>
-            <mat-select
-              [ngModel]="cantiere()"
-              (ngModelChange)="scegliCantiere($event)"
-              data-testid="site-select"
-            >
-              @if (modo === 'noleggi') {
-                <mat-option value="">Tutti i cantieri</mat-option>
-              }
-              @for (c of cantieri(); track c.id) {
-                <mat-option [value]="c.id">{{ c.etichetta }}</mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
-        </div>
       }
 
       @if (caricamento()) {
@@ -235,7 +214,7 @@ const CHIAVE_CANTIERE = 'attrezzature.cantiere';
                       @if (a.soldOn) {
                         Venduta il {{ data(a.soldOn) }}
                       } @else {
-                        @for (c of a.assignments; track c.id) {
+                        @for (c of suQuestoCantiere(a); track c.id) {
                           <span
                             >{{ a.detailed ? '' : c.quantity + ' · '
                             }}{{ nomeCantiere(c.siteId) }}</span
@@ -327,11 +306,6 @@ const CHIAVE_CANTIERE = 'attrezzature.cantiere';
       border-radius: var(--mat-sys-corner-medium);
       background: var(--mat-sys-surface-container-high);
       color: var(--mat-sys-on-surface-variant);
-    }
-    .scelta-cantiere mat-form-field {
-      width: 360px;
-      max-width: 100%;
-      margin-bottom: 16px;
     }
     .sintesi {
       display: flex;
@@ -595,6 +569,7 @@ const CHIAVE_CANTIERE = 'attrezzature.cantiere';
   `,
 })
 export class AttrezzaturePage implements OnInit {
+  private readonly corrente = inject(CantiereCorrenteService);
   private readonly service = inject(AttrezzatureService);
   private readonly cantieriService = inject(CantieriService);
   private readonly profile = inject(ProfiloService);
@@ -618,7 +593,11 @@ export class AttrezzaturePage implements OnInit {
   readonly tutte = signal<Attrezzatura[]>([]);
   readonly segnalazioni = signal<Segnalazione[]>([]);
   readonly cantieri = signal<Opzione[]>([]);
-  readonly cantiere = signal('');
+  /**
+   * Il cantiere dell'intestazione (ADR 0064). Il parco mostra i mezzi di proprietà su questo cantiere e quelli
+   * disponibili in magazzino, non quelli che stanno su altri cantieri.
+   */
+  readonly cantiere = computed(() => this.corrente.id() ?? '');
   readonly filtro = signal('');
   readonly ricerca = signal('');
 
@@ -630,7 +609,11 @@ export class AttrezzaturePage implements OnInit {
     const sito = this.cantiere();
     switch (this.modo) {
       case 'parco':
-        return lista.filter((a) => a.origin === 'owned');
+        return lista.filter(
+          (a) =>
+            a.origin === 'owned' &&
+            (!sito || !!a.soldOn || libere(a) > 0 || sulCantiere(a, sito) > 0),
+        );
       case 'inventario':
         return lista.filter((a) =>
           a.origin === 'owned'
@@ -669,7 +652,11 @@ export class AttrezzaturePage implements OnInit {
         return [
           { chiave: '', etichetta: 'Tutte', prova: (a) => !a.soldOn },
           { chiave: 'libere', etichetta: 'Disponibili', prova: (a) => !a.soldOn && libere(a) > 0 },
-          { chiave: 'cantieri', etichetta: 'Sui cantieri', prova: (a) => sulCantiere(a) > 0 },
+          {
+            chiave: 'cantieri',
+            etichetta: 'Su questo cantiere',
+            prova: (a) => sulCantiere(a, this.cantiere() || undefined) > 0,
+          },
           { chiave: 'scadenze', etichetta: 'Con scadenze', prova: conScadenze },
           {
             chiave: 'guaste',
@@ -711,20 +698,9 @@ export class AttrezzaturePage implements OnInit {
       this.tutte.set(attrezzature.attrezzature);
       this.offline.set(attrezzature.offline);
       this.cantieri.set(cantieri);
-      const ricordato = localStorage.getItem(CHIAVE_CANTIERE);
-      if (this.modo === 'inventario') {
-        const scelto = cantieri.find((c) => c.id === ricordato) ?? cantieri[0];
-        this.cantiere.set(scelto?.id ?? '');
-      }
     } finally {
       this.caricamento.set(false);
     }
-  }
-
-  scegliCantiere(id: string): void {
-    this.cantiere.set(id);
-    this.filtro.set('');
-    if (id) localStorage.setItem(CHIAVE_CANTIERE, id);
   }
 
   private async caricaCantieri(): Promise<Opzione[]> {
@@ -756,6 +732,12 @@ export class AttrezzaturePage implements OnInit {
     const r = await this.service.load();
     this.tutte.set(r.attrezzature);
     this.offline.set(r.offline);
+  }
+
+  /** Le quantità del mezzo sul cantiere corrente (le altre non si mostrano: ADR 0064). */
+  suQuestoCantiere(a: Attrezzatura): Attrezzatura['assignments'] {
+    const sito = this.cantiere();
+    return sito ? a.assignments.filter((c) => c.siteId === sito) : a.assignments;
   }
 
   nomeCantiere(id: string | null): string {
@@ -820,7 +802,7 @@ export class AttrezzaturePage implements OnInit {
     const data: DatiDialogoAttrezzatura = {
       attrezzatura: a,
       origine,
-      cantiere: this.cantiere() || null,
+      cantiere: this.modo === 'parco' ? null : this.cantiere() || null,
       cantieri: this.cantieri(),
       categorie: categorie(this.tutte()),
       puoModificare: this.puoModificare(origine),

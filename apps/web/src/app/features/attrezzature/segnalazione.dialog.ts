@@ -66,18 +66,6 @@ export type EsitoDialogoSegnalazione =
       @if (fase() === 'nuova') {
         <form class="modulo" id="modulo-segnalazione" (ngSubmit)="invia()">
           <mat-form-field>
-            <mat-label>Cantiere</mat-label>
-            <mat-select
-              name="siteId"
-              [ngModel]="cantiere()"
-              (ngModelChange)="cantiere.set($event); d.equipmentId = ''"
-            >
-              @for (c of data.cantieri; track c.id) {
-                <mat-option [value]="c.id">{{ c.etichetta }}</mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
-          <mat-form-field>
             <mat-label>Attrezzatura o mezzo</mat-label>
             <mat-select
               name="equipmentId"
@@ -388,9 +376,8 @@ export class SegnalazioneDialog {
   protected readonly id = this.s?.id ?? uuidv7();
   protected readonly fase = signal<'nuova' | 'vedi' | 'chiudi'>(this.data.modo);
   protected readonly modificaTesto = signal(false);
-  protected readonly cantiere = signal(
-    this.s?.siteId ?? this.data.cantiere ?? this.data.cantieri[0]?.id ?? '',
-  );
+  /** Il cantiere della segnalazione: per una nuova, quello scelto nell'intestazione (ADR 0064). */
+  protected readonly cantiere = signal(this.s?.siteId ?? this.data.cantiere ?? '');
   protected readonly d: DatiSegnalazione = this.s
     ? {
         equipmentId: this.s.equipmentId,
