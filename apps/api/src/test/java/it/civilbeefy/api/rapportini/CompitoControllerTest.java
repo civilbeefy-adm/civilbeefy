@@ -179,7 +179,7 @@ class CompitoControllerTest extends TestIntegrazioneBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.stage").value("assigned"))
                 .andExpect(jsonPath("$.status").value("open"))
-                .andExpect(jsonPath("$.assignees[0].label").value("Squadra Verdi"))
+                .andExpect(jsonPath("$.assignees[0].label").value("Squadra di Mario Verdi"))
                 .andExpect(jsonPath("$.equipment[0].name").value("Escavatore 14 t"))
                 .andExpect(jsonPath("$.createdByName").value("Bassi Carlo"));
         // Ripetuto (outbox): idempotente, nessuna seconda notifica.
