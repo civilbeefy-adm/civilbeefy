@@ -153,6 +153,29 @@ export class PersonaleService {
     }
   }
 
+  /**
+   * Applica le righe di un import da Excel (voce 1.12i): crea le persone nuove e aggiorna quelle già in elenco,
+   * tutte in outbox, con un solo invio alla fine.
+   */
+  async importa(righe: readonly { esistente?: Persona; dati: DatiPersona }[]): Promise<void> {
+    for (const { esistente, dati } of righe) {
+      if (esistente) {
+        await this.db.workers.update(esistente.id, { ...dati });
+        await this.sync.enqueue(
+          'workers',
+          'update',
+          { id: esistente.id, ...dati },
+          { baseVersion: esistente.version },
+        );
+      } else {
+        const id = uuidv7();
+        await this.db.workers.put({ ...dati, id, version: 0, squadId: null, squadName: null });
+        await this.sync.enqueue('workers', 'create', { id, ...dati });
+      }
+    }
+    void this.sync.flush();
+  }
+
   async remove(p: Persona): Promise<void> {
     await this.db.workers.delete(p.id);
     await this.sync.enqueue('workers', 'delete', { id: p.id });

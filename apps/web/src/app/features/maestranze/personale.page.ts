@@ -16,10 +16,14 @@ import { openConfirm } from '../../shared/dialogo-conferma';
 import { euro } from '../../shared/euro';
 import { UtentiService } from '../utenti/utenti.service';
 import { CantieriService } from '../cantieri/cantieri.service';
+import { ImportaPersonaleDialog } from './importa-personale.dialog';
+import { ContestoImport, RigaImportPersona, esportaPersonale } from './personale.excel';
 import { DatiDialogoPersona, EsitoDialogoPersona, Opzione, PersonaDialog } from './persona.dialog';
 import {
+  Dove,
   Gruppo,
   conteggi,
+  conteggiCantiere,
   filtra,
   statoImpegno,
   testoImpegno,
@@ -44,7 +48,8 @@ const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
 
 /**
  * Elenco personale (voce 1.12a): ricerca e filtri, scheda in sola lettura con «Modifica», «Aggiungi persona»,
- * «Impegna sul cantiere» e «Rilascia» anche su più persone selezionate.
+ * «Impegna sul cantiere» e «Rilascia» anche su più persone selezionate. Dalla voce 1.12i: export e import in Excel,
+ * filtri «In questo cantiere» e «In altri cantieri» rispetto al cantiere scelto.
  */
 @Component({
   selector: 'app-personale',
@@ -65,6 +70,23 @@ const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
         <h1>Elenco personale</h1>
         <span class="subtitle">{{ conta().tutti }} attivi</span>
         <span class="spacer"></span>
+        <button mat-stroked-button [matMenuTriggerFor]="menuExcel" data-testid="workers-excel">
+          <mat-icon>table_view</mat-icon>Excel<mat-icon iconPositionEnd>arrow_drop_down</mat-icon>
+        </button>
+        <mat-menu #menuExcel="matMenu">
+          <button mat-menu-item [disabled]="visibili().length === 0" (click)="esporta()">
+            <mat-icon>download</mat-icon>
+            <span
+              >Esporta in Excel ({{ visibili().length }}
+              {{ visibili().length === 1 ? 'persona' : 'persone' }})</span
+            >
+          </button>
+          @if (puoModificare()) {
+            <button mat-menu-item (click)="importa()" data-testid="import-workers">
+              <mat-icon>upload</mat-icon><span>Importa da Excel</span>
+            </button>
+          }
+        </mat-menu>
         @if (puoModificare()) {
           <button mat-flat-button (click)="apri()" data-testid="new-worker">
             <mat-icon>person_add</mat-icon>Aggiungi persona
@@ -103,13 +125,34 @@ const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
           </mat-form-field>
           <mat-form-field subscriptSizing="dynamic" class="cantiere">
             <mat-label>Cantiere</mat-label>
-            <mat-select [ngModel]="cantiere()" (ngModelChange)="cantiere.set($event)">
+            <mat-select
+              [ngModel]="cantiere()"
+              (ngModelChange)="cantiere.set($event); dove.set('questo')"
+            >
               <mat-option value="">Tutti</mat-option>
               @for (c of cantieri(); track c.id) {
                 <mat-option [value]="c.id">{{ c.etichetta }}</mat-option>
               }
             </mat-select>
           </mat-form-field>
+          @if (cantiere()) {
+            <mat-button-toggle-group
+              class="dove"
+              aria-label="Persone rispetto al cantiere scelto"
+              hideSingleSelectionIndicator
+              [value]="dove()"
+              (change)="dove.set($event.value); selezione.set([])"
+            >
+              <mat-button-toggle value="questo"
+                ><span class="conta">{{ contaCantiere().questo }}</span> In questo
+                cantiere</mat-button-toggle
+              >
+              <mat-button-toggle value="altri"
+                ><span class="conta">{{ contaCantiere().altri }}</span> In altri
+                cantieri</mat-button-toggle
+              >
+            </mat-button-toggle-group>
+          }
         </div>
       }
 
@@ -270,6 +313,9 @@ const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
     }
     .cantiere {
       width: 260px;
+    }
+    .dove {
+      align-self: center;
     }
     .azioni-multiple {
       position: sticky;
@@ -554,17 +600,20 @@ export class PersonalePage implements OnInit {
   readonly ricerca = signal('');
   readonly gruppo = signal<Gruppo>('');
   readonly cantiere = signal('');
+  readonly dove = signal<Dove>('questo');
   readonly caricamento = signal(true);
   readonly persone = signal<Persona[]>([]);
   readonly cantieri = signal<Opzione[]>([]);
   readonly selezione = signal<string[]>([]);
 
   readonly conta = computed(() => conteggi(this.persone()));
+  readonly contaCantiere = computed(() => conteggiCantiere(this.persone(), this.cantiere()));
   readonly visibili = computed(() =>
     filtra(this.persone(), {
       gruppo: this.gruppo(),
       ricerca: this.ricerca(),
       cantiere: this.cantiere(),
+      dove: this.dove(),
     }),
   );
   readonly selezionate = computed(() => {
@@ -609,6 +658,50 @@ export class PersonalePage implements OnInit {
     this.ricerca.set('');
     this.gruppo.set('');
     this.cantiere.set('');
+    this.dove.set('questo');
+  }
+
+  /** Le persone mostrate (con i filtri) in un file .xlsx. */
+  async esporta(): Promise<void> {
+    await esportaPersonale(
+      this.visibili(),
+      (id) => this.nomeCantiere(id),
+      `personale-${this.oggi}.xlsx`,
+    );
+  }
+
+  /** Import da Excel con anteprima: le righe confermate si salvano in outbox come le modifiche a mano. */
+  async importa(): Promise<void> {
+    const data: ContestoImport = {
+      persone: this.persone(),
+      cantieri: this.cantieri(),
+      nomeCantiere: (id) => this.nomeCantiere(id),
+      oggi: this.oggi,
+    };
+    const ref = this.dialog.open<ImportaPersonaleDialog, ContestoImport, RigaImportPersona[]>(
+      ImportaPersonaleDialog,
+      { data, width: '720px', maxWidth: '95vw' },
+    );
+    const righe = await firstValueFrom(ref.afterClosed());
+    if (!righe?.length) {
+      return;
+    }
+    await this.service.importa(righe.map((r) => ({ esistente: r.esistente, dati: r.dati! })));
+    this.persone.set(await this.service.load());
+    const nuove = righe.filter((r) => r.esito === 'nuova').length;
+    const aggiornate = righe.length - nuove;
+    this.snack.open(
+      [
+        nuove ? `${nuove} ${nuove === 1 ? 'persona aggiunta' : 'persone aggiunte'}` : '',
+        aggiornate
+          ? `${aggiornate} ${aggiornate === 1 ? 'persona aggiornata' : 'persone aggiornate'}`
+          : '',
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      undefined,
+      { duration: 4000 },
+    );
   }
 
   async ngOnInit(): Promise<void> {
