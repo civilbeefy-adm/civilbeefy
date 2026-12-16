@@ -88,7 +88,10 @@ public class OraLavoroService {
         if (capo.isEmpty()) {
             return new OraLavoroDto.Vista(null, List.of(), List.of(), List.of());
         }
-        List<Persona> squadra = squadraDi(tenantId, capo.get());
+        // Solo chi oggi guida davvero la squadra la vede intera; un membro con il permesso vede solo se stesso.
+        var sua = squadre.di(tenantId, capo.get().getId(), squadre.oggi());
+        List<Persona> squadra = sua.filter(s -> capo.get().getId().equals(s.leaderId())).isPresent()
+                ? squadraDi(tenantId, capo.get()) : List.of(capo.get());
         return vista(tenantId, capo.get(), squadra, righeDi(tenantId, squadra, periodo));
     }
 

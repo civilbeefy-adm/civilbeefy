@@ -680,7 +680,8 @@ export class GestioneSquadrePage implements OnInit {
       this.ambito.set({ tipo: 'mine' });
       ({ vista, offline } = await this.ore.load({ tipo: 'mine' }, giorno, giorno));
     }
-    if (this.giorno() === giorno) {
+    // Una risposta arrivata dopo un cambio di giorno o di cantiere non vale più.
+    if (this.giorno() === giorno && this.cantiere() === cantiere) {
       this.vista.set(vista);
       this.offline.set(offline);
     }

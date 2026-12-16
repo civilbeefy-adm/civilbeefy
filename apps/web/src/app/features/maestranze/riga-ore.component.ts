@@ -508,19 +508,28 @@ export class RigaOreComponent {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.attesa));
-    // A ogni riga o giorno nuovo (salvataggio, ricarica) la bozza riparte dai valori salvati.
+    // A ogni riga o giorno nuovo (salvataggio, ricarica) la bozza riparte dai valori salvati. Se intanto il
+    // capocantiere ha cambiato qualcosa nello stesso giorno, quei valori restano e si salvano subito dopo.
+    let giornoPrima: string | null = null;
     effect(() => {
       const r = this.riga();
       const modo = this.modo();
-      this.giorno();
+      const giorno = this.giorno();
       untracked(() => {
         clearTimeout(this.attesa);
+        const tieni = giorno === giornoPrima ? new Set(this.toccati) : new Set<'ore' | 'cig'>();
+        giornoPrima = giorno;
         this.toccati.clear();
         if (modo === 'capocantiere') {
           const p = partenzaCapocantiere(r);
-          this.ore.set(p.ore);
-          this.cig.set(p.cig);
-          this.motivo.set(p.motivo);
+          if (!tieni.has('ore')) {
+            this.ore.set(p.ore);
+          }
+          if (!tieni.has('cig')) {
+            this.cig.set(p.cig);
+            this.motivo.set(p.motivo);
+          }
+          tieni.forEach((cosa) => this.salvaDopo(cosa));
         } else {
           this.ore.set(r ? (r.workerHours ?? r.managerHours ?? 0) : 8);
           this.cig.set(r?.workerCigHours ?? null);

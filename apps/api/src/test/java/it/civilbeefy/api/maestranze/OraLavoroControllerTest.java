@@ -404,4 +404,17 @@ class OraLavoroControllerTest extends TestIntegrazioneBase {
                 .andExpect(jsonPath("$.people.length()").value(1))
                 .andExpect(jsonPath("$.people[0].lastName").value("Bianchi"));
     }
+
+    @Test
+    void aMemberWithTheTeamPermissionSeesOnlyHimselfInTheTeamView() throws Exception {
+        ore(caposquadra(), UUID.randomUUID(), operaioScrive(capo, sito, "8", true)).andExpect(status().isOk());
+        // Mario è nella squadra di Verdi e non la guida: anche con il permesso della squadra non vede gli altri.
+        var membro = JwtDiTest.person(tenantA, "u-mario", "Mario", "m@example.com", "maestranze-ore:view",
+                "maestranze-squadra:view");
+        mvc.perform(get("/api/work-hours/team").param("from", oggi).with(membro))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.me").doesNotExist())
+                .andExpect(jsonPath("$.people.length()").value(0))
+                .andExpect(jsonPath("$.rows.length()").value(0));
+    }
 }

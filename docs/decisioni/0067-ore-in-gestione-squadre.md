@@ -43,3 +43,6 @@ anche gli operai.
   dell'operaio non contengono le ore degli altri, le scritture sono quelle di 1.12b-c).
 - Le notifiche e la dashboard che portavano a «Le mie ore» o a «Personale della ditta» portano a «Gestione squadre».
 - Il caposquadra che non guida una squadra il giorno scelto vede solo la propria riga.
+- La vista del capocantiere richiede `maestranze-elenco:view`, perché le squadre si leggono dall'elenco personale: un
+  ruolo personalizzato con `maestranze-personale` ma senza `maestranze-elenco` vede solo le proprie ore. I modelli di
+  ruolo danno i due permessi insieme (area coordinamento).
