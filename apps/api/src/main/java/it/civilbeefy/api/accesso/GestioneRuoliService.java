@@ -29,9 +29,13 @@ import it.civilbeefy.api.licenze.Licenza;
 import it.civilbeefy.api.licenze.LicenzaRepository;
 import it.civilbeefy.api.tenant.ContestoTenant;
 import java.time.Clock;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -66,6 +70,14 @@ public class GestioneRuoliService {
 
     /** Origine fissa delle scritture della console di piattaforma (voce 2.6): mai dalla richiesta. */
     static final String ORIGINE_PIATTAFORMA = "platform_admin";
+
+    /** Origine delle scritture fatte dal sistema, come il ruolo del caposquadra (voce 1.12s). */
+    static final String ORIGINE_SISTEMA = "system";
+
+    static final String CAPOSQUADRA = "caposquadra";
+    static final String OPERAIO = "operaio";
+
+    private static final Logger log = LoggerFactory.getLogger(GestioneRuoliService.class);
 
     private static final Pattern UTENTE = Pattern.compile("[A-Za-z0-9._:@-]{1,128}");
 
@@ -386,13 +398,18 @@ public class GestioneRuoliService {
             Set<String> daConcedere = permessiPerRuolo(tenantId).getOrDefault(ruolo.id(), Set.of());
             verificaConcessione(daConcedere, permessiDi(ctx), null);
         }
+        return inserisci(ctx, ruolo, utente, dettagli);
+    }
+
+    /** Scrive l'assegnazione e l'audit, senza controlli (li fa il chiamante). {@code true} se ha scritto. */
+    private boolean inserisci(Contesto ctx, RuoloDb ruolo, String utente, Map<String, Object> dettagli) {
         int righe = jdbc.update("INSERT INTO user_roles (tenant_id, user_id, role_id, assigned_by) "
-                + "VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING", tenantId, utente, ruolo.id(), ctx.attore().id());
+                + "VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING", ctx.tenantId(), utente, ruolo.id(), ctx.attore().id());
         if (righe == 0) {
             return false;
         }
-        audit(ctx, "role.assign", codice, utente, dettagli);
-        auditUtenti(ctx, "user.role", Map.of("userId", utente, "role", codice, "assigned", true));
+        audit(ctx, "role.assign", ruolo.codice(), utente, dettagli);
+        auditUtenti(ctx, "user.role", Map.of("userId", utente, "role", ruolo.codice(), "assigned", true));
         return true;
     }
 
@@ -424,14 +441,88 @@ public class GestioneRuoliService {
                         "Deve restare almeno un titolare del ruolo di sistema");
             }
         }
+        return rimuovi(ctx, ruolo, utente, Map.of());
+    }
+
+    /** Toglie l'assegnazione e scrive l'audit, senza controlli (li fa il chiamante). {@code true} se ha tolto. */
+    private boolean rimuovi(Contesto ctx, RuoloDb ruolo, String utente, Map<String, Object> dettagli) {
         int righe = jdbc.update("DELETE FROM user_roles WHERE tenant_id = ? AND role_id = ? AND user_id = ?",
-                tenantId, ruolo.id(), utente);
+                ctx.tenantId(), ruolo.id(), utente);
         if (righe == 0) {
             return false;
         }
-        audit(ctx, "role.unassign", codice, utente, Map.of());
-        auditUtenti(ctx, "user.role", Map.of("userId", utente, "role", codice, "assigned", false));
+        audit(ctx, "role.unassign", ruolo.codice(), utente, dettagli);
+        auditUtenti(ctx, "user.role", Map.of("userId", utente, "role", ruolo.codice(), "assigned", false));
         return true;
+    }
+
+    // ---------------------------------------------------------------- ruolo del caposquadra (voce 1.12s)
+
+    /**
+     * Allinea il ruolo {@code caposquadra} alla nomina in «Gestione squadre» (ADR 0066, punto 9): è un'azione di
+     * sistema (origine {@code system}, attore = chi ha nominato o revocato) che tocca solo {@code caposquadra} e
+     * {@code operaio}, quindi senza la regola «nessuna escalation»: il capocantiere nomina un caposquadra anche se
+     * non possiede tutti i permessi di quel ruolo.
+     * <ul>
+     *   <li>Nomina: l'utente riceve {@code caposquadra}; se aveva il solo {@code operaio} lo perde, gli altri ruoli
+     *       restano. L'utente deve esistere in questa azienda ({@link VerificaUtentiAzienda}): il {@code user_id}
+     *       della scheda persona lo scrive chi gestisce il personale, e un identificativo inventato o di un'altra
+     *       azienda non riceve ruoli.</li>
+     *   <li>Revoca: si toglie {@code caposquadra}; se non resta alcun ruolo l'utente torna {@code operaio}.</li>
+     * </ul>
+     * Gira nella transazione del chiamante, se c'è (il salvataggio della scheda persona), e svuota la cache dei
+     * permessi dopo il commit. Se l'azienda non ha il ruolo, o l'utente non è dell'azienda, non fa nulla.
+     */
+    public void allineaCaposquadra(String utente, boolean caposquadra, String attore) {
+        UUID tenantId = ContestoTenant.require();
+        if (utente == null || !UTENTE.matcher(utente).matches()) {
+            return;
+        }
+        if (caposquadra && !utenti.esiste(tenantId, utente)) {
+            log.info("Nessun ruolo caposquadra: l'utente collegato alla scheda non è di questa azienda");
+            return;
+        }
+        Contesto ctx = new Contesto(tenantId, new Attore(attore, List.of()), ORIGINE_SISTEMA, false, null);
+        Map<String, Object> dettagli = Map.of("reason", "team_leader");
+        boolean[] cambiato = {false};
+        tx.executeWithoutResult(status -> {
+            bloccaAzienda(tenantId);
+            Map<String, RuoloDb> azienda = ruoliPerCodice(tenantId);
+            RuoloDb capo = azienda.get(CAPOSQUADRA);
+            RuoloDb operaio = azienda.get(OPERAIO);
+            if (capo == null || "system".equals(capo.tipo())) {
+                log.warn("Ruolo caposquadra assente nell'azienda {}: nomina senza ruolo", tenantId);
+                return;
+            }
+            Set<String> attuali = new HashSet<>(ruoliPerUtenteDi(tenantId).getOrDefault(utente, List.of()));
+            if (caposquadra) {
+                cambiato[0] = inserisci(ctx, capo, utente, dettagli);
+                if (operaio != null && attuali.equals(Set.of(OPERAIO))) {
+                    cambiato[0] |= rimuovi(ctx, operaio, utente, dettagli);
+                }
+            } else if (rimuovi(ctx, capo, utente, dettagli)) {
+                cambiato[0] = true;
+                if (operaio != null && attuali.equals(Set.of(CAPOSQUADRA))) {
+                    inserisci(ctx, operaio, utente, dettagli);
+                }
+            }
+        });
+        if (cambiato[0]) {
+            espelliDopoIlCommit(tenantId, utente);
+        }
+    }
+
+    private void espelliDopoIlCommit(UUID tenantId, String utente) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            permessiEffettivi.espelliUtente(tenantId, utente);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                permessiEffettivi.espelliUtente(tenantId, utente);
+            }
+        });
     }
 
     // ---------------------------------------------------------------- utenti dell'azienda (voce 2.7)

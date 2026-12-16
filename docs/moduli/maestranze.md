@@ -170,6 +170,15 @@ caposquadra (`workers.team_leader_id`); il suo id è quello del caposquadra e il
   `PersonaDto` e `PersonaOre` portano ancora `squadId` (= id del caposquadra) e `squadName`. Il `group_key` del
   rapportino e `assignee_teams` della lista da fare tornano l'id del caposquadra: V38 ha convertito i dati di 1.12o; gli
   id di squadre senza caposquadra restano com'erano. Vedi [rapportini](rapportini.md).
+- **Ruolo «Caposquadra» (voce 1.12s, ADR 0066 punto 9)**: la nomina dà il ruolo `caposquadra` all'utente collegato
+  alla scheda (`user_id`), la revoca o la cancellazione della scheda lo tolgono; cambiando l'utente collegato di un
+  caposquadra il ruolo passa al nuovo. Chi ha il solo `operaio` lo scambia; chi ha altri ruoli li tiene; chi resta senza
+  ruoli torna `operaio`. È un'azione di sistema (`GestioneRuoliService.allineaCaposquadra`, `audit_ruoli` con origine
+  `system`, attore chi ha nominato, `details.reason = team_leader`) senza la regola «nessuna escalation», limitata a
+  `caposquadra` e `operaio`; l'utente deve esistere nell'azienda (un `user_id` inventato o di un'altra azienda non
+  riceve ruoli). Conta solo la nomina, non lo stato attivo; i caposquadra nominati prima non sono stati allineati; un
+  ruolo tolto da «Utenti» non revoca il caposquadra. Scheda senza utente: nessun ruolo, avviso alla nomina e icona
+  `no_accounts` sulla scheda della squadra.
 - **Punto aperto**: subappalto e cottimo nelle squadre.
 
 ## Ore in Gestione squadre (voce 1.12r)

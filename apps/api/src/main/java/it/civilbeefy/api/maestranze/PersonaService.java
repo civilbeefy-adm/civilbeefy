@@ -8,6 +8,7 @@ import java.util.UUID;
 
 import it.civilbeefy.api.accesso.AmbitiDati;
 import it.civilbeefy.api.accesso.AmbitoRisorse;
+import it.civilbeefy.api.accesso.GestioneRuoliService;
 import it.civilbeefy.api.tenant.ContestoTenant;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -27,13 +28,15 @@ public class PersonaService {
     private final Clock clock;
     private final AppartenenzeSquadra appartenenze;
     private final AmbitiDati ambiti;
+    private final GestioneRuoliService ruoli;
 
     public PersonaService(PersonaRepository repository, Clock clock, AppartenenzeSquadra appartenenze,
-                          AmbitiDati ambiti) {
+                          AmbitiDati ambiti, GestioneRuoliService ruoli) {
         this.repository = repository;
         this.clock = clock;
         this.appartenenze = appartenenze;
         this.ambiti = ambiti;
+        this.ruoli = ruoli;
     }
 
     @Transactional(readOnly = true)
@@ -61,11 +64,18 @@ public class PersonaService {
      * <p>Squadre (ADR 0066): si mette sotto un caposquadra solo una persona della ditta che non guida una squadra, e
      * prende il cantiere del caposquadra. Quando si salva un caposquadra le sue persone lo seguono sul cantiere; se non
      * è più caposquadra (o non è più attivo) tornano libere.
+     *
+     * <p>Ruolo (voce 1.12s, ADR 0066 punto 9): la nomina a caposquadra dà il ruolo {@code caposquadra} all'utente
+     * collegato alla scheda, la revoca lo toglie; cambiando l'utente collegato di un caposquadra il ruolo passa dal
+     * vecchio al nuovo. Conta solo la nomina, non lo stato attivo della scheda.
      */
     @Transactional
     public PersonaDto upsert(UUID id, PersonaDto.Input input, String utente) {
         UUID tenantId = ContestoTenant.require();
         var esistente = repository.findByIdAndTenantId(id, tenantId).filter(e -> !e.isDeleted());
+        // Prima di aggiorna(): l'entità caricata è la stessa che verrà modificata.
+        boolean capoPrima = esistente.map(Persona::isTeamLeader).orElse(false);
+        String utentePrima = esistente.map(Persona::getUserId).orElse(null);
         if (input.teamLeaderId() != null) {
             input = sottoIlCaposquadra(tenantId, id, input,
                     esistente.map(Persona::getTeamLeaderId).orElse(null));
@@ -97,6 +107,7 @@ public class PersonaService {
         } else {
             repository.liberaLaSquadra(tenantId, id, utente);
         }
+        allineaRuolo(capoPrima, utentePrima, p.isTeamLeader(), p.getUserId(), utente);
         return daiDati(tenantId, utente, p, appartenenze.di(tenantId, id, appartenenze.oggi()).orElse(null));
     }
 
@@ -185,12 +196,30 @@ public class PersonaService {
         return true;
     }
 
-    /** Cancellazione logica, idempotente: 204 anche se non esiste (non si rivela). */
+    /** Cancellazione logica, idempotente: 204 anche se non esiste (non si rivela). Un caposquadra perde il ruolo. */
     @Transactional
     public void delete(UUID id, String utente) {
         UUID tenantId = ContestoTenant.require();
-        repository.findByIdAndTenantId(id, tenantId).ifPresent(p -> p.markDeleted(utente, clock.instant()));
+        repository.findByIdAndTenantId(id, tenantId).filter(p -> !p.isDeleted()).ifPresent(p -> {
+            p.markDeleted(utente, clock.instant());
+            allineaRuolo(p.isTeamLeader(), p.getUserId(), false, null, utente);
+        });
         repository.flush();
         repository.liberaLaSquadra(tenantId, id, utente);
+    }
+
+    /** Il ruolo caposquadra segue la nomina: lo perde chi non guida più, lo riceve chi inizia (voce 1.12s). */
+    private void allineaRuolo(boolean capoPrima, String utentePrima, boolean capoDopo, String utenteDopo,
+                              String attore) {
+        boolean stessoCapo = capoPrima && capoDopo && Objects.equals(utentePrima, utenteDopo);
+        if (stessoCapo) {
+            return;
+        }
+        if (capoPrima && utentePrima != null) {
+            ruoli.allineaCaposquadra(utentePrima, false, attore);
+        }
+        if (capoDopo && utenteDopo != null) {
+            ruoli.allineaCaposquadra(utenteDopo, true, attore);
+        }
     }
 }
