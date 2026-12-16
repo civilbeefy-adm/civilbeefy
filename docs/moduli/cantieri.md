@@ -27,7 +27,7 @@ su un ruolo dai Ruoli dell'azienda).
 
 ## Schermate
 - **Elenco** (`/cantieri`): ricerca, filtri per stato e per semaforo, **ordinamento** per semaforo (predefinito, dai più critici), nome, codice (senza codice in fondo), avanzamento e importo — dal menu «Ordina per» con freccia di direzione o cliccando l'intestazione di colonna — e **paginazione** (10/25/50/100 per pagina, predefinito 25); tutto sul client, perché l'elenco è offline e il semaforo si calcola sul client; senza barra di sintesi. «Nuovo cantiere» apre un dialogo con il solo **nome** (obbligatorio): il cantiere si crea solo alla conferma, senza codice (il **codice è facoltativo**, vuoto = non indicato; l'unicità vale solo tra i codici indicati, migrazione `V27`); le righe con dati mancanti mostrano «Da completare».
-- **Scheda** (`/cantieri/:id`): tre schede, *Dati e semaforo*, *Nomine*, *Personale esterno* (prima *Contatti esterni*, voce 1.9f), ciascuna visibile e
+- **Scheda** (`/cantieri/:id`): due schede, *Dati e semaforo* e *Nomine* (che contiene anche il *Personale esterno*, prima *Contatti esterni*, voci 1.9f e 1.9h), ciascuna sezione visibile e
   modificabile secondo il suo permesso. Il semaforo si ricalcola mentre si modificano i dati. **Sopra le schede non c'è più il pannello di andamento** (avanzamento e tempi, costi, fatturazione): in scheda restano solo il richiamo «Cantiere da completare» e le tre schede; semaforo, avanzamento e importi si leggono nell'elenco e nella scheda *Dati e semaforo* (voce 1.9b). Finché mancano committente, indirizzo, importo, data di consegna o fine prevista, la scheda mostra un richiamo «Cantiere da completare» (scompare dopo «Salva dati»).
 
 ## Nomine in colonna con scelta da utenti (voce 1.9c)
@@ -51,6 +51,9 @@ Implementata. La scheda *Contatti esterni* diventa **Personale esterno**: l'anag
 - **Ruoli** (menu, non più testo libero): RUP, Direttore dei lavori, Coordinatore per la sicurezza in esecuzione (CSE), Coordinatore per la sicurezza in progettazione (CSP), Collaudatore, Progettista. Un ruolo può comparire più volte (più progettisti). Una riga già salvata con un ruolo diverso (ad esempio «Committente») resta leggibile e modificabile come «Altro: …».
 - **Anagrafica** per riga: nome e cognome (obbligatorio), azienda o studio, telefono, email. Offline come oggi (`contacts` nel cantiere, outbox).
 - Il permesso resta `cantieri-contatti` (`…:view`/`…:edit`): cambia l'etichetta della voce in «Scheda cantiere · Personale esterno», non la chiave. Il backend valida l'elenco (al massimo 50 righe, ruolo tra quelli ammessi o già presente, campi con lunghezza massima).
+
+## Scheda Nomine unificata (voce 1.9h)
+Richiesta di Jorge, 16/12/2026. La scheda *Personale esterno* non esiste più come scheda a sé: la scheda **Nomine** ha due sezioni una sotto l'altra, *Incarichi dell'impresa* e *Personale esterno*, con un solo pulsante «Salva nomine» (salva ciò che è cambiato, secondo i permessi `cantieri-nomine` e `cantieri-contatti`). **I primi tre incarichi (Responsabile di commessa, Direttore di cantiere, Capocantiere) sono obbligatori**: finché ne manca uno il salvataggio è bloccato (controllo nel frontend; il server non li impone, per non bloccare i cantieri già esistenti e le scritture offline). Ogni persona esterna è un blocco con ruolo e nome sulla prima riga, azienda, telefono ed email sulla seconda; i campi hanno altezza e spaziatura uniformi (`subscriptSizing="dynamic"`).
 
 ## Offline
 Tabella Dexie `sites` (cancellata all'uscita). L'elenco si legge dal server e, senza rete, dalla copia locale; le
