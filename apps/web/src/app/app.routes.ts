@@ -126,32 +126,24 @@ export const routes: Routes = [
       },
       {
         path: 'maestranze/squadre',
-        canActivate: [permissionGuard('maestranze-elenco:view')],
+        canActivate: [
+          permissionGuard(
+            'maestranze-elenco:view',
+            'maestranze-ore:view',
+            'maestranze-squadra:view',
+            'maestranze-personale:view',
+          ),
+        ],
         loadComponent: () =>
           import('./features/maestranze/gestione-squadre.page').then((m) => m.GestioneSquadrePage),
       },
-      {
-        path: 'maestranze/ore',
-        canActivate: [permissionGuard('maestranze-ore:view')],
-        loadComponent: () => import('./features/maestranze/mie-ore.page').then((m) => m.MieOrePage),
-      },
-      {
-        path: 'maestranze/squadra',
-        canActivate: [permissionGuard('maestranze-squadra:view')],
-        loadComponent: () =>
-          import('./features/maestranze/squadra.page').then((m) => m.SquadraPage),
-      },
-      {
-        path: 'maestranze/personale',
-        canActivate: [permissionGuard('maestranze-personale:view')],
-        data: { modo: 'personale' },
-        loadComponent: () =>
-          import('./features/maestranze/ore-cantiere.page').then((m) => m.OreCantierePage),
-      },
+      // «Le mie ore», «La mia squadra» e «Personale della ditta» sono dentro Gestione squadre (voce 1.12r).
+      { path: 'maestranze/ore', redirectTo: 'maestranze/squadre' },
+      { path: 'maestranze/squadra', redirectTo: 'maestranze/squadre' },
+      { path: 'maestranze/personale', redirectTo: 'maestranze/squadre' },
       {
         path: 'maestranze/subappalto',
         canActivate: [permissionGuard('maestranze-subappalto:view')],
-        data: { modo: 'subappalto' },
         loadComponent: () =>
           import('./features/maestranze/ore-cantiere.page').then((m) => m.OreCantierePage),
       },

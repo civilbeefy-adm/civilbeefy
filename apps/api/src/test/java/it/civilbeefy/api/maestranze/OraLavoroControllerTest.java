@@ -385,4 +385,23 @@ class OraLavoroControllerTest extends TestIntegrazioneBase {
                 .andExpect(jsonPath("$.people[?(@.lastName=='Rossi')].teamLeaderId").value(capo.toString()))
                 .andExpect(jsonPath("$.people[?(@.lastName=='Rossi')].squadId").value(squadraVerdi.toString()));
     }
+
+    @Test
+    void aWorkerSeesTheNamesOfHisSquadButOnlyHisOwnHours() throws Exception {
+        ore(caposquadra(), UUID.randomUUID(), operaioScrive(capo, sito, "8", true)).andExpect(status().isOk());
+        ore(operaio("u-mario"), UUID.randomUUID(), operaioScrive(mario, sito, "7", true)).andExpect(status().isOk());
+
+        mvc.perform(get("/api/work-hours/mine").param("from", oggi).with(operaio("u-mario")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.me.lastName").value("Rossi"))
+                .andExpect(jsonPath("$.people.length()").value(2))
+                .andExpect(jsonPath("$.people[0].lastName").value("Verdi"))
+                .andExpect(jsonPath("$.people[1].lastName").value("Rossi"))
+                .andExpect(jsonPath("$.rows.length()").value(1))
+                .andExpect(jsonPath("$.rows[0].workerId").value(mario.toString()));
+
+        mvc.perform(get("/api/work-hours/mine").param("from", oggi).with(operaio("u-luca")))
+                .andExpect(jsonPath("$.people.length()").value(1))
+                .andExpect(jsonPath("$.people[0].lastName").value("Bianchi"));
+    }
 }

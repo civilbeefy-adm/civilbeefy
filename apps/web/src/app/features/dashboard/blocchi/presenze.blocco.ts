@@ -26,7 +26,7 @@ import { IndicatoreComponent } from '../indicatore.component';
         <app-indicatore etichetta="Ore questa settimana" [valore]="settimana()" />
       </div>
       <app-barre [barre]="barre()" titolo="Ore lavorate per settimana, ultime 8 settimane" />
-      <a mat-button routerLink="/maestranze/personale">Vedi le ore del personale</a>
+      <a mat-button routerLink="/maestranze/squadre">Vedi le ore del personale</a>
     }
   `,
   styles: `

@@ -4,8 +4,8 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -64,7 +64,10 @@ public class OraLavoroService {
         this.squadre = squadre;
     }
 
-    /** «Le mie ore»: le righe della persona collegata all'utente (nessuna se l'utente non è nell'elenco). */
+    /**
+     * Le ore dell'operaio in «Gestione squadre» (voce 1.12r): le righe della persona collegata all'utente (nessuna se
+     * l'utente non è nell'elenco) e, tra le persone, i compagni della sua squadra di oggi, senza le loro ore.
+     */
     @Transactional(readOnly = true)
     public OraLavoroDto.Vista mie(LocalDate from, LocalDate to, String utente) {
         UUID tenantId = ContestoTenant.require();
@@ -73,10 +76,10 @@ public class OraLavoroService {
         if (me.isEmpty()) {
             return new OraLavoroDto.Vista(null, List.of(), List.of(), List.of());
         }
-        return vista(tenantId, me.get(), List.of(me.get()), righeDi(tenantId, List.of(me.get()), periodo));
+        return vista(tenantId, me.get(), squadraDi(tenantId, me.get()), righeDi(tenantId, List.of(me.get()), periodo));
     }
 
-    /** «La mia squadra»: il caposquadra e le persone attive che oggi sono nella sua squadra. */
+    /** Le ore del caposquadra in «Gestione squadre»: lui e le persone attive che oggi sono nella sua squadra. */
     @Transactional(readOnly = true)
     public OraLavoroDto.Vista squadra(LocalDate from, LocalDate to, String utente) {
         UUID tenantId = ContestoTenant.require();
@@ -85,23 +88,7 @@ public class OraLavoroService {
         if (capo.isEmpty()) {
             return new OraLavoroDto.Vista(null, List.of(), List.of(), List.of());
         }
-        List<Persona> squadra = new ArrayList<>();
-        squadra.add(capo.get());
-        var perPersona = squadre.perPersona(tenantId, squadre.oggi());
-        var sua = perPersona.get(capo.get().getId());
-        if (sua != null && capo.get().getId().equals(sua.leaderId())) {
-            Set<UUID> membri = new HashSet<>();
-            perPersona.forEach((persona, s) -> {
-                if (s.squadId().equals(sua.squadId()) && !persona.equals(capo.get().getId())) {
-                    membri.add(persona);
-                }
-            });
-            squadra.addAll(persone.findAllById(membri).stream()
-                    .filter(p -> p.isActive() && !p.isDeleted() && p.getTenantId().equals(tenantId))
-                    .sorted(java.util.Comparator.comparing(Persona::getLastName, String.CASE_INSENSITIVE_ORDER)
-                            .thenComparing(Persona::getFirstName, String.CASE_INSENSITIVE_ORDER))
-                    .toList());
-        }
+        List<Persona> squadra = squadraDi(tenantId, capo.get());
         return vista(tenantId, capo.get(), squadra, righeDi(tenantId, squadra, periodo));
     }
 
@@ -266,6 +253,32 @@ public class OraLavoroService {
 
     private Optional<Persona> personaDi(UUID tenantId, String utente) {
         return persone.findFirstByTenantIdAndUserIdAndActiveTrueAndDeletedAtIsNull(tenantId, utente);
+    }
+
+    /**
+     * La squadra di oggi della persona (voce 1.12r): il caposquadra e poi le persone attive che ha con sé, in ordine
+     * di cognome; solo la persona se non è in una squadra.
+     */
+    private List<Persona> squadraDi(UUID tenantId, Persona persona) {
+        var perPersona = squadre.perPersona(tenantId, squadre.oggi());
+        var sua = perPersona.get(persona.getId());
+        if (sua == null) {
+            return List.of(persona);
+        }
+        Set<UUID> ids = new HashSet<>();
+        perPersona.forEach((id, s) -> {
+            if (s.squadId().equals(sua.squadId())) {
+                ids.add(id);
+            }
+        });
+        ids.add(persona.getId());
+        return persone.findAllById(ids).stream()
+                .filter(p -> p.getTenantId().equals(tenantId) && !p.isDeleted()
+                        && (p.isActive() || p.getId().equals(persona.getId())))
+                .sorted(Comparator.comparing((Persona p) -> !p.getId().equals(sua.leaderId()))
+                        .thenComparing(Persona::getLastName, String.CASE_INSENSITIVE_ORDER)
+                        .thenComparing(Persona::getFirstName, String.CASE_INSENSITIVE_ORDER))
+                .toList();
     }
 
     private List<OraLavoro> righeDi(UUID tenantId, Collection<Persona> chi, LocalDate[] periodo) {

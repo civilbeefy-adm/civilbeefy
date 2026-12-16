@@ -99,7 +99,7 @@ export interface VistaOre {
   sites: CantiereOre[];
 }
 
-/** Da dove viene la pagina: «Le mie ore», «La mia squadra» o la tabella di un cantiere. */
+/** Da dove vengono le ore: le proprie (`mine`), la squadra del caposquadra (`team`) o un cantiere (`site`). */
 export type Ambito = { tipo: 'mine' } | { tipo: 'team' } | { tipo: 'site'; siteId: string };
 
 /** Valori modificabili dall'operaio (o dal caposquadra per lui). */

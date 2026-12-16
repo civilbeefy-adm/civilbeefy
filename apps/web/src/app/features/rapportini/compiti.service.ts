@@ -129,7 +129,7 @@ export class CompitiService {
     }
   }
 
-  /** I compiti dell'utente («Le mie ore»). */
+  /** I compiti dell'utente (sopra la squadra in «Gestione squadre»). */
   async miei(date: string): Promise<{ miei: MieiCompiti; offline: boolean }> {
     const chiave = `mine:${date}`;
     try {

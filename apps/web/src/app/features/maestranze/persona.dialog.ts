@@ -293,7 +293,7 @@ const VUOTA: DatiPersona = {
                   <mat-option [value]="u.id">{{ u.etichetta }}</mat-option>
                 }
               </mat-select>
-              <mat-hint>Serve al caposquadra per vedere «La mia squadra»</mat-hint>
+              <mat-hint>Serve per segnare le ore in «Gestione squadre»</mat-hint>
             </mat-form-field>
           }
           <mat-form-field>

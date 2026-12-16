@@ -642,7 +642,7 @@ export class ListaDaFarePage implements OnInit {
   protected async elimina(c: Compito): Promise<void> {
     const ok = await openConfirm(this.dialog, {
       title: 'Eliminare il compito?',
-      message: `«${c.title}» sparisce dalla lista e da «Le mie ore» di chi lo aveva.`,
+      message: `«${c.title}» sparisce dalla lista e dai compiti di chi lo aveva.`,
       confirm: 'Elimina',
     });
     if (ok) {

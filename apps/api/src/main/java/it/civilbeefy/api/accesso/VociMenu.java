@@ -61,10 +61,10 @@ public final class VociMenu {
             new Voce("cantieri-nomine", "cantieri", "Scheda cantiere · Nomine", Area.CANTIERE),
             new Voce("cantieri-contatti", "cantieri", "Scheda cantiere · Personale esterno", Area.CANTIERE),
 
-            new Voce("maestranze-ore", "maestranze", "Le mie ore", Area.LAVORO),
+            new Voce("maestranze-ore", "maestranze", "Gestione squadre, le mie ore", Area.LAVORO),
             new Voce("maestranze-ferie", "maestranze", "Ferie e malattia", Area.LAVORO),
-            new Voce("maestranze-squadra", "maestranze", "La mia squadra", Area.SQUADRA),
-            new Voce("maestranze-personale", "maestranze", "Personale della ditta", Area.COORDINAMENTO),
+            new Voce("maestranze-squadra", "maestranze", "Gestione squadre, ore della squadra", Area.SQUADRA),
+            new Voce("maestranze-personale", "maestranze", "Gestione squadre, ore della ditta", Area.COORDINAMENTO),
             new Voce("maestranze-subappalto", "maestranze", "Subappalto e cottimo", Area.COORDINAMENTO),
             new Voce("maestranze-elenco", "maestranze", "Elenco personale", Area.COORDINAMENTO),
             new Voce("maestranze-richieste", "maestranze", "Richieste", Area.COORDINAMENTO),

@@ -1,5 +1,4 @@
 import { Component, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -35,18 +34,15 @@ import {
 import { ETICHETTE_TIPO } from './personale.service';
 import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
 
-type Modo = 'personale' | 'subappalto';
 type Filtro = '' | 'daConfermare' | 'diverse';
 
 interface Riga {
   persona: PersonaOre;
   ore: RigaOre | undefined;
-  /** Prima riga di una squadra nell'ordine «per squadre»: titolo del gruppo. */
-  gruppo?: string;
 }
 
 /**
- * Ore del cantiere per il capocantiere (voci 1.12b-c): «Personale della ditta» e «Subappalto e cottimo». Giorno:
+ * «Subappalto e cottimo» per il capocantiere (voci 1.12b-c; le ore della ditta sono in «Gestione squadre», 1.12r). Giorno:
  * ore dell'operaio e del capocantiere affiancate, giallo dove differiscono, cassa integrazione, «Conferma le ore del
  * giorno». Settimana: ore effettive per persona e giorno. Si scrive da tastiera; esporta in CSV per Excel.
  */
@@ -67,7 +63,7 @@ interface Riga {
   template: `
     <div class="page">
       <div class="page-header">
-        <h1>{{ modo() === 'personale' ? 'Personale della ditta' : 'Subappalto e cottimo' }}</h1>
+        <h1>Subappalto e cottimo</h1>
         <span class="subtitle">{{ sintesi() }}</span>
         <span class="spacer"></span>
         <button mat-stroked-button type="button" (click)="esporta()" [disabled]="!vista()">
@@ -114,36 +110,24 @@ interface Riga {
               <mat-button-toggle value="daConfermare">Da confermare</mat-button-toggle>
               <mat-button-toggle value="diverse">In giallo</mat-button-toggle>
             </mat-button-toggle-group>
-            @if (modo() === 'personale') {
-              <mat-button-toggle-group
-                aria-label="Ordina"
-                hideSingleSelectionIndicator
-                [value]="ordine()"
-                (change)="ordine.set($event.value)"
-              >
-                <mat-button-toggle value="persone">Per persone</mat-button-toggle>
-                <mat-button-toggle value="squadre">Per squadre</mat-button-toggle>
-              </mat-button-toggle-group>
-            } @else {
-              <button
-                mat-stroked-button
-                type="button"
-                [matMenuTriggerFor]="menuAggiungi"
-                [disabled]="aggiungibili().length === 0"
-              >
-                <mat-icon>person_add</mat-icon>Aggiungi dall'elenco
-              </button>
-              <mat-menu #menuAggiungi="matMenu">
-                @for (p of aggiungibili(); track p.id) {
-                  <button mat-menu-item (click)="aggiungi(p)">
-                    {{ nome(p) }}
-                    @if (p.companyName) {
-                      · {{ p.companyName }}
-                    }
-                  </button>
-                }
-              </mat-menu>
-            }
+            <button
+              mat-stroked-button
+              type="button"
+              [matMenuTriggerFor]="menuAggiungi"
+              [disabled]="aggiungibili().length === 0"
+            >
+              <mat-icon>person_add</mat-icon>Aggiungi dall'elenco
+            </button>
+            <mat-menu #menuAggiungi="matMenu">
+              @for (p of aggiungibili(); track p.id) {
+                <button mat-menu-item (click)="aggiungi(p)">
+                  {{ nome(p) }}
+                  @if (p.companyName) {
+                    · {{ p.companyName }}
+                  }
+                </button>
+              }
+            </mat-menu>
             <span class="spacer"></span>
             <button
               mat-flat-button
@@ -172,13 +156,7 @@ interface Riga {
                 <button mat-button (click)="filtro.set('')">Mostra tutti</button>
               } @else {
                 <h2>Nessuno su questo cantiere</h2>
-                <p>
-                  @if (modo() === 'personale') {
-                    Impegna le persone sul cantiere dall'Elenco personale.
-                  } @else {
-                    Usa «Aggiungi dall'elenco» per chi ha lavorato oggi.
-                  }
-                </p>
+                <p>Usa «Aggiungi dall'elenco» per chi ha lavorato oggi.</p>
               }
             </section>
           } @else {
@@ -191,11 +169,6 @@ interface Riga {
                 <span role="columnheader">Stato</span>
               </div>
               @for (r of righe(); track r.persona.id) {
-                @if (r.gruppo) {
-                  <div class="gruppo" role="row">
-                    <span role="cell">{{ r.gruppo }}</span>
-                  </div>
-                }
                 <div class="riga" role="row" [class.confermata]="!!r.ore?.confirmedAt">
                   <span class="col-nome" role="cell">
                     <span class="titolo">{{ nome(r.persona) }}</span>
@@ -430,12 +403,6 @@ interface Riga {
       font: var(--mat-sys-label-medium);
       color: var(--mat-sys-on-surface-variant);
     }
-    .gruppo {
-      padding: 10px 20px 6px;
-      font: var(--mat-sys-title-small);
-      color: var(--mat-sys-primary);
-      border-bottom: 1px solid var(--mat-sys-outline-variant);
-    }
     .riga {
       min-height: 56px;
       padding-block: 8px;
@@ -608,19 +575,16 @@ interface Riga {
 })
 export class OreCantierePage implements OnInit {
   private readonly corrente = inject(CantiereCorrenteService);
-  private readonly route = inject(ActivatedRoute);
   private readonly service = inject(OreService);
   private readonly cantieriService = inject(CantieriService);
   private readonly profilo = inject(ProfiloService);
   private readonly snack = inject(MatSnackBar);
   private readonly dialog = inject(MatDialog);
 
-  protected readonly modo = signal<Modo>((this.route.snapshot.data['modo'] as Modo) ?? 'personale');
   protected readonly oggi = giornoIso();
   protected readonly giorno = signal(this.oggi);
   protected readonly periodo = signal<'giorno' | 'settimana'>('giorno');
   protected readonly filtro = signal<Filtro>('');
-  protected readonly ordine = signal<'persone' | 'squadre'>('persone');
   protected readonly siteId = this.corrente.id;
   protected readonly cantieri = this.corrente.cantieri;
   protected readonly vista = signal<VistaOre | null>(null);
@@ -640,11 +604,9 @@ export class OreCantierePage implements OnInit {
   protected readonly bozzeCig = signal<Record<string, number>>({});
   protected readonly effettive = oreEffettive;
 
-  /** Persone del tipo della pagina (la ditta, oppure subappalto e cottimo). */
-  private readonly personeDelModo = computed(() =>
-    (this.vista()?.people ?? []).filter((p) =>
-      this.modo() === 'personale' ? p.kind === 'company' : p.kind !== 'company',
-    ),
+  /** Persone del subappalto e del cottimo: la ditta ha le sue ore in «Gestione squadre» (voce 1.12r). */
+  private readonly personeSubappalto = computed(() =>
+    (this.vista()?.people ?? []).filter((p) => p.kind !== 'company'),
   );
   private readonly righeDelGiorno = computed(() =>
     (this.vista()?.rows ?? []).filter((r) => r.workDate === this.giorno()),
@@ -652,7 +614,7 @@ export class OreCantierePage implements OnInit {
   protected readonly righe = computed<Riga[]>(() => {
     const ore = new Map(this.righeDelGiorno().map((r) => [r.workerId, r]));
     const aggiunte = new Set(this.aggiunte());
-    let elenco = this.personeDelModo()
+    let elenco = this.personeSubappalto()
       .filter(
         (p) => ore.has(p.id) || aggiunte.has(p.id) || (p.active && p.siteId === this.siteId()),
       )
@@ -662,10 +624,7 @@ export class OreCantierePage implements OnInit {
     } else if (this.filtro() === 'diverse') {
       elenco = elenco.filter((r) => r.ore && (oreDiverse(r.ore) || cigDiversa(r.ore)));
     }
-    if (this.modo() !== 'personale' || this.ordine() === 'persone') {
-      return elenco;
-    }
-    return this.perSquadre(elenco);
+    return elenco;
   });
   protected readonly daConfermare = computed(() =>
     this.righe().filter((r) => r.ore && !r.ore.confirmedAt && oreEffettive(r.ore) != null),
@@ -683,7 +642,7 @@ export class OreCantierePage implements OnInit {
   });
   protected readonly aggiungibili = computed(() => {
     const presenti = new Set(this.righe().map((r) => r.persona.id));
-    return this.personeDelModo().filter((p) => p.active && !presenti.has(p.id));
+    return this.personeSubappalto().filter((p) => p.active && !presenti.has(p.id));
   });
   protected readonly sintesi = computed(() => {
     const c = this.cantieri().find((x) => x.id === this.siteId());
@@ -699,7 +658,7 @@ export class OreCantierePage implements OnInit {
   });
   protected readonly righeSettimana = computed(() => {
     const righe = this.vista()?.rows ?? [];
-    const persone = this.personeDelModo().filter((p) => righe.some((r) => r.workerId === p.id));
+    const persone = this.personeSubappalto().filter((p) => righe.some((r) => r.workerId === p.id));
     return persone.map((persona) => {
       const celle = this.giorniSettimana().map(({ giorno }) => {
         const r = righe.find((x) => x.workerId === persona.id && x.workDate === giorno);
@@ -870,7 +829,7 @@ export class OreCantierePage implements OnInit {
     if (!v) {
       return;
     }
-    const ammesse = new Set(this.personeDelModo().map((p) => p.id));
+    const ammesse = new Set(this.personeSubappalto().map((p) => p.id));
     const righe = v.rows.filter((r) => ammesse.has(r.workerId));
     const blob = new Blob(['﻿' + csvOre(v, righe)], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -889,25 +848,6 @@ export class OreCantierePage implements OnInit {
     this.vista.update((v) =>
       v ? { ...v, rows: [...v.rows.filter((r) => !id.has(r.id)), ...nuove] } : v,
     );
-  }
-
-  /** Ordine per squadre: ogni squadra con il suo caposquadra in testa, poi chi non è in squadra. */
-  private perSquadre(elenco: Riga[]): Riga[] {
-    const chiave = (r: Riga) => r.persona.squadId ?? '';
-    const gruppi = new Map<string, Riga[]>();
-    for (const r of elenco) {
-      gruppi.set(chiave(r), [...(gruppi.get(chiave(r)) ?? []), r]);
-    }
-    const ordinati = [...gruppi.entries()].sort(([a], [b]) => (a === '' ? 1 : b === '' ? -1 : 0));
-    return ordinati.flatMap(([squadra, righe]) => {
-      const titolo = squadra === '' ? 'Senza squadra' : (righe[0].persona.squadName ?? 'Squadra');
-      const conCapoPrima = [...righe].sort(
-        (a, b) =>
-          Number(b.persona.teamLeader && !!b.persona.squadId) -
-          Number(a.persona.teamLeader && !!a.persona.squadId),
-      );
-      return conCapoPrima.map((r, i) => (i === 0 ? { ...r, gruppo: titolo } : r));
-    });
   }
 
   private async carica(

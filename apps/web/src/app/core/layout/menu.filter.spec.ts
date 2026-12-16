@@ -61,18 +61,18 @@ describe('filtraMenu', () => {
         'assistant:use',
       ]),
     );
-    expect(figli(menu, 'Maestranze')).toEqual(['Le mie ore', 'Ferie e malattia']);
+    expect(figli(menu, 'Maestranze')).toEqual(['Gestione squadre', 'Ferie e malattia']);
     expect(figli(menu, 'Materiali')).toEqual(['Carica DDT', 'Materiale usato']);
     expect(figli(menu, 'Attrezzature')).toEqual(['Ore attrezzature', 'Registro gasolio']);
     expect(figli(menu, 'Archivio')).toEqual([]);
   });
 
-  it('il caposquadra vede «La mia squadra»', () => {
+  it('il caposquadra entra in «Gestione squadre» una volta sola', () => {
     const menu = filtraMenu(
       MENU,
       vis(['maestranze-ore:view', 'maestranze-ferie:view', 'maestranze-squadra:view']),
     );
-    expect(figli(menu, 'Maestranze')).toEqual(['Le mie ore', 'Ferie e malattia', 'La mia squadra']);
+    expect(figli(menu, 'Maestranze')).toEqual(['Gestione squadre', 'Ferie e malattia']);
   });
 
   it('le voci di consultazione del cantiere aprono Cantieri, Gantt e le altre voci di consultazione', () => {
@@ -110,10 +110,9 @@ describe('filtraMenu', () => {
       ]),
     );
     expect(figli(menu, 'Maestranze')).toEqual([
-      'Personale della ditta',
+      'Gestione squadre',
       'Subappalto e cottimo',
       'Elenco personale',
-      'Gestione squadre',
       'Richieste',
     ]);
     expect(figli(menu, 'Archivio')).toEqual([
