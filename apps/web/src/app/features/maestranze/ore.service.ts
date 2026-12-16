@@ -23,6 +23,8 @@ export interface PersonaOre {
   /** La squadra in cui sta oggi e il suo nome (voce 1.12o). */
   squadId: string | null;
   squadName: string | null;
+  /** Ha un utente con cui invia da sé le ore (voce 1.12f); arriva solo nella tabella del capocantiere. */
+  sendsOwnHours?: boolean;
 }
 
 /** Riga di ore (persona, cantiere, giorno) come la restituisce `GET /api/work-hours`. */
@@ -130,6 +132,16 @@ export function oreEffettive(r: Pick<RigaOre, 'managerHours' | 'workerHours'>): 
 /** Vero se l'operaio e il capocantiere hanno segnato ore diverse (la cella va in giallo). */
 export function oreDiverse(r: Pick<RigaOre, 'managerHours' | 'workerHours'>): boolean {
   return r.managerHours != null && r.workerHours != null && r.managerHours !== r.workerHours;
+}
+
+/**
+ * «Da verificare» (voce 1.12f): ore inviate dalla persona che il capocantiere non ha ancora né corretto né
+ * confermato. Corrette ma non confermate sono «Da confermare».
+ */
+export function daVerificare(
+  r: Pick<RigaOre, 'workerSentAt' | 'workerHours' | 'managerHours' | 'confirmedAt'>,
+): boolean {
+  return !!r.workerSentAt && r.workerHours != null && r.managerHours == null && !r.confirmedAt;
 }
 
 export function nomePersona(p: Pick<PersonaOre, 'firstName' | 'lastName'>): string {

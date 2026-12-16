@@ -124,6 +124,13 @@ public class Persona {
         this.updatedAt = at;
     }
 
+    /** Collega l'utente a una scheda che non ne ha (invito con la stessa email, voce 1.12f). Il resto non cambia. */
+    public void collegaUtente(String userId, String utente, Instant at) {
+        this.userId = userId;
+        this.updatedBy = utente;
+        this.updatedAt = at;
+    }
+
     /** Cancellazione logica, idempotente. */
     public void markDeleted(String utente, Instant at) {
         if (deletedAt != null) {

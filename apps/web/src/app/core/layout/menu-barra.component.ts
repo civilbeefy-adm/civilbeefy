@@ -64,6 +64,8 @@ import { contieneRotta, righeGruppo } from './menu.filter';
               {{ r.voce.etichetta }}
               @if (r.voce.rotta === '/notifiche' && badgeNotifiche() > 0) {
                 <span class="count">{{ badgeNotifiche() }}</span>
+              } @else if (conteggioVoce(r.voce.rotta) > 0) {
+                <span class="count">{{ conteggioVoce(r.voce.rotta) }}</span>
               }
             </a>
           }
@@ -143,6 +145,12 @@ import { contieneRotta, righeGruppo } from './menu.filter';
 export class MenuBarraComponent {
   readonly voci = input.required<VoceMenu[]>();
   readonly badgeNotifiche = input(0);
+  /** Pallini con un numero su altre voci, per rotta (es. ore da verificare, voce 1.12f). */
+  readonly badgeVoci = input<Record<string, number>>({});
+
+  protected conteggioVoce(rotta: string | undefined): number {
+    return rotta ? (this.badgeVoci()[rotta] ?? 0) : 0;
+  }
 
   protected readonly contieneRotta = contieneRotta;
   protected readonly righe = righeGruppo;

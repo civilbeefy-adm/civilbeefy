@@ -4,6 +4,7 @@ import {
   cigDiversa,
   cigEffettiva,
   csvOre,
+  daVerificare,
   giornoIso,
   idRiga,
   lunedi,
@@ -22,6 +23,19 @@ describe('ore del giorno', () => {
     expect(oreDiverse({ workerHours: 8, managerHours: 7.5 })).toBe(true);
     expect(oreDiverse({ workerHours: 8, managerHours: 8 })).toBe(false);
     expect(oreDiverse({ workerHours: 8, managerHours: null })).toBe(false);
+  });
+
+  it('sono da verificare le ore inviate dalla persona, finché il capocantiere non le corregge o conferma', () => {
+    const inviate = {
+      workerSentAt: '2026-12-16T17:00:00Z',
+      workerHours: 8,
+      managerHours: null,
+      confirmedAt: null,
+    };
+    expect(daVerificare(inviate)).toBe(true);
+    expect(daVerificare({ ...inviate, workerSentAt: null })).toBe(false);
+    expect(daVerificare({ ...inviate, managerHours: 7 })).toBe(false);
+    expect(daVerificare({ ...inviate, confirmedAt: '2026-12-16T18:00:00Z' })).toBe(false);
   });
 
   it("l'id della riga dipende solo da persona, cantiere e giorno", async () => {

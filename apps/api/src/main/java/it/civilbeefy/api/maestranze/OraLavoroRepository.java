@@ -25,6 +25,22 @@ public interface OraLavoroRepository extends JpaRepository<OraLavoro, UUID> {
     List<OraLavoro> findByTenantIdAndWorkerIdInAndWorkDateBetweenAndDeletedAtIsNullOrderByWorkDateAsc(
             UUID tenantId, Collection<UUID> workerIds, LocalDate from, LocalDate to);
 
+    /**
+     * Righe «da verificare» di subappalto e cottimo per cantiere (voce 1.12f): ore inviate dalla persona che il
+     * capocantiere non ha ancora né corretto né confermato. L'ambito dei cantieri lo applica il servizio.
+     */
+    @Query(value = "select r.site_id as siteId, count(*) as righe from work_hours r join workers w "
+            + "on w.id = r.worker_id and w.tenant_id = r.tenant_id where r.tenant_id = :tenantId "
+            + "and r.deleted_at is null and r.worker_sent_at is not null and r.worker_hours is not null "
+            + "and r.manager_hours is null and r.confirmed_at is null and w.deleted_at is null "
+            + "and w.kind in ('subcontract', 'piecework') group by r.site_id", nativeQuery = true)
+    List<DaVerificare> daVerificare(UUID tenantId);
+
+    interface DaVerificare {
+        UUID getSiteId();
+        long getRighe();
+    }
+
     /** Codice e nome dei cantieri indicati (senza dipendere dal modulo cantieri). */
     @Query(value = "select cast(id as text) as id, code, name from sites where tenant_id = :tenantId "
             + "and id in (:ids)", nativeQuery = true)

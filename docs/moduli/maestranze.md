@@ -4,7 +4,8 @@
 > divisa in quattro parti: **1.12a** elenco personale ✅, **1.12b** ore del giorno e conferma ✅, **1.12c** squadre e
 > cassa integrazione ✅, **1.12d** foto delle attività ✅ (1.12b-d in un'unica PR impilata su 1.12a, ADR 0042);
 > **1.12e** cassa integrazione proposta da operaio e caposquadra, con il motivo ✅; **1.12i** import ed export in
-> Excel dell'elenco e filtri «In questo cantiere» / «In altri cantieri» ✅. **Alex ha confermato il 14/12/2026** le
+> Excel dell'elenco e filtri «In questo cantiere» / «In altri cantieri» ✅; **1.12f** ore inviate dalle persone del
+> subappalto e del cottimo ✅. **Alex ha confermato il 14/12/2026** le
 > voci 1.12f, 1.12h e 1.12i (si possono sviluppare anche con la scheda in bozza); la **1.12g** (mezzi di subappaltatori
 > e cottimisti) non si fa qui: «i mezzi li inseriremo in Attrezzature», da progettare nella voce 1.16. Fonte: Beta di Alex (modulo `mae`) e il suo documento di
 > specifica (`Jorge.md`, §5.4, §8.1, §15.2). È la priorità n. 1 per le prove di fine dicembre 2026.
@@ -97,9 +98,10 @@ Nessun permesso nuovo: le voci di menu esistono già in `VociMenu` (`maestranze-
   modifiche a mano: nessun endpoint nuovo, funziona anche offline.
 - **Le mie ore**, **La mia squadra** e **Personale della ditta** (1.12b-c, 1.12e): dalla 1.12r sono dentro
   «Gestione squadre», vedi [sotto](#ore-in-gestione-squadre-voce-112r).
-- **Subappalto e cottimo** (1.12b): tabella del giorno o della settimana con ore operaio e ore capocantiere
+- **Subappalto e cottimo** (1.12b, 1.12f): tabella del giorno o della settimana con ore inviate e ore capocantiere
   affiancate, giallo dove differiscono, «Conferma le ore del giorno», cassa integrazione e «Aggiungi dall'elenco» per la
-  giornata.
+  giornata. Dalla 1.12f stato e filtro «Da verificare» e «Conferma» per riga, vedi
+  [sotto](#ore-inviate-da-subappalto-e-cottimo-voce-112f).
 - Esporta in Excel delle ore (CSV).
 
 ## Offline
@@ -211,6 +213,34 @@ Prima di 1.12q (storia): con 1.12m–1.12p ([ADR 0060](../decisioni/0060-squadra
 la squadra era un'entità con nome, cantiere fisso, membri e periodi dal–al, gestita da una pagina che creava squadre e
 periodi.
 
+## Ore inviate da subappalto e cottimo (voce 1.12f)
+Decisione di Alex del 12/12/2026 (punto 2): le ore del subappalto e del cottimo le invia la persona, se ha un utente
+collegato, oppure le scrive il capocantiere. Nessuna migrazione: si usano i campi `worker_*` e `worker_sent_at` di
+`work_hours`, come per la ditta.
+
+- **Utente della persona**: si invita dalla pagina «Utenti» con il ruolo **Operaio** e la **stessa email** scritta
+  nella sua scheda. All'invito, se nell'elenco c'è **una sola** scheda attiva senza utente con quell'email (senza
+  distinguere maiuscole), il server la collega all'utente (`user_id`) invece di crearne una nuova: tipo, ditta e costo
+  restano quelli della scheda (`PersonaService.creaDaUtente` con `collegaPerEmail`). Con più schede uguali o nessuna
+  nasce la scheda della ditta come prima. Il collegamento per email avviene **solo all'invito** (email appena scritta da
+  chi gestisce gli utenti), non nel cambio dei ruoli né nell'allineamento automatico, così chi cambia da sé la propria
+  email non prende la scheda di un altro.
+- **La persona** entra in «Gestione squadre» come un operaio senza squadra: vede e invia solo la propria riga sul
+  cantiere della sua scheda (ore, lavorazione, cassa integrazione con il motivo, foto), non nel futuro e non dopo la
+  conferma. Il server la tratta come l'operaio della ditta (`maestranze-ore:edit`, persona collegata all'utente).
+- **Il capocantiere**, in «Subappalto e cottimo»: la colonna «Ore inviate» affianca le sue; sotto il nome «Invia le
+  ore dall'app» per chi ha un utente (`PersonaOre.sendsOwnHours`, solo nella tabella del capocantiere, mai l'utente
+  collegato); stato **«Da verificare»** per le ore inviate che non ha ancora corretto né confermato (corrette e non
+  confermate restano «Da confermare»), con filtro e conteggio; **«Conferma»** per la singola riga oltre a «Conferma le
+  ore del giorno». Per chi non ha utente le ore le scrive lui («Le scrive il capocantiere»).
+- **Pallino nel menu**: sulla voce «Subappalto e cottimo» un pallino con il numero delle righe da verificare sui
+  cantieri del suo ambito (`GET /api/work-hours/to-verify/count`, `maestranze-subappalto:view`, solo il numero),
+  aggiornato ogni minuto con la pagina visibile, al ritorno della rete e dopo ogni conferma o correzione
+  (`OreDaVerificareService`; i menu ricevono i pallini per rotta in `badgeVoci`). Nessuna notifica per ogni invio.
+- **Risposte di Alex del 16/12/2026** (issue #171): 1) pallino con il numero sulla voce di menu, niente notifica per
+  ogni invio; 2) la persona del subappalto entra con il ruolo **Operaio**, nessun ruolo dedicato; 3) il titolare della
+  ditta **non** invia le ore dei suoi operai: ognuno invia le sue oppure le scrive il capocantiere.
+
 ## Fuori scopo (per ora)
 Scheda completa HR (contratto, IBAN, scadenze, vestiario), corsi e attestati letti con IA, ferie e malattia,
 richieste di personale (voce 1.20), pull da `sync/changes`, scelta dell'utente collegato da un elenco (oggi si scrive
@@ -233,6 +263,11 @@ e giallo, squadra, cassa integrazione, stessa riga con due id, tipi visibili al 
 una squadra al giorno, cantiere fisso, solo personale della ditta, cambio di caposquadra), documentazione e ADR 0060.
 1.12e: migrazione V28, test (proposta con motivo obbligatorio e valido, al massimo 24 ore, conferma o modifica del
 capocantiere in giallo, caposquadra solo per la sua squadra), motivo nel CSV, documentazione.
+1.12f: nessuna migrazione; test (`OraLavoroControllerTest`: la persona del cottimo invia solo le sue ore, il
+capocantiere le vede con «invia da sé», le corregge e conferma, poi la persona non le cambia, altra azienda esclusa,
+pallino che conta solo i cantieri dell'ambito;
+`PersonaControllerTest`: collegamento per email solo all'invito, una sola scheda, isolamento tra aziende) e della
+logica «Da verificare» (`ore.service.spec.ts`) e del pallino (`ore-da-verificare.service.spec.ts`), documentazione.
 1.12i: solo frontend, nessuna migrazione; test della logica (`personale.excel.spec.ts`: export, riconoscimento senza
 duplicati, riga esportata e reimportata invariata, cantiere e rilascio, chi è in squadra, righe scartate con il
 motivo) e dei filtri (`personale.filtri.spec.ts`), documentazione.

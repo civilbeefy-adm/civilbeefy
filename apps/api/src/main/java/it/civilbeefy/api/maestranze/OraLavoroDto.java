@@ -72,21 +72,26 @@ public record OraLavoroDto(UUID id, UUID workerId, UUID siteId, LocalDate workDa
         }
     }
 
-    /** Persona come la vedono le pagine delle ore: senza costo, telefono né utente collegato. */
+    /**
+     * Persona come la vedono le pagine delle ore: senza costo, telefono né utente collegato. {@code sendsOwnHours}
+     * dice solo se ha un utente con cui inviare da sé le ore (voce 1.12f); è valorizzato soltanto nella tabella del
+     * capocantiere, altrove è sempre falso.
+     */
     public record PersonaOre(UUID id, String kind, String firstName, String lastName, String qualification,
                              String companyName, boolean active, UUID siteId, boolean teamLeader,
-                             UUID teamLeaderId, UUID squadId, String squadName) {
+                             UUID teamLeaderId, UUID squadId, String squadName, boolean sendsOwnHours) {
 
         /**
          * Squadra, caposquadra e cantiere sono quelli di oggi (voce 1.12o): chi è in squadra ha il cantiere della
          * squadra e per i membri {@code teamLeaderId} è il caposquadra della squadra; chi non lo è conserva il
          * cantiere salvato nella scheda e non ha squadra.
          */
-        static PersonaOre from(Persona p, AppartenenzeSquadra.Squadra s) {
+        static PersonaOre from(Persona p, AppartenenzeSquadra.Squadra s, boolean conUtente) {
             UUID capo = s != null && !p.getId().equals(s.leaderId()) ? s.leaderId() : null;
             return new PersonaOre(p.getId(), p.getKind(), p.getFirstName(), p.getLastName(), p.getQualification(),
                     p.getCompanyName(), p.isActive(), s != null ? s.siteId() : p.getSiteId(), p.isTeamLeader(), capo,
-                    s != null ? s.squadId() : null, s != null ? s.nome() : null);
+                    s != null ? s.squadId() : null, s != null ? s.nome() : null,
+                    conUtente && p.getUserId() != null);
         }
     }
 

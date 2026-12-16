@@ -76,7 +76,8 @@ public class OraLavoroService {
         if (me.isEmpty()) {
             return new OraLavoroDto.Vista(null, List.of(), List.of(), List.of());
         }
-        return vista(tenantId, me.get(), squadraDi(tenantId, me.get()), righeDi(tenantId, List.of(me.get()), periodo));
+        return vista(tenantId, me.get(), squadraDi(tenantId, me.get()), righeDi(tenantId, List.of(me.get()), periodo),
+                false);
     }
 
     /** Le ore del caposquadra in «Gestione squadre»: lui e le persone attive che oggi sono nella sua squadra. */
@@ -92,7 +93,7 @@ public class OraLavoroService {
         var sua = squadre.di(tenantId, capo.get().getId(), squadre.oggi());
         List<Persona> squadra = sua.filter(s -> capo.get().getId().equals(s.leaderId())).isPresent()
                 ? squadraDi(tenantId, capo.get()) : List.of(capo.get());
-        return vista(tenantId, capo.get(), squadra, righeDi(tenantId, squadra, periodo));
+        return vista(tenantId, capo.get(), squadra, righeDi(tenantId, squadra, periodo), false);
     }
 
     /**
@@ -115,7 +116,19 @@ public class OraLavoroService {
                 .findByTenantIdAndSiteIdAndWorkDateBetweenAndDeletedAtIsNullOrderByWorkDateAsc(tenantId, siteId,
                         periodo[0], periodo[1])
                 .stream().filter(r -> ammesse.contains(r.getWorkerId())).toList();
-        return vista(tenantId, personaDi(tenantId, utente).orElse(null), elenco, righe);
+        return vista(tenantId, personaDi(tenantId, utente).orElse(null), elenco, righe, true);
+    }
+
+    /**
+     * Quante righe di subappalto e cottimo aspettano la verifica del capocantiere sui cantieri del suo ambito (voce
+     * 1.12f, pallino sulla voce di menu «Subappalto e cottimo»). Solo un numero: nessun dato delle persone.
+     */
+    @Transactional(readOnly = true)
+    public long daVerificare(String utente) {
+        UUID tenantId = ContestoTenant.require();
+        var visibili = ambiti.risorseVisibili(tenantId, utente, TIPO_CANTIERE);
+        return repository.daVerificare(tenantId).stream().filter(c -> visibili.consente(c.getSiteId()))
+                .mapToLong(OraLavoroRepository.DaVerificare::getRighe).sum();
     }
 
     /** Upsert idempotente (anche dalla outbox): scrive solo i campi del ruolo dichiarato in {@code input.role()}. */
@@ -295,7 +308,9 @@ public class OraLavoroService {
                 .orElse(persona.getSiteId());
     }
 
-    private OraLavoroDto.Vista vista(UUID tenantId, Persona me, List<Persona> elenco, List<OraLavoro> righe) {
+    /** {@code conUtente}: solo per il capocantiere si dice chi invia da sé le ore (voce 1.12f). */
+    private OraLavoroDto.Vista vista(UUID tenantId, Persona me, List<Persona> elenco, List<OraLavoro> righe,
+                                     boolean conUtente) {
         var perPersona = squadre.perPersona(tenantId, squadre.oggi());
         Set<UUID> idCantieri = new HashSet<>();
         elenco.stream().map(p -> perPersona.containsKey(p.getId()) ? perPersona.get(p.getId()).siteId() : p.getSiteId())
@@ -305,8 +320,9 @@ public class OraLavoroService {
                 : repository.cantieri(tenantId, idCantieri).stream()
                         .map(c -> new OraLavoroDto.CantiereOre(UUID.fromString(c.getId()), c.getCode(), c.getName()))
                         .toList();
-        return new OraLavoroDto.Vista(me == null ? null : OraLavoroDto.PersonaOre.from(me, perPersona.get(me.getId())),
-                elenco.stream().map(p -> OraLavoroDto.PersonaOre.from(p, perPersona.get(p.getId()))).toList(),
+        return new OraLavoroDto.Vista(me == null ? null : OraLavoroDto.PersonaOre.from(me, perPersona.get(me.getId()),
+                        false),
+                elenco.stream().map(p -> OraLavoroDto.PersonaOre.from(p, perPersona.get(p.getId()), conUtente)).toList(),
                 righe.stream().map(OraLavoroDto::from).toList(), cantieri);
     }
 

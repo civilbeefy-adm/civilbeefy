@@ -114,6 +114,10 @@ import { apriRicercaMenu } from './palette-comandi.dialog';
               <span class="conteggio" [class.puntino]="ridotto()">{{
                 ridotto() ? '' : badgeNotifiche()
               }}</span>
+            } @else if (conteggioVoce(v.rotta) > 0) {
+              <span class="conteggio" [class.puntino]="ridotto()">{{
+                ridotto() ? '' : conteggioVoce(v.rotta)
+              }}</span>
             }
           </a>
         }
@@ -363,6 +367,12 @@ import { apriRicercaMenu } from './palette-comandi.dialog';
 export class MenuComandiComponent {
   readonly voci = input.required<VoceMenu[]>();
   readonly badgeNotifiche = input(0);
+  /** Pallini con un numero su altre voci, per rotta (es. ore da verificare, voce 1.12f). */
+  readonly badgeVoci = input<Record<string, number>>({});
+
+  protected conteggioVoce(rotta: string | undefined): number {
+    return rotta ? (this.badgeVoci()[rotta] ?? 0) : 0;
+  }
   /** Barra ridotta alle sole icone. */
   readonly ridotto = input(false);
   /** Mostra il pulsante per ridurre/espandere (non sul telefono, dove il menu è a scomparsa). */
