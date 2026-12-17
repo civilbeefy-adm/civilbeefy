@@ -5,6 +5,7 @@ import {
   inviateInBreve,
   partenzaCapocantiere,
   statoOre,
+  testoStato,
 } from './ore-squadre.model';
 
 function riga(campi: Partial<RigaOre> = {}): RigaOre {
@@ -108,5 +109,12 @@ describe('ore nelle squadre', () => {
       cigReason: null,
       confirmed: true,
     });
+  });
+
+  it("mette le ore inviate nell'etichetta dello stato", () => {
+    expect(testoStato('inviate', '8 h')).toBe('Inviate 8 h, da confermare');
+    expect(testoStato('diverse', '8 h')).toBe('Inviate 8 h, modificate');
+    expect(testoStato('confermate', '8 h')).toBe('Confermate');
+    expect(testoStato('da-segnare', null)).toBe('Non inviate');
   });
 });

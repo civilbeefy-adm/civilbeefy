@@ -9,6 +9,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -21,10 +22,10 @@ import { FotoDialog } from '../rapportini/foto.dialog';
 import { ContaoreComponent, formatoOre, motivoMancante, oltreLaGiornata } from './ore-comandi';
 import {
   CambioCapocantiere,
-  ETICHETTE_STATO,
   inviateInBreve,
   partenzaCapocantiere,
   statoOre,
+  testoStato,
 } from './ore-squadre.model';
 import { DatiOperaio, MOTIVI_CIG, MotivoCig, RigaOre } from './ore.service';
 
@@ -42,8 +43,8 @@ export interface PersonaRiga {
 const ATTESA_SALVATAGGIO = 700;
 
 /**
- * Una persona di una squadra in «Gestione squadre» (voce 1.12r), su una riga: nome, ore, cassa integrazione, stato
- * e azione; sotto, a richiesta, lavorazione svolta e foto della giornata.
+ * Una persona di una squadra in «Gestione squadre» (voci 1.12r e 1.12t), su una riga: nome, stato a parole, ore e
+ * una sola azione; toccando la persona si aprono cassa integrazione, lavorazione svolta e foto della giornata.
  * - `capocantiere`: vede le ore inviate, parte da quelle, le modifica (salvate subito, in giallo se diverse) e le
  *   conferma; dopo la conferma «Modifica» le riapre.
  * - `operaio`: scrive ore, cassa integrazione con il motivo e lavorazione, poi «Invia al capocantiere»; dopo la
@@ -62,10 +63,26 @@ const ATTESA_SALVATAGGIO = 700;
     MatInputModule,
     MatSelectModule,
     MatTooltipModule,
+    NgTemplateOutlet,
   ],
   host: { '[class]': "'modo-' + modo()", '[class.aperta]': 'aperta()' },
   template: `
-    <div class="persona">
+    @if (modo() === 'nome') {
+      <div class="persona">
+        <ng-container *ngTemplateOutlet="chi" />
+      </div>
+    } @else {
+      <button
+        type="button"
+        class="persona"
+        (click)="aperta.set(!aperta())"
+        [attr.aria-expanded]="aperta()"
+        [attr.aria-label]="'Dettagli di ' + persona().firstName + ' ' + persona().lastName"
+      >
+        <ng-container *ngTemplateOutlet="chi" />
+      </button>
+    }
+    <ng-template #chi>
       <span class="avatar" [class.capo]="capo()" aria-hidden="true">{{ iniziali() }}</span>
       <span class="testo">
         <span class="nome">
@@ -79,81 +96,42 @@ const ATTESA_SALVATAGGIO = 700;
           @for (e of etichette(); track e) {
             <span class="etichetta-tipo">{{ e }}</span>
           }
+          @if (modo() !== 'nome' && cig()) {
+            <span class="etichetta-tipo">CIG {{ cig() }} h</span>
+          }
         </span>
       </span>
-    </div>
+    </ng-template>
 
     @if (modo() !== 'nome') {
-      @if (modo() === 'capocantiere') {
-        <div class="cella inviate">
-          <span class="etichetta">Inviate dall'operaio</span>
-          <span class="valore" [class.vuoto]="!inviate()">{{ inviate() ?? 'Non inviate' }}</span>
-        </div>
-      }
-
-      <div class="cella">
-        <span class="etichetta">{{ modo() === 'operaio' && tu() ? 'Le tue ore' : 'Ore' }}</span>
-        <span class="ore" [class.giallo]="giallo()">
-          <app-contaore
-            [etichetta]="'Ore di ' + persona().firstName"
-            [disabilitato]="bloccata()"
-            [valore]="ore()"
-            (valoreChange)="cambiaOre($event)"
-          />
+      <div class="stato">
+        <span class="chip" [class]="stato()">
+          <mat-icon aria-hidden="true">{{ icone[stato()] }}</mat-icon>{{ testo() }}
         </span>
       </div>
 
-      <div class="cella cig">
-        @if (cigAperta()) {
-          <span class="etichetta">Cassa integrazione</span>
-          <div class="cig-campi">
-            <app-contaore
-              [etichetta]="'Cassa integrazione di ' + persona().firstName"
-              [disabilitato]="bloccata()"
-              [valore]="cig()"
-              (valoreChange)="cambiaCig($event, motivo())"
-            />
-            <mat-form-field subscriptSizing="dynamic" class="motivo">
-              <mat-label>Motivo</mat-label>
-              <mat-select
-                [value]="motivo()"
-                [disabled]="bloccata()"
-                (selectionChange)="cambiaCig(cig(), $event.value)"
-              >
-                @for (m of motivi; track m.valore) {
-                  <mat-option [value]="m.valore">{{ m.etichetta }}</mat-option>
-                }
-              </mat-select>
-            </mat-form-field>
-          </div>
-          @if (senzaMotivo()) {
-            <span class="avviso" role="status">
-              <mat-icon aria-hidden="true">error_outline</mat-icon>Scegli il motivo
-            </span>
-          }
-        } @else if (!bloccata()) {
-          <button mat-button type="button" class="apri-cig" (click)="cigAperta.set(true)">
-            <mat-icon>add</mat-icon>Cassa integrazione
-          </button>
+      <div class="ore" [class.giallo]="giallo()">
+        <app-contaore
+          [etichetta]="'Ore di ' + persona().firstName"
+          [disabilitato]="bloccata()"
+          [valore]="ore()"
+          (valoreChange)="cambiaOre($event)"
+        />
+        @if (giallo()) {
+          <span class="nota">L'operaio ne aveva inviate {{ riga()?.workerHours }} h</span>
         }
       </div>
 
-      <div class="cella stato">
-        <span class="chip" [class]="stato()">
-          <mat-icon aria-hidden="true">{{ icone[stato()] }}</mat-icon>{{ testiStato[stato()] }}
-        </span>
+      <div class="azione">
         @if (modo() === 'capocantiere' && puoScrivere()) {
           @if (stato() === 'confermate' && !sbloccata()) {
             <button mat-button type="button" (click)="sbloccata.set(true)">Modifica</button>
           } @else if (stato() !== 'confermate') {
-            <button
-              mat-flat-button
-              type="button"
-              [disabled]="ore() == null || senzaMotivo()"
-              (click)="conferma()"
-            >
-              Conferma
-            </button>
+            @if (ore() != null) {
+              <button mat-flat-button type="button" [disabled]="senzaMotivo()" (click)="conferma()">
+                Conferma
+              </button>
+            }
           } @else {
             <button mat-button type="button" (click)="sbloccata.set(false)">Fatto</button>
           }
@@ -176,14 +154,42 @@ const ATTESA_SALVATAGGIO = 700;
         class="dettagli"
         (click)="aperta.set(!aperta())"
         [attr.aria-expanded]="aperta()"
-        [attr.aria-label]="'Lavorazione e foto di ' + persona().firstName"
-        matTooltip="Lavorazione e foto"
+        [attr.aria-label]="'Cassa integrazione, lavorazione e foto di ' + persona().firstName"
+        matTooltip="Cassa integrazione, lavorazione e foto"
       >
         <mat-icon>{{ aperta() ? 'expand_less' : 'expand_more' }}</mat-icon>
       </button>
 
       @if (aperta()) {
         <div class="sotto">
+          <div class="cig">
+            <span class="etichetta">Cassa integrazione</span>
+            <div class="cig-campi">
+              <app-contaore
+                [etichetta]="'Cassa integrazione di ' + persona().firstName"
+                [disabilitato]="bloccata()"
+                [valore]="cig()"
+                (valoreChange)="cambiaCig($event, motivo())"
+              />
+              <mat-form-field subscriptSizing="dynamic" class="motivo">
+                <mat-label>Motivo</mat-label>
+                <mat-select
+                  [value]="motivo()"
+                  [disabled]="bloccata()"
+                  (selectionChange)="cambiaCig(cig(), $event.value)"
+                >
+                  @for (m of motivi; track m.valore) {
+                    <mat-option [value]="m.valore">{{ m.etichetta }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+            </div>
+            @if (senzaMotivo()) {
+              <span class="avviso" role="status">
+                <mat-icon aria-hidden="true">error_outline</mat-icon>Scegli il motivo
+              </span>
+            }
+          </div>
           @if (modo() === 'operaio') {
             <mat-form-field subscriptSizing="dynamic" class="attivita">
               <mat-label>Lavorazione svolta</mat-label>
@@ -203,12 +209,14 @@ const ATTESA_SALVATAGGIO = 700;
               {{ riga()?.workerActivity || 'Non indicata' }}
             </p>
           }
-          <button mat-stroked-button type="button" [disabled]="!riga()" (click)="foto()">
-            <mat-icon>photo_library</mat-icon>Foto della lavorazione
-          </button>
-          @if (!riga()) {
-            <span class="nota">Le foto si aggiungono dopo aver salvato le ore.</span>
-          }
+          <div class="foto">
+            <button mat-stroked-button type="button" [disabled]="!riga()" (click)="foto()">
+              <mat-icon>photo_library</mat-icon>Foto della lavorazione
+            </button>
+            @if (!riga()) {
+              <span class="nota">Le foto si aggiungono dopo aver salvato le ore.</span>
+            }
+          </div>
         </div>
       }
     }
@@ -218,20 +226,15 @@ const ATTESA_SALVATAGGIO = 700;
     :host {
       display: grid;
       align-items: center;
-      column-gap: 12px;
+      column-gap: 16px;
       row-gap: 8px;
       padding: 10px 8px 10px 16px;
       border-top: 1px solid var(--mat-sys-outline-variant);
     }
-    :host(.modo-capocantiere) {
-      grid-template-columns:
-        minmax(170px, 1.2fr) minmax(110px, 0.7fr) 150px minmax(280px, 1.3fr)
-        minmax(170px, 0.9fr) 40px 40px;
-    }
+    :host(.modo-capocantiere),
     :host(.modo-operaio) {
-      grid-template-columns:
-        minmax(180px, 1.2fr) 160px minmax(300px, 1.3fr) minmax(190px, 0.9fr)
-        40px 40px;
+      grid-template-columns: minmax(180px, 1fr) minmax(150px, auto) auto 130px 40px auto;
+      grid-template-areas: 'p s o a d x' 'z z z z z z';
     }
     :host(.modo-nome) {
       grid-template-columns: 1fr auto;
@@ -242,6 +245,24 @@ const ATTESA_SALVATAGGIO = 700;
       align-items: center;
       gap: 12px;
       min-width: 0;
+    }
+    button.persona {
+      margin: -6px;
+      padding: 6px;
+      border: none;
+      border-radius: var(--mat-sys-corner-medium);
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+    button.persona:hover {
+      background: var(--mat-sys-surface-container-high);
+    }
+    button.persona:focus-visible {
+      outline: 2px solid var(--mat-sys-primary);
+      outline-offset: 2px;
     }
     .testo {
       display: flex;
@@ -256,6 +277,30 @@ const ATTESA_SALVATAGGIO = 700;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+    .stato {
+      grid-area: s;
+    }
+    .ore {
+      grid-area: o;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+    }
+    .azione {
+      grid-area: a;
+      display: flex;
+      justify-content: flex-end;
+    }
+    .dettagli {
+      grid-area: d;
+    }
+    :host(:not(.modo-nome)) .persona {
+      grid-area: p;
+    }
+    :host(:not(.modo-nome)) .azioni {
+      grid-area: x;
     }
     .azioni {
       display: flex;
@@ -297,28 +342,16 @@ const ATTESA_SALVATAGGIO = 700;
       background: var(--mat-sys-tertiary);
       color: var(--mat-sys-on-tertiary);
     }
-    .cella {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      min-width: 0;
-    }
-    .valore {
-      font: var(--mat-sys-title-small);
-      font-variant-numeric: tabular-nums;
-    }
-    .valore.vuoto {
-      font: var(--mat-sys-body-medium);
-      color: var(--mat-sys-on-surface-variant);
-    }
-    .ore {
-      align-self: flex-start;
+    /* Ore diverse da quelle inviate: giallo come riempimento, la nota e lo stato lo dicono a parole. */
+    .ore.giallo app-contaore {
       border-radius: var(--mat-sys-corner-full);
-    }
-    /* Ore diverse da quelle inviate: giallo come riempimento, il testo dello stato lo dice a parole. */
-    .ore.giallo {
       background: var(--mat-sys-tertiary-container);
       color: var(--mat-sys-on-tertiary-container);
+    }
+    .cig {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
     }
     .cig-campi {
       display: flex;
@@ -327,10 +360,7 @@ const ATTESA_SALVATAGGIO = 700;
       gap: 8px;
     }
     .motivo {
-      width: 140px;
-    }
-    .apri-cig {
-      align-self: flex-start;
+      width: 160px;
     }
     .avviso {
       display: inline-flex;
@@ -344,13 +374,6 @@ const ATTESA_SALVATAGGIO = 700;
       width: 16px;
       height: 16px;
     }
-    .stato {
-      flex-direction: row;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 8px;
-    }
     .chip {
       display: inline-flex;
       align-items: center;
@@ -360,9 +383,9 @@ const ATTESA_SALVATAGGIO = 700;
       background: var(--mat-sys-surface-container-highest);
       color: var(--mat-sys-on-surface-variant);
       font: var(--mat-sys-label-medium);
-      white-space: nowrap;
     }
     .chip mat-icon {
+      flex: none;
       font-size: 16px;
       width: 16px;
       height: 16px;
@@ -380,50 +403,47 @@ const ATTESA_SALVATAGGIO = 700;
       color: var(--mat-sys-on-primary-container);
     }
     .sotto {
-      grid-column: 1 / -1;
+      grid-area: z;
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
-      gap: 12px;
-      padding: 4px 0 6px 48px;
+      align-items: flex-start;
+      gap: 16px 24px;
+      margin: 4px 0 6px 48px;
+      padding: 12px 16px;
+      border-radius: var(--mat-sys-corner-medium);
+      background: var(--mat-sys-surface-container);
     }
-    .attivita {
-      flex: 1 1 360px;
+    .attivita,
+    .attivita-testo {
+      flex: 1 1 320px;
     }
     .attivita-testo {
-      flex: 1 1 360px;
       display: flex;
       flex-direction: column;
       margin: 0;
       font: var(--mat-sys-body-medium);
       white-space: pre-line;
     }
-    /* Su schermi stretti le celle vanno a capo: prima la persona, poi ore e cassa integrazione, poi lo stato. */
-    @media (max-width: 1100px) {
+    .foto {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    /* Telefono e finestre strette: nome e dettagli, poi lo stato, poi ore e azione (voce 1.12t). */
+    @media (max-width: 760px) {
       :host(.modo-capocantiere),
       :host(.modo-operaio) {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px 16px;
+        grid-template-columns: 1fr auto auto;
+        grid-template-areas: 'p p x' 's s s' 'o a a' 'z z z';
+        column-gap: 8px;
+        padding: 12px 8px 14px 12px;
       }
-      .persona {
-        flex: 1 1 calc(100% - 152px);
-        order: -2;
-      }
-      .dettagli,
-      .azioni {
-        order: -1;
-      }
-      .cella {
-        flex: 1 1 160px;
-      }
-      .stato {
-        flex: 1 1 100%;
-        justify-content: flex-start;
+      /* Si apre toccando la persona: la freccia non serve e lascia spazio allo stato. */
+      .dettagli {
+        display: none;
       }
       .sotto {
-        flex: 1 1 100%;
-        padding-left: 0;
+        margin-left: 0;
       }
     }
   `,
@@ -446,7 +466,6 @@ export class RigaOreComponent {
   readonly inviaOre = output<DatiOperaio>();
   readonly correggi = output<CambioCapocantiere>();
 
-  protected readonly testiStato = ETICHETTE_STATO;
   protected readonly icone = {
     'da-segnare': 'schedule',
     'non-inviate': 'edit_note',
@@ -460,7 +479,6 @@ export class RigaOreComponent {
   protected readonly cig = signal<number | null>(null);
   protected readonly motivo = signal<MotivoCig | null>(null);
   protected readonly attivita = signal('');
-  protected readonly cigAperta = signal(false);
   protected readonly aperta = signal(false);
   /** Il capocantiere ha riaperto con «Modifica» una riga già confermata. */
   protected readonly sbloccata = signal(false);
@@ -469,7 +487,10 @@ export class RigaOreComponent {
   private readonly toccati = new Set<'ore' | 'cig'>();
 
   protected readonly stato = computed(() => statoOre(this.riga()));
-  protected readonly inviate = computed(() => inviateInBreve(this.riga()));
+  /** Lo stato a parole; al capocantiere con le ore inviate dentro (voce 1.12t). */
+  protected readonly testo = computed(() =>
+    testoStato(this.stato(), this.modo() === 'capocantiere' ? inviateInBreve(this.riga()) : null),
+  );
   protected readonly senzaMotivo = computed(() => motivoMancante(this.cig(), this.motivo()));
   protected readonly troppe = computed(() => oltreLaGiornata(this.ore(), this.cig()));
   protected readonly iniziali = computed(() =>
@@ -536,7 +557,6 @@ export class RigaOreComponent {
           this.motivo.set(r?.workerCigReason ?? null);
           this.attivita.set(r?.workerActivity ?? '');
         }
-        this.cigAperta.set(!!this.cig());
         if (!r?.confirmedAt) {
           this.sbloccata.set(false);
         }

@@ -255,6 +255,9 @@ scomoda da telefono. Restano le regole, i permessi e le scritture di 1.12r; camb
   per tutte le squadre.
 - **Operaio e caposquadra**: stessa riga semplificata, con «Invia» al posto di «Conferma» e la cassa integrazione nel
   dettaglio.
+- **Codice**: `gestione-squadre.page.ts` (selettore `modalita`, squadre richiuse, riepilogo, barra del telefono),
+  `riga-ore.component.ts` (riga su griglia con aree, sotto i 760 px su tre livelli), `testoStato` in
+  `ore-squadre.model.ts`. In «Componi squadre» non c'è la scelta del giorno: la composizione non dipende dal giorno.
 
 ## Ore inviate da subappalto e cottimo (voce 1.12f)
 Decisione di Alex del 12/12/2026 (punto 2): le ore del subappalto e del cottimo le invia la persona, se ha un utente
