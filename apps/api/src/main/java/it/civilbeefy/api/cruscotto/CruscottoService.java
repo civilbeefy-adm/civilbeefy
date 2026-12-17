@@ -16,11 +16,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiFunction;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import it.civilbeefy.api.accesso.AmbitiDati;
 import it.civilbeefy.api.accesso.AmbitoRisorse;
+import it.civilbeefy.api.condiviso.CalendariCantieri;
+import it.civilbeefy.api.condiviso.CalendarioLavorativo;
+import it.civilbeefy.api.condiviso.CostoNoleggio;
 import it.civilbeefy.api.cruscotto.CruscottoDto.Categoria;
 import it.civilbeefy.api.cruscotto.CruscottoDto.CostiCantiere;
 import it.civilbeefy.api.cruscotto.CruscottoDto.CostiOperativi;
@@ -76,8 +80,11 @@ public class CruscottoService {
     private final AmbitiDati ambiti;
     private final ObjectMapper json;
     private final Clock clock;
+    private final CalendariCantieri calendari;
 
-    public CruscottoService(NamedParameterJdbcTemplate jdbc, AmbitiDati ambiti, ObjectMapper json, Clock clock) {
+    public CruscottoService(NamedParameterJdbcTemplate jdbc, AmbitiDati ambiti, ObjectMapper json, Clock clock,
+                            CalendariCantieri calendari) {
+        this.calendari = calendari;
         this.jdbc = jdbc;
         this.ambiti = ambiti;
         this.json = json;
@@ -429,8 +436,12 @@ public class CruscottoService {
             acc.aggiungi(rs.getObject(1, UUID.class), rs.getObject(2, LocalDate.class), "noleggi",
                     rs.getBigDecimal(3));
         });
-        // Noleggi maturati: tariffa al giorno (al mese = 30 giorni) per ogni giorno di noleggio nel periodo, fino
-        // alla restituzione, alla fine prevista se è già passata, altrimenti a oggi (come la pagina Noleggi).
+        // Noleggi maturati (voce 1.16f): tariffa riportata al giorno lavorativo del calendario del cantiere, per ogni
+        // giorno lavorativo del noleggio nel periodo, fino alla restituzione, alla fine prevista se è già passata,
+        // altrimenti a oggi (come la pagina Noleggi).
+        record Noleggio(UUID cantiere, LocalDate dal, LocalDate al, BigDecimal tariffa, String unita) {
+        }
+        List<Noleggio> noleggi = new ArrayList<>();
         jdbc.query("""
                 SELECT e.site_id, e.rental_from, e.rental_to, e.returned_on, e.rental_rate, e.rental_rate_unit
                 FROM equipment e
@@ -441,12 +452,17 @@ public class CruscottoService {
             LocalDate previsto = rs.getObject(3, LocalDate.class);
             LocalDate reso = rs.getObject(4, LocalDate.class);
             LocalDate fine = reso != null ? reso : previsto != null && previsto.isBefore(oggi) ? previsto : oggi;
-            BigDecimal tariffa = rs.getBigDecimal(5);
-            BigDecimal alGiorno = "month".equals(rs.getString(6))
-                    ? tariffa.divide(BigDecimal.valueOf(30), 6, RoundingMode.HALF_UP) : tariffa;
-            acc.aggiungiPeriodo(rs.getObject(1, UUID.class), inizioNoleggio.isBefore(inizio) ? inizio : inizioNoleggio,
-                    fine.isAfter(a) ? a : fine, alGiorno);
+            noleggi.add(new Noleggio(rs.getObject(1, UUID.class),
+                    inizioNoleggio.isBefore(inizio) ? inizio : inizioNoleggio, fine.isAfter(a) ? a : fine,
+                    rs.getBigDecimal(5), rs.getString(6)));
         });
+        Map<UUID, CalendarioLavorativo> perCantiere = calendari.perCantieri(tenantId,
+                noleggi.stream().map(Noleggio::cantiere).toList());
+        for (Noleggio n : noleggi) {
+            CalendarioLavorativo cal = perCantiere.getOrDefault(n.cantiere(), CalendarioLavorativo.PREDEFINITO);
+            acc.aggiungiPeriodo(n.cantiere(), n.dal(), n.al(),
+                    (dal, al) -> CostoNoleggio.costo(n.tariffa(), n.unita(), dal, al, cal));
+        }
 
         Map<UUID, String[]> nomi = new HashMap<>();
         if (!acc.perCantiere.isEmpty()) {
@@ -513,22 +529,22 @@ public class CruscottoService {
             }
         }
 
-        /** Un costo al giorno da {@code dal} ad {@code al} (inclusi), ripartito per mese. */
-        void aggiungiPeriodo(UUID cantiere, LocalDate dal, LocalDate al, BigDecimal alGiorno) {
+        /** Un costo che matura da {@code dal} ad {@code al} (inclusi), ripartito per mese. */
+        void aggiungiPeriodo(UUID cantiere, LocalDate dal, LocalDate al,
+                             BiFunction<LocalDate, LocalDate, BigDecimal> costo) {
             for (LocalDate inizioMese = dal; !inizioMese.isAfter(al);
                  inizioMese = inizioMese.with(TemporalAdjusters.firstDayOfNextMonth())) {
                 LocalDate fineMese = inizioMese.with(TemporalAdjusters.lastDayOfMonth());
                 LocalDate fine = fineMese.isAfter(al) ? al : fineMese;
                 // Nel mese: la parte dentro il periodo va nei totali, tutto il mese nell'andamento.
-                long giorniMese = ChronoUnit.DAYS.between(inizioMese, fine) + 1;
                 BigDecimal[] mese = perMese.get(YearMonth.from(inizioMese));
                 if (mese != null) {
-                    mese[3] = mese[3].add(alGiorno.multiply(BigDecimal.valueOf(giorniMese)));
+                    mese[3] = mese[3].add(costo.apply(inizioMese, fine));
                 }
                 LocalDate dentroDa = inizioMese.isBefore(da) ? da : inizioMese;
                 LocalDate dentroA = fine.isAfter(a) ? a : fine;
                 if (!dentroDa.isAfter(dentroA)) {
-                    BigDecimal valore = alGiorno.multiply(BigDecimal.valueOf(ChronoUnit.DAYS.between(dentroDa, dentroA) + 1));
+                    BigDecimal valore = costo.apply(dentroDa, dentroA);
                     totali[3] = totali[3].add(valore);
                     BigDecimal[] s = perCantiere.computeIfAbsent(cantiere, k -> zeri());
                     s[3] = s[3].add(valore);

@@ -4,6 +4,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Set;
@@ -13,6 +15,8 @@ import it.civilbeefy.api.DatiDiTest;
 import it.civilbeefy.api.JwtDiTest;
 import it.civilbeefy.api.TestIntegrazioneBase;
 import it.civilbeefy.api.accesso.RuoliAziendaService;
+import it.civilbeefy.api.condiviso.CalendarioLavorativo;
+import it.civilbeefy.api.condiviso.CostoNoleggio;
 import it.civilbeefy.api.licenze.LicenzaRepository;
 import it.civilbeefy.api.tenant.ContestoTenant;
 import it.civilbeefy.api.tenant.TenantRepository;
@@ -194,20 +198,27 @@ class CruscottoControllerTest extends TestIntegrazioneBase {
                 .andExpect(jsonPath("$.progress").value(37))
                 .andExpect(jsonPath("$.peopleToday").value(2))
                 .andExpect(jsonPath("$.invoicedSource").value("manual"));
-        // 8 h × 30 + 4 h × 25 (subappalto) + 5 q × 10 + un giorno di gru (100) + un giorno di ponteggio (300/30).
+        // 8 h × 30 + 4 h × 25 (subappalto) + 5 q × 10 + oggi di gru (100 €/giorno) e di ponteggio (300 €/mese), che
+        // contano solo se oggi è un giorno lavorativo del calendario (voce 1.16f): lo stesso calcolo dell'API.
+        BigDecimal gru = CostoNoleggio.costo(BigDecimal.valueOf(100), "day", oggi, oggi, CalendarioLavorativo.PREDEFINITO);
+        BigDecimal ponteggio = CostoNoleggio.costo(BigDecimal.valueOf(300), "month", oggi, oggi,
+                CalendarioLavorativo.PREDEFINITO);
+        double noleggi = gru.add(ponteggio).setScale(2, RoundingMode.HALF_UP).doubleValue();
+        double totale = BigDecimal.valueOf(390).add(gru).add(ponteggio).setScale(2, RoundingMode.HALF_UP).doubleValue();
         mvc.perform(get("/api/dashboard/operating-costs").with(admin(tenantA)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.total").value(500.0))
+                .andExpect(jsonPath("$.total").value(totale))
                 .andExpect(jsonPath("$.categories[0].total").value(240.0))
                 .andExpect(jsonPath("$.categories[1].total").value(100.0))
                 .andExpect(jsonPath("$.categories[2].total").value(50.0))
-                .andExpect(jsonPath("$.categories[3].total").value(110.0))
+                .andExpect(jsonPath("$.categories[3].total").value(noleggi))
                 .andExpect(jsonPath("$.categories[4].available").value(false))
                 .andExpect(jsonPath("$.categories[4].total").isEmpty())
                 .andExpect(jsonPath("$.months.length()").value(12))
-                .andExpect(jsonPath("$.months[11].total").value(500.0))
+                .andExpect(jsonPath("$.months[11].total").value(totale))
                 .andExpect(jsonPath("$.sites[0].name").value("Ponte sul fiume"))
-                .andExpect(jsonPath("$.sites[0].total").value(390.0));
+                .andExpect(jsonPath("$.sites[0].total").value(
+                        BigDecimal.valueOf(290).add(gru).setScale(2, RoundingMode.HALF_UP).doubleValue()));
     }
 
     @Test

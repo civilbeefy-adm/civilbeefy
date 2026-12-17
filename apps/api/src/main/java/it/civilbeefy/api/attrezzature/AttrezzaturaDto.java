@@ -46,7 +46,7 @@ public record AttrezzaturaDto(UUID id, String name, String category, String orig
             LocalDate rentalFrom,
             LocalDate rentalTo,
             @DecimalMin("0") @DecimalMax("999999999.99") BigDecimal rentalRate,
-            @Pattern(regexp = "day|month") String rentalRateUnit,
+            @Pattern(regexp = "day|week|month") String rentalRateUnit,
             LocalDate returnedOn,
             LocalDate purchaseDate,
             @DecimalMin("0") @DecimalMax("999999999999.99") BigDecimal purchasePrice,

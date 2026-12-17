@@ -269,24 +269,25 @@ class ContabilitaControllerTest extends TestIntegrazioneBase {
                 .andExpect(status().isConflict());
         // Un SAL in bozza non conta.
         sal(admin(tenantA), UUID.randomUUID(), sito, "Impianti Bianchi", "draft", "").andExpect(status().isOk());
-        // Attrezzature: noleggio di 10 giorni a 50 €/giorno, restituito.
+        // Attrezzature: noleggio dall'1 al 10 novembre 2026 a 50 €/giorno, restituito: 7 giorni lavorativi (l'1 è
+        // domenica e Ognissanti, 7 e 8 sono sabato e domenica), indipendenti dalle ore (voce 1.16f).
         sql("INSERT INTO equipment (id, tenant_id, name, origin, site_id, rental_from, returned_on, rental_rate, "
                 + "rental_rate_unit) VALUES (?, ?, 'Gru', 'rented', ?, '2026-11-01', '2026-11-10', 50, 'day')",
                 UUID.randomUUID(), tenantA, sito);
         costo(admin(tenantA), UUID.randomUUID(), sito, "other", "300").andExpect(status().isOk());
 
-        // 8×30 + 6×30 = 420; Luca 250; SAL 12500; mattoni 1000×0,5 = 500; gru 500; altro 300. Totale 14470.
+        // 8×30 + 6×30 = 420; Luca 250; SAL 12500; mattoni 1000×0,5 = 500; gru 7×50 = 350; altro 300. Totale 14320.
         costi(admin(tenantA), "&from=2026-11-01&to=2026-11-30").andExpect(status().isOk())
                 .andExpect(jsonPath("$.categories[0].category").value("labour"))
                 .andExpect(jsonPath("$.categories[0].total").value(420.0))
                 .andExpect(jsonPath("$.categories[1].total").value(12750.0))
                 .andExpect(jsonPath("$.categories[2].total").value(500.0))
-                .andExpect(jsonPath("$.categories[3].total").value(500.0))
+                .andExpect(jsonPath("$.categories[3].total").value(350.0))
                 .andExpect(jsonPath("$.categories[4].total").value(300.0))
-                .andExpect(jsonPath("$.total").value(14470.0))
-                .andExpect(jsonPath("$.overhead").value(1447.0))
-                .andExpect(jsonPath("$.profit").value(1591.7))
-                .andExpect(jsonPath("$.grandTotal").value(17508.7))
+                .andExpect(jsonPath("$.total").value(14320.0))
+                .andExpect(jsonPath("$.overhead").value(1432.0))
+                .andExpect(jsonPath("$.profit").value(1575.2))
+                .andExpect(jsonPath("$.grandTotal").value(17327.2))
                 .andExpect(jsonPath("$.warnings[0]").value("Persone senza costo orario: Gino Test"))
                 .andExpect(jsonPath("$.notes[0]").value("Ore non contate perché la ditta è pagata a SAL: Edil Rossi srl"));
         // Periodo che finisce prima di tutto: niente costi.

@@ -6,7 +6,16 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
-import { Attrezzatura, OraMacchina, mezziConOre, totaleOre } from './attrezzature.model';
+import { euro } from '../../shared/euro';
+import { CALENDARIO_PREDEFINITO, Calendario } from '../gantt/gantt.calendario';
+import { GanttService } from '../gantt/gantt.service';
+import {
+  Attrezzatura,
+  OraMacchina,
+  costoNoleggio,
+  mezziConOre,
+  totaleOre,
+} from './attrezzature.model';
 import { AttrezzatureService } from './attrezzature.service';
 import { OreMacchineService } from './ore-macchine.service';
 
@@ -20,9 +29,40 @@ export function oreValide(v: unknown): number | null {
 }
 
 /**
+ * Costo di un mezzo nel giorno del rapportino (voce 1.16f, decisioni 25 e 26 di Alex): di proprietà, ore × costo
+ * orario; a noleggio, la quota del giorno lavorativo, uguale con 2 o 8 ore. `null` se chi guarda non vede i costi,
+ * se il mezzo è acquistato o se la tariffa manca.
+ */
+export function costoDelGiorno(
+  m: Attrezzatura | undefined,
+  ore: number,
+  giorno: string,
+  cal: Calendario,
+): { costo: number | null; spiegazione: string } {
+  const nessuno = { costo: null, spiegazione: '' };
+  if (!m?.costsVisible) return nessuno;
+  if (m.origin === 'owned') {
+    if (m.hourlyCost == null) return nessuno;
+    return {
+      costo: Math.round(ore * m.hourlyCost * 100) / 100,
+      spiegazione: `${String(ore).replace('.', ',')} h × ${euro(m.hourlyCost)}`,
+    };
+  }
+  if (m.origin !== 'rented' || m.rentalRate == null || !m.rentalFrom || giorno < m.rentalFrom) {
+    return nessuno;
+  }
+  if (m.returnedOn && giorno > m.returnedOn) return nessuno;
+  const costo = costoNoleggio(m.rentalRate, m.rentalRateUnit, giorno, giorno, cal);
+  return {
+    costo: Math.round(costo * 100) / 100,
+    spiegazione: costo > 0 ? 'nolo del giorno' : 'giorno non lavorativo',
+  };
+}
+
+/**
  * «Mezzi presenti» del rapportino del giorno (voce 1.16c): i mezzi con scheda del cantiere con le loro ore. Le ore
  * finiscono nella stessa riga del registro delle ore delle Attrezzature (una per mezzo e giorno), quindi segnarle
- * qui o là è la stessa cosa.
+ * qui o là è la stessa cosa. Chi vede i costi delle attrezzature vede anche il costo di ogni mezzo nel giorno.
  */
 @Component({
   selector: 'app-mezzi-giorno',
@@ -41,6 +81,9 @@ export function oreValide(v: unknown): number | null {
       @if (righe().length) {
         <span class="totali">
           {{ righe().length === 1 ? '1 mezzo' : righe().length + ' mezzi' }} · {{ totale() }} h
+          @if (costoTotale() !== null) {
+            · {{ euro(costoTotale()!) }}
+          }
         </span>
       }
     </div>
@@ -54,6 +97,12 @@ export function oreValide(v: unknown): number | null {
             <span class="fonte">dal registro delle ore</span>
           }
         </div>
+        @if (r.costo !== null) {
+          <span class="costo" [attr.title]="r.spiegazione">
+            {{ euro(r.costo) }}
+            <span class="spiega">{{ r.spiegazione }}</span>
+          </span>
+        }
         @if (solaLettura()) {
           <span class="ore-lette">{{ r.ora.hours }} h</span>
         } @else {
@@ -171,6 +220,18 @@ export function oreValide(v: unknown): number | null {
     .ore {
       width: 110px;
     }
+    .costo {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      font: var(--mat-sys-title-small);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .spiega {
+      font: var(--mat-sys-body-small);
+      color: var(--mat-sys-on-surface-variant);
+    }
     .ore-lette {
       font: var(--mat-sys-title-small);
       font-variant-numeric: tabular-nums;
@@ -191,12 +252,16 @@ export function oreValide(v: unknown): number | null {
 export class MezziGiornoComponent {
   private readonly attrezzature = inject(AttrezzatureService);
   private readonly service = inject(OreMacchineService);
+  private readonly gantt = inject(GanttService);
 
   readonly siteId = input.required<string>();
   readonly giorno = input.required<string>();
   readonly solaLettura = input(false);
 
   protected readonly oreValide = oreValide;
+  protected readonly euro = euro;
+  /** Calendario del cantiere: il noleggio costa per giorno lavorativo (voce 1.16f). */
+  protected readonly calendario = signal<Calendario>(CALENDARIO_PREDEFINITO);
   protected readonly mezzi = signal<Attrezzatura[]>([]);
   protected readonly ore = signal<OraMacchina[]>([]);
   protected nuovoMezzo: string | null = null;
@@ -207,8 +272,19 @@ export class MezziGiornoComponent {
     const perId = new Map(this.mezzi().map((m) => [m.id, m]));
     return this.ore().map((ora) => {
       const m = perId.get(ora.equipmentId);
-      return { ora, nome: m ? this.etichetta(m) : 'Mezzo non più in elenco' };
+      return {
+        ora,
+        nome: m ? this.etichetta(m) : 'Mezzo non più in elenco',
+        ...costoDelGiorno(m, ora.hours, this.giorno(), this.calendario()),
+      };
     });
+  });
+  /** Costo dei mezzi del giorno, solo per chi vede i costi delle attrezzature (decisione 25 di Alex). */
+  protected readonly costoTotale = computed(() => {
+    const costi = this.righe()
+      .map((r) => r.costo)
+      .filter((c): c is number => c !== null);
+    return costi.length ? Math.round(costi.reduce((s, c) => s + c, 0) * 100) / 100 : null;
   });
   protected readonly disponibili = computed(() => {
     const segnati = new Set(this.ore().map((o) => o.equipmentId));
@@ -225,6 +301,17 @@ export class MezziGiornoComponent {
       const siteId = this.siteId();
       const giorno = this.giorno();
       untracked(() => void this.carica(siteId, giorno));
+    });
+    effect(() => {
+      const siteId = this.siteId();
+      untracked(() => {
+        void this.gantt
+          .loadCalendario(siteId)
+          .then((c) => {
+            if (this.siteId() === siteId) this.calendario.set(c);
+          })
+          .catch(() => undefined);
+      });
     });
   }
 

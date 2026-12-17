@@ -1,7 +1,9 @@
+import { Calendario } from '../gantt/gantt.calendario';
 import {
   Attrezzatura,
   NUOVA,
   categorie,
+  costoNoleggio,
   giorniA,
   libere,
   mezziConOre,
@@ -56,7 +58,7 @@ describe('attrezzature.model', () => {
     expect(libere(a)).toBe(5);
   });
 
-  it('calcola il costo maturato di un noleggio al giorno e al mese', () => {
+  it('calcola il costo maturato di un noleggio a giorni lavorativi (voce 1.16f)', () => {
     const giorno = attrezzatura({
       origin: 'rented',
       rentalFrom: '2026-12-01',
@@ -64,9 +66,36 @@ describe('attrezzature.model', () => {
       rentalRate: 100,
       rentalRateUnit: 'day',
     });
-    expect(maturato(giorno, oggi)).toBe(1000);
+    // Dall'1 al 10 dicembre 2026: 7 giorni lavorativi (5-6 weekend, 8 Immacolata).
+    expect(maturato(giorno, oggi)).toBe(700);
+    // Al mese: 7 giorni lavorativi su 21 di dicembre.
     expect(maturato({ ...giorno, rentalRateUnit: 'month', rentalRate: 300 }, oggi)).toBe(100);
     expect(maturato({ ...giorno, returnedOn: '2026-12-04' }, oggi)).toBe(400);
+  });
+
+  it('un mese o una settimana interi costano la tariffa piena, con 2 o 8 ore al giorno', () => {
+    expect(costoNoleggio(3000, 'month', '2026-12-01', '2026-12-31')).toBeCloseTo(3000, 6);
+    expect(costoNoleggio(1000, 'week', '2026-12-07', '2026-12-13')).toBeCloseTo(1000, 6);
+    expect(costoNoleggio(1000, 'week', '2026-12-14', '2026-12-16')).toBeCloseTo(600, 6);
+    expect(costoNoleggio(100, 'day', '2026-12-19', '2026-12-20')).toBe(0);
+  });
+
+  it('usa il calendario del cantiere e conta a giorni di calendario un mese tutto chiuso', () => {
+    const conSabato: Calendario = {
+      workDays: [1, 2, 3, 4, 5, 6],
+      nationalHolidays: true,
+      closures: [],
+    };
+    expect(costoNoleggio(2400, 'month', '2026-12-01', '2026-12-05', conSabato)).toBeCloseTo(500, 6);
+    const agostoChiuso: Calendario = {
+      workDays: [1, 2, 3, 4, 5],
+      nationalHolidays: true,
+      closures: [{ from: '2026-08-01', to: '2026-08-31', label: 'Ferie' }],
+    };
+    expect(costoNoleggio(3100, 'month', '2026-08-01', '2026-08-10', agostoChiuso)).toBeCloseTo(
+      1000,
+      6,
+    );
   });
 
   it('propone le categorie senza doppioni', () => {

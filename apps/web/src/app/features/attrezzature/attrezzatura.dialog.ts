@@ -11,12 +11,15 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { CampoDataComponent } from '../../shared/campo-data.component';
 import { euro } from '../../shared/euro';
+import { CALENDARIO_PREDEFINITO, Calendario } from '../gantt/gantt.calendario';
+import { GanttService } from '../gantt/gantt.service';
 import {
   Attrezzatura,
   DatiAttrezzatura,
   ETICHETTE_ORIGINE,
   ETICHETTE_STATO_MEZZO,
   ETICHETTE_TIPO_SEGNALAZIONE,
+  ETICHETTE_UNITA_NOLEGGIO,
   NUOVA,
   Origine,
   Segnalazione,
@@ -141,9 +144,11 @@ export type EsitoDialogoAttrezzatura =
               <dt>Tariffa</dt>
               <dd class="num">
                 {{ euro(a.rentalRate) }}
-                {{ a.rentalRateUnit === 'month' ? 'al mese' : 'al giorno' }}
+                {{ unita[a.rentalRateUnit ?? 'day'] }}
                 @if (costoMaturato() != null) {
-                  <div class="sotto">Maturato finora: {{ euro(costoMaturato()!) }}</div>
+                  <div class="sotto">
+                    Maturato finora: {{ euro(costoMaturato()!) }}, a giorni lavorativi del cantiere
+                  </div>
                 }
               </dd>
             }
@@ -341,11 +346,12 @@ export type EsitoDialogoAttrezzatura =
                 </mat-form-field>
                 <mat-button-toggle-group
                   name="rentalRateUnit"
-                  aria-label="Tariffa al giorno o al mese"
+                  aria-label="Tariffa al giorno, a settimana o al mese"
                   hideSingleSelectionIndicator
                   [(ngModel)]="d.rentalRateUnit"
                 >
                   <mat-button-toggle value="day">al giorno</mat-button-toggle>
+                  <mat-button-toggle value="week">a settimana</mat-button-toggle>
                   <mat-button-toggle value="month">al mese</mat-button-toggle>
                 </mat-button-toggle-group>
               </div>
@@ -644,10 +650,13 @@ export class AttrezzaturaDialog {
   private readonly ref =
     inject<MatDialogRef<AttrezzaturaDialog, EsitoDialogoAttrezzatura>>(MatDialogRef);
 
+  private readonly gantt = inject(GanttService);
+
   protected readonly euro = euro;
   protected readonly data = dataIt;
   protected readonly testo = testoScadenza;
   protected readonly origini = ETICHETTE_ORIGINE;
+  protected readonly unita = ETICHETTE_UNITA_NOLEGGIO;
   protected readonly stati = ETICHETTE_STATO_MEZZO;
   protected readonly tipiSegnalazione = ETICHETTE_TIPO_SEGNALAZIONE;
   protected readonly chiaviStato = Object.keys(ETICHETTE_STATO_MEZZO) as StatoMezzo[];
@@ -673,10 +682,24 @@ export class AttrezzaturaDialog {
 
   protected readonly avvisi = computed(() => (this.a ? scadenze(this.a) : []));
   protected readonly libereA = computed(() => (this.a ? libere(this.a) : 0));
-  protected readonly costoMaturato = computed(() => (this.a ? maturato(this.a) : null));
+  /** Calendario del cantiere del noleggio: il maturato conta i suoi giorni lavorativi (voce 1.16f). */
+  private readonly calendario = signal<Calendario>(CALENDARIO_PREDEFINITO);
+  protected readonly costoMaturato = computed(() =>
+    this.a ? maturato(this.a, new Date(), this.calendario()) : null,
+  );
   protected readonly spesaInterventi = computed(() =>
     this.data_.segnalazioni.reduce((s, x) => s + (x.cost ?? 0), 0),
   );
+
+  constructor() {
+    const cantiere = this.a?.origin === 'rented' ? this.a.siteId : null;
+    if (cantiere) {
+      void this.gantt
+        .loadCalendario(cantiere)
+        .then((c) => this.calendario.set(c))
+        .catch(() => undefined);
+    }
+  }
 
   /** Il parco si crea solo da «Parco di proprietà»; noleggi e acquisti da «Noleggi e acquisti». */
   protected origiNuove(): Origine[] {

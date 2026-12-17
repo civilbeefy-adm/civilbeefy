@@ -1,6 +1,19 @@
 /** Tipi e regole pure del modulo Attrezzature (voci 1.16a-b): niente Angular, così si provano da soli. */
 
+import {
+  CALENDARIO_PREDEFINITO,
+  Calendario,
+  daStringa,
+  eLavorativo,
+  formatta,
+  giornoSettimana,
+  giorniTra,
+  sommaGiorni,
+} from '../gantt/gantt.calendario';
+
 export type Origine = 'owned' | 'rented' | 'purchased';
+/** Tariffa del noleggio: al giorno, a settimana (voce 1.16f) o al mese. */
+export type UnitaNoleggio = 'day' | 'week' | 'month';
 export type StatoMezzo = 'ok' | 'fault' | 'maintenance';
 export type TipoSegnalazione = 'fault' | 'maintenance' | 'request';
 export type StatoSegnalazione = 'open' | 'taken' | 'closed';
@@ -58,7 +71,7 @@ export interface Attrezzatura {
   rentalFrom: string | null;
   rentalTo: string | null;
   rentalRate: number | null;
-  rentalRateUnit: 'day' | 'month' | null;
+  rentalRateUnit: UnitaNoleggio | null;
   returnedOn: string | null;
   purchaseDate: string | null;
   purchasePrice: number | null;
@@ -214,15 +227,77 @@ export function testoScadenza(s: Scadenza): string {
   return `${s.cosa} tra ${s.giorni} giorni`;
 }
 
-/** Costo maturato di un noleggio fino a oggi (o alla restituzione): tariffa × giorni (al mese = 30 giorni). */
-export function maturato(a: Attrezzatura, oggi: Date = new Date()): number | null {
+/** Etichette della tariffa del noleggio: «al giorno», «a settimana», «al mese». */
+export const ETICHETTE_UNITA_NOLEGGIO: Record<UnitaNoleggio, string> = {
+  day: 'al giorno',
+  week: 'a settimana',
+  month: 'al mese',
+};
+
+function lavorativi(cal: Calendario, dal: string, al: string): number {
+  let n = 0;
+  for (let g = dal; g <= al; g = sommaGiorni(g, 1)) {
+    if (eLavorativo(cal, g)) n++;
+  }
+  return n;
+}
+
+/**
+ * Costo di un noleggio dal giorno `dal` al giorno `al`, inclusi (voce 1.16f, decisione 26 di Alex): quello che
+ * l'azienda paga, indipendente dalle ore. La tariffa si riporta al giorno lavorativo del calendario del cantiere
+ * (al mese: ÷ giorni lavorativi del mese; a settimana, lunedì-domenica: ÷ giorni lavorativi della settimana; al
+ * giorno: la tariffa stessa) e si conta per ogni giorno lavorativo. Un mese o una settimana senza giorni lavorativi
+ * si conta a giorni di calendario. Stessa regola di `CostoNoleggio` nell'API.
+ */
+export function costoNoleggio(
+  tariffa: number,
+  unita: UnitaNoleggio | null,
+  dal: string,
+  al: string,
+  cal: Calendario = CALENDARIO_PREDEFINITO,
+): number {
+  if (al < dal) return 0;
+  if (unita !== 'month' && unita !== 'week') return tariffa * lavorativi(cal, dal, al);
+  let totale = 0;
+  let inizio =
+    unita === 'month' ? `${dal.slice(0, 8)}01` : sommaGiorni(dal, 1 - giornoSettimana(dal));
+  while (inizio <= al) {
+    const d = daStringa(inizio);
+    const fine =
+      unita === 'month'
+        ? formatta(new Date(d.getFullYear(), d.getMonth() + 1, 0, 12))
+        : sommaGiorni(inizio, 6);
+    const da = inizio < dal ? dal : inizio;
+    const a = fine > al ? al : fine;
+    let periodo = lavorativi(cal, inizio, fine);
+    let usati = lavorativi(cal, da, a);
+    if (periodo === 0) {
+      periodo = giorniTra(inizio, fine) + 1;
+      usati = giorniTra(da, a) + 1;
+    }
+    totale += (tariffa * usati) / periodo;
+    inizio = sommaGiorni(fine, 1);
+  }
+  return totale;
+}
+
+/**
+ * Costo maturato di un noleggio fino a oggi, alla restituzione o alla fine prevista se è già passata, a giorni
+ * lavorativi del calendario del cantiere (voce 1.16f).
+ */
+export function maturato(
+  a: Attrezzatura,
+  oggi: Date = new Date(),
+  cal: Calendario = CALENDARIO_PREDEFINITO,
+): number | null {
   if (a.origin !== 'rented' || a.rentalRate == null || !a.rentalFrom) {
     return null;
   }
-  const fine = a.returnedOn ?? (a.rentalTo && giorniA(a.rentalTo, oggi) < 0 ? a.rentalTo : null);
-  const giorni = Math.max(0, (fine ? giorniA(fine, oggi) : 0) - giorniA(a.rentalFrom, oggi) + 1);
-  const alGiorno = a.rentalRateUnit === 'month' ? a.rentalRate / 30 : a.rentalRate;
-  return Math.round(giorni * alGiorno * 100) / 100;
+  const oggiIso = formatta(oggi);
+  const fine = a.returnedOn ?? (a.rentalTo && a.rentalTo < oggiIso ? a.rentalTo : oggiIso);
+  return (
+    Math.round(costoNoleggio(a.rentalRate, a.rentalRateUnit, a.rentalFrom, fine, cal) * 100) / 100
+  );
 }
 
 /** Testo di ricerca: nome, categoria, targa o matricola, marca e modello, fornitore. */

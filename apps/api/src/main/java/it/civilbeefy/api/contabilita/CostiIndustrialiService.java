@@ -6,7 +6,6 @@ import java.sql.Date;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -16,6 +15,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import it.civilbeefy.api.condiviso.CalendariCantieri;
+import it.civilbeefy.api.condiviso.CalendarioLavorativo;
+import it.civilbeefy.api.condiviso.CostoNoleggio;
 import it.civilbeefy.api.tenant.ContestoTenant;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -38,16 +40,18 @@ public class CostiIndustrialiService {
     static final List<String> CATEGORIE = List.of("labour", "subcontract", "materials", "equipment", "other");
     private static final ZoneId FUSO = ZoneId.of("Europe/Rome");
     private static final BigDecimal CENTO = BigDecimal.valueOf(100);
-    private static final BigDecimal TRENTA = BigDecimal.valueOf(30);
 
     private final VerificheContabilita verifiche;
     private final JdbcTemplate jdbc;
     private final Clock clock;
+    private final CalendariCantieri calendari;
 
-    public CostiIndustrialiService(VerificheContabilita verifiche, JdbcTemplate jdbc, Clock clock) {
+    public CostiIndustrialiService(VerificheContabilita verifiche, JdbcTemplate jdbc, Clock clock,
+                                   CalendariCantieri calendari) {
         this.verifiche = verifiche;
         this.jdbc = jdbc;
         this.clock = clock;
+        this.calendari = calendari;
     }
 
     @Transactional(readOnly = true)
@@ -198,6 +202,7 @@ public class CostiIndustrialiService {
     private void attrezzature(UUID tenantId, UUID siteId, LocalDate from, LocalDate to, LocalDate oggi,
                               Map<String, List<CostiIndustrialiDto.Riga>> righe, List<String> avvisi) {
         List<String> senzaCosto = new ArrayList<>();
+        CalendarioLavorativo calendario = calendari.perCantiere(tenantId, siteId);
         jdbc.query("""
                 SELECT id, name, origin, rental_from, rental_to, returned_on, rental_rate, rental_rate_unit,
                        purchase_date, purchase_price
@@ -221,16 +226,18 @@ public class CostiIndustrialiService {
                                 : termine != null && termine.isBefore(oggi) ? termine : oggi;
                         LocalDate dal = from != null && from.isAfter(inizio) ? from : inizio;
                         LocalDate al = to != null && to.isBefore(fine) ? to : fine;
-                        long giorni = Math.max(0, ChronoUnit.DAYS.between(dal, al) + 1);
-                        if (giorni == 0) {
+                        // A giorno lavorativo del calendario del cantiere, indipendente dalle ore (voce 1.16f).
+                        int giorni = calendario.lavorativi(dal, al);
+                        BigDecimal costo = CostoNoleggio.costo(tariffa, rs.getString("rental_rate_unit"), dal, al,
+                                calendario);
+                        if (costo.signum() == 0) {
                             return;
                         }
-                        boolean mese = "month".equals(rs.getString("rental_rate_unit"));
-                        BigDecimal alGiorno = mese ? tariffa.divide(TRENTA, 6, RoundingMode.HALF_UP) : tariffa;
+                        BigDecimal alGiorno = giorni == 0 ? null
+                                : costo.divide(BigDecimal.valueOf(giorni), 2, RoundingMode.HALF_UP);
                         righe.get("equipment").add(new CostiIndustrialiDto.Riga("rental",
                                 rs.getObject("id", UUID.class), nome, dal, BigDecimal.valueOf(giorni), "day",
-                                alGiorno.setScale(2, RoundingMode.HALF_UP),
-                                euro(alGiorno.multiply(BigDecimal.valueOf(giorni)))));
+                                alGiorno, euro(costo)));
                     } else {
                         LocalDate data = rs.getObject("purchase_date", LocalDate.class);
                         BigDecimal prezzo = rs.getBigDecimal("purchase_price");
