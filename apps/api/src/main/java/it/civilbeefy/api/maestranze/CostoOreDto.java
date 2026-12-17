@@ -21,7 +21,7 @@ public record CostoOreDto(LocalDate from, LocalDate to, UUID siteId, List<Person
     static final String DIVERSE = "different";
     static final String SENZA_FOGLIO = "no_sheet";
 
-    /** Una persona con le ore del periodo; {@code cost} è vuoto se manca il costo orario. */
+    /** Una persona con le ore del periodo; {@code cost} è vuoto se manca il costo orario (0 nell'elenco). */
     public record PersonaCosto(UUID workerId, String kind, String firstName, String lastName, String qualification,
                           String companyName, BigDecimal hourlyCost, List<Giorno> days, BigDecimal hours,
                           BigDecimal cigHours, BigDecimal cost) {
@@ -47,7 +47,8 @@ public record CostoOreDto(LocalDate from, LocalDate to, UUID siteId, List<Person
         return new Giorno(r.getWorkDate(), ore, r.cigEffettiva(), foglio, r.isConfirmed(), costo(ore, costoOrario));
     }
 
+    /** Vuoto se manca il costo orario: nell'elenco non inserito vale 0 (la colonna non ammette il vuoto). */
     static BigDecimal costo(BigDecimal ore, BigDecimal costoOrario) {
-        return ore == null || costoOrario == null ? null : ore.multiply(costoOrario).setScale(2, RoundingMode.HALF_UP);
+        return ore == null || costoOrario == null || costoOrario.signum() == 0 ? null : ore.multiply(costoOrario).setScale(2, RoundingMode.HALF_UP);
     }
 }

@@ -21,7 +21,7 @@ export interface PersonaCosto {
   lastName: string;
   qualification: string | null;
   companyName: string | null;
-  /** Costo orario di oggi; vuoto se non è stato inserito nell'elenco personale. */
+  /** Costo orario di oggi; 0 se non è stato inserito nell'elenco personale (allora `cost` è vuoto). */
   hourlyCost: number | null;
   days: GiornoCosto[];
   hours: number;

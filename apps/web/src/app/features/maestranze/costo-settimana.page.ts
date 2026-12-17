@@ -165,7 +165,7 @@ const GIORNO_BREVE = new Intl.DateTimeFormat('it-IT', { weekday: 'short', day: '
                   }
                   <span role="cell" class="num forte">{{ ore(r.persona.hours) }}</span>
                   <span role="cell" class="num sotto-num">
-                    {{ r.persona.hourlyCost == null ? '–' : euro(r.persona.hourlyCost) }}
+                    {{ r.persona.hourlyCost ? euro(r.persona.hourlyCost) : '–' }}
                   </span>
                   <span role="cell" class="num forte">
                     @if (r.persona.cost == null) {

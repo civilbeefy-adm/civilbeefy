@@ -378,8 +378,8 @@ class OraLavoroControllerTest extends TestIntegrazioneBase {
                 .andExpect(jsonPath("$.totals.noSheet").value(1))
                 .andExpect(jsonPath("$.totals.withoutCost").value(0));
 
-        // Senza costo orario: la persona resta con le ore, il costo è vuoto e il totale la esclude.
-        ContestoTenant.runAs(tenantA, () -> jdbc.update("UPDATE workers SET hourly_cost = NULL WHERE id = ?", subappalto));
+        // Senza costo orario (0, non inserito): la persona resta con le ore, il costo è vuoto e il totale la esclude.
+        ContestoTenant.runAs(tenantA, () -> jdbc.update("UPDATE workers SET hourly_cost = 0 WHERE id = ?", subappalto));
         mvc.perform(get("/api/work-hours/costs").param("siteId", sito.toString()).param("from", oggi).with(elenco))
                 .andExpect(jsonPath("$.totals.cost").value(350))
                 .andExpect(jsonPath("$.totals.withoutCost").value(1));

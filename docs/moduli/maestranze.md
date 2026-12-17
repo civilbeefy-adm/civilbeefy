@@ -81,7 +81,7 @@ Nessun permesso nuovo: le voci di menu esistono già in `VociMenu` (`maestranze-
   cantiere nell'ambito dell'utente, altrimenti 404). Restituisce le persone con ore nel periodo, di ogni tipo, con le
   ore effettive e la cassa integrazione di ogni giorno, lo stato del foglio (`same` ore inviate e rimaste uguali,
   `different` cambiate dal capocantiere, `no_sheet` la persona non ha inviato nulla), il costo (ore effettive × costo
-  orario di oggi della persona, vuoto se manca il costo orario) e i totali con il contatore e il numero di persone
+  orario di oggi della persona, vuoto se manca il costo orario, cioè 0 nell'elenco) e i totali con il contatore e il numero di persone
   senza costo orario (escluse dal totale). La cassa integrazione resta senza costo (1.12e).
 
 ## Schermate
