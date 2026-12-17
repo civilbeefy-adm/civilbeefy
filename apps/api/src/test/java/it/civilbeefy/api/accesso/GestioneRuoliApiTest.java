@@ -297,7 +297,7 @@ class GestioneRuoliApiTest extends TestIntegrazioneBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.customized").value(true))
                 .andExpect(jsonPath("$.version").value(1))
-                .andExpect(jsonPath("$.templateVersion").value(6))
+                .andExpect(jsonPath("$.templateVersion").value(ModelliRuolo.trova("operaio").orElseThrow().versione()))
                 .andExpect(jsonPath("$.permissions.length()").value(1));
         // Stessa richiesta: nessun cambiamento, né versione né audit.
         mvc.perform(put("/api/roles/operaio").with(ada(acme)).contentType(JSON).content(corpo))
