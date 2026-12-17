@@ -5,6 +5,7 @@ import {
   MatAutocompleteSelectedEvent,
 } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -44,7 +45,8 @@ import { SquadreService } from './squadre.service';
 const SUGGERIMENTI = 8;
 
 /**
- * Gestione squadre (voci 1.12q e 1.12r, ADR 0066 e 0067): squadre e ore del giorno nella stessa pagina.
+ * Gestione squadre (voci 1.12q, 1.12r e 1.12t, ADR 0066 e 0067): squadre e ore del giorno nella stessa pagina, in due
+ * modalità per il capocantiere: «Componi squadre» (aggiungi, togli, nomina, revoca) e «Ore del giorno».
  * - Chi vede l'elenco personale (il capocantiere): sul cantiere scelto nell'intestazione le squadre, una per riga
  *   a tutta larghezza, e sotto le persone senza squadra. Con `maestranze-elenco:edit` nomina e revoca i caposquadra
  *   e sposta le persone; con `maestranze-personale` vede le ore inviate, le corregge e le conferma (anche tutta la
@@ -61,6 +63,7 @@ const SUGGERIMENTI = 8;
     FormsModule,
     MatAutocompleteModule,
     MatButtonModule,
+    MatButtonToggleModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
@@ -77,7 +80,7 @@ const SUGGERIMENTI = 8;
           <span class="subtitle">
             {{ squadre().length }} {{ squadre().length === 1 ? 'squadra' : 'squadre' }}
           </span>
-          @if (vedeOre()) {
+          @if (vedeOre() && !componi()) {
             <button mat-stroked-button class="esporta" (click)="esporta()" [disabled]="!vista()">
               <mat-icon>download</mat-icon>Esporta in Excel
             </button>
@@ -85,7 +88,25 @@ const SUGGERIMENTI = 8;
         }
       </div>
 
-      <app-scelta-giorno [(giorno)]="giorno" [massimo]="oggi" />
+      @if (dueModalita() && cantiere()) {
+        <mat-button-toggle-group
+          class="modalita"
+          aria-label="Cosa vuoi fare"
+          [value]="modalita()"
+          (change)="modalita.set($event.value)"
+          hideSingleSelectionIndicator
+        >
+          <mat-button-toggle value="componi" data-testid="mode-compose">
+            <mat-icon>group</mat-icon>Componi squadre
+          </mat-button-toggle>
+          <mat-button-toggle value="ore" data-testid="mode-hours">
+            <mat-icon>schedule</mat-icon>Ore del giorno
+          </mat-button-toggle>
+        </mat-button-toggle-group>
+      }
+      @if (!componi()) {
+        <app-scelta-giorno [(giorno)]="giorno" [massimo]="oggi" />
+      }
       @if (offline()) {
         <p class="avviso" role="status">
           <mat-icon aria-hidden="true">cloud_off</mat-icon>Senza connessione: vedi le ore salvate
@@ -100,34 +121,68 @@ const SUGGERIMENTI = 8;
         @if (!cantiere()) {
           <p class="vuoto">Scegli un cantiere in alto per vederne le squadre.</p>
         } @else {
-          <section aria-labelledby="t-squadre">
-            <h2 id="t-squadre">Squadre</h2>
-            @if (squadre().length === 0) {
-              <p class="vuoto">
-                Nessun caposquadra su questo cantiere.
-                @if (puoModificare()) {
-                  Nominane uno dall'elenco qui sotto.
-                }
-              </p>
-            }
-            @for (s of squadre(); track s.capo.id) {
-              <article class="squadra" [attr.aria-label]="nome(s.capo)" data-testid="squad">
-                <header>
-                  <h3>{{ nome(s.capo) }}</h3>
-                  @if (puoModificare() && !s.capo.userId) {
-                    <mat-icon
-                      class="senza-utente"
-                      [matTooltip]="senzaUtente(s.capo)"
-                      [attr.aria-label]="senzaUtente(s.capo)"
-                      data-testid="leader-without-user"
-                      >no_accounts</mat-icon
+          @if (componi()) {
+            <!-- Componi squadre: chi è in quale squadra, niente ore (voce 1.12t). -->
+            <section aria-labelledby="t-squadre">
+              <h2 id="t-squadre" class="cdk-visually-hidden">Squadre</h2>
+              @if (squadre().length === 0) {
+                <p class="vuoto">
+                  Nessun caposquadra su questo cantiere. Nominane uno dall'elenco qui sotto.
+                </p>
+              }
+              @for (s of squadre(); track s.capo.id) {
+                <article class="squadra" [attr.aria-label]="nome(s.capo)" data-testid="squad">
+                  <header>
+                    <span class="titolo">
+                      <h3>{{ nome(s.capo) }}</h3>
+                      <span class="conta">
+                        {{ s.membri.length + 1 }}
+                        {{ s.membri.length === 0 ? 'persona' : 'persone' }}
+                      </span>
+                    </span>
+                    @if (!s.capo.userId) {
+                      <mat-icon
+                        class="senza-utente"
+                        [matTooltip]="senzaUtente(s.capo)"
+                        [attr.aria-label]="senzaUtente(s.capo)"
+                        data-testid="leader-without-user"
+                        >no_accounts</mat-icon
+                      >
+                    }
+                    <button
+                      mat-icon-button
+                      class="menu-squadra"
+                      [matMenuTriggerFor]="menuSquadra"
+                      [attr.aria-label]="'Altre azioni sulla ' + nome(s.capo).toLowerCase()"
                     >
+                      <mat-icon>more_vert</mat-icon>
+                    </button>
+                    <mat-menu #menuSquadra="matMenu">
+                      <button mat-menu-item (click)="revoca(s)" data-testid="revoke">
+                        <mat-icon>person_off</mat-icon>Revoca caposquadra
+                      </button>
+                    </mat-menu>
+                  </header>
+                  @for (m of [s.capo].concat(s.membri); track m.id) {
+                    <app-riga-ore
+                      [class.appena]="appena() === m.id"
+                      [persona]="m"
+                      [giorno]="giorno()"
+                      modo="nome"
+                      [capo]="m.id === s.capo.id"
+                    >
+                      @if (m.id !== s.capo.id) {
+                        <button
+                          mat-button
+                          (click)="togli(m)"
+                          [attr.aria-label]="'Togli ' + nomeCompleto(m) + ' dalla squadra'"
+                        >
+                          <mat-icon>person_remove</mat-icon>Togli
+                        </button>
+                      }
+                    </app-riga-ore>
                   }
-                  <span class="conta">
-                    {{ s.membri.length + 1 }} {{ s.membri.length === 0 ? 'persona' : 'persone' }}
-                  </span>
-                  <span class="spazio"></span>
-                  @if (puoModificare()) {
+                  <div class="aggiungi-riga">
                     <mat-form-field class="aggiungi" subscriptSizing="dynamic">
                       <mat-label>Aggiungi persona</mat-label>
                       <mat-icon matPrefix>person_add</mat-icon>
@@ -156,51 +211,107 @@ const SUGGERIMENTI = 8;
                         }
                       </mat-autocomplete>
                     </mat-form-field>
-                  }
-                  @if (puoConfermare() && daConfermareIn(s).length) {
-                    <button mat-flat-button (click)="confermaSquadra(s)" [disabled]="salvataggio()">
-                      <mat-icon>done_all</mat-icon>Conferma la squadra ({{
-                        daConfermareIn(s).length
-                      }})
-                    </button>
-                  }
+                  </div>
+                </article>
+              }
+            </section>
+          } @else {
+            <!-- Ore del giorno: una sola azione per riga, il resto nel dettaglio della persona (voce 1.12t). -->
+            @if (vedeOre()) {
+              <ul class="riepilogo" aria-label="Riepilogo delle ore del giorno">
+                <li>
+                  <strong>{{ riepilogo().daConfermare }}</strong> da confermare
+                </li>
+                <li>
+                  <strong>{{ riepilogo().nonInviate }}</strong> non inviate
+                </li>
+                <li>
+                  <strong>{{ riepilogo().confermate }}</strong> confermate
+                </li>
+              </ul>
+            }
+            <section aria-labelledby="t-squadre">
+              <h2 id="t-squadre" class="cdk-visually-hidden">Squadre</h2>
+              @if (squadre().length === 0) {
+                <p class="vuoto">
+                  Nessun caposquadra su questo cantiere.
                   @if (puoModificare()) {
-                    <button mat-button (click)="revoca(s)" data-testid="revoke">
-                      Revoca caposquadra
-                    </button>
+                    Nominane uno da «Componi squadre».
                   }
-                </header>
-                @for (m of [s.capo].concat(s.membri); track m.id) {
-                  <app-riga-ore
-                    [class.appena]="appena() === m.id"
-                    [persona]="m"
-                    [riga]="rigaDi(m.id)"
-                    [giorno]="giorno()"
-                    [modo]="vedeOre() ? 'capocantiere' : 'nome'"
-                    [capo]="m.id === s.capo.id"
-                    [puoScrivere]="puoConfermare()"
-                    (correggi)="correggi(m, $event)"
-                  >
-                    @if (puoModificare() && m.id !== s.capo.id) {
+                </p>
+              }
+              @for (s of squadre(); track s.capo.id) {
+                <article
+                  class="squadra"
+                  [class.chiusa]="chiusa(s)"
+                  [attr.aria-label]="nome(s.capo)"
+                  data-testid="squad"
+                >
+                  <header>
+                    <button
+                      type="button"
+                      class="apri"
+                      (click)="apriChiudi(s)"
+                      [attr.aria-expanded]="!chiusa(s)"
+                    >
+                      <mat-icon aria-hidden="true">{{
+                        chiusa(s) ? 'chevron_right' : 'expand_more'
+                      }}</mat-icon>
+                      <span class="titolo">
+                        <h3>{{ nome(s.capo) }}</h3>
+                        <span class="conta">
+                          @if (vedeOre()) {
+                            {{ confermateIn(s) }} di {{ s.membri.length + 1 }} confermate
+                          } @else {
+                            {{ s.membri.length + 1 }}
+                            {{ s.membri.length === 0 ? 'persona' : 'persone' }}
+                          }
+                        </span>
+                      </span>
+                    </button>
+                    @if (vedeOre()) {
+                      <span class="avanzamento" aria-hidden="true">
+                        <span
+                          [style.width.%]="(confermateIn(s) / (s.membri.length + 1)) * 100"
+                        ></span>
+                      </span>
+                    }
+                    @if (puoConfermare() && daConfermareIn(s).length) {
                       <button
-                        mat-icon-button
-                        (click)="togli(m)"
-                        [attr.aria-label]="'Togli ' + nomeCompleto(m) + ' dalla squadra'"
+                        matButton="tonal"
+                        class="conferma-squadra"
+                        (click)="conferma(daConfermareIn(s))"
+                        [disabled]="salvataggio()"
                       >
-                        <mat-icon>person_remove</mat-icon>
+                        <mat-icon>done_all</mat-icon>Conferma tutte ({{ daConfermareIn(s).length }})
                       </button>
                     }
-                  </app-riga-ore>
-                }
-              </article>
-            }
-          </section>
+                  </header>
+                  @if (!chiusa(s)) {
+                    @for (m of [s.capo].concat(s.membri); track m.id) {
+                      <app-riga-ore
+                        [persona]="m"
+                        [riga]="rigaDi(m.id)"
+                        [giorno]="giorno()"
+                        [modo]="vedeOre() ? 'capocantiere' : 'nome'"
+                        [capo]="m.id === s.capo.id"
+                        [puoScrivere]="puoConfermare()"
+                        (correggi)="correggi(m, $event)"
+                      />
+                    }
+                  }
+                </article>
+              }
+            </section>
+          }
 
           <section aria-labelledby="t-libere">
             <h2 id="t-libere">Persone senza squadra</h2>
             <p class="aiuto">
               Le persone di questo cantiere e quelle disponibili che non sono in una squadra.
-              @if (vedeOre()) {
+              @if (componi()) {
+                Dal menu le aggiungi a una squadra o le nomini caposquadra.
+              } @else if (vedeOre()) {
                 Per chi è della ditta e lavora qui puoi segnare anche le ore.
               }
             </p>
@@ -242,13 +353,13 @@ const SUGGERIMENTI = 8;
                   [persona]="p"
                   [riga]="rigaDi(p.id)"
                   [giorno]="giorno()"
-                  [modo]="conOre(p) ? 'capocantiere' : 'nome'"
+                  [modo]="!componi() && conOre(p) ? 'capocantiere' : 'nome'"
                   [puoScrivere]="puoConfermare()"
                   [etichette]="etichetteDi(p)"
                   (correggi)="correggi(p, $event)"
                   data-testid="free-person"
                 >
-                  @if (puoModificare() && assegnabile(p)) {
+                  @if (componi() && assegnabile(p)) {
                     <button
                       mat-icon-button
                       [matMenuTriggerFor]="menuPersona"
@@ -280,6 +391,23 @@ const SUGGERIMENTI = 8;
               }
             </div>
           </section>
+
+          @if (!componi() && puoConfermare() && tutteDaConfermare().length) {
+            <!-- Sul telefono la conferma di tutto resta a portata di pollice. -->
+            <div class="barra-conferma">
+              <span>
+                <strong>{{ tutteDaConfermare().length }} da confermare</strong>
+                <span class="aiuto-barra">in tutte le squadre</span>
+              </span>
+              <button
+                mat-flat-button
+                (click)="conferma(tutteDaConfermare())"
+                [disabled]="salvataggio()"
+              >
+                Conferma tutte
+              </button>
+            </div>
+          }
         }
       } @else {
         @if (miaVista()?.me; as me) {
@@ -363,14 +491,50 @@ const SUGGERIMENTI = 8;
       background: var(--mat-sys-surface-container-low);
       overflow: hidden;
     }
+    .modalita {
+      margin-bottom: 16px;
+    }
+    .modalita mat-icon {
+      margin-right: 8px;
+      vertical-align: middle;
+    }
+    .riepilogo {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 0 0 16px;
+      padding: 0;
+      list-style: none;
+    }
+    .riepilogo li {
+      padding: 6px 12px;
+      border: 1px solid var(--mat-sys-outline-variant);
+      border-radius: var(--mat-sys-corner-medium);
+      background: var(--mat-sys-surface-container-lowest);
+      color: var(--mat-sys-on-surface-variant);
+      font: var(--mat-sys-body-medium);
+    }
+    .riepilogo strong {
+      margin-right: 2px;
+      color: var(--mat-sys-on-surface);
+      font: var(--mat-sys-title-medium);
+    }
     .squadra header {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 8px 16px;
-      padding: 10px 12px 10px 16px;
-      background: var(--mat-sys-primary-container);
-      color: var(--mat-sys-on-primary-container);
+      min-height: 56px;
+      padding: 6px 12px 6px 16px;
+      background: var(--mat-sys-surface-container);
+    }
+    .squadra.chiusa header {
+      background: var(--mat-sys-surface-container-low);
+    }
+    .titolo {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
     }
     .squadra header h2,
     .squadra header h3 {
@@ -378,17 +542,107 @@ const SUGGERIMENTI = 8;
       font: var(--mat-sys-title-medium);
       white-space: nowrap;
     }
+    .apri {
+      display: flex;
+      flex: 1 1 auto;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      margin: -6px 0 -6px -10px;
+      padding: 6px 10px;
+      border: none;
+      border-radius: var(--mat-sys-corner-medium);
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+    .apri:hover {
+      background: var(--mat-sys-surface-container-high);
+    }
+    .apri:focus-visible {
+      outline: 2px solid var(--mat-sys-primary);
+    }
+    .squadra:not(:has(.apri)) header .titolo {
+      flex: 1;
+    }
+    .avanzamento {
+      width: 120px;
+      height: 6px;
+      border-radius: var(--mat-sys-corner-full);
+      background: var(--mat-sys-surface-container-highest);
+      overflow: hidden;
+    }
+    .avanzamento span {
+      display: block;
+      height: 100%;
+      background: var(--mat-sys-primary);
+    }
+    .aggiungi-riga {
+      padding: 10px 16px 12px;
+      border-top: 1px dashed var(--mat-sys-outline-variant);
+    }
+    .barra-conferma {
+      display: none;
+    }
+    /* Telefono: la barra «Conferma tutte» resta in basso; l'avanzamento lascia spazio al nome. */
+    @media (max-width: 760px) {
+      .avanzamento {
+        display: none;
+      }
+      .conferma-squadra {
+        flex: 1 1 100%;
+      }
+      .modalita {
+        display: flex;
+      }
+      .riepilogo {
+        flex-wrap: nowrap;
+      }
+      .riepilogo li {
+        flex: 1;
+        padding: 6px 8px;
+        text-align: center;
+        font: var(--mat-sys-body-small);
+      }
+      .modalita mat-button-toggle {
+        flex: 1;
+      }
+      .barra-conferma {
+        position: sticky;
+        bottom: 0;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 0 -16px;
+        padding: 12px 16px;
+        border-top: 1px solid var(--mat-sys-outline-variant);
+        background: var(--mat-sys-surface-container-lowest);
+      }
+      .barra-conferma > span {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+      }
+      .aiuto-barra {
+        color: var(--mat-sys-on-surface-variant);
+        font: var(--mat-sys-body-small);
+      }
+    }
     .senza-utente {
       color: var(--mat-sys-error);
     }
     .conta {
+      color: var(--mat-sys-on-surface-variant);
       font: var(--mat-sys-body-medium);
     }
     .spazio {
       flex: 1;
     }
     .aggiungi {
-      width: 240px;
+      width: min(100%, 360px);
     }
     .squadra app-riga-ore:first-of-type {
       border-top: none;
@@ -458,6 +712,11 @@ export class GestioneSquadrePage implements OnInit {
   private readonly testi = signal<Record<string, string>>({});
   /** L'ultima persona spostata: la si evidenzia dove è finita. */
   readonly appena = signal<string | null>(null);
+  /** Il capocantiere compone le squadre o segna le ore del giorno, mai le due cose insieme (voce 1.12t). */
+  readonly modalita = signal<'componi' | 'ore'>('ore');
+  readonly componi = computed(() => this.modalita() === 'componi');
+  /** Le squadre richiuse, per id del caposquadra. */
+  private readonly chiuse = signal<ReadonlySet<string>>(new Set());
   /** Per operaio e caposquadra: da dove vengono le ore («mine» o «team»). */
   private readonly ambito = signal<Ambito>({ tipo: 'mine' });
 
@@ -477,6 +736,22 @@ export class GestioneSquadrePage implements OnInit {
     const v = this.miaVista();
     const c = v?.sites.find((s) => s.id === v.me?.siteId);
     return c ? `${c.code ? c.code + ' · ' : ''}${c.name}` : '';
+  });
+  /** Le persone di cui il capocantiere segna le ore: le squadre e chi è della ditta senza squadra. */
+  private readonly conLeOre = computed(() => [
+    ...this.squadre().flatMap((s) => [s.capo, ...s.membri]),
+    ...this.libere().filter((p) => this.conOre(p)),
+  ]);
+  readonly tutteDaConfermare = computed(() =>
+    daConfermare(this.conLeOre().map((p) => this.rigaDi(p.id))),
+  );
+  readonly riepilogo = computed(() => {
+    const righe = this.conLeOre().map((p) => this.rigaDi(p.id));
+    return {
+      daConfermare: this.tutteDaConfermare().length,
+      nonInviate: righe.filter((r) => !r?.workerSentAt && !r?.confirmedAt).length,
+      confermate: righe.filter((r) => r?.confirmedAt).length,
+    };
   });
   /** Righe del giorno, per persona. */
   private readonly righe = computed(() => {
@@ -514,11 +789,38 @@ export class GestioneSquadrePage implements OnInit {
     return this.profile.hasPermission('maestranze-elenco:edit');
   }
 
+  /** Il selettore compare solo a chi può sia comporre le squadre sia vedere le ore. */
+  dueModalita(): boolean {
+    return this.puoModificare() && this.vedeOre();
+  }
+
+  chiusa(s: SquadraDiCapo): boolean {
+    return this.chiuse().has(s.capo.id);
+  }
+
+  apriChiudi(s: SquadraDiCapo): void {
+    this.chiuse.update((c) => {
+      const nuove = new Set(c);
+      if (!nuove.delete(s.capo.id)) {
+        nuove.add(s.capo.id);
+      }
+      return nuove;
+    });
+  }
+
+  confermateIn(s: SquadraDiCapo): number {
+    return [s.capo, ...s.membri].filter((m) => this.rigaDi(m.id)?.confirmedAt).length;
+  }
+
   async ngOnInit(): Promise<void> {
     try {
       await this.profile.load();
       this.capocantiere.set(this.profile.hasPermission('maestranze-elenco:view'));
       if (this.capocantiere()) {
+        // Chi non vede le ore ma compone le squadre parte (e resta) su «Componi squadre».
+        if (this.puoModificare() && !this.vedeOre()) {
+          this.modalita.set('componi');
+        }
         this.persone.set(await this.personale.load());
       } else {
         this.ambito.set({
@@ -632,8 +934,8 @@ export class GestioneSquadrePage implements OnInit {
     }
   }
 
-  async confermaSquadra(s: SquadraDiCapo): Promise<void> {
-    const righe = this.daConfermareIn(s);
+  /** Conferma più righe insieme: una squadra o, dalla barra del telefono, tutte. */
+  async conferma(righe: readonly RigaOre[]): Promise<void> {
     this.salvataggio.set(true);
     try {
       const nuove: RigaOre[] = [];

@@ -38,7 +38,21 @@ export function statoOre(r: RigaOre | undefined): StatoOre {
   return r.workerHours != null || r.managerHours != null ? 'non-inviate' : 'da-segnare';
 }
 
-/** Le righe con ore segnate e non ancora confermate: quelle che «Conferma la squadra» conferma. */
+/**
+ * Lo stato in un'unica etichetta per il capocantiere (voce 1.12t): con le ore inviate dentro, così non serve una
+ * colonna a parte. Es. «Inviate 8 h, da confermare», «Inviate 8 h, modificate».
+ */
+export function testoStato(stato: StatoOre, inviate: string | null): string {
+  if (inviate && stato === 'inviate') {
+    return `Inviate ${inviate}, da confermare`;
+  }
+  if (inviate && stato === 'diverse') {
+    return `Inviate ${inviate}, modificate`;
+  }
+  return ETICHETTE_STATO[stato];
+}
+
+/** Le righe con ore segnate e non ancora confermate: quelle che «Conferma tutte» conferma. */
 export function daConfermare(righe: readonly (RigaOre | undefined)[]): RigaOre[] {
   return righe.filter(
     (r): r is RigaOre => !!r && !r.confirmedAt && (r.managerHours != null || r.workerHours != null),
