@@ -20,10 +20,13 @@ peggiore dei due; un cantiere chiuso resta «Chiuso». Le soglie si cambiano per
 ## Ruoli e permessi
 Nessun permesso nuovo: le voci di menu `cantieri-elenco`, `cantieri-dati`, `cantieri-nomine`, `cantieri-contatti`
 esistono già (`VociMenu`). `…:view` consulta, `…:edit` modifica la sezione; creare e cancellare un cantiere richiede
-`cantieri-elenco:edit`. Modelli di ruolo: Proprietà, Manager e Capocantiere modificano le quattro voci; Caposquadra e
-Operaio le consultano; l'Amministrativo non le ha. L'**ambito dei dati** (`AmbitoCantieri`): i ruoli con ambito «tutti» vedono tutti i cantieri,
-quelli con ambito «assegnati» solo i cantieri di cui sono `manager_id` (nessun modello standard lo usa: si imposta
-su un ruolo dai Ruoli dell'azienda).
+`cantieri-elenco:edit`. Modelli di ruolo: Proprietà e Manager modificano le quattro voci; il Capocantiere modifica dati,
+nomine e personale esterno ma **non crea né cancella cantieri** (li crea chi sta sopra e lo nomina, voce 1.9i);
+Caposquadra e Operaio le consultano; l'Amministrativo consulta l'elenco. L'**ambito dei dati** (`AmbitoCantieri`): i ruoli con ambito «tutti» vedono tutti i cantieri,
+quelli con ambito «assegnati» solo i cantieri di cui sono `manager_id` (il Capocantiere nominato) e quello su cui è
+impegnata la loro scheda in Maestranze (`workers.site_id` della persona collegata all'utente). Dalla voce 1.9i
+Capocantiere, Caposquadra e Operaio hanno ambito «assegnati» nei modelli standard; Proprietà, Manager e
+Amministrativo «tutti». Un utente con soli ruoli «assegnati», senza nomina né scheda impegnata, non vede cantieri.
 
 ## Schermate
 - **Elenco** (`/cantieri`): ricerca, filtri per stato e per semaforo, **ordinamento** per semaforo (predefinito, dai più critici), nome, codice (senza codice in fondo), avanzamento e importo — dal menu «Ordina per» con freccia di direzione o cliccando l'intestazione di colonna — e **paginazione** (10/25/50/100 per pagina, predefinito 25); tutto sul client, perché l'elenco è offline e il semaforo si calcola sul client; senza barra di sintesi. «Nuovo cantiere» apre un dialogo con il solo **nome** (obbligatorio): il cantiere si crea solo alla conferma, senza codice (il **codice è facoltativo**, vuoto = non indicato; l'unicità vale solo tra i codici indicati, migrazione `V27`); le righe con dati mancanti mostrano «Da completare».

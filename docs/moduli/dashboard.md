@@ -101,7 +101,7 @@ Pacchetto `cruscotto/` (orchestrazione, [ADR 0048](../decisioni/0048-numeri-dell
 lettura per blocco (`GET /api/dashboard/today`, `/daily-reports-today`, `/attendance`, `/deadlines`,
 `/equipment-reports`, `/sites-status`, `/numbers`, `/operating-costs?from=&to=`), con il permesso del blocco e
 l'ambito dei cantieri (D4: Proprietà tutta l'azienda; Manager e capocantiere i propri cantieri **se il loro ruolo ha
-ambito «assegnati»**: i modelli standard partono da «tutti»). Nessuna tabella nuova. Periodo dei costi (D3): anno in
+ambito «assegnati»**: nei modelli standard il capocantiere lo ha dalla voce 1.9i, il Manager no). Nessuna tabella nuova. Periodo dei costi (D3): anno in
 corso o un mese, al massimo un anno; andamento degli ultimi 12 mesi.
 
 ### Offline

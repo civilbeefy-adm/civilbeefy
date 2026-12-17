@@ -101,6 +101,9 @@ class LetturaDdtTest extends TestIntegrazioneBase {
                 {"dati":{"code":"C-1","name":"Ponte","amount":0,"bidCost":0,"status":"running","progress":0,
                  "managerId":"u-cc","costsManual":0,"invoicedManual":0,"collectedManual":0,"thresholds":{}}}
                 """)).andExpect(status().isOk());
+        // L'operaio ha ambito «assegnati»: vede il cantiere su cui è impegnata la sua scheda personale.
+        ContestoTenant.runAs(tenant, () -> jdbc.update("INSERT INTO workers (id, tenant_id, first_name, last_name, "
+                + "user_id, site_id) VALUES (?, ?, 'Mario', 'Rossi', 'u-op', ?)", UUID.randomUUID(), tenant, sito));
         cemento = UUID.randomUUID();
         mvc.perform(put("/api/materials/" + cemento).with(admin()).contentType(MediaType.APPLICATION_JSON)
                 .content("""

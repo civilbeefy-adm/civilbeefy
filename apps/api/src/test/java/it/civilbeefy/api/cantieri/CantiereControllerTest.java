@@ -54,9 +54,7 @@ class CantiereControllerTest extends TestIntegrazioneBase {
             ContestoTenant.runAs(t, () -> ruoli.assicuraRuoli(t));
             assegna(t, "u-admin", "admin");
         }
-        // I modelli standard hanno ambito «tutti»: per provare l'ambito «assegnati» lo si imposta sul ruolo.
-        ContestoTenant.runAs(tenantA, () -> jdbc.update(
-                "UPDATE tenant_roles SET data_scope = 'assigned' WHERE tenant_id = ? AND code = 'capocantiere'", tenantA));
+        // Il capocantiere ha ambito «assegnati» nel modello standard (voce 1.9i).
         assegna(tenantA, "u-manager", "capocantiere");
     }
 
@@ -151,6 +149,26 @@ class CantiereControllerTest extends TestIntegrazioneBase {
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].code").value("C-01"));
         mvc.perform(get("/api/sites/" + altro).with(manager)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void workersSeeOnlyTheSiteTheirRecordIsAssignedTo() throws Exception {
+        // Modello standard dell'operaio: ambito «assegnati» (voce 1.9i), nessun UPDATE sul ruolo.
+        UUID suo = UUID.randomUUID();
+        UUID altro = UUID.randomUUID();
+        salva(tenantA, suo, corpo("C-01", null));
+        salva(tenantA, altro, corpo("C-02", null));
+        assegna(tenantA, "u-op", "operaio");
+        JwtRequestPostProcessor operaio = JwtDiTest.person(tenantA, "u-op", "O", "o@example.com", "cantieri-elenco:view");
+        mvc.perform(get("/api/sites").with(operaio)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        ContestoTenant.runAs(tenantA, () -> jdbc.update("INSERT INTO workers (id, tenant_id, first_name, last_name, "
+                + "user_id, site_id) VALUES (?, ?, 'Mario', 'Rossi', 'u-op', ?)", UUID.randomUUID(), tenantA, suo));
+        mvc.perform(get("/api/sites").with(operaio)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].code").value("C-01"));
+        mvc.perform(get("/api/sites/" + altro).with(operaio)).andExpect(status().isNotFound());
     }
 
     @Test

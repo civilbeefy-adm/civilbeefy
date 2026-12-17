@@ -52,8 +52,8 @@ Nessun permesso nuovo: le voci di menu esistono già in `VociMenu` (`rapportini-
   `PUT /api/daily-report-works/{id}` con `rapportini-giorno:edit`, upsert idempotenti dalla outbox (che sa fare solo
   `PUT` e `DELETE`); `DELETE /api/daily-report-works/{id}` (togli questa ditta) → `204`, ripetibile. Un rapportino
   chiuso non si modifica: risponde 409 finché non si riapre.
-- Ambito come per i cantieri (`AmbitiDati`): i modelli standard lo hanno su tutti i cantieri; con un ruolo personalizzato
-  dell'azienda con ambito «assegnati» si vedono solo i cantieri di cui si è `manager_id`.
+- Ambito come per i cantieri (`AmbitiDati`): con ambito «assegnati» (Capocantiere, Caposquadra e Operaio nei modelli
+  standard, voce 1.9i) si vedono solo i cantieri di cui si è `manager_id` o su cui è impegnata la propria scheda.
 - Chi ce l'ha oggi nei modelli di ruolo: **Capocantiere, Manager, Proprietà** in modifica.
   L'**Amministrativo** non vede il modulo (come nella Beta). **Operaio e Caposquadra** non lo vedono: la voce sta
   nell'area «Coordinamento» (modelli «operaio» e «caposquadra» dalla versione 4).

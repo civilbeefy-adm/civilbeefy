@@ -20,6 +20,16 @@ public interface CantiereRepository extends JpaRepository<Cantiere, UUID> {
 
     boolean existsByTenantIdAndCodeAndDeletedAtIsNullAndIdNot(UUID tenantId, String code, UUID id);
 
-    @Query("select c.id from Cantiere c where c.tenantId = :tenantId and c.managerId = :utente and c.deletedAt is null")
-    List<UUID> idDelResponsabile(UUID tenantId, String utente);
+    /**
+     * Cantieri assegnati all'utente (ambito «assegnati»): quelli di cui è responsabile e quello su cui è impegnata la
+     * sua scheda personale (persona attiva e non cancellata, collegata all'utente).
+     */
+    @Query(nativeQuery = true, value = """
+            SELECT s.id FROM sites s
+            WHERE s.tenant_id = :tenantId AND s.deleted_at IS NULL
+              AND (s.manager_id = :utente OR s.id IN (
+                    SELECT w.site_id FROM workers w
+                    WHERE w.tenant_id = :tenantId AND w.user_id = :utente AND w.active AND w.deleted_at IS NULL))
+            """)
+    List<UUID> idAssegnati(UUID tenantId, String utente);
 }
