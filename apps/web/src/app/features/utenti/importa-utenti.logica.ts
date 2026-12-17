@@ -330,38 +330,84 @@ export function costruisciRighe(
   });
 }
 
+/** Un problema di una riga, legato alla cella da correggere (così la pagina evidenzia proprio quella). */
+export interface Problema {
+  campo: 'nome' | 'cognome' | 'email' | 'ruolo';
+  testo: string;
+}
+
 /**
  * Controlla tutte le righe insieme (i duplicati dipendono dalle altre). Una riga scartata dall'utente non conta
- * come duplicato e non ha errori da mostrare. Restituisce, per ogni riga, i problemi in italiano (vuoto = pronta).
+ * come duplicato e non ha errori da mostrare. Restituisce, per ogni riga, i problemi (vuoto = nessun problema).
+ * Un'email già presente nell'azienda NON è un problema: la riga va tra le «già presenti» ({@link giaPresenti}).
  */
-export function controllaRighe(righe: readonly RigaImport[], ctx: ContestoControllo): string[][] {
-  const emailEsistenti = new Set(
-    ctx.esistenti.map((u) => (u.email ?? '').toLowerCase()).filter(Boolean),
-  );
+export function controllaRighe(righe: readonly RigaImport[], ctx: ContestoControllo): Problema[][] {
   const codici = new Set(ctx.ruoli.map((r) => r.code));
   const emailNelFile = new Set<string>();
   return righe.map((r) => {
     if (!r.includi) {
       return [];
     }
-    const problemi: string[] = [];
+    const problemi: Problema[] = [];
     const email = r.email.trim().toLowerCase();
-    if (r.nome.trim() === '') problemi.push('manca il nome');
-    if (r.cognome.trim() === '') problemi.push('manca il cognome');
-    if (email === '') problemi.push('manca l’email');
-    else if (!EMAIL.test(email) || email.length > 255) problemi.push('email non valida');
+    if (r.nome.trim() === '') problemi.push({ campo: 'nome', testo: 'manca il nome' });
+    if (r.cognome.trim() === '') problemi.push({ campo: 'cognome', testo: 'manca il cognome' });
+    if (email === '') problemi.push({ campo: 'email', testo: 'manca l’email' });
+    else if (!EMAIL.test(email) || email.length > 255)
+      problemi.push({ campo: 'email', testo: 'email non valida' });
+    else if (emailNelFile.has(email))
+      problemi.push({ campo: 'email', testo: 'email ripetuta nel file' });
     if (r.ruolo === null)
-      problemi.push(
-        r.ruoloGrezzo !== ''
-          ? `scegli il ruolo («${r.ruoloGrezzo}» non è associato)`
-          : 'scegli il ruolo',
-      );
-    else if (!codici.has(r.ruolo)) problemi.push('ruolo non più disponibile');
-    if (email !== '' && emailEsistenti.has(email)) problemi.push('email già presente nell’azienda');
-    else if (email !== '' && emailNelFile.has(email)) problemi.push('email ripetuta nel file');
+      problemi.push({
+        campo: 'ruolo',
+        testo:
+          r.ruoloGrezzo !== ''
+            ? `scegli il ruolo («${r.ruoloGrezzo}» non è associato)`
+            : 'scegli il ruolo',
+      });
+    else if (!codici.has(r.ruolo))
+      problemi.push({ campo: 'ruolo', testo: 'ruolo non più disponibile' });
     if (email !== '') emailNelFile.add(email);
     return problemi;
   });
+}
+
+/** Per ogni riga, l'utente dell'azienda con la stessa email (`null` se è una persona nuova). */
+export function giaPresenti(
+  righe: readonly RigaImport[],
+  esistenti: readonly UtenteAzienda[],
+): (UtenteAzienda | null)[] {
+  const perEmail = new Map(
+    esistenti.filter((u) => u.email).map((u) => [(u.email as string).toLowerCase(), u]),
+  );
+  return righe.map((r) => perEmail.get(r.email.trim().toLowerCase()) ?? null);
+}
+
+/** Gruppo di una riga nell'anteprima: solo le «nuove» si creano. */
+export type StatoRiga = 'nuova' | 'presente' | 'correggere' | 'scartata';
+
+export function statoRiga(
+  riga: RigaImport,
+  problemi: readonly Problema[],
+  esistente: UtenteAzienda | null,
+): StatoRiga {
+  if (!riga.includi) return 'scartata';
+  if (esistente) return 'presente';
+  return problemi.length > 0 ? 'correggere' : 'nuova';
+}
+
+/** Ricerca nell'anteprima: nome, cognome, email e ruolo del file; maiuscole e accenti non contano. */
+export function rigaCorrisponde(riga: RigaImport, testo: string): boolean {
+  const norm = (v: string) =>
+    v
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+  const testoRiga = norm([riga.nome, riga.cognome, riga.email, riga.ruoloGrezzo].join(' '));
+  return norm(testo)
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((p) => testoRiga.includes(p));
 }
 
 // ---------------------------------------------------------------- esito

@@ -87,9 +87,13 @@ dalla pagina **Utenti** dell'app, senza passare dalla console di piattaforma:
 
   Nel passo «Controlla» ogni cella si può correggere e **il ruolo si sceglie, si cambia o si assegna riga per
   riga** (c'è anche «Assegna un ruolo alle righe senza ruolo»); una riga senza ruolo non viene creata. Il nome
-  utente mancante si genera come `nome.cognome` (con un numero se è già preso). Le righe con problemi (campo
-  mancante, email non valida, duplicato nel file o già in azienda, ruolo da scegliere) non vengono create; il piano
-  limita i posti. Alla conferma (voce 2.11c) tutte le righe partono in **una sola** richiesta,
+  utente mancante si genera come `nome.cognome` (con un numero se è già preso). Ogni riga ha uno stato a inizio riga
+  (voce 2.11d): **Da creare**, **Già presente**, **Da correggere** o **Scartata**. In cima, i numeri di ogni gruppo
+  sono anche filtri, e una casella **Cerca nelle righe** filtra per nome, cognome, email e ruolo del file. Le persone
+  con un'email già presente nell'azienda (per esempio caricando lo stesso file più volte) non sono un errore: vanno
+  nel gruppo «Già presenti», con i ruoli che hanno oggi, e non vengono importate. I problemi (campo mancante, email
+  non valida o ripetuta nel file, ruolo da scegliere) si vedono **sotto la cella da correggere**, bordata di rosso;
+  le righe da correggere non vengono create; il piano limita i posti. Alla conferma (voce 2.11c) tutte le righe partono in **una sola** richiesta,
   `POST /api/users/imports` (al massimo 200 righe per volta dal browser, 500 per il server): il server verifica una
   volta i ruoli assegnabili e i posti del piano, salva l'importazione (`user_imports`, `user_import_rows`), risponde
   subito e crea gli utenti **in background**, quattro alla volta per tutta l'istanza, **senza mandare l'email
@@ -108,7 +112,8 @@ dalla pagina **Utenti** dell'app, senza passare dalla console di piattaforma:
   Manager, Amministrativo, Capocantiere, Caposquadra, Operaio, Subappaltatore/Cottimista, poi i ruoli
   personalizzati e chi non ha ruoli; conta il ruolo più alto, a parità cognome e nome); barra **Cerca** su tutta la
   riga (nome, email, ruoli, stato, invito; più parole devono esserci tutte); **paginazione** da 20, 50 o 100 utenti
-  per pagina, scelta ricordata nel browser (`civil-beefy.utenti.pagina`). Ricerca, ordine e pagine si fanno nel
+  per pagina, scelta ricordata nel browser (`civil-beefy.utenti.pagina`). Tornando sulla scheda «Utenti» l'elenco si
+  rilegge sempre, così compaiono gli utenti appena importati; «Importazioni» si rilegge a ogni apertura. Ricerca, ordine e pagine si fanno nel
   browser: l'elenco viene già intero dal provider di identità (al massimo 1000 utenti per azienda).
 - **Cambia ruoli**: selettore multiplo, salvato nel database (`user_roles`) con le regole dei ruoli dell'azienda
   (sotto): nessuna escalation, l'ultimo titolare del ruolo di sistema resta. I permessi si applicano dal prossimo

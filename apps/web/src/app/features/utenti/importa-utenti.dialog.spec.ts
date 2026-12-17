@@ -79,10 +79,17 @@ describe('ImportaUtentiDialog', () => {
     dialog.cambiaRuolo(dialog.righe()[0], 'operator');
     fixture.detectChanges();
     expect(dialog.senzaRuolo()).toBe(0);
-    // Anna: email già presente nell'azienda, non viene creata.
+    // Anna: email già presente nell'azienda, non viene creata e va tra le «già presenti», non tra gli errori.
     expect(dialog.pronte()).toBe(2);
-    expect(dialog.conProblemi()).toBe(1);
-    expect(fixture.nativeElement.textContent).toContain('email già presente nell’azienda');
+    expect(dialog.presenti()).toBe(1);
+    expect(dialog.conProblemi()).toBe(0);
+    expect(fixture.nativeElement.textContent).toContain("già nell'azienda");
+    dialog.filtro.set('presente');
+    expect(dialog.visibili().map((r) => r.nome)).toEqual(['Anna']);
+    dialog.filtro.set('tutte');
+    dialog.ricerca.set('verdi');
+    expect(dialog.visibili().map((r) => r.nome)).toEqual(['Luca']);
+    dialog.ricerca.set('');
 
     dialog.cambiaRuolo(dialog.righe()[0], 'capo');
     expect(fixture.nativeElement.textContent).toContain("senza email d'invito");
