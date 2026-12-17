@@ -72,7 +72,8 @@ import { SincronizzazioneService } from '../sincronizzazione/sincronizzazione.se
         </button>
       }
       <a routerLink="/" class="brand">
-        <app-logo />
+        <!-- Sul telefono solo il simbolo: lo spazio serve al cantiere corrente. -->
+        <app-logo [soloSimbolo]="handset()" />
       </a>
       @if (profile.me()?.tenant) {
         <app-selettore-cantiere class="cantiere-corrente" />
@@ -129,10 +130,23 @@ import { SincronizzazioneService } from '../sincronizzazione/sincronizzazione.se
       }
       <app-selettore-tema />
       <app-notification-bell />
-      <button mat-button [matMenuTriggerFor]="userMenu" class="user" data-testid="user-menu">
-        <mat-icon>account_circle</mat-icon>
-        <span class="user-name">{{ displayName() }}</span>
-      </button>
+      @if (handset()) {
+        <!-- Sul telefono il nome non c'è: un pulsante tondo, che non esce dallo schermo. -->
+        <button
+          mat-icon-button
+          [matMenuTriggerFor]="userMenu"
+          class="user"
+          data-testid="user-menu"
+          [attr.aria-label]="'Profilo di ' + displayName()"
+        >
+          <mat-icon>account_circle</mat-icon>
+        </button>
+      } @else {
+        <button mat-button [matMenuTriggerFor]="userMenu" class="user" data-testid="user-menu">
+          <mat-icon>account_circle</mat-icon>
+          <span class="user-name">{{ displayName() }}</span>
+        </button>
+      }
       <mat-menu #userMenu="matMenu" xPosition="before">
         <div class="menu-header">
           <strong>{{ displayName() }}</strong>
@@ -343,6 +357,9 @@ import { SincronizzazioneService } from '../sincronizzazione/sincronizzazione.se
     @media (max-width: 700px) {
       app-logo {
         --logo-size: 30px;
+      }
+      .cantiere-corrente {
+        margin-left: 4px;
       }
       .tenant,
       .user-name {
