@@ -3,7 +3,7 @@
 > Stato: **confermata da Alex** ([ADR 0046](../decisioni/0046-attrezzature-e-materiale-usato.md)); da rivedere con Jorge (scritta da Alex con Claude). Voce **1.16** di
 > [roadmap.md](../roadmap.md), divisa in parti: **1.16a** parco di proprietà, inventario di cantiere, noleggi e
 > acquisti; **1.16b** segnalazioni, manutenzioni e interventi con notifiche; **1.16c** ore delle macchine (registro e rapportino);
-> **1.16d** registro gasolio; poi 1.16e import da Excel e fatture di manutenzione (con Fornitori). Fonte: Beta di Alex (modulo
+> **1.16d** registro gasolio; **1.16f–1.16m** decisioni del 16/12/2026 (punti 19–26, import da Excel compreso); poi 1.16e fatture di manutenzione (con Fornitori). Fonte: Beta di Alex (modulo
 > `att`) e il suo documento di specifica (`Jorge.md`, §5.5, §8, regole 3 e 4).
 
 **Scopo.** L'impresa tiene in un solo elenco tutte le attrezzature e i mezzi: quelli di proprietà (il «parco»),
