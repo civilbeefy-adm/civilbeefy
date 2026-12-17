@@ -27,6 +27,15 @@ in alto. La console deve accorgersene subito.
 6. **Frontend**: scrittura online diretta (come la gestione utenti), non dall'outbox: non è un'entità sincronizzata e
    l'avviso deve partire subito.
 
+7. **Loghi (voce 1.15b, V40)**: dal popup la Proprietà carica un logo verticale e uno orizzontale (PNG, JPEG o WebP,
+   massimo 2 MB; niente SVG, che aperto da solo può eseguire script). Il browser chiede
+   `POST /api/company/profile/logos/{vertical|horizontal}/upload-url`, carica il file sull'archivio S3 degli allegati
+   con l'URL firmato (i byte non passano dall'API, [ADR 0016](0016-archivio-allegati.md)) e conferma la chiave con
+   `PUT …/logos/{tipo}`; `DELETE …/logos/{tipo}` lo toglie. Chiave `<tenant>/azienda/logo-<tipo>/<uuid>`, verificata
+   alla conferma; le chiavi stanno in `tenant_profiles` (`logo_vertical_key`, `logo_horizontal_key`) e il `GET` restituisce
+   URL firmati di scarico. Ogni cambio avvisa la console (`logoVertical`, `logoHorizontal`). I file sostituiti restano
+   nell'archivio come gli allegati cancellati; l'eliminazione definitiva dell'azienda li toglie con il prefisso del tenant.
+
 ## Conseguenze
 - Un'azienda con Proprietà v1 ottiene il permesso solo dopo la riconciliazione dei modelli dalla console.
 - Per un avviso davvero push (SSE/WebSocket) cambia solo il trasporto: la tabella resta.

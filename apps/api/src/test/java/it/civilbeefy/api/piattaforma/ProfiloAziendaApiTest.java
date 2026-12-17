@@ -2,6 +2,7 @@ package it.civilbeefy.api.piattaforma;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -142,5 +143,78 @@ class ProfiloAziendaApiTest extends TestIntegrazioneBase {
     void ilTokenDellAziendaNonApreLeNotificheDellaConsole() throws Exception {
         UUID id = nuovaAzienda();
         mvc.perform(get("/api/platform/notifications").with(proprieta(id))).andExpect(status().isForbidden());
+    }
+
+    String urlCaricamento(UUID tenant, String tipo) throws Exception {
+        return mvc.perform(post("/api/company/profile/logos/{tipo}/upload-url", tipo).with(proprieta(tenant))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"mimeType\":\"image/png\",\"sizeBytes\":1000}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    }
+
+    @Test
+    void laProprietaCaricaSostituisceERimuoveILoghi() throws Exception {
+        UUID id = nuovaAzienda();
+        mvc.perform(get("/api/company/profile").with(proprieta(id)))
+                .andExpect(jsonPath("$.logos.vertical").isEmpty()).andExpect(jsonPath("$.logos.horizontal").isEmpty());
+
+        JsonNode firmato = json.readTree(urlCaricamento(id, "vertical"));
+        String chiave = firmato.path("key").asText();
+        assertThat(chiave).startsWith(id + "/azienda/logo-vertical/");
+        assertThat(firmato.path("uploadUrl").asText()).contains(chiave);
+
+        mvc.perform(put("/api/company/profile/logos/vertical").with(proprieta(id))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"key\":\"" + chiave + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.logos.vertical").value(org.hamcrest.Matchers.containsString(chiave)))
+                .andExpect(jsonPath("$.logos.horizontal").isEmpty());
+
+        // La console riceve l'avviso con il campo del logo.
+        JsonNode avvisi = json.readTree(mvc.perform(get("/api/platform/notifications").with(admin()))
+                .andReturn().getResponse().getContentAsString());
+        boolean avvisato = false;
+        for (JsonNode n : avvisi.path("items")) {
+            if (n.path("tenantId").asText().equals(id.toString())) {
+                for (JsonNode c : n.path("changes")) {
+                    avvisato |= c.path("field").asText().equals("logoVertical");
+                }
+            }
+        }
+        assertThat(avvisato).isTrue();
+
+        // Rimozione ripetuta: idempotente.
+        mvc.perform(delete("/api/company/profile/logos/vertical").with(proprieta(id)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.logos.vertical").isEmpty());
+        mvc.perform(delete("/api/company/profile/logos/vertical").with(proprieta(id))).andExpect(status().isOk());
+    }
+
+    @Test
+    void loghiValidatiENonConfermabiliDaUnAltraAzienda() throws Exception {
+        UUID a = nuovaAzienda();
+        UUID b = nuovaAzienda();
+        mvc.perform(post("/api/company/profile/logos/vertical/upload-url").with(proprieta(a))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"mimeType\":\"image/svg+xml\",\"sizeBytes\":10}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/company/profile/logos/vertical/upload-url").with(proprieta(a))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"mimeType\":\"image/png\",\"sizeBytes\":3000000}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/company/profile/logos/diagonale/upload-url").with(proprieta(a))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"mimeType\":\"image/png\",\"sizeBytes\":10}"))
+                .andExpect(status().isNotFound());
+
+        // La chiave caricata da B non diventa il logo di A, né un logo verticale vale come orizzontale.
+        String chiaveB = json.readTree(urlCaricamento(b, "horizontal")).path("key").asText();
+        mvc.perform(put("/api/company/profile/logos/horizontal").with(proprieta(a))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"key\":\"" + chiaveB + "\"}"))
+                .andExpect(status().isBadRequest());
+        String chiaveA = json.readTree(urlCaricamento(a, "vertical")).path("key").asText();
+        mvc.perform(put("/api/company/profile/logos/horizontal").with(proprieta(a))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"key\":\"" + chiaveA + "\"}"))
+                .andExpect(status().isBadRequest());
+
+        // Senza company:manage niente loghi.
+        mvc.perform(post("/api/company/profile/logos/vertical/upload-url")
+                        .with(JwtDiTest.person(a, "u-2", "Ugo", "ugo@example.com", "projects:read"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"mimeType\":\"image/png\",\"sizeBytes\":10}"))
+                .andExpect(status().isForbidden());
     }
 }

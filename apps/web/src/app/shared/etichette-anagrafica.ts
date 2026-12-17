@@ -11,4 +11,6 @@ export const ETICHETTE_ANAGRAFICA: Record<string, string> = {
   province: 'Provincia',
   country: 'Paese',
   notes: 'Note',
+  logoVertical: 'Logo verticale',
+  logoHorizontal: 'Logo orizzontale',
 };
