@@ -40,9 +40,12 @@ public class ScrittoreErrori {
         this.clock = clock;
     }
 
-    /** Svuota la coda, un lotto per volta. Restituisce le righe scritte. */
+    /**
+     * Svuota la coda, un lotto per volta. Restituisce le righe scritte. Sincronizzato: chi lo chiama mentre gira quello
+     * pianificato aspetta che le righe già prese dalla coda siano scritte.
+     */
     @Scheduled(fixedDelayString = "${civil-beefy.observability.error-log.interval:2s}")
-    public int svuota() {
+    public synchronized int svuota() {
         int scritte = 0;
         List<ErroreRegistrato> lotto = new ArrayList<>(LOTTO);
         while (RegistroErroriAppender.CODA.drainTo(lotto, LOTTO) > 0) {

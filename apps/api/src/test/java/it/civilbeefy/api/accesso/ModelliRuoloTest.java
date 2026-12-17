@@ -55,8 +55,10 @@ class ModelliRuoloTest {
         // Caposquadra: in più «La mia squadra».
         assertThat(permessi("caposquadra")).contains("maestranze-ore:edit", "maestranze-squadra:edit",
                 "cantieri-elenco:view").doesNotContain("maestranze-personale:view");
-        assertThat(permessi("capocantiere")).contains("maestranze-personale:edit", "cantieri-elenco:edit",
-                "users:manage").doesNotContain("home-numeri:view", "contabilita-costi:view");
+        // Capocantiere: il cantiere lo crea chi sta sopra e lo nomina; lui modifica dati e nomine, non crea né cancella.
+        assertThat(permessi("capocantiere")).contains("maestranze-personale:edit", "cantieri-elenco:view",
+                "cantieri-dati:edit", "cantieri-nomine:edit", "users:manage")
+                .doesNotContain("cantieri-elenco:edit", "home-numeri:view", "contabilita-costi:view");
         assertThat(permessi("amministrativo")).containsAll(VociMenu.modifica(VociMenu.Area.DIREZIONE))
                 .contains("materiali-ddt:view", "materiali-elenco:view", "attachments:read")
                 .doesNotContain("materiali-ddt:edit", "materiali-elenco:edit");
@@ -104,6 +106,13 @@ class ModelliRuoloTest {
     private static Set<String> permessi(String codice) {
         return ModelliRuolo.STANDARD.stream().filter(m -> m.codice().equals(codice)).findFirst().orElseThrow()
                 .permessi();
+    }
+
+    @Test
+    void iRuoliDiCantiereVedonoSoloICantieriAssegnati() {
+        // Richiesta di Jorge del 17/12/2026 (voce 1.9): capocantiere, caposquadra e operaio vedono solo i loro cantieri.
+        assertThat(ModelliRuolo.STANDARD).allSatisfy(m -> assertThat(m.ambito()).as(m.codice()).isEqualTo(
+                java.util.Set.of("capocantiere", "caposquadra", "operaio").contains(m.codice()) ? "assigned" : "all"));
     }
 
     @Test

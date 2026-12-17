@@ -80,6 +80,9 @@ class DdtControllerTest extends TestIntegrazioneBase {
         scavi = attivita(sito, "Scavi");
         strutture = attivita(sito, "Strutture");
         wbsAltroSito = attivita(altroSito, "Altro");
+        // L'operaio ha ambito «assegnati»: vede il cantiere su cui è impegnata la sua scheda personale.
+        ContestoTenant.runAs(tenantA, () -> jdbc.update("INSERT INTO workers (id, tenant_id, first_name, last_name, "
+                + "user_id, site_id) VALUES (?, ?, 'Mario', 'Rossi', 'u-op', ?)", UUID.randomUUID(), tenantA, sito));
     }
 
     private void assegna(UUID tenant, String utente, String codice) {

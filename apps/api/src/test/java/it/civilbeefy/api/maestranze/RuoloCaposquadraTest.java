@@ -118,12 +118,13 @@ class RuoloCaposquadraTest extends TestIntegrazioneBase {
         return ",\"teamLeader\":true,\"siteId\":\"" + sito + "\"" + (utente == null ? "" : ",\"userId\":\"" + utente + "\"");
     }
 
+    /** Cantiere con u-cc responsabile: il capocantiere ha ambito «assegnati». */
     private UUID cantiere(UUID tenant) throws Exception {
         UUID id = UUID.randomUUID();
         mvc.perform(put("/api/sites/" + id).with(JwtDiTest.person(tenant, "u-admin", "Admin", "a@example.com", "admin"))
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"dati":{"code":"C-%s","name":"Ponte","amount":0,"bidCost":0,"status":"running","progress":0,
-                         "costsManual":0,"invoicedManual":0,"collectedManual":0,"thresholds":{}}}
+                         "managerId":"u-cc","costsManual":0,"invoicedManual":0,"collectedManual":0,"thresholds":{}}}
                         """.formatted(id.toString().substring(0, 8)))).andExpect(status().isOk());
         return id;
     }

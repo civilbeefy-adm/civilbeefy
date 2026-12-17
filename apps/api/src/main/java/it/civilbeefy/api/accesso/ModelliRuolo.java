@@ -107,22 +107,26 @@ public final class ModelliRuolo {
             // fatture, le riserve, gli accordi e gli incassi restano alla direzione: domanda C2, voce 1.17c).
             // Versione 7 (capocantiere): corregge o cancella i carichi di gasolio che hanno già il prezzo, senza
             // inserirlo (fuel:correct, risposta 4 di Alex del 15/12/2026, voce 1.16d).
-            new ModelloRuolo("capocantiere", 7, "Capocantiere", conAllegati(senza(unisci(
+            // Versione 8 (capocantiere), 8 (caposquadra) e 7 (operaio): ambito «assegnati», vedono solo i cantieri di
+            // cui sono responsabili o su cui è impegnata la loro scheda in Maestranze (AmbitoCantieri). Il capocantiere
+            // non crea né cancella cantieri (cantieri-elenco:edit): li crea chi sta sopra e lo nomina (richiesta di
+            // Jorge del 17/12/2026, voce 1.9).
+            new ModelloRuolo("capocantiere", 8, "Capocantiere", conAllegati(senza(unisci(
                     VociMenu.modifica(Area.COORDINAMENTO, Area.CANTIERE), Set.of(Permesso.USERS_MANAGE.code(),
                             "contabilita-passiva:view", "contabilita-passiva:edit", "contabilita-attiva:view",
                             "contabilita-attiva:edit", CORREGGE_GASOLIO)),
-                    "attrezzature-parco:edit")), "all"),
+                    "attrezzature-parco:edit", "cantieri-elenco:edit")), "assigned"),
             // Versione 4 (caposquadra e operaio): il rapportino del giorno passa all'area COORDINAMENTO, quindi non lo
             // vedono più (come nella Beta: le lavorazioni le scrivono nelle ore, voce 1.13a).
             // Versione 5 (caposquadra e operaio): «Segnala un problema» sulle attrezzature dal telefono (voce 1.16b).
             // Versione 6 (caposquadra): segna le ore dei mezzi del cantiere nel registro delle ore (voce 1.16c).
             // Versione 7 (caposquadra) e 6 (operaio): registrano carichi e rifornimenti di gasolio, senza prezzi
             // (decisione di Alex del 14/12/2026, voce 1.16d).
-            new ModelloRuolo("caposquadra", 7, "Caposquadra", conAllegati(unisci(unisci(VociMenu.modifica(Area.LAVORO,
+            new ModelloRuolo("caposquadra", 8, "Caposquadra", conAllegati(unisci(unisci(VociMenu.modifica(Area.LAVORO,
                     Area.SQUADRA), VociMenu.consultazione(Area.CANTIERE)), unisci(unisci(SEGNALA, ORE_MEZZI),
-                    GASOLIO))), "all"),
-            new ModelloRuolo("operaio", 6, "Operaio", conAllegati(unisci(unisci(VociMenu.modifica(Area.LAVORO),
-                    VociMenu.consultazione(Area.CANTIERE)), unisci(SEGNALA, GASOLIO))), "all"),
+                    GASOLIO))), "assigned"),
+            new ModelloRuolo("operaio", 7, "Operaio", conAllegati(unisci(unisci(VociMenu.modifica(Area.LAVORO),
+                    VociMenu.consultazione(Area.CANTIERE)), unisci(SEGNALA, GASOLIO))), "assigned"),
             // Nessun permesso finché non si decide cosa può fare un subappaltatore o un cottimista.
             modello("subappaltatore", "Subappaltatore / Cottimista", Set.of()));
 
@@ -144,9 +148,9 @@ public final class ModelliRuolo {
         return unisci(permessi, Set.of(Permesso.ATTACHMENTS_READ.code(), Permesso.ATTACHMENTS_WRITE.code()));
     }
 
-    private static Set<String> senza(Set<String> permessi, String tolto) {
+    private static Set<String> senza(Set<String> permessi, String... tolti) {
         Set<String> risultato = new java.util.HashSet<>(permessi);
-        risultato.remove(tolto);
+        risultato.removeAll(Set.of(tolti));
         return risultato;
     }
 
