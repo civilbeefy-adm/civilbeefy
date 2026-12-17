@@ -366,18 +366,21 @@ export function controllaRighe(righe: readonly RigaImport[], ctx: ContestoContro
 
 // ---------------------------------------------------------------- esito
 
-export interface EsitoRiga {
-  riga: RigaImport;
-  stato: 'creato' | 'senzaInvito' | 'errore';
-  messaggio: string | null;
+/** Riga non importata, dallo storico delle importazioni (voce 2.11c). */
+export interface RigaNonImportata {
+  firstName: string;
+  lastName: string;
+  email: string;
+  ruoli: string;
+  error: string | null;
 }
 
 /** CSV (`;`, con BOM: si apre bene in Excel) delle righe non importate, con il motivo, da correggere e riprovare. */
-export function csvErrori(esiti: readonly EsitoRiga[]): string {
+export function csvErrori(righe: readonly RigaNonImportata[]): string {
   const cella = (v: string) => `"${v.replace(/"/g, '""')}"`;
-  const righe = [['Nome', 'Cognome', 'Email', 'Ruolo', 'Motivo']];
-  for (const e of esiti.filter((x) => x.stato === 'errore')) {
-    righe.push([e.riga.nome, e.riga.cognome, e.riga.email, e.riga.ruoloGrezzo, e.messaggio ?? '']);
+  const tabella = [['Nome', 'Cognome', 'Email', 'Ruolo', 'Motivo']];
+  for (const r of righe) {
+    tabella.push([r.firstName, r.lastName, r.email, r.ruoli, r.error ?? '']);
   }
-  return '﻿' + righe.map((r) => r.map(cella).join(';')).join('\r\n');
+  return '\ufeff' + tabella.map((r) => r.map(cella).join(';')).join('\r\n');
 }

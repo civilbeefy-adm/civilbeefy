@@ -89,9 +89,27 @@ dalla pagina **Utenti** dell'app, senza passare dalla console di piattaforma:
   riga** (c'è anche «Assegna un ruolo alle righe senza ruolo»); una riga senza ruolo non viene creata. Il nome
   utente mancante si genera come `nome.cognome` (con un numero se è già preso). Le righe con problemi (campo
   mancante, email non valida, duplicato nel file o già in azienda, ruolo da scegliere) non vengono create; il piano
-  limita i posti. Alla conferma ogni riga passa da `POST /api/users`, come un invito singolo (stessi controlli e
-  stesso audit), al massimo 200 righe per volta; a fine corsa si vede l'esito e si possono scaricare in CSV le righe
-  non importate.
+  limita i posti. Alla conferma (voce 2.11c) tutte le righe partono in **una sola** richiesta,
+  `POST /api/users/imports` (al massimo 200 righe per volta dal browser, 500 per il server): il server verifica una
+  volta i ruoli assegnabili e i posti del piano, salva l'importazione (`user_imports`, `user_import_rows`), risponde
+  subito e crea gli utenti **in background**, quattro alla volta per tutta l'istanza, **senza mandare l'email
+  d'invito** (stessi controlli, stessa scheda in Maestranze e stesso audit dell'invito singolo). Le righe oltre i
+  posti del piano vanno in errore senza toccare il provider. La finestra si chiude subito e la pagina apre la
+  scheda **Importazioni**: lo storico (ultime 50) mostra l'avanzamento, si aggiorna da solo finché un'importazione
+  è in corso e, aprendo una riga, dice per ogni persona se è stata creata o il motivo dell'errore (per esempio email
+  già usata), con il CSV delle righe non importate da correggere e reimportare. Un'importazione rimasta in corso per
+  più di un'ora (riavvio del server) si chiude con le righe in attesa in errore, da reimportare.
+- **Inviti** (voce 2.11c): la colonna «Invito» dice quando è partita l'ultima email d'invito o «Da inviare» (dal
+  registro `audit_utenti`: `user.invite` con `emailSent`, `user.reinvite`). Si manda per riga («Invia invito» /
+  «Reinvia invito») o a più persone insieme: si selezionano le righe (anche «Seleziona chi non ha l'invito») e
+  «Invia invito» le manda quattro alla volta, dicendo alla fine quante sono partite e quali no. Anche «Invita
+  utente» può creare l'utente senza email (casella «Manda subito l'email d'invito», `sendInvite: false`).
+- **Elenco** (voce 2.11c): ordinato per gerarchia, dal ruolo più alto al più basso (Amministratore, Proprietà,
+  Manager, Amministrativo, Capocantiere, Caposquadra, Operaio, Subappaltatore/Cottimista, poi i ruoli
+  personalizzati e chi non ha ruoli; conta il ruolo più alto, a parità cognome e nome); barra **Cerca** su tutta la
+  riga (nome, email, ruoli, stato, invito; più parole devono esserci tutte); **paginazione** da 20, 50 o 100 utenti
+  per pagina, scelta ricordata nel browser (`civil-beefy.utenti.pagina`). Ricerca, ordine e pagine si fanno nel
+  browser: l'elenco viene già intero dal provider di identità (al massimo 1000 utenti per azienda).
 - **Cambia ruoli**: selettore multiplo, salvato nel database (`user_roles`) con le regole dei ruoli dell'azienda
   (sotto): nessuna escalation, l'ultimo titolare del ruolo di sistema resta. I permessi si applicano dal prossimo
   accesso o rinnovo della sessione (la cache dei permessi si espelle subito: la revoca vale entro 60 secondi).

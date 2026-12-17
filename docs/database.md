@@ -48,6 +48,7 @@ quando Flyway gira. Per questo `db-init` deve completarsi prima dell'avvio dell'
 | `platform_email_outbox` | coda delle email agli amministratori della piattaforma (riepilogo giornaliero dei pagamenti, V29): destinatario, oggetto, testo, stato e tentativi, chiave anti-doppione; senza `tenant_id` ([ADR 0058](decisioni/0058-processo-giornaliero-pagamenti.md)) | solo piattaforma: scrittura `platform-admin`, invio `email-dispatcher`; nessuna policy per le aziende |
 | `app_users` | rubrica degli utenti di ogni azienda, ricavata dai claim del token a ogni accesso | il proprio tenant |
 | `audit_utenti` | registro delle operazioni dell'amministratore dell'azienda sugli utenti (mai password) | il proprio tenant |
+| `user_imports`, `user_import_rows` | importazioni di utenti da file in background e esito di ogni riga (voce 2.11c; registro tecnico senza colonne di sincronizzazione) | il proprio tenant |
 | `notifications` | notifiche e comunicazioni ai dipendenti | il proprio tenant |
 | `notification_recipients` | destinatari di ogni notifica, con stato di lettura e presa visione | il proprio tenant |
 | `email_deliveries` | coda di invio delle email delle notifiche | il proprio tenant; il processo di invio con il ruolo `email-dispatcher` |

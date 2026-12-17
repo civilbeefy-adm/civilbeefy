@@ -13,6 +13,8 @@ export interface UtenteAzienda {
   enabled: boolean;
   roles: string[];
   createdAt: string | null;
+  /** Ultima email d'invito partita; `null` = mai mandata (ad esempio utente importato da file). */
+  invitedAt?: string | null;
 }
 
 export interface EsitoInvito {
@@ -26,6 +28,44 @@ export interface InvitoInput {
   firstName: string;
   lastName: string;
   roles: string[];
+  /** `false` crea l'utente senza mandare l'email d'invito; assente = sì. */
+  sendInvite?: boolean;
+}
+
+/** Importazione da file in background (voce 2.11c). */
+export interface ImportazioneInput {
+  fileName: string | null;
+  rows: { email: string; firstName: string; lastName: string; roles: string[] }[];
+}
+
+export interface Importazione {
+  id: string;
+  fileName: string | null;
+  status: 'running' | 'done';
+  total: number;
+  created: number;
+  errors: number;
+  pending: number;
+  createdByName: string | null;
+  createdAt: string;
+  finishedAt: string | null;
+}
+
+export interface RigaImportata {
+  position: number;
+  email: string;
+  firstName: string;
+  lastName: string;
+  roles: string[];
+  status: 'pending' | 'created' | 'error';
+  error: string | null;
+  userId: string | null;
+  processedAt: string | null;
+}
+
+export interface DettaglioImportazione {
+  importazione: Importazione;
+  rows: RigaImportata[];
 }
 
 /**
@@ -76,6 +116,19 @@ export class UtentiService {
 
   invite(input: InvitoInput): Promise<EsitoInvito> {
     return this.call(this.http.post<EsitoInvito>(this.apiUrl, input));
+  }
+
+  /** Avvia l'importazione: il server risponde subito e crea gli utenti in background, senza email d'invito. */
+  avviaImportazione(input: ImportazioneInput): Promise<Importazione> {
+    return this.call(this.http.post<Importazione>(`${this.apiUrl}/imports`, input));
+  }
+
+  importazioni(): Promise<Importazione[]> {
+    return this.call(this.http.get<Importazione[]>(`${this.apiUrl}/imports`));
+  }
+
+  importazione(id: string): Promise<DettaglioImportazione> {
+    return this.call(this.http.get<DettaglioImportazione>(`${this.apiUrl}/imports/${id}`));
   }
 
   suggestMapping(input: RichiestaSuggerimento): Promise<SuggerimentoMappatura> {

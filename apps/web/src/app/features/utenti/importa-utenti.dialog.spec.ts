@@ -24,19 +24,21 @@ const ESISTENTI: UtenteAzienda[] = [
 ];
 
 describe('ImportaUtentiDialog', () => {
-  const invite = vi.fn();
+  const avviaImportazione = vi.fn();
   const suggestMapping = vi.fn();
+  let close = vi.fn();
   let assistente = false;
 
   function crea() {
-    invite.mockReset();
+    avviaImportazione.mockReset();
     suggestMapping.mockReset();
+    close = vi.fn();
     assistente = false;
     TestBed.configureTestingModule({
       providers: [
         { provide: MAT_DIALOG_DATA, useValue: { roles: RUOLI, users: ESISTENTI } },
-        { provide: MatDialogRef, useValue: { close: vi.fn(), disableClose: false } },
-        { provide: UtentiService, useValue: { invite, suggestMapping } },
+        { provide: MatDialogRef, useValue: { close, disableClose: false } },
+        { provide: UtentiService, useValue: { avviaImportazione, suggestMapping } },
         {
           provide: AbilitazioniService,
           useValue: { entitlements: signal({ maxUsers: 10 }), hasFeature: () => assistente },
@@ -48,7 +50,7 @@ describe('ImportaUtentiDialog', () => {
     return fixture;
   }
 
-  it('dal CSV agli utenti creati: ruolo scelto nell’anteprima, righe con problemi saltate, errori del server riportati', async () => {
+  it('dal CSV all’importazione in background: ruolo scelto nell’anteprima, righe con problemi saltate, un solo invio senza email', async () => {
     const fixture = crea();
     const dialog = fixture.componentInstance;
     const csv =
@@ -83,21 +85,26 @@ describe('ImportaUtentiDialog', () => {
     expect(fixture.nativeElement.textContent).toContain('email già presente nell’azienda');
 
     dialog.cambiaRuolo(dialog.righe()[0], 'capo');
-    invite.mockResolvedValueOnce({ user: {}, invitoInviato: true, errore: null });
-    invite.mockRejectedValueOnce(new Error('Raggiunto il numero massimo di utenti del piano'));
+    expect(fixture.nativeElement.textContent).toContain("senza email d'invito");
+    avviaImportazione.mockRejectedValueOnce(
+      new Error('Raggiunto il numero massimo di utenti del piano'),
+    );
     await dialog.crea();
     fixture.detectChanges();
-
-    expect(invite).toHaveBeenNthCalledWith(1, {
-      email: 'm@x.it',
-      firstName: 'Mario',
-      lastName: 'Rossi',
-      roles: ['capo'],
-    });
-    expect(invite.mock.calls[1][0].roles).toEqual(['operator']);
-    expect(dialog.creati()).toBe(1);
-    expect(dialog.falliti()).toBe(1);
+    expect(close).not.toHaveBeenCalled();
     expect(fixture.nativeElement.textContent).toContain('Raggiunto il numero massimo');
+
+    const avviata = { id: 'i1', status: 'running', total: 2 };
+    avviaImportazione.mockResolvedValueOnce(avviata);
+    await dialog.crea();
+    expect(avviaImportazione).toHaveBeenLastCalledWith({
+      fileName: 'utenti.csv',
+      rows: [
+        { email: 'm@x.it', firstName: 'Mario', lastName: 'Rossi', roles: ['capo'] },
+        { email: 'l@x.it', firstName: 'Luca', lastName: 'Verdi', roles: ['operator'] },
+      ],
+    });
+    expect(close).toHaveBeenCalledWith(avviata);
   });
 
   it('rifiuta i formati non supportati senza passare al passo dopo', async () => {

@@ -1,15 +1,20 @@
 package it.civilbeefy.api.utenti;
 
 import java.util.List;
+import java.util.UUID;
 
 import it.civilbeefy.api.accesso.GestioneRuoliService;
 import it.civilbeefy.api.identita.UtenteTenant;
 import it.civilbeefy.api.utenti.UtentiAziendaDtos.AggiornamentoInput;
+import it.civilbeefy.api.utenti.UtentiAziendaDtos.DettaglioImportazione;
+import it.civilbeefy.api.utenti.UtentiAziendaDtos.Importazione;
+import it.civilbeefy.api.utenti.UtentiAziendaDtos.ImportazioneInput;
 import it.civilbeefy.api.utenti.UtentiAziendaDtos.EsitoInvito;
 import it.civilbeefy.api.utenti.UtentiAziendaDtos.InvitoInput;
 import it.civilbeefy.api.utenti.UtentiAziendaDtos.RichiestaSuggerimento;
 import it.civilbeefy.api.utenti.UtentiAziendaDtos.RuoloDisponibile;
 import it.civilbeefy.api.utenti.UtentiAziendaDtos.SuggerimentoMappatura;
+import it.civilbeefy.api.utenti.UtentiAziendaDtos.UtenteElenco;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -34,14 +39,17 @@ public class UtentiAziendaController {
 
     private final UtentiAziendaService service;
     private final SuggerimentoImportazioneService suggerimenti;
+    private final ImportazioneUtentiService importazioni;
 
-    public UtentiAziendaController(UtentiAziendaService service, SuggerimentoImportazioneService suggerimenti) {
+    public UtentiAziendaController(UtentiAziendaService service, SuggerimentoImportazioneService suggerimenti,
+                                   ImportazioneUtentiService importazioni) {
         this.service = service;
         this.suggerimenti = suggerimenti;
+        this.importazioni = importazioni;
     }
 
     @GetMapping
-    public List<UtenteTenant> list() {
+    public List<UtenteElenco> list() {
         return service.list();
     }
 
@@ -62,6 +70,28 @@ public class UtentiAziendaController {
     public SuggerimentoMappatura suggerisciMappatura(@Valid @RequestBody RichiestaSuggerimento input,
                                                      @AuthenticationPrincipal Jwt jwt) {
         return suggerimenti.suggerisci(jwt.getSubject(), input);
+    }
+
+    /**
+     * Avvia l'importazione da file in background (voce 2.11c): risponde subito con lo stato; gli utenti si creano
+     * senza email d'invito e l'esito di ogni riga si legge nello storico.
+     */
+    @PostMapping("/imports")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public Importazione avviaImportazione(@Valid @RequestBody ImportazioneInput input,
+                                          @AuthenticationPrincipal Jwt jwt, Authentication auth) {
+        return importazioni.avvia(input, attore(jwt, auth), name(jwt));
+    }
+
+    /** Storico delle importazioni dell'azienda, dalla più recente (le ultime 50). */
+    @GetMapping("/imports")
+    public List<Importazione> importazioni() {
+        return importazioni.elenco();
+    }
+
+    @GetMapping("/imports/{id}")
+    public DettaglioImportazione importazione(@PathVariable UUID id) {
+        return importazioni.dettaglio(id);
     }
 
     /** Crea le schede persona mancanti degli utenti operaio e caposquadra (idempotente). */
