@@ -1,6 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { SelettoreRuoli, etichetteRuoli } from './utenti.page';
+import { SelettoreRuoli } from './utenti.page';
+import { etichetteRuoli } from './utenti.logica';
 import { RuoloDisponibile } from './utenti.service';
 
 const RUOLI: RuoloDisponibile[] = [

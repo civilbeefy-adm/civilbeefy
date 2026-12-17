@@ -188,6 +188,11 @@ export class PrivacyPage {
       duration: 'fino a quando non la cambi',
     },
     {
+      name: 'Utenti per pagina (localStorage, chiave civil-beefy.utenti.pagina)',
+      purpose: 'Ricorda quanti utenti mostrare per pagina nella pagina Utenti.',
+      duration: 'fino a quando non la cambi',
+    },
+    {
       name: 'Indirizzo del server (localStorage, solo app desktop)',
       purpose: 'Server della tua azienda scelto al primo avvio.',
       duration: 'fino a «Cambia server»',

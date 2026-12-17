@@ -1,6 +1,8 @@
 package it.civilbeefy.api.utenti;
 
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -25,6 +27,7 @@ import it.civilbeefy.api.utenti.UtentiAziendaDtos.AggiornamentoInput;
 import it.civilbeefy.api.utenti.UtentiAziendaDtos.EsitoInvito;
 import it.civilbeefy.api.utenti.UtentiAziendaDtos.InvitoInput;
 import it.civilbeefy.api.utenti.UtentiAziendaDtos.RuoloDisponibile;
+import it.civilbeefy.api.utenti.UtentiAziendaDtos.UtenteElenco;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -71,11 +74,34 @@ public class UtentiAziendaService {
         this.ruoli = ruoli;
     }
 
-    /** Utenti dell'azienda con i ruoli del database (codici dei ruoli dell'azienda). */
-    public List<UtenteTenant> list() {
-        List<UtenteTenant> utenti = identity.listUsers(ContestoTenant.require());
+    /**
+     * Utenti dell'azienda con i ruoli del database (codici dei ruoli dell'azienda) e la data dell'ultima email
+     * d'invito partita, dal registro {@code audit_utenti} ({@code null} = mai mandata).
+     */
+    public List<UtenteElenco> list() {
+        UUID tenantId = ContestoTenant.require();
+        List<UtenteTenant> utenti = identity.listUsers(tenantId);
         Map<String, List<String>> perUtente = ruoli.ruoliPerUtente();
-        return utenti.stream().map(u -> conRuoli(u, perUtente.getOrDefault(u.id(), List.of()))).toList();
+        Map<String, Instant> inviti = ultimiInviti(tenantId);
+        return utenti.stream().map(u -> UtenteElenco.da(conRuoli(u, perUtente.getOrDefault(u.id(), List.of())),
+                inviti.get(u.id()))).toList();
+    }
+
+    /**
+     * Ultimo invito partito per utente. Le righe {@code user.invite} scritte prima della voce 2.11c non hanno
+     * {@code emailSent}: allora l'invito partiva sempre, quindi valgono come inviate.
+     */
+    private Map<String, Instant> ultimiInviti(UUID tenantId) {
+        Map<String, Instant> inviti = new HashMap<>();
+        tx.executeWithoutResult(status -> jdbc.query("""
+                SELECT details->>'userId' AS user_id, max(created_at) AS sent_at FROM audit_utenti
+                WHERE tenant_id = ? AND (action = 'user.reinvite'
+                   OR (action = 'user.invite' AND coalesce((details->>'emailSent')::boolean, true)))
+                GROUP BY details->>'userId'
+                """, rs -> {
+            inviti.put(rs.getString("user_id"), rs.getTimestamp("sent_at").toInstant());
+        }, tenantId));
+        return inviti;
     }
 
     /** Ruoli dell'azienda dal database: di sistema, standard e personalizzati, con l'etichetta. */
@@ -100,8 +126,9 @@ public class UtentiAziendaService {
     }
 
     /**
-     * Crea l'utente senza password e gli manda il link per sceglierla. I ruoli si verificano PRIMA di creare
-     * l'utente (esistono, nessuna escalation), poi si scrivono nel database (il provider non ha ruoli).
+     * Crea l'utente senza password e, se richiesto ({@code sendInvite} assente = sì), gli manda il link per
+     * sceglierla. I ruoli si verificano PRIMA di creare l'utente (esistono, nessuna escalation), poi si scrivono nel
+     * database (il provider non ha ruoli).
      */
     public EsitoInvito invite(InvitoInput input, GestioneRuoliService.Attore attore, String actorName) {
         UUID tenantId = ContestoTenant.require();
@@ -112,8 +139,42 @@ public class UtentiAziendaService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Raggiunto il numero massimo di utenti del piano (" + maxUsers + "): chiedi un piano più ampio");
         }
-        UtenteTenant created = identity.createUser(tenantId, new NuovoUtenteTenant(input.email().trim(),
-                input.firstName().trim(), input.lastName().trim()), null);
+        UtenteTenant user = crea(tenantId, new NuovoUtenteTenant(input.email().trim(), input.firstName().trim(),
+                input.lastName().trim()), codici, attore);
+        boolean invia = !Boolean.FALSE.equals(input.sendInvite());
+        String errore = null;
+        if (invia) {
+            // L'utente esiste già: se la posta non parte non è un errore dell'operazione, ma un invito da reinviare.
+            try {
+                identity.inviaInvito(tenantId, user.id());
+            } catch (AmministrazioneIdentitaException e) {
+                if (e.kind() != AmministrazioneIdentitaException.Kind.UNAVAILABLE) {
+                    // L'utente è creato comunque: resta nel registro, con l'invito da mandare.
+                    registraCreazione(tenantId, attore.id(), actorName, user, false, null);
+                    throw e;
+                }
+                errore = e.getMessage();
+            }
+        }
+        boolean inviato = invia && errore == null;
+        registraCreazione(tenantId, attore.id(), actorName, user, inviato, null);
+        return new EsitoInvito(user, inviato, errore);
+    }
+
+    /**
+     * Una riga dell'importazione da file (voce 2.11c): crea l'utente senza mandare l'email d'invito, che si manda poi
+     * dalla pagina. Il limite del piano e i ruoli assegnabili li ha già verificati chi ha avviato l'importazione.
+     */
+    UtenteTenant creaDaImportazione(UUID tenantId, NuovoUtenteTenant nuovo, Set<String> codici,
+                                    GestioneRuoliService.Attore attore, String actorName, UUID importId) {
+        UtenteTenant user = crea(tenantId, nuovo, codici, attore);
+        registraCreazione(tenantId, attore.id(), actorName, user, false, importId);
+        return user;
+    }
+
+    private UtenteTenant crea(UUID tenantId, NuovoUtenteTenant nuovo, Set<String> codici,
+                              GestioneRuoliService.Attore attore) {
+        UtenteTenant created = identity.createUser(tenantId, nuovo, null);
         try {
             ruoli.impostaRuoli(created.id(), codici, attore);
         } catch (RuntimeException e) {
@@ -127,18 +188,21 @@ public class UtentiAziendaService {
         }
         UtenteTenant user = conRuoli(created, new ArrayList<>(codici));
         creaPersona(user, user.roles(), attore.id(), true);
-        record(tenantId, attore.id(), actorName, "user.invite", Map.of("userId", user.id(), "username", user.username(),
-                "roles", input.roles()));
-        // L'utente esiste già: se la posta non parte non è un errore dell'operazione, ma un invito da reinviare.
-        try {
-            identity.inviaInvito(tenantId, user.id());
-            return new EsitoInvito(user, true, null);
-        } catch (AmministrazioneIdentitaException e) {
-            if (e.kind() != AmministrazioneIdentitaException.Kind.UNAVAILABLE) {
-                throw e;
-            }
-            return new EsitoInvito(user, false, e.getMessage());
+        return user;
+    }
+
+    /** {@code emailSent} dice se l'invito è partito: l'elenco mostra chi non l'ha ancora ricevuto. */
+    private void registraCreazione(UUID tenantId, String actorId, String actorName, UtenteTenant user,
+                                   boolean emailSent, UUID importId) {
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("userId", user.id());
+        details.put("username", user.username());
+        details.put("roles", user.roles());
+        details.put("emailSent", emailSent);
+        if (importId != null) {
+            details.put("importId", importId);
         }
+        record(tenantId, actorId, actorName, "user.invite", details);
     }
 
     /** Reinvia il link per scegliere la password. */

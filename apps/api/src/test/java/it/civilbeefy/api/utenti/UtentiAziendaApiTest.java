@@ -181,6 +181,73 @@ class UtentiAziendaApiTest extends TestIntegrazioneBase {
     }
 
     @Test
+    void anInviteCanSkipTheEmailThatIsThenSentFromTheList() throws Exception {
+        mvc.perform(post("/api/users").with(as(acme, adminAcme, "admin")).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"mario@example.com","firstName":"M","lastName":"R","roles":["operaio"],
+                                 "sendInvite":false}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.invitoInviato").value(false))
+                .andExpect(jsonPath("$.errore").doesNotExist());
+        String mario = identity.find(acme, "mario").id();
+        assertThat(identity.invitati).isEmpty();
+        mvc.perform(get("/api/users").with(as(acme, adminAcme, "admin")))
+                .andExpect(jsonPath("$[?(@.id == '" + mario + "')].invitedAt").value(org.hamcrest.Matchers.contains(
+                        org.hamcrest.Matchers.nullValue())));
+        mvc.perform(post("/api/users/{id}/invite", mario).with(as(acme, adminAcme, "admin")))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/users").with(as(acme, adminAcme, "admin")))
+                .andExpect(jsonPath("$[?(@.id == '" + mario + "')].invitedAt").value(org.hamcrest.Matchers.contains(
+                        org.hamcrest.Matchers.notNullValue())));
+    }
+
+    @Test
+    void theImportRunsInTheBackgroundWithoutEmailsAndKeepsTheOutcomeOfEachRow() throws Exception {
+        identity.add(acme, "gia", List.of());
+        String risposta = mvc.perform(post("/api/users/imports").with(as(acme, adminAcme, "admin"))
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"fileName":"squadra.xlsx","rows":[
+                                 {"email":"uno@example.com","firstName":"Uno","lastName":"A","roles":["operaio"]},
+                                 {"email":"gia@example.com","firstName":"Gia","lastName":"B","roles":["operaio"]},
+                                 {"email":"due@example.com","firstName":"Due","lastName":"C","roles":["caposquadra"]}]}
+                                """))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.total").value(3))
+                .andReturn().getResponse().getContentAsString();
+        String id = com.jayway.jsonpath.JsonPath.read(risposta, "$.id");
+        for (int i = 0; i < 100; i++) {
+            String stato = com.jayway.jsonpath.JsonPath.read(mvc.perform(get("/api/users/imports/{id}", id)
+                    .with(as(acme, adminAcme, "admin"))).andReturn().getResponse().getContentAsString(),
+                    "$.importazione.status");
+            if ("done".equals(stato)) {
+                break;
+            }
+            Thread.sleep(100);
+        }
+        mvc.perform(get("/api/users/imports/{id}", id).with(as(acme, adminAcme, "admin")))
+                .andExpect(jsonPath("$.importazione.status").value("done"))
+                .andExpect(jsonPath("$.importazione.created").value(2))
+                .andExpect(jsonPath("$.importazione.errors").value(1))
+                .andExpect(jsonPath("$.rows[0].status").value("created"))
+                .andExpect(jsonPath("$.rows[1].status").value("error"))
+                .andExpect(jsonPath("$.rows[1].error").value("Esiste già un utente con questa email"))
+                .andExpect(jsonPath("$.rows[2].roles[0]").value("caposquadra"));
+        assertThat(identity.invitati).as("l'importazione non manda email").isEmpty();
+        assertThat(ruoliDb(acme, identity.find(acme, "due").id())).containsExactly("caposquadra");
+        mvc.perform(get("/api/users/imports").with(as(acme, adminAcme, "admin")))
+                .andExpect(jsonPath("$[0].fileName").value("squadra.xlsx"));
+        // Un'altra azienda non vede né lo storico né il dettaglio.
+        mvc.perform(get("/api/users/imports").with(as(beta, adminBeta, "admin"))).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(get("/api/users/imports/{id}", id).with(as(beta, adminBeta, "admin")))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/users/imports").with(as(acme, "u1", "operator"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"rows\":[{\"email\":\"x@example.com\",\"firstName\":\"X\",\"lastName\":\"Y\",\"roles\":[\"operaio\"]}]}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void aCompanyNeitherSeesNorChangesTheUsersOfAnother() throws Exception {
         UtenteTenant ofBeta = identity.add(beta, "carla", List.of());
         mvc.perform(get("/api/users").with(as(acme, adminAcme, "admin")))
@@ -427,7 +494,7 @@ class UtentiAziendaApiTest extends TestIntegrazioneBase {
             mailDown = false;
         }
 
-        UtenteTenant add(UUID tenantId, String username, List<String> userRoles) {
+        synchronized UtenteTenant add(UUID tenantId, String username, List<String> userRoles) {
             // Come nel provider reale (ADR 0045): il nome di accesso è l'email.
             UtenteTenant u = new UtenteTenant(UUID.randomUUID().toString(), username + "@example.com",
                     username + "@example.com", "N", "C", true, userRoles, Instant.now());
@@ -450,7 +517,10 @@ class UtentiAziendaApiTest extends TestIntegrazioneBase {
         }
 
         @Override
-        public UtenteTenant createUser(UUID tenantId, NuovoUtenteTenant u, String temporaryPassword) {
+        public synchronized UtenteTenant createUser(UUID tenantId, NuovoUtenteTenant u, String temporaryPassword) {
+            if (users.getOrDefault(tenantId, List.of()).stream().anyMatch(x -> x.email().equals(u.email()))) {
+                throw new AmministrazioneIdentitaException(Kind.CONFLICT, "Esiste già un utente con questa email");
+            }
             UtenteTenant created = add(tenantId, u.email().replace("@example.com", ""), List.of());
             if (temporaryPassword != null) {
                 passwords.put(created.id(), temporaryPassword);

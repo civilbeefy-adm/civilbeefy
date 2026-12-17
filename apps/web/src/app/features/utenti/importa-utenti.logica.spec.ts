@@ -125,16 +125,15 @@ describe('righe e controlli', () => {
     expect(controllaRighe(righe, ctx())[1]).toEqual([]);
   });
 
-  it('il CSV degli errori contiene solo le righe fallite, con il motivo', () => {
-    const [riga] = costruisciRighe([['Anna', 'Bianchi', 'anna@x.it']], {
-      ...MAPPATURA_VUOTA,
-      nome: 0,
-      cognome: 1,
-      email: 2,
-    });
+  it('il CSV degli errori ha una riga per persona non importata, con il motivo', () => {
     const csv = csvErrori([
-      { riga, stato: 'errore', messaggio: 'Piano pieno' },
-      { riga, stato: 'creato', messaggio: null },
+      {
+        firstName: 'Anna',
+        lastName: 'Bianchi',
+        email: 'anna@x.it',
+        ruoli: 'Operaio',
+        error: 'Piano pieno',
+      },
     ]);
     expect(csv.split('\r\n')).toHaveLength(2);
     expect(csv).toContain('"Piano pieno"');

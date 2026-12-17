@@ -11,7 +11,6 @@ import { MatTableModule } from '@angular/material/table';
 import { AbilitazioniService } from '../../core/abilitazioni/abilitazioni.service';
 import {
   AssociazioneRuoli,
-  EsitoRiga,
   Foglio,
   MAPPATURA_VUOTA,
   Mappatura,
@@ -19,7 +18,6 @@ import {
   RigaImport,
   controllaRighe,
   costruisciRighe,
-  csvErrori,
   formaCella,
   leggiFile,
   mappaturaCompleta,
@@ -28,19 +26,19 @@ import {
   valoriRuoloInviabili,
 } from './importa-utenti.logica';
 import {
+  Importazione,
   RuoloDisponibile,
   SuggerimentoMappatura,
   UtenteAzienda,
   UtentiService,
 } from './utenti.service';
 
-type Passo = 'file' | 'colonne' | 'anteprima' | 'esito';
+type Passo = 'file' | 'colonne' | 'anteprima';
 
 const PASSI: { id: Passo; titolo: string }[] = [
   { id: 'file', titolo: 'Carica il file' },
   { id: 'colonne', titolo: 'Associa le colonne' },
   { id: 'anteprima', titolo: 'Controlla' },
-  { id: 'esito', titolo: 'Esito' },
 ];
 
 /** Lettera della colonna come in Excel: A, B, … Z, AA, AB. */
@@ -345,6 +343,14 @@ function lettera(i: number): string {
             }
             <span class="muted">{{ postiTesto() }}</span>
           </div>
+          <p class="muted" data-testid="import-senza-email">
+            Gli utenti si creano in background <strong>senza email d'invito</strong>: l'esito di
+            ogni persona si segue in «Importazioni» e gli inviti si mandano poi dall'elenco degli
+            utenti.
+          </p>
+          @if (erroreAvvio()) {
+            <div class="banner error" role="alert">{{ erroreAvvio() }}</div>
+          }
           @if (pronte() > posti()) {
             <div class="banner error" role="alert">
               <mat-icon>error</mat-icon>Il piano permette ancora {{ posti() }} utenti: scarta almeno
@@ -464,73 +470,6 @@ function lettera(i: number): string {
             </table>
           </div>
         }
-
-        @case ('esito') {
-          @if (inCorso()) {
-            <p role="status">Creo gli utenti: {{ esiti().length }} di {{ totaleDaCreare() }}…</p>
-            <mat-progress-bar
-              mode="determinate"
-              [value]="(esiti().length / totaleDaCreare()) * 100"
-              aria-label="Avanzamento"
-            />
-          } @else {
-            <div class="riepilogo" role="status">
-              <span
-                ><strong>{{ creati() }}</strong> utenti creati</span
-              >
-              @if (senzaInvito() > 0) {
-                <span class="problema"
-                  ><strong>{{ senzaInvito() }}</strong> senza email di invito: reinviala
-                  dall'elenco</span
-                >
-              }
-              @if (falliti() > 0) {
-                <span class="problema"
-                  ><strong>{{ falliti() }}</strong> non creati</span
-                >
-              }
-            </div>
-          }
-          @if (esiti().length > 0) {
-            <div class="tabella">
-              <table mat-table [dataSource]="esiti()">
-                <ng-container matColumnDef="persona">
-                  <th mat-header-cell *matHeaderCellDef>Persona</th>
-                  <td mat-cell *matCellDef="let e">
-                    {{ e.riga.nome }} {{ e.riga.cognome
-                    }}<span class="muted"> · {{ e.riga.email }}</span>
-                  </td>
-                </ng-container>
-                <ng-container matColumnDef="stato">
-                  <th mat-header-cell *matHeaderCellDef>Esito</th>
-                  <td mat-cell *matCellDef="let e">
-                    @switch (e.stato) {
-                      @case ('creato') {
-                        <span class="stato ok"
-                          ><mat-icon aria-hidden="true">check_circle</mat-icon>Creato, invito
-                          inviato</span
-                        >
-                      }
-                      @case ('senzaInvito') {
-                        <span class="stato ko"
-                          ><mat-icon aria-hidden="true">warning</mat-icon>Creato, invito non
-                          inviato: {{ e.messaggio }}</span
-                        >
-                      }
-                      @default {
-                        <span class="stato ko"
-                          ><mat-icon aria-hidden="true">error</mat-icon>{{ e.messaggio }}</span
-                        >
-                      }
-                    }
-                  </td>
-                </ng-container>
-                <tr mat-header-row *matHeaderRowDef="colonneEsito; sticky: true"></tr>
-                <tr mat-row *matRowDef="let row; columns: colonneEsito"></tr>
-              </table>
-            </div>
-          }
-        }
       }
     </mat-dialog-content>
 
@@ -564,21 +503,11 @@ function lettera(i: number): string {
             mat-flat-button
             type="button"
             (click)="crea()"
-            [disabled]="pronte() === 0 || pronte() > posti()"
+            [disabled]="pronte() === 0 || pronte() > posti() || avvio()"
             data-testid="import-crea"
           >
             Crea {{ pronte() }} {{ pronte() === 1 ? 'utente' : 'utenti' }}
           </button>
-        }
-        @case ('esito') {
-          @if (!inCorso()) {
-            @if (falliti() > 0) {
-              <button mat-button type="button" (click)="scaricaErrori()">
-                Scarica le righe non importate
-              </button>
-            }
-            <button mat-flat-button type="button" (click)="chiudi()">Chiudi</button>
-          }
         }
       }
     </mat-dialog-actions>
@@ -769,12 +698,11 @@ export class ImportaUtentiDialog {
   private readonly service = inject(UtentiService);
   private readonly abilitazioni = inject(AbilitazioniService);
   readonly assistenteDisponibile = computed(() => this.abilitazioni.hasFeature('aiAssistant'));
-  private readonly ref = inject(MatDialogRef<ImportaUtentiDialog, boolean>);
+  private readonly ref = inject(MatDialogRef<ImportaUtentiDialog, Importazione>);
 
   readonly passi = PASSI;
   readonly massimo = RIGHE_MASSIME;
   readonly colonneTabella = ['includi', 'n', 'nome', 'cognome', 'email', 'ruolo', 'controllo'];
-  readonly colonneEsito = ['persona', 'stato'];
 
   readonly passo = signal<Passo>('file');
   readonly indicePasso = computed(() => PASSI.findIndex((p) => p.id === this.passo()));
@@ -848,15 +776,9 @@ export class ImportaUtentiDialog {
     Number.isFinite(this.posti()) ? `Posti rimasti nel piano: ${this.posti()}` : '',
   );
 
-  // passo 4: esito
-  readonly esiti = signal<EsitoRiga[]>([]);
-  readonly inCorso = signal(false);
-  readonly totaleDaCreare = signal(0);
-  readonly creati = computed(() => this.esiti().filter((e) => e.stato !== 'errore').length);
-  readonly senzaInvito = computed(
-    () => this.esiti().filter((e) => e.stato === 'senzaInvito').length,
-  );
-  readonly falliti = computed(() => this.esiti().filter((e) => e.stato === 'errore').length);
+  // passo 4: avvio dell'importazione in background (voce 2.11c)
+  readonly avvio = signal(false);
+  readonly erroreAvvio = signal<string | null>(null);
 
   // ------------------------------------------------------------ passo 1
 
@@ -1090,44 +1012,27 @@ export class ImportaUtentiDialog {
 
   // ------------------------------------------------------------ passo 4
 
+  /**
+   * Manda tutte le righe pronte in una sola richiesta: il server le crea in background, senza email d'invito, e
+   * l'esito di ognuna si segue nello storico delle importazioni della pagina. La finestra si chiude subito.
+   */
   async crea(): Promise<void> {
     const problemi = this.problemi();
-    const daCreare = this.righe().filter((r, i) => r.includi && problemi[i].length === 0);
-    this.totaleDaCreare.set(daCreare.length);
-    this.esiti.set([]);
-    this.inCorso.set(true);
-    this.ref.disableClose = true;
-    this.passo.set('esito');
-    for (const riga of daCreare) {
-      let esito: EsitoRiga;
-      try {
-        const r = await this.service.invite({
-          email: riga.email.trim(),
-          firstName: riga.nome.trim(),
-          lastName: riga.cognome.trim(),
-          roles: [riga.ruolo as string],
-        });
-        esito = { riga, stato: r.invitoInviato ? 'creato' : 'senzaInvito', messaggio: r.errore };
-      } catch (e) {
-        esito = { riga, stato: 'errore', messaggio: (e as Error).message };
-      }
-      this.esiti.update((lista) => [...lista, esito]);
+    const rows = this.righe()
+      .filter((r, i) => r.includi && problemi[i].length === 0)
+      .map((r) => ({
+        email: r.email.trim(),
+        firstName: r.nome.trim(),
+        lastName: r.cognome.trim(),
+        roles: [r.ruolo as string],
+      }));
+    this.avvio.set(true);
+    this.erroreAvvio.set(null);
+    try {
+      this.ref.close(await this.service.avviaImportazione({ fileName: this.nomeFile(), rows }));
+    } catch (e) {
+      this.erroreAvvio.set((e as Error).message);
+      this.avvio.set(false);
     }
-    this.inCorso.set(false);
-    this.ref.disableClose = false;
-  }
-
-  scaricaErrori(): void {
-    const blob = new Blob([csvErrori(this.esiti())], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'utenti-non-importati.csv';
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
-  chiudi(): void {
-    this.ref.close(this.creati() > 0);
   }
 }
