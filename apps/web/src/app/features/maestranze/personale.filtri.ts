@@ -3,19 +3,13 @@ import { Persona, TipoPersona, nomeCompleto } from './personale.service';
 /** Filtri dell'elenco: «disponibili» sono le persone attive non impegnate su nessun cantiere. */
 export type Gruppo = '' | TipoPersona | 'disponibili' | 'impegnati' | 'inattivi';
 
+/**
+ * Filtri dell'elenco. Il cantiere corrente non filtra: l'elenco è lo stesso per tutta l'azienda, ogni persona con il
+ * suo cantiere o «Disponibile» (voce 1.12x, supera il punto 5 dell'ADR 0064 per il personale).
+ */
 export interface Filtri {
   gruppo: Gruppo;
   ricerca: string;
-  /** Id del cantiere corrente, oppure vuoto per tutti (chi non vede i cantieri). */
-  cantiere: string;
-}
-
-/**
- * Vero se la persona sta sul cantiere corrente o non è impegnata su nessun cantiere (disponibile): le persone di altri
- * cantieri non si vedono, la panoramica di tutti i cantieri è solo nella dashboard (ADR 0064).
- */
-export function nelCantiere(p: Persona, cantiere: string): boolean {
-  return !cantiere || !p.siteId || p.siteId === cantiere;
 }
 
 /** Vero se la persona rientra nel gruppo. Le persone non attive compaiono solo nel loro gruppo. */
@@ -40,7 +34,6 @@ export function filtra(persone: readonly Persona[], f: Filtri): Persona[] {
   return persone.filter(
     (p) =>
       nelGruppo(p, f.gruppo) &&
-      nelCantiere(p, f.cantiere) &&
       (!q ||
         [
           nomeCompleto(p),

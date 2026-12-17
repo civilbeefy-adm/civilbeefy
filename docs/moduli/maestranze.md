@@ -98,8 +98,9 @@ Nessun permesso nuovo: le voci di menu esistono già in `VociMenu` (`maestranze-
   squadra**: le sue persone escono dalla squadra e restano sul cantiere; lui resta caposquadra, senza persone. Scheda in sola lettura →
   «Modifica» (o «Elimina» con conferma), «Aggiungi persona», selezione multipla con «Impegna sul cantiere» e
   «Rilascia», nomina del caposquadra dalla scheda. Su telefono le righe vanno su due livelli.
-  **Dalla 1.12i**: scelto un cantiere, compaiono i filtri **«In questo cantiere»** (chi è impegnato lì, come prima) e
-  **«In altri cantieri»** (chi è impegnato su un altro cantiere), con i conteggi, combinabili con gli altri filtri.
+  **Dalla 1.12x** l'elenco è **tutto il personale dell'azienda**, lo stesso qualunque sia il cantiere scelto
+  nell'intestazione: ogni persona con il suo cantiere o «Disponibile». Il cantiere corrente serve solo a «Impegna su
+  questo cantiere» (prima si vedevano solo le persone del cantiere corrente e quelle disponibili, ADR 0064).
   Menu **«Excel»**: «Esporta in Excel» scarica un vero file .xlsx delle persone mostrate (con i filtri) con le colonne
   Cognome, Nome, Tipo, Ditta, Qualifica, Costo orario, Telefono, Email, Attiva, Cantiere («Disponibile» se libera),
   In cantiere dal, Fino al, Caposquadra, Note; «Importa da Excel» (solo `maestranze-elenco:edit`) legge un .xlsx o

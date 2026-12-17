@@ -47,17 +47,16 @@ describe("filtri dell'elenco personale", () => {
     });
   });
 
-  it('mostra chi è sul cantiere corrente e chi è disponibile, non chi è su altri cantieri', () => {
-    const base = { gruppo: '' as const, ricerca: '', cantiere: 's1' };
-    expect(filtra(persone, base).map((p) => p.lastName)).toEqual(['Rossi', 'Bianchi']);
+  it('mostra tutto il personale, impegnato su qualunque cantiere o disponibile', () => {
+    const base = { gruppo: '' as const, ricerca: '' };
+    expect(filtra(persone, base)).toHaveLength(3);
     expect(filtra(persone, { ...base, gruppo: 'disponibili' }).map((p) => p.lastName)).toEqual([
       'Bianchi',
     ]);
-    expect(filtra(persone, { ...base, cantiere: '' })).toHaveLength(3);
   });
 
   it('cerca per nome, qualifica e ditta', () => {
-    const base = { gruppo: '' as const, cantiere: '' };
+    const base = { gruppo: '' as const };
     expect(filtra(persone, { ...base, ricerca: 'carpent' }).map((p) => p.lastName)).toEqual([
       'Rossi',
     ]);
@@ -67,13 +66,14 @@ describe("filtri dell'elenco personale", () => {
     ]);
   });
 
-  it('filtra per cantiere e per persone disponibili', () => {
-    expect(
-      filtra(persone, { gruppo: '', ricerca: '', cantiere: 's2' }).map((p) => p.lastName),
-    ).toEqual(['Bianchi', 'Verdi']);
-    expect(
-      filtra(persone, { gruppo: 'disponibili', ricerca: '', cantiere: '' }).map((p) => p.lastName),
-    ).toEqual(['Bianchi']);
+  it('filtra le persone disponibili e quelle impegnate', () => {
+    expect(filtra(persone, { gruppo: 'disponibili', ricerca: '' }).map((p) => p.lastName)).toEqual([
+      'Bianchi',
+    ]);
+    expect(filtra(persone, { gruppo: 'impegnati', ricerca: '' }).map((p) => p.lastName)).toEqual([
+      'Rossi',
+      'Verdi',
+    ]);
   });
 });
 
