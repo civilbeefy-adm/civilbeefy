@@ -6,11 +6,13 @@ import {
 } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
+import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
@@ -64,10 +66,12 @@ const SUGGERIMENTI = 8;
     MatAutocompleteModule,
     MatButtonModule,
     MatButtonToggleModule,
+    MatCheckboxModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
     MatMenuModule,
+    MatSelectModule,
     MatTooltipModule,
     RigaOreComponent,
     SceltaGiornoComponent,
@@ -93,7 +97,7 @@ const SUGGERIMENTI = 8;
           class="modalita"
           aria-label="Cosa vuoi fare"
           [value]="modalita()"
-          (change)="modalita.set($event.value)"
+          (change)="modalita.set($event.value); annullaSelezione()"
           hideSingleSelectionIndicator
         >
           <mat-button-toggle value="componi" data-testid="mode-compose">
@@ -181,7 +185,7 @@ const SUGGERIMENTI = 8;
                   @if (!chiusa(s)) {
                     @for (m of [s.capo].concat(s.membri); track m.id) {
                       <app-riga-ore
-                        [class.appena]="appena() === m.id"
+                        [class.appena]="appena().has(m.id)"
                         [persona]="m"
                         [giorno]="giorno()"
                         modo="nome"
@@ -327,7 +331,8 @@ const SUGGERIMENTI = 8;
             <p class="aiuto">
               Le persone di questo cantiere e quelle disponibili che non sono in una squadra.
               @if (componi()) {
-                Dal menu le aggiungi a una squadra o le nomini caposquadra.
+                Seleziona una o più persone e aggiungile a una squadra; dal menu della persona la
+                nomini caposquadra.
               } @else if (vedeOre()) {
                 Per chi è della ditta e lavora qui puoi segnare anche le ore.
               }
@@ -363,40 +368,70 @@ const SUGGERIMENTI = 8;
             </mat-form-field>
 
             <div class="elenco" role="list">
+              @if (componi() && selezionabili().length) {
+                <div class="seleziona-tutte">
+                  <mat-checkbox
+                    [checked]="tutteSelezionate()"
+                    [indeterminate]="!tutteSelezionate() && scelte().length > 0"
+                    (change)="selezionaTutte($event.checked)"
+                    data-testid="select-all"
+                  >
+                    Seleziona tutte ({{ selezionabili().length }})
+                  </mat-checkbox>
+                </div>
+              }
               @for (p of visibili(); track p.id) {
-                <app-riga-ore
+                <div
+                  class="riga-libera"
                   role="listitem"
-                  [class.appena]="appena() === p.id"
-                  [persona]="p"
-                  [riga]="rigaDi(p.id)"
-                  [giorno]="giorno()"
-                  [modo]="!componi() && conOre(p) ? 'capocantiere' : 'nome'"
-                  [puoScrivere]="puoConfermare()"
-                  [etichette]="etichetteDi(p)"
-                  (correggi)="correggi(p, $event)"
-                  data-testid="free-person"
+                  [class.selezionata]="selezionata(p)"
+                  (click)="tocca(p, $event)"
                 >
-                  @if (componi() && assegnabile(p)) {
-                    <button
-                      mat-icon-button
-                      [matMenuTriggerFor]="menuPersona"
-                      [attr.aria-label]="'Squadra di ' + nomeCompleto(p)"
-                    >
-                      <mat-icon>group_add</mat-icon>
-                    </button>
-                    <mat-menu #menuPersona="matMenu">
-                      @for (s of squadre(); track s.capo.id) {
-                        <button mat-menu-item (click)="assegna(p, s.capo)">
-                          <mat-icon>group_add</mat-icon>Aggiungi alla
-                          {{ nome(s.capo).toLowerCase() }}
-                        </button>
-                      }
-                      <button mat-menu-item (click)="nomina(p)" data-testid="appoint">
-                        <mat-icon>military_tech</mat-icon>Nomina caposquadra
-                      </button>
-                    </mat-menu>
+                  @if (componi()) {
+                    @if (assegnabile(p)) {
+                      <mat-checkbox
+                        class="casella"
+                        [checked]="selezionata(p)"
+                        (change)="seleziona(p, $event.checked)"
+                        [aria-label]="'Seleziona ' + nomeCompleto(p)"
+                      />
+                    } @else {
+                      <span class="casella" aria-hidden="true"></span>
+                    }
                   }
-                </app-riga-ore>
+                  <app-riga-ore
+                    [class.appena]="appena().has(p.id)"
+                    [persona]="p"
+                    [riga]="rigaDi(p.id)"
+                    [giorno]="giorno()"
+                    [modo]="!componi() && conOre(p) ? 'capocantiere' : 'nome'"
+                    [puoScrivere]="puoConfermare()"
+                    [etichette]="etichetteDi(p)"
+                    (correggi)="correggi(p, $event)"
+                    data-testid="free-person"
+                  >
+                    @if (componi() && assegnabile(p)) {
+                      <button
+                        mat-icon-button
+                        [matMenuTriggerFor]="menuPersona"
+                        [attr.aria-label]="'Squadra di ' + nomeCompleto(p)"
+                      >
+                        <mat-icon>group_add</mat-icon>
+                      </button>
+                      <mat-menu #menuPersona="matMenu">
+                        @for (s of squadre(); track s.capo.id) {
+                          <button mat-menu-item (click)="assegna(p, s.capo)">
+                            <mat-icon>group_add</mat-icon>Aggiungi alla
+                            {{ nome(s.capo).toLowerCase() }}
+                          </button>
+                        }
+                        <button mat-menu-item (click)="nomina(p)" data-testid="appoint">
+                          <mat-icon>military_tech</mat-icon>Nomina caposquadra
+                        </button>
+                      </mat-menu>
+                    }
+                  </app-riga-ore>
+                </div>
               } @empty {
                 <p class="vuoto">
                   {{
@@ -408,6 +443,37 @@ const SUGGERIMENTI = 8;
               }
             </div>
           </section>
+
+          @if (componi() && scelte().length) {
+            <!-- Assegnare più persone insieme (voce 1.12v): la barra compare con la prima selezionata. -->
+            <div class="barra-selezione" role="region" aria-label="Persone selezionate">
+              <strong>
+                {{ scelte().length }} {{ scelte().length === 1 ? 'selezionata' : 'selezionate' }}
+              </strong>
+              <mat-form-field class="destinazione" subscriptSizing="dynamic">
+                <mat-label>Aggiungi alla squadra</mat-label>
+                <mat-select
+                  [value]="destinazione()"
+                  (selectionChange)="destinazione.set($event.value)"
+                  data-testid="bulk-squad"
+                >
+                  @for (s of squadre(); track s.capo.id) {
+                    <mat-option [value]="s.capo.id">{{ nome(s.capo) }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+              <span class="spazio"></span>
+              <button mat-button (click)="annullaSelezione()">Annulla</button>
+              <button
+                mat-flat-button
+                (click)="aggiungiSelezionate()"
+                [disabled]="!destinazione() || salvataggio()"
+                data-testid="bulk-add"
+              >
+                Aggiungi
+              </button>
+            </div>
+          }
 
           @if (!componi() && puoConfermare() && tutteDaConfermare().length) {
             <!-- Sul telefono la conferma di tutto resta a portata di pollice. -->
@@ -603,6 +669,51 @@ const SUGGERIMENTI = 8;
     .barra-conferma {
       display: none;
     }
+    .seleziona-tutte {
+      padding: 8px 16px;
+      background: var(--mat-sys-surface-container);
+    }
+    .riga-libera {
+      display: flex;
+      align-items: center;
+      border-top: 1px solid var(--mat-sys-outline-variant);
+    }
+    .elenco .riga-libera:first-child {
+      border-top: none;
+    }
+    .riga-libera app-riga-ore {
+      flex: 1;
+      min-width: 0;
+      border-top: none;
+    }
+    .riga-libera .casella {
+      flex: none;
+      width: 40px;
+      margin-left: 8px;
+    }
+    .riga-libera.selezionata {
+      background: var(--mat-sys-surface-container-highest);
+    }
+    .barra-selezione {
+      position: sticky;
+      bottom: 12px;
+      z-index: 2;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      margin-top: 12px;
+      padding: 8px 12px 8px 20px;
+      border: 1px solid var(--mat-sys-outline-variant);
+      border-radius: var(--mat-sys-corner-large);
+      background: var(--mat-sys-surface-container-high);
+      color: var(--mat-sys-on-surface);
+      box-shadow: var(--mat-sys-level3);
+    }
+    .barra-selezione .destinazione {
+      width: 260px;
+    }
+
     /* Telefono: la barra «Conferma tutte» resta in basso; l'avanzamento lascia spazio al nome. */
     @media (max-width: 760px) {
       .avanzamento {
@@ -637,6 +748,16 @@ const SUGGERIMENTI = 8;
         padding: 12px 16px;
         border-top: 1px solid var(--mat-sys-outline-variant);
         background: var(--mat-sys-surface-container-lowest);
+      }
+      .barra-selezione .destinazione {
+        flex: 1 1 100%;
+        width: auto;
+      }
+      .barra-selezione .spazio {
+        display: none;
+      }
+      .barra-selezione > button {
+        flex: 1;
       }
       .barra-conferma > span {
         display: flex;
@@ -728,7 +849,11 @@ export class GestioneSquadrePage implements OnInit {
   /** Testo dei campi «Aggiungi persona», per caposquadra. */
   private readonly testi = signal<Record<string, string>>({});
   /** L'ultima persona spostata: la si evidenzia dove è finita. */
-  readonly appena = signal<string | null>(null);
+  readonly appena = signal<ReadonlySet<string>>(new Set());
+  /** Persone selezionate in «Componi squadre» per assegnarle insieme (voce 1.12v), per id. */
+  private readonly selezione = signal<ReadonlySet<string>>(new Set());
+  /** Il caposquadra della squadra scelta nella barra. */
+  readonly destinazione = signal<string | null>(null);
   /** Il capocantiere compone le squadre o segna le ore del giorno, mai le due cose insieme (voce 1.12t). */
   readonly modalita = signal<'componi' | 'ore'>('ore');
   readonly componi = computed(() => this.modalita() === 'componi');
@@ -744,6 +869,17 @@ export class GestioneSquadrePage implements OnInit {
   readonly squadre = computed(() => squadreDelCantiere(this.persone(), this.cantiere()));
   readonly libere = computed(() => personeSenzaSquadra(this.persone(), this.cantiere()));
   readonly visibili = computed(() => this.libere().filter((p) => corrisponde(p, this.ricerca())));
+  /** Le persone che si possono selezionare tra quelle trovate dalla ricerca. */
+  readonly selezionabili = computed(() => this.visibili().filter(assegnabile));
+  /** Le persone selezionate e ancora assegnabili (la ricerca non toglie la selezione). */
+  readonly scelte = computed(() =>
+    this.libere().filter((p) => assegnabile(p) && this.selezione().has(p.id)),
+  );
+  readonly tutteSelezionate = computed(
+    () =>
+      this.selezionabili().length > 0 &&
+      this.selezionabili().every((p) => this.selezione().has(p.id)),
+  );
   readonly suggerimenti = computed(() =>
     this.ricerca().trim() ? this.visibili().slice(0, SUGGERIMENTI) : [],
   );
@@ -893,6 +1029,77 @@ export class GestioneSquadrePage implements OnInit {
     }
   }
 
+  selezionata(p: Persona): boolean {
+    return this.selezione().has(p.id);
+  }
+
+  seleziona(p: Persona, si: boolean): void {
+    this.selezione.update((s) => {
+      const nuova = new Set(s);
+      if (si) {
+        nuova.add(p.id);
+      } else {
+        nuova.delete(p.id);
+      }
+      return nuova;
+    });
+    // Con una squadra sola la destinazione è già scelta.
+    if (si && !this.destinazione() && this.squadre().length === 1) {
+      this.destinazione.set(this.squadre()[0].capo.id);
+    }
+  }
+
+  /** Toccare la riga seleziona la persona; i comandi della riga (casella, menu) fanno da sé. */
+  tocca(p: Persona, evento: MouseEvent): void {
+    const dove = evento.target as HTMLElement | null;
+    if (!this.componi() || !assegnabile(p) || dove?.closest('button, a, input, mat-checkbox')) {
+      return;
+    }
+    this.seleziona(p, !this.selezionata(p));
+  }
+
+  selezionaTutte(si: boolean): void {
+    for (const p of this.selezionabili()) {
+      this.seleziona(p, si);
+    }
+  }
+
+  annullaSelezione(): void {
+    this.selezione.set(new Set());
+    this.destinazione.set(null);
+  }
+
+  /** Aggiunge le persone selezionate alla squadra scelta: una assegnazione per persona, dalla outbox. */
+  async aggiungiSelezionate(): Promise<void> {
+    const capo = this.squadre().find((s) => s.capo.id === this.destinazione())?.capo;
+    const scelte = this.scelte();
+    if (!capo || scelte.length === 0) {
+      return;
+    }
+    this.salvataggio.set(true);
+    const fatte: string[] = [];
+    try {
+      for (const p of scelte) {
+        try {
+          await this.service.assegna(p, capo);
+          fatte.push(p.id);
+        } catch {
+          // Le altre restano fatte; il messaggio dice quante non sono riuscite.
+        }
+      }
+    } finally {
+      this.salvataggio.set(false);
+    }
+    const mancate = scelte.length - fatte.length;
+    this.annullaSelezione();
+    const squadra = nomeSquadra(capo).toLowerCase();
+    await this.dopo(
+      fatte,
+      `${fatte.length === 1 ? '1 persona aggiunta' : `${fatte.length} persone aggiunte`} alla ${squadra}` +
+        (mancate ? `; ${mancate} non aggiunte, riprova` : ''),
+    );
+  }
+
   async assegna(p: Persona, capo: Persona): Promise<void> {
     await this.service.assegna(p, capo);
     await this.dopo(p.id, `${nomeCompleto(p)} è nella ${nomeSquadra(capo).toLowerCase()}`);
@@ -1035,9 +1242,14 @@ export class GestioneSquadrePage implements OnInit {
     );
   }
 
-  private async dopo(spostata: string | null, messaggio: string): Promise<void> {
+  private async dopo(
+    spostate: string | readonly string[] | null,
+    messaggio: string,
+  ): Promise<void> {
     this.persone.set(await this.personale.load());
-    this.appena.set(spostata);
+    this.appena.set(
+      new Set(spostate == null ? [] : typeof spostate === 'string' ? [spostate] : spostate),
+    );
     this.snack.open(messaggio, 'OK', { duration: 3000 });
   }
 }
