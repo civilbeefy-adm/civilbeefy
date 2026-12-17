@@ -173,7 +173,7 @@ squadra»), **Cantiere** (cantieri e scheda, ore attrezzature, gasolio, rapporti
 |---|---|
 | Proprietà (`proprieta`, v4) | tutte le voci di menu in **Modifica**, `users:manage`, `notifications:send`, `assistant:use`, `attachments:write`; non `roles:manage` |
 | Manager (`manager`, v6) | Direzione, Coordinamento e Cantiere in Modifica |
-| Amministrativo (`amministrativo`, v6) | Direzione in Modifica |
+| Amministrativo (`amministrativo`, v8) | Direzione in Modifica; elenco personale in Modifica con il costo della settimana ed elenco cantieri in Consultazione (1.12h); in Consultazione DDT, materiali, parco, inventario e noleggi; prezzo del gasolio |
 | Capocantiere (`capocantiere`, v6) | Coordinamento e Cantiere in Modifica, `users:manage` (gestisce gli utenti, ma può dare solo ruoli fatti di permessi che ha già), SAL e liste in economia dei suoi cantieri |
 | Caposquadra (`caposquadra`, v5) | Lavoro e Squadra in Modifica, Cantiere in Consultazione |
 | Operaio (`operaio`, v5) | Lavoro in Modifica, Cantiere in Consultazione |

@@ -138,6 +138,12 @@ export const routes: Routes = [
           import('./features/maestranze/gestione-squadre.page').then((m) => m.GestioneSquadrePage),
       },
       // «Le mie ore», «La mia squadra» e «Personale della ditta» sono dentro Gestione squadre (voce 1.12r).
+      {
+        path: 'maestranze/costo-settimana',
+        canActivate: [permissionGuard('maestranze-elenco:view')],
+        loadComponent: () =>
+          import('./features/maestranze/costo-settimana.page').then((m) => m.CostoSettimanaPage),
+      },
       { path: 'maestranze/ore', redirectTo: 'maestranze/squadre' },
       { path: 'maestranze/squadra', redirectTo: 'maestranze/squadre' },
       { path: 'maestranze/personale', redirectTo: 'maestranze/squadre' },

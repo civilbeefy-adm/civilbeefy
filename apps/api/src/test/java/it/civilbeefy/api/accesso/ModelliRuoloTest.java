@@ -66,6 +66,20 @@ class ModelliRuoloTest {
     }
 
     @Test
+    void ilCostoDelleOreLoVedeChiVedeLElencoPersonale() {
+        // Voce 1.12h, decisioni di Alex del 12/12/2026 (punti 4 e 5): costo della settimana per Manager,
+        // Amministrativo, Proprietà e Capocantiere; l'Amministrativo gestisce anche l'elenco personale.
+        for (String r : new String[] { "proprieta", "manager", "amministrativo", "capocantiere" }) {
+            assertThat(permessi(r)).as(r).contains("maestranze-elenco:view");
+        }
+        assertThat(permessi("amministrativo")).contains("maestranze-elenco:edit", "cantieri-elenco:view")
+                .doesNotContain("maestranze-personale:view", "maestranze-subappalto:view");
+        for (String r : new String[] { "caposquadra", "operaio", "subappaltatore" }) {
+            assertThat(permessi(r)).as(r).doesNotContain("maestranze-elenco:view");
+        }
+    }
+
+    @Test
     void attrezzatureComeDecisoDaAlex() {
         // Il parco lo modificano solo Manager e Proprietà; il capocantiere lo consulta e carica sui cantieri.
         assertThat(permessi("capocantiere")).contains("attrezzature-parco:view", "attrezzature-inventario:edit",

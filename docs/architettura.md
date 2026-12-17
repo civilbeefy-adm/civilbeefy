@@ -80,6 +80,8 @@ Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md), con un file
   capocantiere, caposquadra e operaio, e `ore-cantiere.page.ts` per «Subappalto e cottimo», tabelle Dexie `work_hours` e `work_hours_views`, scritture dalla
   outbox verso `PUT /api/work-hours/{id}` con il ruolo di chi scrive; foto della lavorazione come allegati
   `work_hours`, con il controllo di riga che il modulo registra in `PermessiEntitaDominio`.
+  Costo della settimana (1.12h): `costo-settimana.page.ts` legge `GET /api/work-hours/costs` solo online (i costi non
+  vanno in Dexie), con il permesso dell'elenco personale.
   Squadre (1.12q, ADR 0066): la squadra è il caposquadra con le persone assegnate a lui (`workers.team_leader_id`),
   senza tabelle né endpoint propri; «Gestione squadre» salva le schede persona dalla outbox; lo storico sta in
   `team_leader_history`, scritto da un trigger.

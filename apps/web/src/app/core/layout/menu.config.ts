@@ -87,6 +87,11 @@ export const MENU: VoceMenu[] = [
         rotta: '/maestranze/elenco',
         permesso: 'maestranze-elenco:view',
       },
+      {
+        etichetta: 'Costo della settimana',
+        rotta: '/maestranze/costo-settimana',
+        permesso: 'maestranze-elenco:view',
+      },
       voce('Richieste', '/maestranze/richieste', 'maestranze-richieste'),
     ],
   },

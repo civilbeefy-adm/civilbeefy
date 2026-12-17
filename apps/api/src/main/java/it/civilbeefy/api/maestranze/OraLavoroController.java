@@ -24,8 +24,9 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Ore del giorno (voci 1.12b-c). Le letture non contengono costi; chi può scrivere quali campi lo decide
- * {@link OraLavoroService} in base al ruolo dichiarato nella richiesta e ai permessi dell'utente.
+ * Ore del giorno (voci 1.12b-c). Le letture non contengono costi, tranne {@code /costs} (voce 1.12h); chi può
+ * scrivere quali campi lo decide {@link OraLavoroService} in base al ruolo dichiarato nella richiesta e ai
+ * permessi dell'utente.
  */
 @RestController
 @RequestMapping("/api/work-hours")
@@ -70,6 +71,18 @@ public class OraLavoroController {
     @PreAuthorize("hasAuthority('maestranze-subappalto:view')")
     public ConteggioDaVerificare toVerifyCount(@AuthenticationPrincipal Jwt jwt) {
         return new ConteggioDaVerificare(service.daVerificare(jwt.getSubject()));
+    }
+
+    /**
+     * Costo delle ore del cantiere nel periodo (voce 1.12h, riepilogo della settimana): contiene il costo orario, quindi
+     * solo per chi vede l'elenco personale (Manager, Amministrativo, Proprietà e Capocantiere nei modelli standard).
+     */
+    @GetMapping("/costs")
+    @PreAuthorize("hasAuthority('maestranze-elenco:view')")
+    public CostoOreDto costs(@AuthenticationPrincipal Jwt jwt, @RequestParam UUID siteId,
+                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return service.costi(siteId, from, to, jwt.getSubject());
     }
 
     public record ConteggioDaVerificare(long count) {

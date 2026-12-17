@@ -5,7 +5,8 @@
 > cassa integrazione ✅, **1.12d** foto delle attività ✅ (1.12b-d in un'unica PR impilata su 1.12a, ADR 0042);
 > **1.12e** cassa integrazione proposta da operaio e caposquadra, con il motivo ✅; **1.12i** import ed export in
 > Excel dell'elenco e filtri «In questo cantiere» / «In altri cantieri» ✅; **1.12f** ore inviate dalle persone del
-> subappalto e del cottimo ✅. **Alex ha confermato il 14/12/2026** le
+> subappalto e del cottimo ✅; **1.12h** costo della settimana e Amministrativo sull'elenco personale ✅. **Alex ha
+> confermato il 14/12/2026** le
 > voci 1.12f, 1.12h e 1.12i (si possono sviluppare anche con la scheda in bozza); la **1.12g** (mezzi di subappaltatori
 > e cottimisti) non si fa qui: «i mezzi li inseriremo in Attrezzature», da progettare nella voce 1.16. Fonte: Beta di Alex (modulo `mae`) e il suo documento di
 > specifica (`Jorge.md`, §5.4, §8.1, §15.2). È la priorità n. 1 per le prove di fine dicembre 2026.
@@ -69,9 +70,17 @@ Nessun permesso nuovo: le voci di menu esistono già in `VociMenu` (`maestranze-
 - **Capocantiere, Manager, Proprietà** (1.12b): `maestranze-personale` / `-subappalto` → confermano e
   correggono le ore; ambito «assegnati» o «tutti» come per i cantieri. Le pagine delle ore usano i loro endpoint
   `/api/work-hours`, senza costo orario.
-- **Amministrativo**: secondo la specifica di Alex gestisce l'elenco personale e i costi, ma il modello di ruolo
-  attuale gli dà solo l'area DIREZIONE (`maestranze-elenco` è in COORDINAMENTO). **Da decidere con Jorge**: aggiungere
-  `maestranze-elenco:edit` al modello «amministrativo» (nuova versione in `ModelliRuolo`). Per ora non cambiato.
+- **Amministrativo** (1.12h, decisione di Alex del 12/12/2026, punto 5): gestisce l'elenco personale e i costi orari
+  (`maestranze-elenco:view` ed `:edit`, modello «amministrativo» versione 8) e consulta l'elenco dei cantieri
+  (`cantieri-elenco:view`), che serve a scegliere il cantiere e a impegnarvi le persone. Non vede né corregge le ore
+  del giorno (`maestranze-personale` e `-subappalto` restano al capocantiere): ne vede il costo nella settimana.
+- **Costo della settimana** (1.12h): `GET /api/work-hours/costs?siteId=&from=&to=` (`maestranze-elenco:view`, cioè
+  chi vede già il costo orario nell'elenco: Manager, Amministrativo, Proprietà e Capocantiere nei modelli standard;
+  cantiere nell'ambito dell'utente, altrimenti 404). Restituisce le persone con ore nel periodo, di ogni tipo, con le
+  ore effettive e la cassa integrazione di ogni giorno, lo stato del foglio (`same` ore inviate e rimaste uguali,
+  `different` cambiate dal capocantiere, `no_sheet` la persona non ha inviato nulla), il costo (ore effettive × costo
+  orario di oggi della persona, vuoto se manca il costo orario) e i totali con il contatore e il numero di persone
+  senza costo orario (escluse dal totale). La cassa integrazione resta senza costo (1.12e).
 
 ## Schermate
 - **Elenco personale** (1.12a, `/maestranze/elenco`): filtri Tutti / Ditta / Subappalto / Cottimo / Disponibili /
@@ -103,6 +112,14 @@ Nessun permesso nuovo: le voci di menu esistono già in `VociMenu` (`maestranze-
   giornata. Dalla 1.12f stato e filtro «Da verificare» e «Conferma» per riga, vedi
   [sotto](#ore-inviate-da-subappalto-e-cottimo-voce-112f).
 - Esporta in Excel delle ore (CSV).
+- **Costo della settimana** (1.12h, `/maestranze/costo-settimana`, voce di menu sotto «Elenco personale», stesso
+  permesso): per il cantiere corrente, settimana da lunedì a domenica con le frecce (non oltre quella in corso) e
+  «Questa settimana»; in alto il costo della manodopera (con le persone senza costo orario escluse), le ore lavorate, la
+  cassa integrazione (senza costo) e il contatore **«uguali · diverse · senza foglio»**; sotto, una riga per persona
+  con le ore dei sette giorni (in grassetto le confermate, evidenziate le cambiate dal capocantiere, in corsivo quelle
+  senza foglio, «CI» la cassa integrazione), il totale delle ore, il costo orario e il costo; riga dei totali per
+  giorno. «Esporta in Excel» scarica il CSV della settimana. Solo con la rete: i costi non si salvano sul dispositivo
+  (nessuna tabella Dexie).
 
 ## Offline
 Tabelle Dexie `workers` (1.12a, `version(6)`, cancellata all'uscita), `work_hours` e `work_hours_views` (1.12b,
@@ -132,9 +149,10 @@ prove di fine dicembre, ciascuno con una voce di roadmap (1.12e-1.12l):
 3. Mezzi di subappaltatori e cottimisti: **collegati ad Attrezzature**, non un elenco a parte in Maestranze (1.12g).
    Il 14/12/2026 Alex ha precisato: «i mezzi li inseriremo in Attrezzature» → la 1.12g passa alla voce 1.16
    (Attrezzature), da progettare; in Maestranze non si scrive codice per i mezzi.
-4. Costo nel riepilogo della settimana: lo vedono Manager, Amministrativo, Proprietà **e Capocantiere** (1.12h).
-5. Amministrativo: gestisce l'elenco personale e i costi (`maestranze-elenco:edit`, 1.12h). Chiude la domanda aperta
-   in «Ruoli e permessi».
+4. Costo nel riepilogo della settimana: lo vedono Manager, Amministrativo, Proprietà **e Capocantiere** (1.12h ✅, pagina
+   «Costo della settimana»: il riepilogo dei sette giorni della ditta era stato tolto con la 1.12r).
+5. Amministrativo: gestisce l'elenco personale e i costi (`maestranze-elenco:edit`, 1.12h ✅). Chiude la domanda
+   aperta in «Ruoli e permessi».
 6. Elenco personale: import ed export in Excel, «In cantiere dal», filtri «In questo cantiere» e «In altri cantieri»
    (1.12i ✅). Dettatura a voce della lavorazione se fattibile con gli strumenti disponibili, altrimenti si decide con
    Jorge (1.12l).
