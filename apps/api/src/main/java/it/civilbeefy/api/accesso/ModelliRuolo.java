@@ -88,11 +88,16 @@ public final class ModelliRuolo {
             // Versione 5 (amministrativo): accounting:approve e caricamento degli allegati (registri e fatture dei SAL),
             // tutta la Contabilità in modifica (decisione di Alex, domanda C2 della voce 1.17).
             // Versione 6 (amministrativo): voce «Situazione cantiere» (voce 1.17d).
-            new ModelloRuolo("amministrativo", 7, "Amministrativo", unisci(VociMenu.modifica(Area.DIREZIONE),
+            // Versione 7 (amministrativo): prezzo del gasolio (fuel:price, voce 1.16d).
+            // Versione 8 (amministrativo): gestisce l'elenco personale con i costi orari e vede il costo delle ore
+            // della settimana (maestranze-elenco:view/edit); consulta l'elenco dei cantieri per scegliere il cantiere
+            // e impegnarvi le persone (decisione di Alex del 12/12/2026, punto 5, voce 1.12h).
+            new ModelloRuolo("amministrativo", 8, "Amministrativo", unisci(VociMenu.modifica(Area.DIREZIONE),
                     Set.of("materiali-ddt:view", "materiali-elenco:view", Permesso.ATTACHMENTS_READ.code(),
                             Permesso.ATTACHMENTS_WRITE.code(), "attrezzature-parco:view",
                             "attrezzature-inventario:view", "attrezzature-noleggi:view", APPROVA_CONTABILITA,
-                            "attrezzature-gasolio:view", PREZZO_GASOLIO)),
+                            "attrezzature-gasolio:view", PREZZO_GASOLIO, "maestranze-elenco:view",
+                            "maestranze-elenco:edit", "cantieri-elenco:view")),
                     "all"),
             // Versione 4 (capocantiere): il parco di proprietà lo modificano solo Manager e Proprietà; il capocantiere
             // lo consulta e carica o rilascia i mezzi sui suoi cantieri dall'inventario (decisione di Alex, voce 1.16a).

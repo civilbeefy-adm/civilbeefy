@@ -349,6 +349,62 @@ class OraLavoroControllerTest extends TestIntegrazioneBase {
         ore(capocantiere(tenantB), id, capocantiereScrive(neri, "1", "0", true)).andExpect(status().isUnprocessableEntity());
     }
 
+    /** Voce 1.12h: costo delle ore del cantiere (ore × costo orario) e contatore dei fogli, solo con l'elenco. */
+    @Test
+    void weekCostIsHoursTimesHourlyCostWithSheetCounters() throws Exception {
+        // Rossi invia 8 e il capocantiere le lascia (uguali); Bianchi invia 8 e il capocantiere scrive 6 (diverse);
+        // Neri (subappalto) ha solo le ore del capocantiere (senza foglio). Costo orario 25 per tutti.
+        ore(operaio("u-mario"), UUID.randomUUID(), operaioScrive(mario, sito, "8", true)).andExpect(status().isOk());
+        ore(operaio("u-luca"), UUID.randomUUID(), operaioScrive(luca, sito, "8", true)).andExpect(status().isOk());
+        ore(capocantiere(tenantA), UUID.randomUUID(), capocantiereScrive(luca, "6", "2", true)).andExpect(status().isOk());
+        ore(capocantiere(tenantA), UUID.randomUUID(), capocantiereScrive(subappalto, "4", "0", false))
+                .andExpect(status().isOk());
+        JwtRequestPostProcessor elenco = JwtDiTest.person(tenantA, "u-admin", "Amministrativo", "am@example.com",
+                "maestranze-elenco:view");
+
+        mvc.perform(get("/api/work-hours/costs").param("siteId", sito.toString()).param("from", oggi).with(elenco))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.people.length()").value(3))
+                .andExpect(jsonPath("$.people[0].lastName").value("Bianchi"))
+                .andExpect(jsonPath("$.people[0].hours").value(6))
+                .andExpect(jsonPath("$.people[0].cigHours").value(2))
+                .andExpect(jsonPath("$.people[0].cost").value(150))
+                .andExpect(jsonPath("$.people[0].days[0].sheet").value("different"))
+                .andExpect(jsonPath("$.people[0].days[0].confirmed").value(true))
+                .andExpect(jsonPath("$.totals.hours").value(18))
+                .andExpect(jsonPath("$.totals.cost").value(450))
+                .andExpect(jsonPath("$.totals.same").value(1))
+                .andExpect(jsonPath("$.totals.different").value(1))
+                .andExpect(jsonPath("$.totals.noSheet").value(1))
+                .andExpect(jsonPath("$.totals.withoutCost").value(0));
+
+        // Senza costo orario (0, non inserito): la persona resta con le ore, il costo è vuoto e il totale la esclude.
+        ContestoTenant.runAs(tenantA, () -> jdbc.update("UPDATE workers SET hourly_cost = 0 WHERE id = ?", subappalto));
+        mvc.perform(get("/api/work-hours/costs").param("siteId", sito.toString()).param("from", oggi).with(elenco))
+                .andExpect(jsonPath("$.totals.cost").value(350))
+                .andExpect(jsonPath("$.totals.withoutCost").value(1));
+
+        // Le pagine delle ore non danno il costo: il capocantiere senza l'elenco non lo legge; l'altra azienda no.
+        mvc.perform(get("/api/work-hours/costs").param("siteId", sito.toString()).with(capocantiere(tenantA)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/work-hours/costs").param("siteId", sito.toString()).with(operaio("u-mario")))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/work-hours/costs").param("siteId", sito.toString()).with(
+                JwtDiTest.person(tenantB, "u-admin", "Altra", "x@example.com", "maestranze-elenco:view")))
+                .andExpect(status().isNotFound());
+
+        // Ambito «assegnati»: con l'elenco ma senza essere sul cantiere, il costo non si vede (404, non si rivela).
+        ContestoTenant.runAs(tenantA, () -> {
+            jdbc.update("UPDATE tenant_roles SET data_scope = 'assigned' WHERE tenant_id = ? AND code = 'capocantiere'",
+                    tenantA);
+            jdbc.update("INSERT INTO user_roles (tenant_id, user_id, role_id) SELECT tenant_id, 'u-cc-altro', id "
+                    + "FROM tenant_roles WHERE tenant_id = ? AND code = 'capocantiere'", tenantA);
+        });
+        mvc.perform(get("/api/work-hours/costs").param("siteId", sito.toString()).with(JwtDiTest.person(tenantA,
+                "u-cc-altro", "Altro", "y@example.com", "maestranze-elenco:view")))
+                .andExpect(status().isNotFound());
+    }
+
     @Test
     void aTenantDoesNotSeeTheHoursOfAnother() throws Exception {
         UUID id = UUID.randomUUID();

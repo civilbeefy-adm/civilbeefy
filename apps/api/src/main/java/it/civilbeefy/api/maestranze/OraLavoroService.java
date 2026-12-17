@@ -1,14 +1,18 @@
 package it.civilbeefy.api.maestranze;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -117,6 +121,64 @@ public class OraLavoroService {
                         periodo[0], periodo[1])
                 .stream().filter(r -> ammesse.contains(r.getWorkerId())).toList();
         return vista(tenantId, personaDi(tenantId, utente).orElse(null), elenco, righe, true);
+    }
+
+    /**
+     * Costo delle ore di un cantiere nel periodo (voce 1.12h, riepilogo della settimana): tutte le persone con ore,
+     * di ogni tipo, con ore × costo orario e il contatore dei fogli. Solo per chi vede l'elenco personale (lo
+     * controlla il controller) e sui cantieri del suo ambito.
+     */
+    @Transactional(readOnly = true)
+    public CostoOreDto costi(UUID siteId, LocalDate from, LocalDate to, String utente) {
+        UUID tenantId = ContestoTenant.require();
+        LocalDate[] periodo = periodo(from, to);
+        verificaCantiere(tenantId, siteId, utente);
+        var perPersona = new LinkedHashMap<UUID, List<OraLavoro>>();
+        repository.findByTenantIdAndSiteIdAndWorkDateBetweenAndDeletedAtIsNullOrderByWorkDateAsc(tenantId, siteId,
+                periodo[0], periodo[1]).forEach(r -> perPersona
+                .computeIfAbsent(r.getWorkerId(), k -> new ArrayList<>()).add(r));
+        List<Persona> chi = persone.findAllById(perPersona.keySet()).stream()
+                .filter(p -> p.getTenantId().equals(tenantId) && !p.isDeleted())
+                .sorted(Comparator.comparing(Persona::getLastName, String.CASE_INSENSITIVE_ORDER)
+                        .thenComparing(Persona::getFirstName, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+        BigDecimal ore = BigDecimal.ZERO;
+        BigDecimal cig = BigDecimal.ZERO;
+        BigDecimal costo = BigDecimal.ZERO;
+        int uguali = 0;
+        int diverse = 0;
+        int senzaFoglio = 0;
+        int senzaCosto = 0;
+        List<CostoOreDto.PersonaCosto> elenco = new ArrayList<>();
+        for (Persona p : chi) {
+            List<CostoOreDto.Giorno> giorni = perPersona.get(p.getId()).stream()
+                    .map(r -> CostoOreDto.giorno(r, p.getHourlyCost())).toList();
+            BigDecimal suaOre = somma(giorni.stream().map(CostoOreDto.Giorno::hours).toList());
+            BigDecimal suaCig = somma(giorni.stream().map(CostoOreDto.Giorno::cigHours).toList());
+            BigDecimal suoCosto = CostoOreDto.costo(suaOre, p.getHourlyCost());
+            for (CostoOreDto.Giorno g : giorni) {
+                switch (g.sheet()) {
+                    case CostoOreDto.UGUALI -> uguali++;
+                    case CostoOreDto.DIVERSE -> diverse++;
+                    default -> senzaFoglio++;
+                }
+            }
+            if (suoCosto == null && suaOre.signum() > 0) {
+                senzaCosto++;
+            } else if (suoCosto != null) {
+                costo = costo.add(suoCosto);
+            }
+            ore = ore.add(suaOre);
+            cig = cig.add(suaCig);
+            elenco.add(new CostoOreDto.PersonaCosto(p.getId(), p.getKind(), p.getFirstName(), p.getLastName(),
+                    p.getQualification(), p.getCompanyName(), p.getHourlyCost(), giorni, suaOre, suaCig, suoCosto));
+        }
+        return new CostoOreDto(periodo[0], periodo[1], siteId, elenco,
+                new CostoOreDto.Totali(ore, cig, costo, uguali, diverse, senzaFoglio, senzaCosto));
+    }
+
+    private static BigDecimal somma(List<BigDecimal> valori) {
+        return valori.stream().filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     /**
@@ -314,7 +376,7 @@ public class OraLavoroService {
         var perPersona = squadre.perPersona(tenantId, squadre.oggi());
         Set<UUID> idCantieri = new HashSet<>();
         elenco.stream().map(p -> perPersona.containsKey(p.getId()) ? perPersona.get(p.getId()).siteId() : p.getSiteId())
-                .filter(java.util.Objects::nonNull).forEach(idCantieri::add);
+                .filter(Objects::nonNull).forEach(idCantieri::add);
         righe.forEach(r -> idCantieri.add(r.getSiteId()));
         List<OraLavoroDto.CantiereOre> cantieri = idCantieri.isEmpty() ? List.of()
                 : repository.cantieri(tenantId, idCantieri).stream()
