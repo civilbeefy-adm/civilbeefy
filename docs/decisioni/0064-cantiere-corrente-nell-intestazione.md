@@ -38,3 +38,8 @@ doveva sceglierlo di nuovo a ogni pagina, e passando da una pagina all'altra pot
   verificare l'ambito del cantiere richiesto.
 - La dashboard resta aziendale; filtrarla per il cantiere corrente richiede un parametro `siteId` negli endpoint
   `/api/dashboard/...` (voce futura).
+
+## Aggiornamento del 17/12/2026 (voce 1.12x)
+Su richiesta di Jorge l'**elenco personale non segue più il cantiere corrente**: mostra tutto il personale
+dell'azienda, ogni persona con il suo cantiere o «Disponibile», uguale su qualunque cantiere. Il cantiere corrente resta
+solo il bersaglio di «Impegna su questo cantiere». Il resto del punto 5 (parco attrezzature) non cambia.

@@ -22,7 +22,6 @@ import { DatiDialogoPersona, EsitoDialogoPersona, Opzione, PersonaDialog } from 
 import {
   Gruppo,
   conteggi,
-  nelCantiere,
   filtra,
   statoImpegno,
   testoImpegno,
@@ -42,8 +41,9 @@ const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
 
 /**
  * Elenco personale (voce 1.12a): ricerca e filtri, scheda in sola lettura con «Modifica», «Aggiungi persona»,
- * «Impegna sul cantiere» e «Rilascia» anche su più persone selezionate. Dalla voce 1.12i: export e import in Excel,
- * filtri «In questo cantiere» e «In altri cantieri» rispetto al cantiere scelto.
+ * «Impegna sul cantiere» e «Rilascia» anche su più persone selezionate. Dalla voce 1.12i: export e import in Excel.
+ * Dalla voce 1.12x l'elenco è tutto il personale dell'azienda, qualunque sia il cantiere corrente: questo serve solo
+ * a «Impegna su questo cantiere».
  */
 @Component({
   selector: 'app-personale',
@@ -542,17 +542,10 @@ export class PersonalePage implements OnInit {
   readonly cantieri = signal<Opzione[]>([]);
   readonly selezione = signal<string[]>([]);
 
-  /** Le persone del cantiere corrente e quelle disponibili (ADR 0064). */
-  private readonly delCantiere = computed(() =>
-    this.persone().filter((p) => nelCantiere(p, this.cantiere())),
-  );
-  readonly conta = computed(() => conteggi(this.delCantiere()));
+  /** Tutto il personale dell'azienda, qualunque sia il cantiere corrente (voce 1.12x). */
+  readonly conta = computed(() => conteggi(this.persone()));
   readonly visibili = computed(() =>
-    filtra(this.persone(), {
-      gruppo: this.gruppo(),
-      ricerca: this.ricerca(),
-      cantiere: this.cantiere(),
-    }),
+    filtra(this.persone(), { gruppo: this.gruppo(), ricerca: this.ricerca() }),
   );
   readonly selezionate = computed(() => {
     const ids = new Set(this.selezione());
