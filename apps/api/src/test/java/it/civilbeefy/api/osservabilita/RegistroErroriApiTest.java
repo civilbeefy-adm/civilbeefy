@@ -74,6 +74,9 @@ class RegistroErroriApiTest extends TestIntegrazioneBase {
     @BeforeEach
     void setUp() {
         RegistroErroriAppender.azzera();
+        // Aspetta lo svuotamento pianificato in corso (ad esempio l'avviso di avvio di ControlloTitolariAvvio),
+        // altrimenti le sue righe arrivano dopo la DELETE.
+        scrittore.svuota();
         ContestoWorker.callAs(ScrittoreErrori.WORKER, () -> jdbc.update("DELETE FROM platform_errors"));
     }
 
