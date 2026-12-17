@@ -163,9 +163,40 @@ Decisioni definitive del registro gasolio (risposte di Alex del 15/12/2026, scel
   che è risalita almeno al 20%. Non serve una colonna nel database: si confronta la giacenza prima e dopo, con la
   cisterna bloccata.
 
+Decisioni di Alex del 16/12/2026 (da costruire; dove cambiano una regola già fatta, vale questa):
+19. **Ore a settimana o al mese**: per ogni cantiere si sceglie come segnare le ore (ogni giorno, a settimana, al mese).
+    Con «a settimana» o «al mese» si scrive il totale e l'app lo divide in parti uguali sui giorni lavorativi del
+    periodo, salvando le ore giorno per giorno (una riga per mezzo e giorno, come oggi): ogni rapportino mostra le ore
+    di quel giorno.
+20. **Ore del caposquadra sempre da approvare**: le ore scritte dal caposquadra sono una **proposta** («In attesa di
+    conferma») e contano, anche nei costi, solo dopo l'approvazione del capocantiere. Sostituisce P4 per la parte
+    «il caposquadra segna le ore dal registro» e P2 per le ore del caposquadra.
+21. **Travaso** tra due cisterne dello stesso cantiere: aggiorna i litri di tutte e due, con gli stessi limiti di
+    giacenza e capacità; compare nell'export Excel.
+22. **Import da Excel** delle attrezzature entra nelle prove di fine dicembre: una riga con una matricola già presente
+    aggiorna il mezzo invece di duplicarlo. Le fatture di manutenzione restano con Fornitori.
+23. **Impegni in conflitto senza rete**: vale il primo arrivato; l'altro riceve un avviso e il suo carico resta «da
+    rivedere» (oggi viene solo rifiutato e compare tra i conflitti).
+24. **Notifiche**: segnalazioni aperte e ore da approvare si vedono con il numero in cerchio rosso.
+25. **Costi e capocantiere**: il capocantiere vede i costi delle attrezzature **nei rapportini**, ma **non i costi
+    industriali** del cantiere (Contabilità). Manager, Amministrativo e Proprietà vedono tutto.
+26. **Noleggi a costo giornaliero** (precisa la decisione 14): il costo di un mezzo a noleggio è quello che l'azienda
+    paga, **indipendente dalle ore lavorate** (2 ore o 8 costano uguale). La tariffa si riporta a un costo per giorno
+    lavorativo e si conta per ogni giorno lavorativo del noleggio, fino alla restituzione:
+    - noleggio **mensile**: tariffa ÷ giorni lavorativi del mese;
+    - noleggio **settimanale**: tariffa ÷ giorni lavorativi della settimana;
+    - noleggio **giornaliero**: la tariffa stessa.
+    Le ore del mezzo a noleggio si segnano comunque (rapportino e registro), ma non cambiano il costo.
+
+In sospeso (Alex ci sta pensando, non si costruisce): **impegnare un mezzo dalla Lista da fare per un periodo**.
+L'idea che oggi lo convince di più è il **rapportino del giorno dopo**: il capocantiere prepara materiali, mezzi,
+attrezzature e personale del giorno successivo e, una volta inviato, gli operai ricevono una notifica e vedono cosa
+devono fare. La Lista da fare resterebbe un promemoria del capocantiere, che può comunque mandare compiti specifici al
+personale.
+
 ## Fuori scopo (per ora)
-Import da Excel e fatture di manutenzione
-lette con IA (1.16e, con Fornitori), avvisi di scadenza via email. **Mezzi di subappaltatori e cottimisti** con le
+Fatture di manutenzione
+lette con IA (1.16e, con Fornitori; l'import da Excel è entrato nelle prove, decisione 22), avvisi di scadenza via email. **Mezzi di subappaltatori e cottimisti** con le
 loro ore (voce 1.12g): Alex ha deciso il 14/12/2026 che stanno qui in Attrezzature e non in Maestranze; vanno
 progettati in questa scheda (domande da fare ad Alex) prima del codice.
 
