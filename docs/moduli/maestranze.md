@@ -259,6 +259,21 @@ scomoda da telefono. Restano le regole, i permessi e le scritture di 1.12r; camb
   `riga-ore.component.ts` (riga su griglia con aree, sotto i 760 px su tre livelli), `testoStato` in
   `ore-squadre.model.ts`. In «Componi squadre» non c'è la scelta del giorno: la composizione non dipende dal giorno.
 
+## Accordion della persona e meteo (voce 1.12u)
+Decisioni di Jorge del 17/12/2026 sul prototipo
+[`docs/proposte/gestione-squadre-accordion.html`](../proposte/gestione-squadre-accordion.html).
+
+- **Accordion chiuso**: ore lavorate (− e +), cassa integrazione (− e +; sopra lo zero il motivo, obbligatorio), meteo
+  (sei pulsanti con il nome: sereno, nuvoloso, pioggia, neve, vento, nebbia) e «Invia». Per l'operaio e per il
+  caposquadra sulle righe della sua squadra.
+- **Accordion aperto**: lavorazione eseguita e «Foto della lavorazione».
+- **Meteo per persona** (scelta di Jorge, non uno per cantiere): ognuno indica il meteo della propria giornata, salvato
+  in `work_hours.worker_weather` (V39, stessi valori del meteo del rapportino) insieme alle ore e inviato con
+  «Invia». Facoltativo. Il capocantiere lo vede nella riga in «Ore del giorno», in sola lettura; il rapportino tiene il
+  suo meteo.
+- **Data del giorno** al centro della pagina, con ‹ e › ai lati.
+- **Componi squadre**: le squadre si richiudono come in «Ore del giorno».
+
 ## Ore inviate da subappalto e cottimo (voce 1.12f)
 Decisione di Alex del 12/12/2026 (punto 2): le ore del subappalto e del cottimo le invia la persona, se ha un utente
 collegato, oppure le scrive il capocantiere. Nessuna migrazione: si usano i campi `worker_*` e `worker_sent_at` di

@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proposta — Accordion della persona</title>
+<style>
+  :root{
+    --primary:#0b5e8a; --on-primary:#fff; --pc:#d3e8f7; --on-pc:#0a3b57;
+    --tertiary:#f2b705; --on-tertiary:#2b2000; --tc:#ffe8a3;
+    --surface:#f7f9fc; --s0:#fff; --s1:#f1f4f8; --s2:#e8edf3; --outline:#c3ccd6; --ov:#dde3ea;
+    --text:#1a1f24; --muted:#5b6670; --err:#b3261e;
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#e9edf2;color:var(--text)}
+  .wrap{max-width:1400px;margin:0 auto;padding:32px 24px 64px}
+  h1{font-size:26px;margin:0 0 6px}
+  .lead{color:var(--muted);max-width:920px;line-height:1.5;margin:0 0 24px}
+  .stage{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:32px;align-items:start}
+  .lbl{font-size:13px;color:var(--muted);margin:0 0 10px;font-weight:600}
+  .app{background:var(--surface);border-radius:16px;padding:20px;border:1px solid var(--ov)}
+  .app h2{font-size:22px;margin:0 0 14px}
+  /* giorno al centro */
+  .giorno{display:flex;align-items:center;justify-content:center;gap:16px;margin:0 0 16px}
+  .giorno button{width:40px;height:40px;border-radius:50%;border:0;background:transparent;font-size:22px;color:var(--primary);cursor:pointer}
+  .giorno button:hover{background:var(--s2)}
+  .giorno div{text-align:center}
+  .giorno b{display:block;font-size:18px}
+  .giorno small{color:var(--muted)}
+  .squadra{background:var(--s0);border:1px solid var(--ov);border-radius:14px;overflow:hidden;margin-bottom:14px}
+  .sq-head{display:flex;align-items:center;gap:10px;padding:12px 16px;background:var(--s1);cursor:pointer}
+  .sq-head b{font-size:16px}
+  .sq-head small{display:block;color:var(--muted);font-size:13px}
+
+  /* accordion della persona */
+  .pers{border-top:1px solid var(--ov)}
+  .riga{display:grid;grid-template-columns:minmax(130px,1fr) auto auto auto 96px 40px;gap:14px;align-items:center;padding:12px 12px 12px 16px}
+  .chi{display:flex;gap:12px;align-items:center;min-width:0}
+  .avatar{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;background:var(--pc);color:var(--on-pc);flex:none}
+  .avatar.capo{background:var(--tertiary);color:var(--on-tertiary)}
+  .nome{font-weight:600}.ruolo{color:var(--muted);font-size:13px}
+  .tu{background:var(--primary);color:#fff;border-radius:99px;font-size:11px;padding:1px 8px;margin-left:6px}
+  .campo{display:flex;flex-direction:column;gap:4px}
+  .campo>span{font-size:12px;color:var(--muted)}
+  .stepper{display:inline-flex;align-items:center;border:1px solid var(--outline);border-radius:99px;background:#fff}
+  .stepper button{width:40px;height:40px;border:0;background:transparent;font-size:20px;color:var(--primary);border-radius:50%;cursor:pointer}
+  .stepper button:disabled{color:var(--outline);cursor:default}
+  .stepper output{min-width:44px;text-align:center;font-weight:700;font-size:17px}
+  .stepper output small{font-weight:500;color:var(--muted);font-size:12px}
+  .stepper.cig output{min-width:36px}
+  .motivo{margin-top:4px;border:1px solid var(--outline);border-radius:8px;padding:6px 8px;font:inherit;font-size:13px;background:#fff}
+  .motivo.manca{border-color:var(--err);color:var(--err)}
+  .meteo{display:inline-flex;gap:4px}
+  .meteo button{width:36px;height:40px;border-radius:10px;border:1px solid var(--ov);background:#fff;font-size:19px;cursor:pointer}
+  .meteo button[aria-pressed=true]{background:var(--pc);border-color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary)}
+  .btn{font:inherit;font-weight:600;font-size:14px;border-radius:99px;min-height:40px;padding:0 18px;border:0;cursor:pointer;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+  .btn.primario{background:var(--primary);color:#fff}
+  .btn.primario:disabled{opacity:.4;cursor:default}
+  .btn.contorno{background:#fff;border:1px solid var(--outline);color:var(--primary)}
+  .btn.testo{background:transparent;color:var(--primary);padding:0 10px}
+  .chip{font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;background:var(--s2);color:var(--muted);white-space:nowrap}
+  .chip.inv{background:var(--pc);color:var(--on-pc)}
+  .chev{width:40px;height:40px;border-radius:50%;border:0;background:transparent;font-size:18px;color:var(--muted);cursor:pointer;transition:transform .2s}
+  .pers.aperta .chev{transform:rotate(180deg)}
+  .dettagli{display:none;padding:4px 16px 16px 66px}
+  .pers.aperta .dettagli{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:start}
+  textarea{width:100%;min-height:76px;border:1px solid var(--outline);border-radius:8px;padding:10px;font:inherit;font-size:14px;resize:vertical}
+  .k{font-size:12px;color:var(--muted);display:block;margin-bottom:4px}
+  .solonome .riga{grid-template-columns:1fr}
+  .azione{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+  .nota{font-size:12px;color:var(--muted)}
+
+  /* telefono */
+  .phone{width:390px;height:820px;border-radius:44px;border:10px solid #1b1f24;background:var(--surface);overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.2)}
+  .phone .app{height:100%;overflow:auto;border:0;border-radius:0;padding:16px 12px}
+  .phone .riga{grid-template-columns:1fr auto;grid-template-areas:"c x" "o g" "m m" "a a";gap:12px;padding:14px 12px}
+  .phone .chi{grid-area:c}.phone .chev{grid-area:x;justify-self:end}
+  .phone .c-ore{grid-area:o}.phone .c-cig{grid-area:g;justify-self:end}
+  .phone .c-meteo{grid-area:m}.phone .azione{grid-area:a;align-items:stretch}
+  .phone .azione .btn{justify-content:center;min-height:48px}
+  .phone .stepper button{width:44px;height:44px}
+  .phone .meteo{display:grid;grid-template-columns:repeat(6,1fr);width:100%}
+  .phone .meteo button{width:auto;height:44px}
+  .phone .dettagli{padding:0 12px 16px}
+  .phone .pers.aperta .dettagli{grid-template-columns:1fr}
+  .phone .c-cig .campo{align-items:flex-end}
+  .phone .giorno{justify-content:space-between}
+
+  .note{margin-top:36px;display:grid;grid-template-columns:1fr 1fr;gap:24px}
+  .note section{background:#fff;border-radius:12px;padding:18px 20px;border:1px solid var(--ov)}
+  .note h3{margin:0 0 10px;font-size:16px}
+  .note ul{margin:0;padding-left:18px;line-height:1.6;font-size:14px}
+  .attenzione{background:#fff7dd;border-color:#f0d58a}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Accordion della persona: ore, cassa integrazione e meteo a colpo d'occhio</h1>
+  <p class="lead">Vista dell'operaio (e del caposquadra per la sua squadra). Ad accordion <b>chiuso</b> si segnano ore lavorate, cassa integrazione con motivo e meteo, poi «Invia». <b>Aprendolo</b> si scrive la lavorazione eseguita e si aggiungono le foto. In alto la data è al centro. Il mock è interattivo: prova − / +, il meteo, la freccia per aprire e «Invia».</p>
+
+  <div class="stage">
+    <div><p class="lbl">PC</p><div class="app" id="pc"></div></div>
+    <div><p class="lbl">Telefono</p><div class="phone"><div class="app" id="tel"></div></div></div>
+  </div>
+
+  <div class="note">
+    <section>
+      <h3>Cosa si vede</h3>
+      <ul>
+        <li><b>Chiuso</b>: nome, <i>Ore lavorate</i> (− / +), <i>Cassa integrazione</i> (− / +; sopra lo zero compare il motivo, obbligatorio), <i>Meteo</i> (sei icone con nome: sereno, nuvoloso, pioggia, neve, vento, nebbia) e «Invia».</li>
+        <li><b>Aperto</b>: <i>Lavorazione eseguita</i> e «Foto della lavorazione».</li>
+        <li>Dopo l'invio lo stato dice «Inviate al capocantiere»; confermate dal capocantiere la riga è in sola lettura.</li>
+        <li>I compagni di squadra si vedono solo per nome (come oggi); il caposquadra vede l'accordion di ognuno.</li>
+        <li>Stessa riga per il capocantiere in «Ore del giorno», con «Conferma» al posto di «Invia».</li>
+        <li>«Componi squadre»: anche lì le squadre diventano accordion richiudibili.</li>
+      </ul>
+    </section>
+    <section class="attenzione">
+      <h3>Il meteo (deciso il 17/12: uno per persona)</h3>
+      <ul>
+        <li>Oggi il meteo esiste solo nel <b>rapportino del giorno</b> (uno per cantiere). Sulle ore della persona non c'è: aggiungerlo vuol dire una colonna nuova (migrazione) e il campo nell'API.</li>
+        <li><b>Proposta</b>: il meteo resta uno per cantiere e giorno. Il primo che lo sceglie lo salva per tutti e gli altri lo trovano già scelto (e possono correggerlo). Il rapportino lo riprende da lì.</li>
+        <li>In alternativa: meteo per persona (ognuno il suo), più semplice da fare ma con valori diversi nello stesso cantiere.</li>
+      </ul>
+    </section>
+  </div>
+</div>
+
+<script>
+const meteo=[['sunny','☀️','Sereno'],['cloudy','☁️','Nuvoloso'],['rain','🌧️','Pioggia'],['snow','❄️','Neve'],['wind','💨','Vento'],['fog','🌫️','Nebbia']];
+const motivi=['Pioggia','Neve o gelo','Vento forte','Caldo eccessivo','Altro'];
+const st={meteo:'rain',aperta:{},persone:[
+  {id:1,nome:'Operaio Utente',ruolo:'Caposquadra',capo:true,tu:false,ore:6,cig:2,motivo:'Pioggia',lav:'Casseri dei pilastri al piano terra',inviata:true},
+  {id:2,nome:'Operaio2 Utente',ruolo:'Muratore',tu:true,ore:8,cig:0,motivo:'',lav:'',inviata:false},
+  {id:3,nome:'Operaio3 Utente',ruolo:'Manovale',solo:true},
+]};
+st.aperta[2]=true;
+const ini=n=>n.split(' ').map(s=>s[0]).join('').toUpperCase();
+function stepper(id,campo,v,cls=''){return `<div class="stepper ${cls}"><button ${v<=0?'disabled':''} onclick="cambia(${id},'${campo}',-1)" aria-label="Meno">−</button><output>${v}<small> h</small></output><button ${v>=12?'disabled':''} onclick="cambia(${id},'${campo}',1)" aria-label="Più">+</button></div>`}
+function persona(p,tel){
+  if(p.solo) return `<div class="pers solonome"><div class="riga"><div class="chi"><span class="avatar">${ini(p.nome)}</span><div><div class="nome">${p.nome}</div><div class="ruolo">${p.ruolo}</div></div></div></div></div>`;
+  const ap=st.aperta[p.id];
+  const manca=p.cig>0&&!p.motivo;
+  return `<div class="pers ${ap?'aperta':''}"><div class="riga">
+    <div class="chi"><span class="avatar ${p.capo?'capo':''}">${ini(p.nome)}</span><div><div class="nome">${p.nome}${p.tu?'<span class="tu">Tu</span>':''}</div><div class="ruolo">${p.ruolo}</div></div></div>
+    <div class="c-ore"><div class="campo"><span>Ore lavorate</span>${stepper(p.id,'ore',p.ore)}</div></div>
+    <div class="c-cig"><div class="campo"><span>Cassa integrazione</span>${stepper(p.id,'cig',p.cig,'cig')}
+      ${p.cig>0?`<select class="motivo ${manca?'manca':''}" onchange="mot(${p.id},this.value)"><option value="">Motivo…</option>${motivi.map(m=>`<option ${m===p.motivo?'selected':''}>${m}</option>`).join('')}</select>`:''}</div></div>
+    <div class="c-meteo"><div class="campo"><span>Meteo${st.meteo?': '+meteo.find(m=>m[0]===st.meteo)[2]:''}</span><div class="meteo" role="group" aria-label="Meteo">${meteo.map(m=>`<button aria-pressed="${st.meteo===m[0]}" title="${m[2]}" aria-label="${m[2]}" onclick="met('${m[0]}')">${m[1]}</button>`).join('')}</div></div></div>
+    <div class="azione">${p.inviata?`<span class="chip inv" title="Inviate al capocantiere">✉ Inviate</span>`:`<button class="btn primario" ${manca?'disabled':''} onclick="invia(${p.id})">➤ Invia</button>`}${manca?'<span class="nota" style="color:var(--err)">Scegli il motivo</span>':''}</div>
+    <button class="chev" aria-expanded="${!!ap}" aria-label="Lavorazione e foto" onclick="apri(${p.id})">▾</button>
+  </div>
+  <div class="dettagli"><div><span class="k">Lavorazione eseguita</span><textarea placeholder="Es. casseri dei pilastri al piano terra" oninput="lav(${p.id},this.value)">${p.lav}</textarea></div>
+    <div><span class="k">&nbsp;</span><button class="btn contorno">🖼 Foto della lavorazione</button></div></div></div>`;
+}
+function vista(tel){
+  return `<h2>Gestione squadre</h2>
+  <div class="giorno"><button aria-label="Giorno prima">‹</button><div><b>Giovedì 17 dicembre</b><small>Oggi</small></div><button aria-label="Giorno dopo" disabled style="opacity:.3">›</button></div>
+  <div class="squadra"><div class="sq-head"><span>▾</span><div><b>Squadra di Operaio Utente</b><small>3 persone · Via Roma 12</small></div></div>
+  ${st.persone.map(p=>persona(p,tel)).join('')}</div>`;
+}
+function render(){const f=document.activeElement&&document.activeElement.tagName==='TEXTAREA';if(f)return;document.getElementById('pc').innerHTML=vista(false);document.getElementById('tel').innerHTML=vista(true)}
+const tr=id=>st.persone.find(p=>p.id===id);
+function cambia(id,c,d){const p=tr(id);p[c]=Math.max(0,Math.min(12,p[c]+d));if(c==='cig'&&p.cig===0)p.motivo='';p.inviata=false;render()}
+function mot(id,v){tr(id).motivo=v;tr(id).inviata=false;render()}
+function met(v){st.meteo=v;st.persone.forEach(p=>{if(!p.solo)p.inviata=false});render()}
+function apri(id){st.aperta[id]=!st.aperta[id];render()}
+function lav(id,v){tr(id).lav=v;tr(id).inviata=false}
+function invia(id){tr(id).inviata=true;render()}
+render();
+</script>
+</body>
+</html>
