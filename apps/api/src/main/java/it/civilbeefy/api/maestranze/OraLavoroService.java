@@ -235,7 +235,7 @@ public class OraLavoroService {
                     input.confirmed(), utente, at);
         } else {
             riga.scriviOperaio(input.workerHours(), input.workerActivity(), input.workerCigHours(),
-                    input.workerCigReason(), input.send(), utente, at);
+                    input.workerCigReason(), input.workerWeather(), input.send(), utente, at);
         }
         return OraLavoroDto.from(repository.saveAndFlush(riga));
     }

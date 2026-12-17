@@ -19,7 +19,7 @@ export const METEO: readonly { valore: Meteo; etichetta: string; icona: string }
   { valore: 'rain', etichetta: 'Pioggia', icona: 'umbrella' },
   { valore: 'snow', etichetta: 'Neve', icona: 'ac_unit' },
   { valore: 'wind', etichetta: 'Vento', icona: 'air' },
-  { valore: 'fog', etichetta: 'Nebbia', icona: 'dehaze' },
+  { valore: 'fog', etichetta: 'Nebbia', icona: 'foggy' },
 ];
 
 /** Rapportino come lo restituisce il server: meteo, note e stato (i presenti sono nei gruppi). */

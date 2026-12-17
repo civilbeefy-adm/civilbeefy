@@ -275,6 +275,27 @@ class OraLavoroControllerTest extends TestIntegrazioneBase {
                 .andExpect(status().isForbidden());
     }
 
+    /** Meteo della giornata (voce 1.12u): lo indica l'operaio con le ore, il capocantiere lo legge e non lo cambia. */
+    @Test
+    void workerSendsWeatherWithHours() throws Exception {
+        String operaio = """
+                {"role":"worker","workerId":"%s","siteId":"%s","workDate":"%s","workerHours":8,
+                 "workerWeather":%s,"send":true}
+                """;
+        UUID id = UUID.randomUUID();
+        ore(operaio("u-mario"), id, operaio.formatted(mario, sito, oggi, "\"hail\"")).andExpect(status().isBadRequest());
+        ore(operaio("u-mario"), id, operaio.formatted(mario, sito, oggi, "\"rain\""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.workerWeather").value("rain"));
+
+        ore(capocantiere(tenantA), id, """
+                {"role":"manager","workerId":"%s","siteId":"%s","workDate":"%s","managerHours":8,
+                 "workerWeather":"sunny","confirmed":true}
+                """.formatted(mario, sito, oggi))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.workerWeather").value("rain"));
+    }
+
     @Test
     void siteTableShowsOnlyTheKindsTheManagerCanSee() throws Exception {
         ore(capocantiere(tenantA), UUID.randomUUID(), capocantiereScrive(subappalto, "8", "0", false)).andExpect(status().isOk());

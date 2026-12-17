@@ -22,7 +22,7 @@ import jakarta.validation.constraints.Size;
  */
 public record OraLavoroDto(UUID id, UUID workerId, UUID siteId, LocalDate workDate, BigDecimal workerHours,
                            String workerActivity, BigDecimal workerCigHours, String workerCigReason,
-                           Instant workerSentAt, BigDecimal managerHours, String managerActivity,
+                           String workerWeather, Instant workerSentAt, BigDecimal managerHours, String managerActivity,
                            BigDecimal cigHours, String cigReason, String confirmedBy, Instant confirmedAt,
                            String enteredBy, BigDecimal effectiveHours, boolean differs,
                            BigDecimal effectiveCigHours, String effectiveCigReason, boolean cigDiffers,
@@ -31,9 +31,12 @@ public record OraLavoroDto(UUID id, UUID workerId, UUID siteId, LocalDate workDa
     /** Motivi della cassa integrazione: pioggia, neve o gelo, vento forte, caldo eccessivo, altro. */
     static final String MOTIVI_CIG = "rain|snow_frost|wind|heat|other";
 
+    /** Meteo della giornata (voce 1.12u): gli stessi valori del meteo del rapportino. */
+    static final String METEO = "sunny|cloudy|rain|snow|wind|fog";
+
     /**
      * Corpo di {@code PUT /api/work-hours/{id}}. {@code role} dice chi scrive: {@code worker} (l'operaio, o il
-     * caposquadra per lui) scrive solo i campi {@code worker*} (compresa la cassa integrazione proposta);
+     * caposquadra per lui) scrive solo i campi {@code worker*} (compresi cassa integrazione proposta e meteo);
      * {@code manager} (il capocantiere) solo {@code manager*}, {@code cigHours}, {@code cigReason} e
      * {@code confirmed}. Gli altri campi vengono ignorati. Con ore di cassa integrazione il motivo è obbligatorio.
      */
@@ -46,6 +49,7 @@ public record OraLavoroDto(UUID id, UUID workerId, UUID siteId, LocalDate workDa
             @Size(max = 2000) String workerActivity,
             @DecimalMin("0") @DecimalMax("24") BigDecimal workerCigHours,
             @Pattern(regexp = MOTIVI_CIG) String workerCigReason,
+            @Pattern(regexp = METEO) String workerWeather,
             boolean send,
             @DecimalMin("0") @DecimalMax("24") BigDecimal managerHours,
             @Size(max = 2000) String managerActivity,
@@ -113,7 +117,8 @@ public record OraLavoroDto(UUID id, UUID workerId, UUID siteId, LocalDate workDa
                 && (o.getCigHours().compareTo(o.getWorkerCigHours()) != 0
                         || !Objects.equals(o.getCigReason(), o.getWorkerCigReason()));
         return new OraLavoroDto(o.getId(), o.getWorkerId(), o.getSiteId(), o.getWorkDate(), o.getWorkerHours(),
-                o.getWorkerActivity(), o.getWorkerCigHours(), o.getWorkerCigReason(), o.getWorkerSentAt(),
+                o.getWorkerActivity(), o.getWorkerCigHours(), o.getWorkerCigReason(), o.getWorkerWeather(),
+                o.getWorkerSentAt(),
                 o.getManagerHours(), o.getManagerActivity(), o.getCigHours(), o.getCigReason(), o.getConfirmedBy(),
                 o.getConfirmedAt(), o.getEnteredBy(), effettive, diverse, o.cigEffettiva(), o.motivoCigEffettivo(),
                 cigDiversa, o.getVersion());

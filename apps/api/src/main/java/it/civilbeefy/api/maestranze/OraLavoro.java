@@ -61,6 +61,10 @@ public class OraLavoro {
     @Column(name = "worker_cig_reason")
     private String workerCigReason;
 
+    /** Meteo della giornata indicato dall'operaio (voce 1.12u). */
+    @Column(name = "worker_weather")
+    private String workerWeather;
+
     @Column(name = "confirmed_by")
     private String confirmedBy;
 
@@ -106,15 +110,16 @@ public class OraLavoro {
     }
 
     /**
-     * Ore, lavorazione e cassa integrazione proposta dall'operaio (scritte da lui o dal suo caposquadra);
-     * {@code invia} le manda al capocantiere. Il motivo resta solo se ci sono ore di cassa integrazione.
+     * Ore, lavorazione, cassa integrazione proposta e meteo dell'operaio (scritti da lui o dal suo caposquadra);
+     * {@code invia} li manda al capocantiere. Il motivo resta solo se ci sono ore di cassa integrazione.
      */
-    void scriviOperaio(BigDecimal ore, String attivita, BigDecimal cig, String motivoCig, boolean invia,
-                       String utente, Instant at) {
+    void scriviOperaio(BigDecimal ore, String attivita, BigDecimal cig, String motivoCig, String meteo,
+                       boolean invia, String utente, Instant at) {
         this.workerHours = ore;
         this.workerActivity = vuotoANull(attivita);
         this.workerCigHours = cig;
         this.workerCigReason = positive(cig) ? motivoCig : null;
+        this.workerWeather = meteo;
         this.workerSentAt = invia ? at : null;
         tocca(utente, at);
     }
@@ -201,6 +206,7 @@ public class OraLavoro {
     public String getCigReason() { return cigReason; }
     public BigDecimal getWorkerCigHours() { return workerCigHours; }
     public String getWorkerCigReason() { return workerCigReason; }
+    public String getWorkerWeather() { return workerWeather; }
     public String getConfirmedBy() { return confirmedBy; }
     public Instant getConfirmedAt() { return confirmedAt; }
     public String getEnteredBy() { return enteredBy; }
