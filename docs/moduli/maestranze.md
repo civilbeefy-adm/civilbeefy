@@ -280,6 +280,20 @@ Decisioni di Jorge del 17/12/2026 sul prototipo
   `OraLavoro.workerWeather`, `OraLavoroDto` (`workerWeather` nella risposta e nell'`Input` del ruolo `worker`, ignorato
   per `manager`). L'icona della nebbia del meteo (anche nel rapportino) è `foggy`.
 
+## Assegnare più persone a una squadra (voce 1.12v)
+Decisione di Jorge del 17/12/2026 sul prototipo
+[`docs/proposte/gestione-squadre-assegna-piu.html`](../proposte/gestione-squadre-assegna-piu.html).
+
+- In «Componi squadre», nelle «Persone senza squadra», una casella per ogni persona assegnabile (della ditta e libera:
+  `assegnabile()`); subappalto e cottimo non l'hanno. Toccare la riga seleziona la persona; il menu della persona
+  resta per le azioni sulla singola («Aggiungi alla squadra di …», «Nomina caposquadra»).
+- «Seleziona tutte» in testa all'elenco vale per le persone trovate dalla ricerca.
+- Con almeno una persona selezionata compare in basso una barra: «n selezionate», la squadra di destinazione,
+  «Annulla» e «Aggiungi». Dopo l'aggiunta un messaggio («n persone aggiunte alla squadra di …»), le persone evidenziate
+  nella squadra e la selezione vuota.
+- Una assegnazione per persona dalla outbox (`SquadreService.assegna`), come la singola: nessuna modifica a database
+  e API. Se una non riesce, le altre restano fatte e il messaggio lo dice.
+
 ## Ore inviate da subappalto e cottimo (voce 1.12f)
 Decisione di Alex del 12/12/2026 (punto 2): le ore del subappalto e del cottimo le invia la persona, se ha un utente
 collegato, oppure le scrive il capocantiere. Nessuna migrazione: si usano i campi `worker_*` e `worker_sent_at` di

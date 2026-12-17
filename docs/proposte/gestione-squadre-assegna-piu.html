@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proposta — Assegnare più persone a una squadra</title>
+<style>
+  :root{
+    --primary:#0b5e8a; --pc:#d3e8f7; --on-pc:#0a3b57; --tertiary:#f2b705; --on-tertiary:#2b2000;
+    --surface:#f7f9fc; --s1:#f1f4f8; --s2:#e8edf3; --outline:#c3ccd6; --ov:#dde3ea; --text:#1a1f24; --muted:#5b6670;
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#e9edf2;color:var(--text)}
+  .wrap{max-width:1400px;margin:0 auto;padding:32px 24px 64px}
+  h1{font-size:26px;margin:0 0 6px}
+  .lead{color:var(--muted);max-width:940px;line-height:1.5;margin:0 0 24px}
+  .stage{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:32px;align-items:start}
+  .lbl{font-size:13px;color:var(--muted);margin:0 0 10px;font-weight:600}
+  .app{background:var(--surface);border-radius:16px;padding:20px;border:1px solid var(--ov);position:relative}
+  .app h2{font-size:22px;margin:0 0 14px}
+  .seg{display:inline-flex;border:1px solid var(--outline);border-radius:8px;overflow:hidden;margin-bottom:16px}
+  .seg span{padding:9px 16px;font-size:14px;font-weight:600;color:var(--muted)}
+  .seg span.on{background:var(--pc);color:var(--on-pc)}
+  .squadra{background:#fff;border:1px solid var(--ov);border-radius:14px;overflow:hidden;margin-bottom:12px}
+  .sq-head{display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--s1)}
+  .sq-head b{font-size:15px}.sq-head small{display:block;color:var(--muted);font-size:13px}
+  .sq-head .sp{flex:1}
+  .p{display:flex;align-items:center;gap:12px;padding:10px 16px;border-top:1px solid var(--ov)}
+  .avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:12px;background:var(--pc);color:var(--on-pc);flex:none}
+  .avatar.capo{background:var(--tertiary);color:var(--on-tertiary)}
+  .nome{font-weight:600;font-size:15px}.ruolo{color:var(--muted);font-size:13px}
+  .tag{font-size:11px;background:var(--s2);border-radius:99px;padding:1px 8px;margin-left:6px;color:var(--muted)}
+  .btn{font:inherit;font-weight:600;font-size:14px;border-radius:99px;min-height:40px;padding:0 16px;border:0;cursor:pointer;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+  .btn.primario{background:var(--primary);color:#fff}.btn.primario:disabled{opacity:.4;cursor:default}
+  .btn.tonale{background:var(--pc);color:var(--on-pc)}
+  .btn.testo{background:transparent;color:var(--primary);padding:0 10px}
+  h3{font-size:16px;margin:22px 0 4px}
+  .aiuto{color:var(--muted);font-size:14px;margin:0 0 10px}
+  .elenco{background:#fff;border:1px solid var(--ov);border-radius:12px;overflow:hidden}
+  .elenco-head{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--s1);font-size:14px}
+  .elenco .p{cursor:pointer}
+  .elenco .p:hover{background:var(--s1)}
+  .elenco .p.sel{background:#eaf4fb}
+  input[type=checkbox]{width:20px;height:20px;accent-color:var(--primary);flex:none;cursor:pointer}
+  .p .sp{flex:1}
+  .icon{width:40px;height:40px;border-radius:50%;border:0;background:transparent;font-size:18px;color:var(--muted);cursor:pointer}
+  .cerca{border:1px solid var(--outline);border-radius:8px;padding:10px 12px;background:#fff;color:var(--muted);font-size:14px;margin-bottom:10px;width:min(100%,420px)}
+  /* barra azioni selezione */
+  .barra{position:sticky;bottom:12px;margin-top:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#1f2b36;color:#fff;border-radius:14px;padding:10px 12px 10px 18px;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+  .barra b{font-size:15px}
+  .barra .sp{flex:1}
+  .barra select{font:inherit;font-size:14px;border-radius:8px;border:0;padding:9px 10px;min-width:220px}
+  .barra .btn.testo{color:#cfe6f5}
+  .barra.nascosta{display:none}
+  .appena{animation:appena 1.4s ease-out}
+  @keyframes appena{from{background:#fff1c7}to{background:transparent}}
+  /* telefono */
+  .phone{width:390px;height:820px;border-radius:44px;border:10px solid #1b1f24;background:var(--surface);overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.2)}
+  .phone .app{height:100%;overflow:auto;border:0;border-radius:0;padding:16px 12px 24px}
+  .phone .seg{display:flex}.phone .seg span{flex:1;text-align:center;padding:9px 6px}
+  .phone .barra{bottom:8px;padding:10px 12px}
+  .phone .barra select{min-width:0;flex:1 1 100%}
+  .phone .barra .btn.primario{flex:1}
+  .phone .p{padding:12px}
+  .note{margin-top:36px;display:grid;grid-template-columns:1fr 1fr;gap:24px}
+  .note section{background:#fff;border-radius:12px;padding:18px 20px;border:1px solid var(--ov)}
+  .note h3{margin:0 0 10px}
+  .note ul{margin:0;padding-left:18px;line-height:1.6;font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Assegnare più persone a una squadra, in un colpo solo</h1>
+  <p class="lead">In «Componi squadre», nell'elenco <b>Persone senza squadra</b> ogni riga ha una casella. Appena ne selezioni una compare in basso una barra: scegli la squadra e premi «Aggiungi». Restano il menu della singola persona (anche «Nomina caposquadra») e il campo «Aggiungi persona» dentro la squadra. Il mock è interattivo: seleziona qualche persona, scegli la squadra e aggiungi.</p>
+  <div class="stage">
+    <div><p class="lbl">PC</p><div class="app" id="pc"></div></div>
+    <div><p class="lbl">Telefono</p><div class="phone"><div class="app" id="tel"></div></div></div>
+  </div>
+  <div class="note">
+    <section>
+      <h3>Come funziona</h3>
+      <ul>
+        <li>Una casella per ogni persona che si può assegnare (della ditta, libera). Chi non si può assegnare (subappalto, cottimo) non ha la casella.</li>
+        <li>In testa all'elenco «Seleziona tutte», che segue la ricerca: cerchi «muratore», selezioni tutti quelli trovati.</li>
+        <li>La barra in basso dice quante persone hai selezionato, ha la scelta della squadra, «Aggiungi» e «Annulla».</li>
+        <li>Dopo l'aggiunta: un messaggio («4 persone aggiunte alla squadra di Mario Rossi»), le persone compaiono nella squadra evidenziate un momento e la selezione si svuota.</li>
+        <li>Toccare la riga seleziona la persona; il menu ⋮ resta per le azioni sulla singola persona.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>Cosa resta uguale</h3>
+      <ul>
+        <li>Stesse regole: solo chi ha il permesso di modificare l'elenco vede caselle e barra; il server controlla ogni assegnazione come oggi.</li>
+        <li>Le assegnazioni passano dalla coda delle modifiche (anche senza rete), una per persona: se una non riesce, le altre restano fatte e il messaggio lo dice.</li>
+        <li>Nessuna modifica al database né all'API.</li>
+      </ul>
+    </section>
+  </div>
+</div>
+<script>
+const st={sel:new Set(),squadra:'',appena:new Set(),
+ squadre:[{id:'s1',capo:'Mario Rossi',membri:[{id:'m1',nome:'Luca Bianchi',ruolo:'Carpentiere'}]},
+          {id:'s2',capo:'Utente Operaio',membri:[{id:'m2',nome:'Operaio2 Utente',ruolo:'Muratore'}]}],
+ libere:[{id:'a',nome:'Anna Verdi',ruolo:'Gruista'},{id:'b',nome:'Bruno Gialli',ruolo:'Muratore'},{id:'c',nome:'Carla Neri',ruolo:'Muratore',disp:true},
+         {id:'d',nome:'Davide Blu',ruolo:'Manovale'},{id:'e',nome:'Elena Rosa',ruolo:'Elettricista',ext:'Subappalto'},{id:'f',nome:'Franco Viola',ruolo:'Manovale',disp:true}]};
+const ini=n=>n.split(' ').map(x=>x[0]).join('').toUpperCase();
+function vista(tel){
+  const ass=st.libere.filter(p=>!p.ext);
+  const tutte=ass.length&&ass.every(p=>st.sel.has(p.id));
+  return `<h2>Gestione squadre</h2>
+  <div class="seg"><span class="on">👥 Componi squadre</span><span>🕒 Ore del giorno</span></div>
+  ${st.squadre.map(s=>`<div class="squadra"><div class="sq-head"><span>▾</span><div><b>Squadra di ${s.capo}</b><small>${s.membri.length+1} persone</small></div><span class="sp"></span><button class="icon">⋮</button></div>
+    <div class="p"><span class="avatar capo">${ini(s.capo)}</span><div><div class="nome">${s.capo}</div><div class="ruolo">Caposquadra</div></div></div>
+    ${s.membri.map(m=>`<div class="p ${st.appena.has(m.id)?'appena':''}"><span class="avatar">${ini(m.nome)}</span><div><div class="nome">${m.nome}</div><div class="ruolo">${m.ruolo}</div></div><span class="sp"></span><button class="btn testo">Togli</button></div>`).join('')}
+  </div>`).join('')}
+  <h3>Persone senza squadra</h3>
+  <p class="aiuto">Seleziona una o più persone e aggiungile a una squadra.</p>
+  <div class="cerca">🔍 Cerca per nome, qualifica o ditta</div>
+  <div class="elenco">
+    <label class="elenco-head"><input type="checkbox" ${tutte?'checked':''} onchange="tutte(this.checked)"> Seleziona tutte <span style="color:var(--muted)">(${ass.length})</span></label>
+    ${st.libere.map(p=>`<div class="p ${st.sel.has(p.id)?'sel':''}" onclick="${p.ext?'':`tog('${p.id}')`}">
+      ${p.ext?'<span style="width:20px"></span>':`<input type="checkbox" ${st.sel.has(p.id)?'checked':''} onclick="event.stopPropagation();tog('${p.id}')" aria-label="Seleziona ${p.nome}">`}
+      <span class="avatar">${ini(p.nome)}</span><div><div class="nome">${p.nome}${p.ext?`<span class="tag">${p.ext}</span>`:''}${p.disp?'<span class="tag">Disponibile</span>':''}</div><div class="ruolo">${p.ruolo}</div></div>
+      <span class="sp"></span>${p.ext?'':'<button class="icon" onclick="event.stopPropagation()">⋮</button>'}</div>`).join('')}
+  </div>
+  <div class="barra ${st.sel.size?'':'nascosta'}">
+    <b>${st.sel.size} ${st.sel.size===1?'selezionata':'selezionate'}</b>
+    <select onchange="st.squadra=this.value;render()"><option value="">Aggiungi alla squadra…</option>${st.squadre.map(s=>`<option value="${s.id}" ${st.squadra===s.id?'selected':''}>Squadra di ${s.capo}</option>`).join('')}</select>
+    ${tel?'':'<span class="sp"></span>'}
+    <button class="btn testo" onclick="annulla()">Annulla</button>
+    <button class="btn primario" ${st.squadra?'':'disabled'} onclick="aggiungi()">Aggiungi</button>
+  </div>`;
+}
+function render(){document.getElementById('pc').innerHTML=vista(false);document.getElementById('tel').innerHTML=vista(true)}
+function tog(id){st.sel.has(id)?st.sel.delete(id):st.sel.add(id);render()}
+function tutte(v){st.libere.filter(p=>!p.ext).forEach(p=>v?st.sel.add(p.id):st.sel.delete(p.id));render()}
+function annulla(){st.sel.clear();st.squadra='';render()}
+function aggiungi(){const s=st.squadre.find(x=>x.id===st.squadra);st.appena=new Set(st.sel);
+  st.libere.filter(p=>st.sel.has(p.id)).forEach(p=>s.membri.push(p));st.libere=st.libere.filter(p=>!st.sel.has(p.id));annulla();setTimeout(()=>{st.appena.clear()},1500)}
+st.sel.add('b');st.sel.add('c');st.squadra='s1';render();
+</script>
+</body>
+</html>
