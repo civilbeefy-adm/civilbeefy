@@ -88,6 +88,13 @@ public class PersonaService {
         if (cambiaLaSquadra(input, esistente.orElse(null))) {
             nellAmbito(tenantId, utente, input.siteId(), esistente.map(Persona::getSiteId).orElse(null));
         }
+        UUID cantierePrima = esistente.filter(Persona::isActive).map(Persona::getSiteId).orElse(null);
+        if (cantierePrima != null && input.active() && input.siteId() != null
+                && !cantierePrima.equals(input.siteId())) {
+            // Una persona sta su un cantiere alla volta: per impegnarla altrove prima la si rilascia (voce 1.12w).
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "La persona è già impegnata su un altro cantiere: prima va rilasciata");
+        }
         if (input.siteId() != null && input.active() && !repository.esisteCantiere(tenantId, input.siteId())) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Cantiere non trovato");
         }
@@ -99,12 +106,11 @@ public class PersonaService {
         Persona p = repository.findByIdAndTenantId(id, tenantId).orElseGet(() -> new Persona(id, tenantId, utente, at));
         p.aggiorna(input, utente, at);
         p = repository.saveAndFlush(p);
-        if (p.isTeamLeader() && p.isActive()) {
-            // Un caposquadra rilasciato (senza cantiere) non guida una squadra: le sue persone restano dove sono.
-            if (p.getSiteId() != null) {
-                repository.seguonoIlCaposquadra(tenantId, id, p.getSiteId(), p.getSiteFrom(), p.getSiteUntil(), utente);
-            }
+        if (p.isTeamLeader() && p.isActive() && p.getSiteId() != null) {
+            repository.seguonoIlCaposquadra(tenantId, id, p.getSiteId(), p.getSiteFrom(), p.getSiteUntil(), utente);
         } else {
+            // Revocato, non attivo o rilasciato (senza cantiere): la squadra si scioglie, le persone restano sul
+            // cantiere dove sono (ADR 0066, punto 4; il rilascio dalla voce 1.12w).
             repository.liberaLaSquadra(tenantId, id, utente);
         }
         allineaRuolo(capoPrima, utentePrima, p.isTeamLeader(), p.getUserId(), utente);

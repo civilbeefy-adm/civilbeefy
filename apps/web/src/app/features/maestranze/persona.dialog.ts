@@ -258,14 +258,18 @@ const VUOTA: DatiPersona = {
                 [disabled]="!d.active"
               >
                 <mat-option [value]="null">Nessuno (disponibile)</mat-option>
-                @for (c of data.cantieri; track c.id) {
+                @for (c of cantieriScelta(); track c.id) {
                   <mat-option [value]="c.id">{{ c.etichetta }}</mat-option>
                 }
               </mat-select>
               <mat-hint>{{
-                d.kind === 'company'
-                  ? 'Senza squadra il cantiere si indica qui; in squadra vale quello della squadra'
-                  : 'Una persona sta su un solo cantiere alla volta'
+                cantiereSalvato()
+                  ? d.teamLeader
+                    ? 'Per un altro cantiere prima va rilasciata: rilasciando il caposquadra la squadra si scioglie'
+                    : 'Per un altro cantiere prima va rilasciata (Nessuno) e salvata'
+                  : d.kind === 'company'
+                    ? 'Senza squadra il cantiere si indica qui; in squadra vale quello della squadra'
+                    : 'Una persona sta su un solo cantiere alla volta'
               }}</mat-hint>
             </mat-form-field>
             @if (d.active && d.siteId) {
@@ -463,6 +467,21 @@ export class PersonaDialog {
     return d.siteFrom
       ? ` dal ${dataItaliana(d.siteFrom)}${d.siteUntil ? ` al ${dataItaliana(d.siteUntil)}` : ''}`
       : '';
+  }
+
+  /** Il cantiere su cui la persona è impegnata ora (salvato), se c'è. */
+  protected cantiereSalvato(): string | null {
+    const p = this.data.persona;
+    return p?.active ? p.siteId : null;
+  }
+
+  /**
+   * Cantieri tra cui scegliere: chi è già impegnato vede solo il suo, perché un altro cantiere richiede prima il
+   * rilascio (voce 1.12w); gli altri tutti.
+   */
+  protected cantieriScelta(): Opzione[] {
+    const salvato = this.cantiereSalvato();
+    return salvato ? this.data.cantieri.filter((c) => c.id === salvato) : this.data.cantieri;
   }
 
   protected etichetta(opzioni: Opzione[], id: string | null): string {
