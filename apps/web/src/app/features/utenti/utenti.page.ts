@@ -300,7 +300,11 @@ function dimensioneSalvata(): number {
         <div class="banner error" role="alert"><mat-icon>error</mat-icon>{{ error() }}</div>
       }
 
-      <mat-tab-group [(selectedIndex)]="scheda" animationDuration="0ms">
+      <mat-tab-group
+        [(selectedIndex)]="scheda"
+        (selectedIndexChange)="cambiaScheda($event)"
+        animationDuration="0ms"
+      >
         <mat-tab label="Utenti">
           <div class="strumenti">
             <mat-form-field class="ricerca" subscriptSizing="dynamic">
@@ -545,6 +549,16 @@ export class UtentiPage implements OnInit {
 
   isMe(u: UtenteAzienda): boolean {
     return u.id === this.profile.me()?.userId;
+  }
+
+  /**
+   * Tornando su «Utenti» l'elenco si rilegge sempre (un'importazione può aver creato utenti nel frattempo);
+   * «Importazioni» si rilegge da sola a ogni apertura.
+   */
+  cambiaScheda(indice: number): void {
+    if (indice === 0) {
+      void this.reload();
+    }
   }
 
   cerca(testo: string): void {

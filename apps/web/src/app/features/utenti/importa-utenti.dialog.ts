@@ -4,6 +4,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
@@ -17,6 +18,11 @@ import {
   RIGHE_MASSIME,
   RigaImport,
   controllaRighe,
+  giaPresenti,
+  Problema,
+  rigaCorrisponde,
+  StatoRiga,
+  statoRiga,
   costruisciRighe,
   formaCella,
   leggiFile,
@@ -25,6 +31,7 @@ import {
   valoriDistinti,
   valoriRuoloInviabili,
 } from './importa-utenti.logica';
+import { etichetteRuoli } from './utenti.logica';
 import {
   Importazione,
   RuoloDisponibile,
@@ -64,6 +71,7 @@ function lettera(i: number): string {
     MatDialogModule,
     MatFormFieldModule,
     MatIconModule,
+    MatInputModule,
     MatProgressBarModule,
     MatSelectModule,
     MatSlideToggleModule,
@@ -327,22 +335,29 @@ function lettera(i: number): string {
         }
 
         @case ('anteprima') {
-          <div class="riepilogo" role="status">
-            <span
-              ><strong>{{ pronte() }}</strong> pronte</span
-            >
-            @if (conProblemi() > 0) {
-              <span class="problema"
-                ><strong>{{ conProblemi() }}</strong> da correggere (non verranno create)</span
+          <div class="filtri" role="status">
+            @for (g of gruppi(); track g.id) {
+              <button
+                type="button"
+                class="filtro {{ g.id }}"
+                [class.attivo]="filtro() === g.id"
+                [attr.aria-pressed]="filtro() === g.id"
+                (click)="filtro.set(g.id)"
+                [attr.data-testid]="'filtro-' + g.id"
               >
-            }
-            @if (scartate() > 0) {
-              <span
-                ><strong>{{ scartate() }}</strong> scartate</span
-              >
+                <strong>{{ g.numero }}</strong> {{ g.etichetta }}
+              </button>
             }
             <span class="muted">{{ postiTesto() }}</span>
           </div>
+          @if (presenti() > 0) {
+            <p class="nota" data-testid="nota-presenti">
+              <mat-icon aria-hidden="true">info</mat-icon>
+              {{ presenti() }} {{ presenti() === 1 ? 'persona è' : 'persone sono' }} già
+              nell'azienda (stessa email): non {{ presenti() === 1 ? 'viene' : 'vengono' }}
+              importate. Le trovi in «Già presenti», con i ruoli che hanno oggi.
+            </p>
+          }
           <p class="muted" data-testid="import-senza-email">
             Gli utenti si creano in background <strong>senza email d'invito</strong>: l'esito di
             ogni persona si segue in «Importazioni» e gli inviti si mandano poi dall'elenco degli
@@ -371,8 +386,21 @@ function lettera(i: number): string {
               <mat-hint>Poi puoi cambiarlo riga per riga.</mat-hint>
             </mat-form-field>
           }
+          <div class="strumenti-righe">
+            <mat-form-field class="cerca-righe" subscriptSizing="dynamic">
+              <mat-icon matPrefix>search</mat-icon>
+              <mat-label>Cerca nelle righe</mat-label>
+              <input
+                matInput
+                [value]="ricerca()"
+                (input)="ricerca.set($any($event.target).value)"
+                placeholder="Nome, cognome, email, ruolo del file…"
+                data-testid="cerca-righe"
+              />
+            </mat-form-field>
+          </div>
           <div class="tabella">
-            <table mat-table [dataSource]="righe()">
+            <table mat-table [dataSource]="visibili()">
               <ng-container matColumnDef="includi">
                 <th mat-header-cell *matHeaderCellDef>Importa</th>
                 <td mat-cell *matCellDef="let r">
@@ -381,6 +409,26 @@ function lettera(i: number): string {
                     (change)="includi(r, $event.checked)"
                     [attr.aria-label]="'Importa la riga ' + r.n"
                   />
+                </td>
+              </ng-container>
+              <ng-container matColumnDef="stato">
+                <th mat-header-cell *matHeaderCellDef>Stato</th>
+                <td mat-cell *matCellDef="let r">
+                  @switch (esame(r).stato) {
+                    @case ('nuova') {
+                      <span class="etichetta nuova">Da creare</span>
+                    }
+                    @case ('presente') {
+                      <span class="etichetta presente">Già presente</span>
+                      <div class="sotto">{{ ruoliEsistente(r) }}</div>
+                    }
+                    @case ('correggere') {
+                      <span class="etichetta correggere">Da correggere</span>
+                    }
+                    @default {
+                      <span class="etichetta scartata">Scartata</span>
+                    }
+                  }
                 </td>
               </ng-container>
               <ng-container matColumnDef="n">
@@ -396,7 +444,11 @@ function lettera(i: number): string {
                     (input)="modifica(r, 'nome', $event)"
                     [disabled]="!r.includi"
                     [attr.aria-label]="'Nome, riga ' + r.n"
+                    [class.cella-errata]="!!errore(r, 'nome')"
                   />
+                  @if (errore(r, 'nome'); as e) {
+                    <div class="errore-cella">{{ e }}</div>
+                  }
                 </td>
               </ng-container>
               <ng-container matColumnDef="cognome">
@@ -408,7 +460,11 @@ function lettera(i: number): string {
                     (input)="modifica(r, 'cognome', $event)"
                     [disabled]="!r.includi"
                     [attr.aria-label]="'Cognome, riga ' + r.n"
+                    [class.cella-errata]="!!errore(r, 'cognome')"
                   />
+                  @if (errore(r, 'cognome'); as e) {
+                    <div class="errore-cella">{{ e }}</div>
+                  }
                 </td>
               </ng-container>
               <ng-container matColumnDef="email">
@@ -422,7 +478,11 @@ function lettera(i: number): string {
                     (input)="modifica(r, 'email', $event)"
                     [disabled]="!r.includi"
                     [attr.aria-label]="'Email, riga ' + r.n"
+                    [class.cella-errata]="!!errore(r, 'email')"
                   />
+                  @if (errore(r, 'email'); as e) {
+                    <div class="errore-cella">{{ e }}</div>
+                  }
                 </td>
               </ng-container>
               <ng-container matColumnDef="ruolo">
@@ -440,34 +500,22 @@ function lettera(i: number): string {
                       <mat-option [value]="ruolo.code">{{ ruolo.label }}</mat-option>
                     }
                   </mat-select>
-                </td>
-              </ng-container>
-              <ng-container matColumnDef="controllo">
-                <th mat-header-cell *matHeaderCellDef>Controllo</th>
-                <td mat-cell *matCellDef="let r; let i = index">
-                  @if (!r.includi) {
-                    <span class="stato muted"
-                      ><mat-icon aria-hidden="true">block</mat-icon>Scartata</span
-                    >
-                  } @else if (problemi()[i].length === 0) {
-                    <span class="stato ok"
-                      ><mat-icon aria-hidden="true">check_circle</mat-icon>Pronta</span
-                    >
-                  } @else {
-                    <span class="stato ko"
-                      ><mat-icon aria-hidden="true">error</mat-icon
-                      >{{ problemi()[i].join('; ') }}</span
-                    >
+                  @if (errore(r, 'ruolo'); as e) {
+                    <div class="errore-cella">{{ e }}</div>
                   }
                 </td>
               </ng-container>
               <tr mat-header-row *matHeaderRowDef="colonneTabella; sticky: true"></tr>
               <tr
                 mat-row
-                *matRowDef="let row; columns: colonneTabella; let i = index"
-                [class.riga-errore]="row.includi && problemi()[i].length > 0"
+                *matRowDef="let row; columns: colonneTabella"
+                [class.riga-errore]="esame(row).stato === 'correggere'"
+                [class.riga-presente]="esame(row).stato === 'presente'"
               ></tr>
             </table>
+            @if (visibili().length === 0) {
+              <div class="vuoto">Nessuna riga in questo gruppo o per questa ricerca.</div>
+            }
           </div>
         }
       }
@@ -603,16 +651,6 @@ function lettera(i: number): string {
     .cella-ruolo {
       min-width: 150px;
     }
-    .riepilogo {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px 24px;
-      margin-bottom: 12px;
-      font: var(--mat-sys-body-large);
-    }
-    .riepilogo .problema {
-      color: var(--mat-sys-error);
-    }
     .tabella {
       max-height: 50vh;
       overflow: auto;
@@ -648,22 +686,85 @@ function lettera(i: number): string {
       color: var(--mat-sys-on-surface-variant);
       text-decoration: line-through;
     }
-    .stato {
-      display: inline-flex;
+    .filtri {
+      display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
+      margin-bottom: 12px;
     }
-    .stato mat-icon {
-      flex: none;
-      font-size: 18px;
-      width: 18px;
-      height: 18px;
+    .filtro {
+      padding: 6px 12px;
+      border: 1px solid var(--mat-sys-outline-variant);
+      border-radius: var(--mat-sys-corner-full);
+      background: transparent;
+      color: var(--mat-sys-on-surface);
+      font: var(--mat-sys-label-large);
+      cursor: pointer;
     }
-    .stato.ok {
-      color: var(--mat-sys-primary);
+    .filtro.attivo {
+      background: var(--mat-sys-secondary-container);
+      border-color: var(--mat-sys-secondary-container);
+      color: var(--mat-sys-on-secondary-container);
     }
-    .stato.ko {
+    .filtro.correggere strong {
       color: var(--mat-sys-error);
+    }
+    .nota {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 8px;
+      color: var(--mat-sys-on-surface-variant);
+    }
+    .strumenti-righe {
+      margin-bottom: 8px;
+    }
+    .cerca-righe {
+      width: min(420px, 100%);
+    }
+    .etichetta {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: var(--mat-sys-corner-full);
+      font: var(--mat-sys-label-medium);
+      white-space: nowrap;
+    }
+    .etichetta.nuova {
+      background: var(--mat-sys-primary-container);
+      color: var(--mat-sys-on-primary-container);
+    }
+    .etichetta.presente {
+      background: var(--mat-sys-tertiary-container);
+      color: var(--mat-sys-on-tertiary-container);
+    }
+    .etichetta.correggere {
+      background: var(--mat-sys-error-container);
+      color: var(--mat-sys-on-error-container);
+    }
+    .etichetta.scartata {
+      background: var(--mat-sys-surface-container-high);
+      color: var(--mat-sys-on-surface-variant);
+    }
+    .sotto {
+      margin-top: 2px;
+      font: var(--mat-sys-body-small);
+      color: var(--mat-sys-on-surface-variant);
+    }
+    .cella.cella-errata {
+      border-color: var(--mat-sys-error);
+    }
+    .errore-cella {
+      padding: 2px 8px 0;
+      font: var(--mat-sys-body-small);
+      color: var(--mat-sys-error);
+    }
+    .vuoto {
+      padding: 16px;
+      color: var(--mat-sys-on-surface-variant);
+    }
+    tr.riga-presente td {
+      background: color-mix(in srgb, var(--mat-sys-tertiary-container) 25%, transparent);
     }
     tr.riga-errore td {
       background: color-mix(in srgb, var(--mat-sys-error-container) 35%, transparent);
@@ -702,7 +803,7 @@ export class ImportaUtentiDialog {
 
   readonly passi = PASSI;
   readonly massimo = RIGHE_MASSIME;
-  readonly colonneTabella = ['includi', 'n', 'nome', 'cognome', 'email', 'ruolo', 'controllo'];
+  readonly colonneTabella = ['includi', 'stato', 'n', 'nome', 'cognome', 'email', 'ruolo'];
 
   readonly passo = signal<Passo>('file');
   readonly indicePasso = computed(() => PASSI.findIndex((p) => p.id === this.passo()));
@@ -756,12 +857,69 @@ export class ImportaUtentiDialog {
     this.modifiche();
     return controllaRighe(this.righe(), { esistenti: this.data.users, ruoli: this.data.roles });
   });
-  readonly pronte = computed(
-    () => this.righe().filter((r, i) => r.includi && this.problemi()[i].length === 0).length,
+  private readonly esistenti = computed(() => {
+    this.modifiche();
+    return giaPresenti(this.righe(), this.data.users);
+  });
+  /** Esito dei controlli di ogni riga, per oggetto riga (la tabella mostra solo le righe filtrate). */
+  private readonly esami = computed(() => {
+    const problemi = this.problemi();
+    const esistenti = this.esistenti();
+    return new Map(
+      this.righe().map((r, i) => [
+        r,
+        {
+          problemi: problemi[i],
+          esistente: esistenti[i],
+          stato: statoRiga(r, problemi[i], esistenti[i]),
+        },
+      ]),
+    );
+  });
+  private conStato(stato: StatoRiga): number {
+    return [...this.esami().values()].filter((e) => e.stato === stato).length;
+  }
+  readonly pronte = computed(() => this.conStato('nuova'));
+  readonly presenti = computed(() => this.conStato('presente'));
+  readonly conProblemi = computed(() => this.conStato('correggere'));
+  readonly filtro = signal<StatoRiga | 'tutte'>('tutte');
+  readonly ricerca = signal('');
+  readonly gruppi = computed(() => [
+    { id: 'tutte' as const, etichetta: 'righe', numero: this.righe().length },
+    { id: 'nuova' as const, etichetta: 'da creare', numero: this.pronte() },
+    { id: 'presente' as const, etichetta: 'già presenti', numero: this.presenti() },
+    { id: 'correggere' as const, etichetta: 'da correggere', numero: this.conProblemi() },
+    { id: 'scartata' as const, etichetta: 'scartate', numero: this.scartate() },
+  ]);
+  readonly visibili = computed(() =>
+    this.righe().filter(
+      (r) =>
+        (this.filtro() === 'tutte' || this.esame(r).stato === this.filtro()) &&
+        rigaCorrisponde(r, this.ricerca()),
+    ),
   );
-  readonly conProblemi = computed(
-    () => this.righe().filter((r, i) => r.includi && this.problemi()[i].length > 0).length,
-  );
+
+  esame(r: RigaImport): {
+    problemi: Problema[];
+    esistente: UtenteAzienda | null;
+    stato: StatoRiga;
+  } {
+    return this.esami().get(r) ?? { problemi: [], esistente: null, stato: 'nuova' };
+  }
+
+  /** Testo dei problemi di una cella, da mostrare sotto la cella stessa. */
+  errore(r: RigaImport, campo: Problema['campo']): string | null {
+    const testi = this.esame(r)
+      .problemi.filter((p) => p.campo === campo)
+      .map((p) => p.testo);
+    return testi.length ? testi.join('; ') : null;
+  }
+
+  ruoliEsistente(r: RigaImport): string {
+    const u = this.esame(r).esistente;
+    return u ? `Oggi: ${etichetteRuoli(u.roles, this.data.roles)}` : '';
+  }
+
   readonly scartate = computed(() => {
     this.modifiche();
     return this.righe().filter((r) => !r.includi).length;
@@ -1017,9 +1175,8 @@ export class ImportaUtentiDialog {
    * l'esito di ognuna si segue nello storico delle importazioni della pagina. La finestra si chiude subito.
    */
   async crea(): Promise<void> {
-    const problemi = this.problemi();
     const rows = this.righe()
-      .filter((r, i) => r.includi && problemi[i].length === 0)
+      .filter((r) => this.esame(r).stato === 'nuova')
       .map((r) => ({
         email: r.email.trim(),
         firstName: r.nome.trim(),

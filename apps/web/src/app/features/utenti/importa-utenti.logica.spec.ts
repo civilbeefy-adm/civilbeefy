@@ -1,6 +1,9 @@
 import {
   MAPPATURA_VUOTA,
   controllaRighe,
+  giaPresenti,
+  rigaCorrisponde,
+  statoRiga,
   costruisciRighe,
   csvErrori,
   formaCella,
@@ -9,6 +12,11 @@ import {
   valoriRuoloInviabili,
 } from './importa-utenti.logica';
 import { RuoloDisponibile, UtenteAzienda } from './utenti.service';
+
+/** Solo i testi dei problemi, riga per riga. */
+function testi(...args: Parameters<typeof controllaRighe>): string[][] {
+  return controllaRighe(...args).map((ps) => ps.map((p) => p.testo));
+}
 
 const RUOLI: RuoloDisponibile[] = [
   { code: 'admin', label: 'Amministratore', kind: 'system' },
@@ -75,7 +83,7 @@ describe('righe e controlli', () => {
       ASSOCIAZIONE,
     );
     expect(righe[0].ruolo).toBe('capo');
-    expect(controllaRighe(righe, ctx())).toEqual([[]]);
+    expect(testi(righe, ctx())).toEqual([[]]);
   });
 
   it('segnala campi mancanti, email non valida, ruolo non associato', () => {
@@ -86,7 +94,7 @@ describe('righe e controlli', () => {
       email: 2,
       ruolo: 3,
     });
-    const [problemi] = controllaRighe(righe, ctx());
+    const [problemi] = testi(righe, ctx());
     expect(problemi).toContain('manca il nome');
     expect(problemi).toContain('email non valida');
     expect(problemi).toContain('scegli il ruolo («Geometra» non è associato)');
@@ -100,14 +108,14 @@ describe('righe e controlli', () => {
       email: 2,
     });
     expect(riga.ruolo).toBeNull();
-    expect(controllaRighe([riga], ctx())[0]).toEqual(['scegli il ruolo']);
+    expect(testi([riga], ctx())[0]).toEqual(['scegli il ruolo']);
     riga.ruolo = 'operator';
-    expect(controllaRighe([riga], ctx())[0]).toEqual([]);
+    expect(testi([riga], ctx())[0]).toEqual([]);
     riga.ruolo = 'sparito';
-    expect(controllaRighe([riga], ctx())[0]).toEqual(['ruolo non più disponibile']);
+    expect(testi([riga], ctx())[0]).toEqual(['ruolo non più disponibile']);
   });
 
-  it('segnala utenti già presenti e duplicati nel file; una riga scartata non conta', () => {
+  it('chi è già nell’azienda va tra i «già presenti», non tra gli errori; i duplicati nel file sì', () => {
     const righe = costruisciRighe(
       [
         ['Anna', 'Bianchi', 'anna@x.it'],
@@ -117,12 +125,34 @@ describe('righe e controlli', () => {
       { ...MAPPATURA_VUOTA, nome: 0, cognome: 1, email: 2 },
     );
     righe.forEach((r) => (r.ruolo = 'operator'));
-    const esiti = controllaRighe(righe, ctx([utente('altro', 'ESISTE@x.it')]));
-    expect(esiti[0]).toEqual([]);
-    expect(esiti[1]).toEqual(expect.arrayContaining(['email ripetuta nel file']));
-    expect(esiti[2]).toContain('email già presente nell’azienda');
+    const esistente = utente('altro', 'ESISTE@x.it');
+    const problemi = controllaRighe(righe, ctx([esistente]));
+    expect(problemi[0]).toEqual([]);
+    expect(problemi[1]).toEqual([{ campo: 'email', testo: 'email ripetuta nel file' }]);
+    expect(problemi[2]).toEqual([]);
+    const presenti = giaPresenti(righe, [esistente]);
+    expect(presenti).toEqual([null, null, esistente]);
+    expect(righe.map((r, i) => statoRiga(r, problemi[i], presenti[i]))).toEqual([
+      'nuova',
+      'correggere',
+      'presente',
+    ]);
     righe[1].includi = false;
-    expect(controllaRighe(righe, ctx())[1]).toEqual([]);
+    expect(testi(righe, ctx())[1]).toEqual([]);
+    expect(statoRiga(righe[1], [], null)).toBe('scartata');
+  });
+
+  it('la ricerca nelle righe guarda nome, cognome, email e ruolo del file', () => {
+    const [r] = costruisciRighe([['Lucìa', 'Verdi', 'l@x.it', 'Capo']], {
+      ...MAPPATURA_VUOTA,
+      nome: 0,
+      cognome: 1,
+      email: 2,
+      ruolo: 3,
+    });
+    expect(rigaCorrisponde(r, 'lucia capo')).toBe(true);
+    expect(rigaCorrisponde(r, 'rossi')).toBe(false);
+    expect(rigaCorrisponde(r, '')).toBe(true);
   });
 
   it('il CSV degli errori ha una riga per persona non importata, con il motivo', () => {
@@ -147,7 +177,7 @@ describe('file di prova con righe incomplete', () => {
   const mappatura = { ...MAPPATURA_VUOTA, nome: 0, cognome: 1, ruolo: 2, email: 3 };
   const [, ...corpo] = leggiCsv(csv);
   const righe = costruisciRighe(corpo, mappatura, { Manager: 'capo', Operaio: 'operator' });
-  const problemi = controllaRighe(righe, { esistenti: [], ruoli: RUOLI });
+  const problemi = testi(righe, { esistenti: [], ruoli: RUOLI });
 
   it('divide «Mario Rossi» della colonna del nome riga per riga e ripulisce gli spazi', () => {
     expect(righe.map((r) => [r.nome, r.cognome])).toEqual([
