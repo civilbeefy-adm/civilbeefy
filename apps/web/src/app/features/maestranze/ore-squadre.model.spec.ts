@@ -18,6 +18,7 @@ function riga(campi: Partial<RigaOre> = {}): RigaOre {
     workerActivity: null,
     workerCigHours: null,
     workerCigReason: null,
+    workerWeather: null,
     workerSentAt: null,
     managerHours: null,
     managerActivity: null,

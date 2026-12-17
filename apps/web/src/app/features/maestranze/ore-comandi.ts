@@ -21,7 +21,7 @@ export function formatoOre(n: number | null | undefined): string {
   selector: 'app-scelta-giorno',
   imports: [MatButtonModule, MatIconModule, CampoDataComponent],
   template: `
-    <div class="giorno">
+    <div class="giorno" [class.centrato]="centrato()">
       <button mat-icon-button type="button" (click)="sposta(-1)" aria-label="Giorno precedente">
         <mat-icon>chevron_left</mat-icon>
       </button>
@@ -52,6 +52,9 @@ export function formatoOre(n: number | null | undefined): string {
       gap: 4px;
       flex-wrap: wrap;
     }
+    .giorno.centrato {
+      justify-content: center;
+    }
     .testo {
       display: flex;
       flex-direction: column;
@@ -78,6 +81,8 @@ export function formatoOre(n: number | null | undefined): string {
 export class SceltaGiornoComponent {
   readonly giorno = model.required<string>();
   readonly massimo = input<string | null>(null);
+  /** Giorno al centro della pagina (Gestione squadre, voce 1.12u). */
+  readonly centrato = input(false);
   readonly conCalendario = input(false);
 
   protected readonly etichetta = computed(() =>

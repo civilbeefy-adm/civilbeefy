@@ -40,6 +40,8 @@ non si sovrascrivono mai a vicenda:
 - `manager_hours`, `manager_activity` (scritti dal capocantiere);
 - `worker_cig_hours`, `worker_cig_reason` (cassa integrazione **proposta** dall'operaio o dal caposquadra per lui,
   1.12e, **V28**);
+- `worker_weather` (meteo della giornata indicato dall'operaio o dal caposquadra per lui: `sunny`, `cloudy`, `rain`,
+  `snow`, `wind`, `fog`; facoltativo, 1.12u, **V39**);
 - `cig_hours`, `cig_reason` (cassa integrazione del capocantiere, es. pioggia: 4 h lavoro + 4 h CIG; vuota = vale
   la proposta). Motivi: `rain` pioggia, `snow_frost` neve o gelo, `wind` vento forte, `heat` caldo eccessivo,
   `other` altro; con ore di cassa integrazione il motivo è obbligatorio e ore lavorate + cassa integrazione non
@@ -273,6 +275,10 @@ Decisioni di Jorge del 17/12/2026 sul prototipo
   suo meteo.
 - **Data del giorno** al centro della pagina, con ‹ e › ai lati.
 - **Componi squadre**: le squadre si richiudono come in «Ore del giorno».
+- **Codice**: `riga-ore.component.ts` (riga a campi con l'etichetta sopra e larghezze fisse, meteo con
+  `mat-button-toggle-group`; «Reinvia» dopo il primo invio), `SceltaGiornoComponent` con `centrato`; backend
+  `OraLavoro.workerWeather`, `OraLavoroDto` (`workerWeather` nella risposta e nell'`Input` del ruolo `worker`, ignorato
+  per `manager`). L'icona della nebbia del meteo (anche nel rapportino) è `foggy`.
 
 ## Ore inviate da subappalto e cottimo (voce 1.12f)
 Decisione di Alex del 12/12/2026 (punto 2): le ore del subappalto e del cottimo le invia la persona, se ha un utente

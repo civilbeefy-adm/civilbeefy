@@ -6,6 +6,7 @@ import { ProfiloService } from '../../core/profilo/profilo.service';
 import { SincronizzazioneService } from '../../core/sincronizzazione/sincronizzazione.service';
 import { LOCAL_DB } from '../../db/db-locale';
 import { TipoPersona } from './personale.service';
+import type { Meteo } from '../rapportini/rapportini.service';
 
 /** Persona come la vedono le pagine delle ore: senza costo orario. */
 export interface PersonaOre {
@@ -38,6 +39,8 @@ export interface RigaOre {
   /** Cassa integrazione proposta dall'operaio (o dal caposquadra per lui), con il motivo. */
   workerCigHours: number | null;
   workerCigReason: MotivoCig | null;
+  /** Meteo della giornata indicato dall'operaio (voce 1.12u). */
+  workerWeather: Meteo | null;
   workerSentAt: string | null;
   managerHours: number | null;
   managerActivity: string | null;
@@ -110,6 +113,7 @@ export interface DatiOperaio {
   workerActivity: string | null;
   workerCigHours: number | null;
   workerCigReason: MotivoCig | null;
+  workerWeather: Meteo | null;
   send: boolean;
 }
 
@@ -293,6 +297,7 @@ export class OreService {
       workerActivity: dati.workerActivity?.trim() || null,
       workerCigHours: dati.workerCigHours,
       workerCigReason: dati.workerCigHours ? dati.workerCigReason : null,
+      workerWeather: dati.workerWeather,
       workerSentAt: dati.send ? new Date().toISOString() : null,
     };
     return this.accoda(aggiornata, { role: 'worker', ...dati });
@@ -363,6 +368,7 @@ export class OreService {
       workerActivity: null,
       workerCigHours: null,
       workerCigReason: null,
+      workerWeather: null,
       workerSentAt: null,
       managerHours: null,
       managerActivity: null,

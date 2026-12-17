@@ -105,7 +105,7 @@ const SUGGERIMENTI = 8;
         </mat-button-toggle-group>
       }
       @if (!componi()) {
-        <app-scelta-giorno [(giorno)]="giorno" [massimo]="oggi" />
+        <app-scelta-giorno [(giorno)]="giorno" [massimo]="oggi" [centrato]="true" />
       }
       @if (offline()) {
         <p class="avviso" role="status">
@@ -131,15 +131,30 @@ const SUGGERIMENTI = 8;
                 </p>
               }
               @for (s of squadre(); track s.capo.id) {
-                <article class="squadra" [attr.aria-label]="nome(s.capo)" data-testid="squad">
+                <article
+                  class="squadra"
+                  [class.chiusa]="chiusa(s)"
+                  [attr.aria-label]="nome(s.capo)"
+                  data-testid="squad"
+                >
                   <header>
-                    <span class="titolo">
-                      <h3>{{ nome(s.capo) }}</h3>
-                      <span class="conta">
-                        {{ s.membri.length + 1 }}
-                        {{ s.membri.length === 0 ? 'persona' : 'persone' }}
+                    <button
+                      type="button"
+                      class="apri"
+                      (click)="apriChiudi(s)"
+                      [attr.aria-expanded]="!chiusa(s)"
+                    >
+                      <mat-icon aria-hidden="true">{{
+                        chiusa(s) ? 'chevron_right' : 'expand_more'
+                      }}</mat-icon>
+                      <span class="titolo">
+                        <h3>{{ nome(s.capo) }}</h3>
+                        <span class="conta">
+                          {{ s.membri.length + 1 }}
+                          {{ s.membri.length === 0 ? 'persona' : 'persone' }}
+                        </span>
                       </span>
-                    </span>
+                    </button>
                     @if (!s.capo.userId) {
                       <mat-icon
                         class="senza-utente"
@@ -163,55 +178,57 @@ const SUGGERIMENTI = 8;
                       </button>
                     </mat-menu>
                   </header>
-                  @for (m of [s.capo].concat(s.membri); track m.id) {
-                    <app-riga-ore
-                      [class.appena]="appena() === m.id"
-                      [persona]="m"
-                      [giorno]="giorno()"
-                      modo="nome"
-                      [capo]="m.id === s.capo.id"
-                    >
-                      @if (m.id !== s.capo.id) {
-                        <button
-                          mat-button
-                          (click)="togli(m)"
-                          [attr.aria-label]="'Togli ' + nomeCompleto(m) + ' dalla squadra'"
-                        >
-                          <mat-icon>person_remove</mat-icon>Togli
-                        </button>
-                      }
-                    </app-riga-ore>
-                  }
-                  <div class="aggiungi-riga">
-                    <mat-form-field class="aggiungi" subscriptSizing="dynamic">
-                      <mat-label>Aggiungi persona</mat-label>
-                      <mat-icon matPrefix>person_add</mat-icon>
-                      <input
-                        #campo
-                        matInput
-                        [matAutocomplete]="acSquadra"
-                        (input)="scrivi(s.capo.id, campo.value)"
-                        data-testid="add-member"
-                      />
-                      <mat-autocomplete
-                        #acSquadra="matAutocomplete"
-                        (optionSelected)="
-                          aggiungi($event, s.capo); campo.value = ''; scrivi(s.capo.id, '')
-                        "
+                  @if (!chiusa(s)) {
+                    @for (m of [s.capo].concat(s.membri); track m.id) {
+                      <app-riga-ore
+                        [class.appena]="appena() === m.id"
+                        [persona]="m"
+                        [giorno]="giorno()"
+                        modo="nome"
+                        [capo]="m.id === s.capo.id"
                       >
-                        @for (p of candidati(s.capo.id); track p.id) {
-                          <mat-option [value]="p.id">
-                            {{ nomeCompleto(p) }}
-                            @if (p.qualification) {
-                              <span class="opzione-dettaglio">{{ p.qualification }}</span>
-                            }
-                          </mat-option>
-                        } @empty {
-                          <mat-option disabled>Nessuna persona libera</mat-option>
+                        @if (m.id !== s.capo.id) {
+                          <button
+                            mat-button
+                            (click)="togli(m)"
+                            [attr.aria-label]="'Togli ' + nomeCompleto(m) + ' dalla squadra'"
+                          >
+                            <mat-icon>person_remove</mat-icon>Togli
+                          </button>
                         }
-                      </mat-autocomplete>
-                    </mat-form-field>
-                  </div>
+                      </app-riga-ore>
+                    }
+                    <div class="aggiungi-riga">
+                      <mat-form-field class="aggiungi" subscriptSizing="dynamic">
+                        <mat-label>Aggiungi persona</mat-label>
+                        <mat-icon matPrefix>person_add</mat-icon>
+                        <input
+                          #campo
+                          matInput
+                          [matAutocomplete]="acSquadra"
+                          (input)="scrivi(s.capo.id, campo.value)"
+                          data-testid="add-member"
+                        />
+                        <mat-autocomplete
+                          #acSquadra="matAutocomplete"
+                          (optionSelected)="
+                            aggiungi($event, s.capo); campo.value = ''; scrivi(s.capo.id, '')
+                          "
+                        >
+                          @for (p of candidati(s.capo.id); track p.id) {
+                            <mat-option [value]="p.id">
+                              {{ nomeCompleto(p) }}
+                              @if (p.qualification) {
+                                <span class="opzione-dettaglio">{{ p.qualification }}</span>
+                              }
+                            </mat-option>
+                          } @empty {
+                            <mat-option disabled>Nessuna persona libera</mat-option>
+                          }
+                        </mat-autocomplete>
+                      </mat-form-field>
+                    </div>
+                  }
                 </article>
               }
             </section>
