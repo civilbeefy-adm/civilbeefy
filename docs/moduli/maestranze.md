@@ -74,6 +74,8 @@ Nessun permesso nuovo: le voci di menu esistono già in `VociMenu` (`maestranze-
   (`maestranze-elenco:view` ed `:edit`, modello «amministrativo» versione 8) e consulta l'elenco dei cantieri
   (`cantieri-elenco:view`), che serve a scegliere il cantiere e a impegnarvi le persone. Non vede né corregge le ore
   del giorno (`maestranze-personale` e `-subappalto` restano al capocantiere): ne vede il costo nella settimana.
+  Con l'elenco in modifica può anche segnare «Caposquadra» su una scheda con utente collegato, e così (1.12s) dare o
+  togliere il ruolo Caposquadra a quell'utente: scelta **provvisoria**, domanda aperta per Alex sulla issue della voce.
 - **Costo della settimana** (1.12h): `GET /api/work-hours/costs?siteId=&from=&to=` (`maestranze-elenco:view`, cioè
   chi vede già il costo orario nell'elenco: Manager, Amministrativo, Proprietà e Capocantiere nei modelli standard;
   cantiere nell'ambito dell'utente, altrimenti 404). Restituisce le persone con ore nel periodo, di ogni tipo, con le
