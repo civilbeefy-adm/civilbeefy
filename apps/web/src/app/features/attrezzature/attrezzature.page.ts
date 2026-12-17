@@ -14,6 +14,8 @@ import { ProfiloService } from '../../core/profilo/profilo.service';
 import { openConfirm } from '../../shared/dialogo-conferma';
 import { euro } from '../../shared/euro';
 import { CantieriService } from '../cantieri/cantieri.service';
+import { CALENDARIO_PREDEFINITO, Calendario } from '../gantt/gantt.calendario';
+import { GanttService } from '../gantt/gantt.service';
 import {
   AttrezzaturaDialog,
   DatiDialogoAttrezzatura,
@@ -278,8 +280,8 @@ const TITOLI: Record<Modo, string> = {
                     }
                   } @else {
                     <span class="num">{{ importo(a) }}</span>
-                    @if (modo === 'noleggi' && maturato(a) !== null) {
-                      <span class="sotto">maturato {{ euro(maturato(a)!) }}</span>
+                    @if (modo === 'noleggi' && maturatoDi(a) !== null) {
+                      <span class="sotto">maturato {{ euro(maturatoDi(a)!) }}</span>
                     }
                   }
                 </span>
@@ -572,6 +574,7 @@ export class AttrezzaturePage implements OnInit {
   private readonly corrente = inject(CantiereCorrenteService);
   private readonly service = inject(AttrezzatureService);
   private readonly cantieriService = inject(CantieriService);
+  private readonly gantt = inject(GanttService);
   private readonly profile = inject(ProfiloService);
   private readonly dialog = inject(MatDialog);
   private readonly snack = inject(MatSnackBar);
@@ -584,7 +587,6 @@ export class AttrezzaturePage implements OnInit {
   readonly stati = ETICHETTE_STATO_MEZZO;
   readonly libere = libere;
   readonly sulCantiere = sulCantiere;
-  readonly maturato = maturato;
   readonly dismessa = dismessa;
   readonly testoScadenza = testoScadenza;
 
@@ -593,6 +595,7 @@ export class AttrezzaturePage implements OnInit {
   readonly tutte = signal<Attrezzatura[]>([]);
   readonly segnalazioni = signal<Segnalazione[]>([]);
   readonly cantieri = signal<Opzione[]>([]);
+  private readonly calendari = signal<Map<string, Calendario>>(new Map());
   /**
    * Il cantiere dell'intestazione (ADR 0064). Il parco mostra i mezzi di proprietà su questo cantiere e quelli
    * disponibili in magazzino, non quelli che stanno su altri cantieri.
@@ -698,6 +701,7 @@ export class AttrezzaturePage implements OnInit {
       this.tutte.set(attrezzature.attrezzature);
       this.offline.set(attrezzature.offline);
       this.cantieri.set(cantieri);
+      if (this.modo === 'noleggi') void this.caricaCalendari(attrezzature.attrezzature);
     } finally {
       this.caricamento.set(false);
     }
@@ -732,6 +736,7 @@ export class AttrezzaturePage implements OnInit {
     const r = await this.service.load();
     this.tutte.set(r.attrezzature);
     this.offline.set(r.offline);
+    if (this.modo === 'noleggi') void this.caricaCalendari(r.attrezzature);
   }
 
   /** Le quantità del mezzo sul cantiere corrente (le altre non si mostrano: ADR 0064). */
@@ -782,7 +787,34 @@ export class AttrezzaturePage implements OnInit {
     if (a.origin === 'owned') return `${euro(a.hourlyCost ?? 0)}/h`;
     if (a.origin === 'purchased') return a.purchasePrice != null ? euro(a.purchasePrice) : '—';
     if (a.rentalRate == null) return '—';
-    return `${euro(a.rentalRate)}/${a.rentalRateUnit === 'month' ? 'mese' : 'giorno'}`;
+    const per = { day: 'giorno', week: 'settimana', month: 'mese' }[a.rentalRateUnit ?? 'day'];
+    return `${euro(a.rentalRate)}/${per}`;
+  }
+
+  /** Maturato del noleggio a giorni lavorativi del calendario del suo cantiere (voce 1.16f). */
+  maturatoDi(a: Attrezzatura): number | null {
+    const cal = (a.siteId && this.calendari().get(a.siteId)) || CALENDARIO_PREDEFINITO;
+    return maturato(a, new Date(), cal);
+  }
+
+  /** Calendari dei cantieri dei noleggi con la tariffa visibile, per il maturato. */
+  private async caricaCalendari(lista: Attrezzatura[]): Promise<void> {
+    const siti = [
+      ...new Set(
+        lista
+          .filter((a) => a.origin === 'rented' && a.costsVisible && a.siteId)
+          .map((a) => a.siteId as string),
+      ),
+    ].filter((s) => !this.calendari().has(s));
+    if (!siti.length) return;
+    const letti = await Promise.all(
+      siti.map(async (s) => [s, await this.gantt.loadCalendario(s).catch(() => null)] as const),
+    );
+    this.calendari.update((m) => {
+      const nuova = new Map(m);
+      for (const [s, c] of letti) if (c) nuova.set(s, c);
+      return nuova;
+    });
   }
 
   private puoModificare(a: Attrezzatura | Origine): boolean {

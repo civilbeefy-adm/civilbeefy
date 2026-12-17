@@ -18,7 +18,7 @@ quelle già usate), `origin` (`owned` proprietà / `rented` noleggio / `purchase
 matricola), `brand_model`, `quantity` (≥ 1; le righe con scheda hanno quantità 1), `hourly_cost` (servirà alle ore
 1.16c), `condition` (`ok` / `fault` guasto / `maintenance` in manutenzione), scadenze `inspection_due` (revisione),
 `insurance_due`, `maintenance_due`; per noleggio: `supplier`, `rental_from`, `rental_to` (scadenza), `rental_rate`,
-`rental_rate_unit` (`day` / `month`), `returned_on`; per acquisto: `supplier`, `purchase_date`, `purchase_price`;
+`rental_rate_unit` (`day` / `week` / `month`; `week` dalla voce 1.16f, V42), `returned_on`; per acquisto: `supplier`, `purchase_date`, `purchase_price`;
 vendita: `sold_on`, `sale_price`, `sale_note`; `site_id` (cantiere del noleggio o dell'acquisto), `notes`.
 
 Tabella `equipment_assignments` (**V21**): quanto di un'attrezzatura **di proprietà** sta su ogni cantiere
@@ -180,6 +180,9 @@ Decisioni di Alex del 16/12/2026 (da costruire; dove cambiano una regola già fa
 24. **Notifiche**: segnalazioni aperte e ore da approvare si vedono con il numero in cerchio rosso.
 25. **Costi e capocantiere**: il capocantiere vede i costi delle attrezzature **nei rapportini**, ma **non i costi
     industriali** del cantiere (Contabilità). Manager, Amministrativo e Proprietà vedono tutto.
+    **Fatta (voce 1.16f)**: nel rapportino, sezione «Mezzi presenti», chi vede i costi delle attrezzature vede il costo
+    del giorno di ogni mezzo (proprietà: ore × costo orario; noleggio: quota del giorno lavorativo) e il totale; i
+    costi industriali restano solo alla direzione (`contabilita-costi:view`, area Direzione, che il capocantiere non ha).
 26. **Noleggi a costo giornaliero** (precisa la decisione 14): il costo di un mezzo a noleggio è quello che l'azienda
     paga, **indipendente dalle ore lavorate** (2 ore o 8 costano uguale). La tariffa si riporta a un costo per giorno
     lavorativo e si conta per ogni giorno lavorativo del noleggio, fino alla restituzione:
@@ -187,6 +190,12 @@ Decisioni di Alex del 16/12/2026 (da costruire; dove cambiano una regola già fa
     - noleggio **settimanale**: tariffa ÷ giorni lavorativi della settimana;
     - noleggio **giornaliero**: la tariffa stessa.
     Le ore del mezzo a noleggio si segnano comunque (rapportino e registro), ma non cambiano il costo.
+    **Fatta (voce 1.16f, 17/12/2026)**: i giorni lavorativi sono quelli del **calendario del cantiere** (Gantt: giorni
+    della settimana, festività nazionali, chiusure); un mese o una settimana interi costano sempre la tariffa piena; un
+    mese o una settimana tutti chiusi si contano a giorni di calendario, perché il noleggio si paga lo stesso; un
+    sabato con ore segnate non aggiunge costo («il totale è sempre mensile», risposta di Alex del 17/12/2026). Tariffa
+    anche **a settimana** (lunedì-domenica). Stessa regola nei costi industriali, nei costi della Dashboard, nel
+    maturato della pagina Noleggi e nel rapportino (`CostoNoleggio` nell'API, `costoNoleggio` nel frontend).
 
 In sospeso (Alex ci sta pensando, non si costruisce): **impegnare un mezzo dalla Lista da fare per un periodo**.
 L'idea che oggi lo convince di più è il **rapportino del giorno dopo**: il capocantiere prepara materiali, mezzi,
