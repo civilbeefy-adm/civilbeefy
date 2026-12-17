@@ -299,7 +299,8 @@ Dettagli e motivazioni (anche per la rivendita): [ADR 0003](decisioni/0003-ident
   `sub`, `preferred_username`, `name`, `email`, `tenant_id`.
 - **Dati dell'azienda dalla Proprietà** (ADR 0056): `company:manage` apre `GET/PUT /api/company/profile` (popup dal nome
   azienda). La RLS di `tenant_profiles` lascia al tenant solo `SELECT`/`UPDATE` della propria riga; ogni modifica scrive un
-  avviso in `platform_notifications`, mostrato dalla campanella della console con i campi cambiati.
+  avviso in `platform_notifications`, mostrato dalla campanella della console con i campi cambiati. I due loghi
+  (verticale e orizzontale, V40) si caricano sull'archivio S3 degli allegati con URL firmati, come gli allegati.
 - **Profilazione** (ADR 0035): Keycloak gestisce solo l'identità (utenti, password, `tenant_id`); ruoli e permessi
   stanno nel database e `RuoloAutoritaConverter` li legge con `PermessiDaDatabase` (ruoli dell'utente nella sua azienda,
   senza il claim `roles`). Gli endpoint dichiarano il permesso con `@PreAuthorize`. Un utente senza ruoli nel database non ha permessi. `GET /api/me` restituisce profilo, tenant, ruoli

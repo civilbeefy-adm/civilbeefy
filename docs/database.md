@@ -33,7 +33,7 @@ quando Flyway gira. Per questo `db-init` deve completarsi prima dell'avvio dell'
 | `tenants` | le aziende clienti (e il tenant demo) | ogni azienda vede solo la propria riga; la console di piattaforma le vede tutte |
 | `licenses` | piano, numero massimo di utenti, scadenza, funzioni incluse, quota mensile AI, firma delle licenze offline | come `tenants` |
 | `platform_audit` | registro delle operazioni della console di piattaforma (chi, quando, su quale azienda, se riguarda un'azienda; mai password) | solo console di piattaforma |
-| `tenant_profiles` | anagrafica fiscale dell'azienda: P.IVA (univoca), codice fiscale, email, SDI o PEC, indirizzo, note | console di piattaforma (`app.worker = 'platform-admin'`); dalla V20 ogni azienda legge e aggiorna (non inserisce né cancella) solo la propria riga, per il permesso `company:manage` |
+| `tenant_profiles` | anagrafica fiscale dell'azienda: P.IVA (univoca), codice fiscale, email, SDI o PEC, indirizzo, note | console di piattaforma (`app.worker = 'platform-admin'`); dalla V20 ogni azienda legge e aggiorna (non inserisce né cancella) solo la propria riga, per il permesso `company:manage`; dalla V40 le chiavi S3 dei due loghi (`logo_vertical_key`, `logo_horizontal_key`) |
 | `tenant_contacts` | referenti dell'azienda (persone fisiche), uno solo principale | come `tenant_profiles` |
 | `tenant_contracts` | contratti delle aziende: titolo, date informative (firma, decorrenza, scadenza), note | come `tenant_profiles` |
 | `tenant_contract_files` | versioni del file di un contratto (chiave S3, nome, dimensione, SHA-256, autore); il file sta nel bucket dell'amministrazione, mai nel database | come `tenant_profiles` |

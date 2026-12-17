@@ -3,10 +3,17 @@ import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { AnagraficaAzienda, ProfiloAziendaService } from './profilo-azienda.service';
+import {
+  AnagraficaAzienda,
+  DIMENSIONE_MASSIMA_LOGO,
+  FORMATI_LOGO,
+  ProfiloAziendaService,
+  TipoLogo,
+} from './profilo-azienda.service';
 
 const VUOTO: AnagraficaAzienda = {
   vatNumber: '',
@@ -30,6 +37,7 @@ const VUOTO: AnagraficaAzienda = {
     MatButtonModule,
     MatDialogModule,
     MatFormFieldModule,
+    MatIconModule,
     MatInputModule,
     MatProgressBarModule,
   ],
@@ -131,6 +139,64 @@ const VUOTO: AnagraficaAzienda = {
           <textarea matInput rows="2" name="notes" [(ngModel)]="notes" maxlength="2000"></textarea>
         </mat-form-field>
         <p class="muted">Serve almeno uno tra codice SDI e PEC.</p>
+
+        <h3 class="sezione">Loghi dell'azienda</h3>
+        <p class="muted">
+          PNG, JPEG o WebP, al massimo 2 MB. Si salvano subito, senza premere Salva.
+        </p>
+        <div class="loghi">
+          @for (l of tipiLogo; track l.tipo) {
+            <figure class="logo" [class.orizzontale]="l.tipo === 'horizontal'">
+              <figcaption>{{ l.etichetta }}</figcaption>
+              <div class="anteprima" [attr.data-testid]="'logo-' + l.tipo">
+                @if (loghi()[l.tipo]; as url) {
+                  <img [src]="url" [alt]="l.etichetta + ' dell’azienda'" />
+                } @else {
+                  <span class="vuoto">
+                    <mat-icon aria-hidden="true">image</mat-icon>
+                    Nessun logo
+                  </span>
+                }
+              </div>
+              <div class="azioni-logo">
+                <input
+                  #file
+                  type="file"
+                  hidden
+                  [accept]="formati"
+                  (change)="caricaLogo(l.tipo, file)"
+                  [attr.data-testid]="'logo-file-' + l.tipo"
+                />
+                <button
+                  mat-stroked-button
+                  type="button"
+                  [disabled]="caricamento() || logoInCorso() !== null"
+                  (click)="file.click()"
+                >
+                  <mat-icon aria-hidden="true">upload</mat-icon>
+                  {{ loghi()[l.tipo] ? 'Sostituisci' : 'Carica' }}
+                </button>
+                @if (loghi()[l.tipo]) {
+                  <button
+                    mat-button
+                    type="button"
+                    [disabled]="logoInCorso() !== null"
+                    (click)="rimuoviLogo(l.tipo)"
+                    [attr.aria-label]="'Rimuovi ' + l.etichetta.toLowerCase()"
+                  >
+                    Rimuovi
+                  </button>
+                }
+              </div>
+              @if (logoInCorso() === l.tipo) {
+                <mat-progress-bar
+                  mode="indeterminate"
+                  [attr.aria-label]="'Salvataggio ' + l.etichetta.toLowerCase()"
+                />
+              }
+            </figure>
+          }
+        </div>
       </mat-dialog-content>
       <mat-dialog-actions align="end">
         <button mat-button type="button" mat-dialog-close>Annulla</button>
@@ -178,6 +244,53 @@ const VUOTO: AnagraficaAzienda = {
       font: var(--mat-sys-body-small);
       color: var(--mat-sys-on-surface-variant);
     }
+    .sezione {
+      margin: 16px 0 0;
+      font: var(--mat-sys-title-small);
+    }
+    .loghi {
+      display: grid;
+      grid-template-columns: 1fr 2fr;
+      gap: 16px;
+    }
+    .logo {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .logo figcaption {
+      font: var(--mat-sys-label-large);
+      color: var(--mat-sys-on-surface-variant);
+    }
+    .anteprima {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 140px;
+      padding: 8px;
+      border: 1px dashed var(--mat-sys-outline-variant);
+      border-radius: var(--mat-sys-corner-medium);
+      background: var(--mat-sys-surface-container-low);
+    }
+    .anteprima img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+    .vuoto {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      font: var(--mat-sys-body-small);
+      color: var(--mat-sys-on-surface-variant);
+    }
+    .azioni-logo {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
     .errore {
       margin: 0 0 8px;
       padding: 8px 12px;
@@ -188,6 +301,9 @@ const VUOTO: AnagraficaAzienda = {
     @media (max-width: 599.98px) {
       .row {
         flex-wrap: wrap;
+      }
+      .loghi {
+        grid-template-columns: 1fr;
       }
     }
   `,
@@ -201,6 +317,14 @@ export class DatiAziendaDialog {
   readonly caricamento = signal(true);
   readonly salvataggio = signal(false);
   readonly errore = signal<string | null>(null);
+  readonly loghi = signal<Record<TipoLogo, string | null>>({ vertical: null, horizontal: null });
+  /** Logo in caricamento o in rimozione (uno alla volta). */
+  readonly logoInCorso = signal<TipoLogo | null>(null);
+  readonly formati = FORMATI_LOGO.join(',');
+  readonly tipiLogo: { tipo: TipoLogo; etichetta: string }[] = [
+    { tipo: 'vertical', etichetta: 'Logo verticale' },
+    { tipo: 'horizontal', etichetta: 'Logo orizzontale' },
+  ];
 
   p: AnagraficaAzienda = { ...VUOTO };
   taxCode = '';
@@ -216,6 +340,7 @@ export class DatiAziendaDialog {
     try {
       const dati = await this.service.load();
       this.nome.set(dati.name);
+      this.loghi.set(dati.logos ?? { vertical: null, horizontal: null });
       this.p = { ...dati.profile };
       this.taxCode = dati.profile.taxCode ?? '';
       this.sdiCode = dati.profile.sdiCode ?? '';
@@ -266,6 +391,45 @@ export class DatiAziendaDialog {
       this.errore.set((e as Error).message);
     } finally {
       this.salvataggio.set(false);
+    }
+  }
+
+  async caricaLogo(tipo: TipoLogo, input: HTMLInputElement): Promise<void> {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) {
+      return;
+    }
+    if (!FORMATI_LOGO.includes(file.type)) {
+      this.errore.set('Formato del logo non ammesso: usa PNG, JPEG o WebP.');
+      return;
+    }
+    if (file.size > DIMENSIONE_MASSIMA_LOGO) {
+      this.errore.set('Logo troppo grande: il massimo è 2 MB.');
+      return;
+    }
+    await this.aggiornaLogo(tipo, () => this.service.uploadLogo(tipo, file), 'Logo salvato.');
+  }
+
+  async rimuoviLogo(tipo: TipoLogo): Promise<void> {
+    await this.aggiornaLogo(tipo, () => this.service.removeLogo(tipo), 'Logo rimosso.');
+  }
+
+  private async aggiornaLogo(
+    tipo: TipoLogo,
+    azione: () => ReturnType<ProfiloAziendaService['load']>,
+    messaggio: string,
+  ): Promise<void> {
+    this.logoInCorso.set(tipo);
+    this.errore.set(null);
+    try {
+      const dati = await azione();
+      this.loghi.set(dati.logos ?? { vertical: null, horizontal: null });
+      this.snack.open(`${messaggio} L'assistenza è stata avvisata.`, undefined, { duration: 4000 });
+    } catch (e) {
+      this.errore.set((e as Error).message);
+    } finally {
+      this.logoInCorso.set(null);
     }
   }
 }

@@ -144,7 +144,12 @@ import { SincronizzazioneService } from '../sincronizzazione/sincronizzazione.se
       } @else {
         <button mat-button [matMenuTriggerFor]="userMenu" class="user" data-testid="user-menu">
           <mat-icon>account_circle</mat-icon>
-          <span class="user-name">{{ displayName() }}</span>
+          <span class="user-text">
+            <span class="user-name">{{ displayName() }}</span>
+            @if (roles()) {
+              <span class="user-role" data-testid="user-role">{{ roles() }}</span>
+            }
+          </span>
         </button>
       }
       <mat-menu #userMenu="matMenu" xPosition="before">
@@ -312,8 +317,27 @@ import { SincronizzazioneService } from '../sincronizzazione/sincronizzazione.se
       height: 20px;
       width: 20px;
     }
-    .user-name {
+    .user-text {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: flex-start;
       margin-left: 4px;
+      line-height: 1.15;
+      text-align: left;
+    }
+    .user-name {
+      max-width: 220px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .user-role {
+      max-width: 220px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font: var(--mat-sys-label-small);
+      color: var(--mat-sys-on-surface-variant);
     }
     .menu-header {
       display: flex;
@@ -362,7 +386,7 @@ import { SincronizzazioneService } from '../sincronizzazione/sincronizzazione.se
         margin-left: 4px;
       }
       .tenant,
-      .user-name {
+      .user-text {
         display: none;
       }
     }

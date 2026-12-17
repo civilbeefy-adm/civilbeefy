@@ -60,6 +60,12 @@ console. Ogni modifica effettiva scrive un avviso in `platform_notifications` (t
 con autore e campi cambiati prima/dopo) che la console mostra con la campanella (interrogazione ogni 15 s;
 `GET /api/platform/notifications`, `POST …/{id}/read` e `…/read-all`).
 
+**Loghi** (V40, voce 1.15b, ADR 0056 punto 7): dallo stesso popup la Proprietà carica, sostituisce o toglie il logo
+verticale e quello orizzontale (PNG, JPEG o WebP, massimo 2 MB). Il file va nell'archivio S3 degli allegati con un URL
+firmato (`POST /api/company/profile/logos/{vertical|horizontal}/upload-url`), poi la chiave si conferma con
+`PUT …/logos/{tipo}` (`DELETE` lo toglie); `tenant_profiles` tiene solo le chiavi e il `GET` dà URL firmati di scarico.
+Ogni cambio avvisa la console come gli altri campi.
+
 ## Schermate
 - Elenco aziende: ragione sociale, P.IVA, stato, utenti usati / acquistati, filtro per stato
   (attive, sospese, archiviate), ricerca (ADR 0014).

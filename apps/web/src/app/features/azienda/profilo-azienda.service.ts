@@ -19,10 +19,19 @@ export interface AnagraficaAzienda {
   notes: string | null;
 }
 
+/** I due loghi dell'azienda: nome usato nel percorso dell'API. */
+export type TipoLogo = 'vertical' | 'horizontal';
+
+/** Formati e dimensione ammessi per i loghi (gli stessi li controlla il server). */
+export const FORMATI_LOGO = ['image/png', 'image/jpeg', 'image/webp'];
+export const DIMENSIONE_MASSIMA_LOGO = 2 * 1024 * 1024;
+
 export interface DatiAzienda {
   /** Ragione sociale: la cambia solo la console. */
   name: string;
   profile: AnagraficaAzienda;
+  /** URL firmati e temporanei dei loghi (null se il logo non c'è). */
+  logos?: Record<TipoLogo, string | null>;
 }
 
 /**
@@ -41,6 +50,37 @@ export class ProfiloAziendaService {
 
   async save(profile: AnagraficaAzienda): Promise<DatiAzienda> {
     return this.call(this.http.put<DatiAzienda>(this.url, profile));
+  }
+
+  /**
+   * Carica un logo: URL firmato dal server, file direttamente sull'archivio S3 (i byte non passano dall'API),
+   * poi conferma della chiave. Il logo precedente resta in uso finché la conferma non riesce.
+   */
+  async uploadLogo(tipo: TipoLogo, file: File): Promise<DatiAzienda> {
+    const firmato = await this.call(
+      this.http.post<{ key: string; uploadUrl: string }>(`${this.url}/logos/${tipo}/upload-url`, {
+        mimeType: file.type,
+        sizeBytes: file.size,
+      }),
+    );
+    let response: Response;
+    try {
+      response = await fetch(firmato.uploadUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': file.type },
+        body: file,
+      });
+    } catch {
+      throw new Error('Caricamento del logo non riuscito: controlla la connessione e riprova.');
+    }
+    if (!response.ok) {
+      throw new Error(`Caricamento del logo non riuscito (archivio: HTTP ${response.status}).`);
+    }
+    return this.call(this.http.put<DatiAzienda>(`${this.url}/logos/${tipo}`, { key: firmato.key }));
+  }
+
+  async removeLogo(tipo: TipoLogo): Promise<DatiAzienda> {
+    return this.call(this.http.delete<DatiAzienda>(`${this.url}/logos/${tipo}`));
   }
 
   private async call<T>(request: import('rxjs').Observable<T>): Promise<T> {

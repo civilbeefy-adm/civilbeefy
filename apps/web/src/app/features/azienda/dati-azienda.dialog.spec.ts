@@ -18,15 +18,18 @@ const dati: DatiAzienda = {
     country: 'IT',
     notes: null,
   },
+  logos: { vertical: 'https://archivio.example/v.png', horizontal: null },
 };
 
 describe("Popup dei dati dell'azienda", () => {
   const salvati: unknown[] = [];
   const chiuso: unknown[] = [];
+  const caricati: unknown[] = [];
 
   beforeEach(() => {
     salvati.length = 0;
     chiuso.length = 0;
+    caricati.length = 0;
     TestBed.configureTestingModule({
       providers: [
         {
@@ -36,6 +39,16 @@ describe("Popup dei dati dell'azienda", () => {
             save: (p: unknown) => {
               salvati.push(p);
               return Promise.resolve(dati);
+            },
+            uploadLogo: (tipo: string, file: File) => {
+              caricati.push([tipo, file.name]);
+              return Promise.resolve({
+                ...dati,
+                logos: {
+                  vertical: 'https://archivio.example/v.png',
+                  horizontal: 'https://archivio.example/h.png',
+                },
+              });
             },
           },
         },
@@ -78,5 +91,31 @@ describe("Popup dei dati dell'azienda", () => {
     expect(fixture.componentInstance.valido()).toBe(false);
     await fixture.componentInstance.salva();
     expect(salvati).toHaveLength(0);
+  });
+
+  it('mostra i loghi e carica il logo orizzontale', async () => {
+    const fixture = TestBed.createComponent(DatiAziendaDialog);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="logo-vertical"] img')).not.toBeNull();
+    expect(el.querySelector('[data-testid="logo-horizontal"] img')).toBeNull();
+
+    const file = new File(['x'], 'orizzontale.png', { type: 'image/png' });
+    const input = { files: [file], value: 'C:\\orizzontale.png' } as unknown as HTMLInputElement;
+    await fixture.componentInstance.caricaLogo('horizontal', input);
+    fixture.detectChanges();
+    expect(caricati).toEqual([['horizontal', 'orizzontale.png']]);
+    expect(el.querySelector('[data-testid="logo-horizontal"] img')).not.toBeNull();
+  });
+
+  it('rifiuta un logo SVG senza chiamare il server', async () => {
+    const fixture = TestBed.createComponent(DatiAziendaDialog);
+    await fixture.whenStable();
+    const file = new File(['<svg/>'], 'logo.svg', { type: 'image/svg+xml' });
+    const input = { files: [file], value: '' } as unknown as HTMLInputElement;
+    await fixture.componentInstance.caricaLogo('vertical', input);
+    expect(caricati).toHaveLength(0);
+    expect(fixture.componentInstance.errore()).toContain('PNG, JPEG o WebP');
   });
 });
