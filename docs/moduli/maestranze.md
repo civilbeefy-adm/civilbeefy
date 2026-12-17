@@ -233,6 +233,29 @@ Prima di 1.12q (storia): con 1.12m–1.12p ([ADR 0060](../decisioni/0060-squadra
 la squadra era un'entità con nome, cantiere fisso, membri e periodi dal–al, gestita da una pagina che creava squadre e
 periodi.
 
+## Gestione squadre semplificata (voce 1.12t)
+Decisioni di Jorge del 17/12/2026 sul prototipo
+[`docs/proposte/gestione-squadre-semplice.html`](../proposte/gestione-squadre-semplice.html): la pagina di 1.12r
+mostrava insieme la composizione della squadra e le ore del giorno (fino a sette controlli per riga), poco leggibile e
+scomoda da telefono. Restano le regole, i permessi e le scritture di 1.12r; cambia solo l'interfaccia del capocantiere.
+
+- **Due modalità**, con un selettore in alto nell'ordine «Componi squadre» e «Ore del giorno». La pagina si apre su
+  «Ore del giorno»; il selettore compare solo a chi può fare entrambe le cose (`maestranze-elenco:edit` e
+  `maestranze-personale:view`), chi ne ha una sola vede direttamente quella.
+- **Componi squadre**: per ogni squadra le persone con «Togli» e in fondo «Aggiungi persona» (autocompletamento delle
+  persone libere); «Revoca caposquadra» nel menu ⋮ della squadra, con conferma. Le persone senza squadra hanno il menu
+  «Aggiungi alla squadra di …» e «Nomina caposquadra». Niente ore.
+- **Ore del giorno**: in alto il riepilogo (da confermare, non inviate, confermate) ed «Esporta in Excel». Ogni squadra
+  si richiude e in testata ha «n di m confermate» e «Conferma tutte (n)». Per ogni persona: nome, un'unica etichetta
+  di stato con le ore inviate («Non inviate», «Inviate 8 h, da confermare», «Confermate»), ore con − e + (in giallo e
+  con «L'operaio ne aveva inviate …» se diverse) e una sola azione: «Conferma», «Modifica» dopo la conferma; senza ore
+  nessun pulsante disattivato. Cassa integrazione, lavorazione svolta e foto si aprono toccando la persona; se c'è
+  cassa integrazione la riga lo segnala. Niente aggiungi, togli o revoca.
+- **Telefono**: riga su due livelli (nome e stato; ore e azione), bersagli da 48 px, barra in basso «Conferma tutte»
+  per tutte le squadre.
+- **Operaio e caposquadra**: stessa riga semplificata, con «Invia» al posto di «Conferma» e la cassa integrazione nel
+  dettaglio.
+
 ## Ore inviate da subappalto e cottimo (voce 1.12f)
 Decisione di Alex del 12/12/2026 (punto 2): le ore del subappalto e del cottimo le invia la persona, se ha un utente
 collegato, oppure le scrive il capocantiere. Nessuna migrazione: si usano i campi `worker_*` e `worker_sent_at` di

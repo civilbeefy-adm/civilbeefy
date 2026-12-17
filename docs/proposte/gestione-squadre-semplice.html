@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proposta — Squadre semplificate</title>
+<style>
+  :root{
+    --primary:#0b5e8a; --on-primary:#fff; --primary-container:#d3e8f7; --on-primary-container:#0a3b57;
+    --tertiary:#f2b705; --on-tertiary:#2b2000;
+    --surface:#f7f9fc; --surface-c:#ffffff; --surface-low:#eef2f7; --outline:#c3ccd6; --outline-v:#dde3ea;
+    --text:#1a1f24; --muted:#5b6670; --ok:#1e7a46; --ok-bg:#dcf1e3; --warn-bg:#fff1c7; --warn:#7a5a00;
+    --radius:14px;
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#e9edf2;color:var(--text)}
+  .wrap{max-width:1400px;margin:0 auto;padding:32px 24px 64px}
+  h1{font-size:26px;margin:0 0 6px}
+  .lead{color:var(--muted);max-width:900px;line-height:1.5;margin:0 0 28px}
+  .principi{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:36px}
+  .principio{background:#fff;border-radius:12px;padding:14px 16px;border:1px solid var(--outline-v)}
+  .principio b{display:block;margin-bottom:4px}
+  .principio span{color:var(--muted);font-size:14px;line-height:1.45}
+  .stage{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:32px;align-items:start}
+  .etichetta-stage{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 10px;font-weight:600}
+
+  /* ---------- app ---------- */
+  .app{background:var(--surface);border-radius:16px;padding:24px;border:1px solid var(--outline-v)}
+  .app h2{font-size:22px;margin:0}
+  .top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+  .top .giorno{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:14px;color:var(--muted)}
+  .top .giorno button{border:1px solid var(--outline);background:#fff;border-radius:8px;width:32px;height:32px;cursor:pointer}
+  .top .giorno strong{color:var(--text)}
+
+  .segmented{display:inline-flex;border:1px solid var(--outline);border-radius:999px;overflow:hidden;background:#fff}
+  .segmented button{border:0;background:transparent;padding:9px 18px;font:inherit;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;display:flex;gap:6px;align-items:center;min-height:40px}
+  .segmented button+button{border-left:1px solid var(--outline)}
+  .segmented button[aria-pressed=true]{background:var(--primary-container);color:var(--on-primary-container)}
+
+  .riepilogo{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 18px}
+  .pill{background:#fff;border:1px solid var(--outline-v);border-radius:10px;padding:8px 12px;font-size:13px;color:var(--muted)}
+  .pill b{color:var(--text);font-size:16px;margin-right:4px}
+
+  .squadra{background:var(--surface-c);border:1px solid var(--outline-v);border-radius:var(--radius);margin-bottom:16px;overflow:hidden}
+  .sq-head{display:flex;align-items:center;gap:12px;padding:14px 16px;cursor:pointer}
+  .sq-head .chev{transition:transform .2s;color:var(--muted)}
+  .squadra.chiusa .chev{transform:rotate(-90deg)}
+  .squadra.chiusa .sq-body{display:none}
+  .sq-titolo{display:flex;flex-direction:column;min-width:0}
+  .sq-titolo b{font-size:16px}
+  .sq-titolo small{color:var(--muted);font-size:13px}
+  .progress{height:6px;background:var(--surface-low);border-radius:6px;width:120px;overflow:hidden}
+  .progress i{display:block;height:100%;background:var(--ok)}
+  .sp{flex:1}
+  .btn{font:inherit;font-weight:600;font-size:14px;border-radius:999px;min-height:40px;padding:0 18px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;border:0;white-space:nowrap}
+  .btn.primario{background:var(--primary);color:var(--on-primary)}
+  .btn.tonale{background:var(--primary-container);color:var(--on-primary-container)}
+  .btn.testo{background:transparent;color:var(--primary);padding:0 10px}
+  .btn[disabled]{opacity:.4;cursor:default}
+  .icona{width:40px;height:40px;border-radius:50%;border:0;background:transparent;cursor:pointer;font-size:20px;color:var(--muted);display:inline-grid;place-items:center}
+  .icona:hover{background:var(--surface-low)}
+
+  .riga{display:grid;grid-template-columns:minmax(170px,1fr) 250px 170px 130px 40px;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--outline-v)}
+  .persona{display:flex;gap:12px;align-items:center;min-width:0}
+  .avatar{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;background:var(--primary-container);color:var(--on-primary-container);flex:none}
+  .avatar.capo{background:var(--tertiary);color:var(--on-tertiary)}
+  .nome{font-weight:600}
+  .ruolo{color:var(--muted);font-size:13px}
+  .stato{font-size:13px;display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-weight:600;width:max-content}
+  .stato.non{background:var(--surface-low);color:var(--muted)}
+  .stato.da{background:var(--warn-bg);color:var(--warn)}
+  .stato.ok{background:var(--ok-bg);color:var(--ok)}
+  .stepper{display:inline-flex;align-items:center;border:1px solid var(--outline);border-radius:999px;background:#fff}
+  .stepper button{width:40px;height:40px;border:0;background:transparent;font-size:20px;cursor:pointer;color:var(--primary);border-radius:50%}
+  .stepper output{min-width:52px;text-align:center;font-weight:700;font-size:17px}
+  .stepper output small{font-weight:500;color:var(--muted);font-size:12px}
+  .stepper.diversa{border-color:var(--tertiary);box-shadow:0 0 0 2px var(--warn-bg)}
+  .conf-cell{display:flex;justify-content:flex-end}
+  .conf{min-width:118px;justify-content:center}
+  .conf.fatto{background:var(--ok-bg);color:var(--ok)}
+  .dettagli{grid-column:1/-1;background:var(--surface-low);border-radius:10px;padding:14px;display:grid;grid-template-columns:1fr 1fr auto;gap:14px;align-items:start;font-size:14px}
+  .dettagli .k{color:var(--muted);font-size:12px;display:block;margin-bottom:4px}
+  .field{border:1px solid var(--outline);border-radius:8px;padding:9px 10px;background:#fff;color:var(--muted)}
+  .nota-inviate{font-size:12px;color:var(--muted);margin-top:2px}
+
+  /* modalità componi */
+  .comp .riga{grid-template-columns:minmax(180px,1fr) auto}
+  .aggiungi-riga{display:flex;align-items:center;gap:10px;padding:12px 16px;border-top:1px dashed var(--outline);color:var(--primary);font-weight:600;cursor:pointer}
+  .menu{position:relative}
+  .menu-pop{position:absolute;right:0;top:44px;background:#fff;border:1px solid var(--outline-v);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);min-width:220px;z-index:5;display:none}
+  .menu-pop.aperto{display:block}
+  .menu-pop button{display:flex;gap:10px;width:100%;border:0;background:none;padding:12px 16px;font:inherit;font-size:14px;text-align:left;cursor:pointer}
+  .menu-pop button:hover{background:var(--surface-low)}
+  .menu-pop .pericolo{color:#b3261e}
+
+  /* ---------- telefono ---------- */
+  .phone{width:390px;height:800px;border-radius:44px;border:10px solid #1b1f24;background:var(--surface);overflow:hidden;position:relative;box-shadow:0 20px 50px rgba(0,0,0,.2)}
+  .phone .scroll{height:100%;overflow:auto;padding:18px 14px 96px}
+  .phone h2{font-size:20px}
+  .phone .top{gap:8px}
+  .phone .segmented{width:100%}
+  .phone .riepilogo .pill{flex:1;text-align:center;padding:8px 6px}
+  .phone .riepilogo{flex-wrap:nowrap;gap:6px}
+  .phone .segmented button{flex:1;justify-content:center;padding:9px 8px}
+  .phone .riga{grid-template-columns:1fr auto;grid-template-areas:"p s" "o c";row-gap:10px;padding:14px}
+  .phone .riga .persona{grid-area:p}
+  .phone .riga .stato-cell{grid-area:s;justify-self:end}
+  .phone .riga .ore-cell{grid-area:o}
+  .phone .riga .conf-cell{grid-area:c}
+  .phone .riga .piu{display:none}
+  .phone .sq-head .progress{display:none}
+  .phone .sq-head .btn{display:none}
+  .phone .dettagli{grid-template-columns:1fr}
+  .phone .stepper button{width:48px;height:48px}
+  .barra{position:absolute;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--outline-v);padding:12px 14px 18px;display:flex;align-items:center;gap:10px}
+  .barra .info{font-size:13px;color:var(--muted);flex:1}
+  .barra .info b{color:var(--text);font-size:15px;display:block}
+  .phone .giorno{margin-left:0;width:100%;justify-content:space-between}
+
+  .note{margin-top:40px;display:grid;grid-template-columns:1fr 1fr;gap:24px}
+  .note section{background:#fff;border-radius:12px;padding:18px 20px;border:1px solid var(--outline-v)}
+  .note h3{margin:0 0 10px;font-size:16px}
+  .note ul{margin:0;padding-left:18px;line-height:1.6;font-size:14px}
+  .del{color:#b3261e}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Squadre: proposta di semplificazione</h1>
+  <p class="lead">Oggi ogni squadra mostra insieme due mestieri diversi: <b>comporre la squadra</b> (aggiungi, togli, revoca) e <b>confermare le ore del giorno</b>. Il risultato sono 6–7 controlli per riga e 3 in testata. La proposta li separa, tiene in vista solo l'azione principale e sposta il resto in un menu o nel dettaglio della persona. Il mock è interattivo: prova − / +, «Conferma», tocca una persona per aprire i dettagli e passa a «Componi squadre».</p>
+
+  <div class="principi">
+    <div class="principio"><b>1. Due modalità</b><span>«Componi squadre» e «Ore del giorno» (si apre su questa). Mai tutti i pulsanti insieme.</span></div>
+    <div class="principio"><b>2. Un'azione per riga</b><span>Ore con − / + e un solo «Conferma». Lo stato dice cosa manca, a parole e a colori.</span></div>
+    <div class="principio"><b>3. Il resto nel dettaglio</b><span>Cassa integrazione, lavorazione e foto si aprono toccando la persona.</span></div>
+    <div class="principio"><b>4. Telefono prima</b><span>Righe su due livelli, bersagli da 48px, barra in basso «Conferma tutte».</span></div>
+  </div>
+
+  <div class="stage">
+    <div>
+      <p class="etichetta-stage">PC</p>
+      <div class="app" id="pc"></div>
+    </div>
+    <div>
+      <p class="etichetta-stage">Telefono</p>
+      <div class="phone"><div class="scroll app" id="tel" style="border:0;border-radius:0"></div>
+        <div class="barra" id="barra"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="note">
+    <section>
+      <h3>Cosa cambia rispetto a oggi</h3>
+      <ul>
+        <li><span class="del">Tolti dalla vista ore:</span> «Aggiungi persona», «Revoca caposquadra», icona «togli dalla squadra» → solo in «Componi squadre».</li>
+        <li>«Inviate dall'operaio» e stato fusi in un solo indicatore: <i>Non inviate</i> · <i>Inviate 8 h, da confermare</i> · <i>Confermate</i>.</li>
+        <li>«+ Cassa integrazione» e la freccia lavorazione/foto → pannello dettagli della persona (con un segno sulla riga se c'è CIG o una nota).</li>
+        <li>Il pulsante «Conferma» disabilitato sparisce: se non ci sono ore non c'è niente da confermare, lo dice lo stato.</li>
+        <li>Squadre richiudibili, con avanzamento «2 di 3 confermate» in testata: con molte squadre si vede subito dove manca qualcosa.</li>
+        <li>«Revoca caposquadra» va nel menu ⋮ della squadra, con conferma (azione rara e distruttiva).</li>
+      </ul>
+    </section>
+    <section>
+      <h3>Cosa resta uguale</h3>
+      <ul>
+        <li>Stesse regole e stessi permessi: chi non può modificare non vede «Componi squadre»; chi non può confermare vede le ore in sola lettura.</li>
+        <li>Vista dell'operaio e del caposquadra: stessa riga semplificata, con «Invia» al posto di «Conferma».</li>
+        <li>Solo componenti Angular Material e colori del tema (<code>--mat-sys-*</code>): il marchio del cliente si applica come oggi.</li>
+        <li>«Persone senza squadra» segue la stessa logica: in vista ore solo le ore, in «Componi» il menu «Aggiungi a squadra / Nomina caposquadra».</li>
+      </ul>
+    </section>
+  </div>
+</div>
+
+<script>
+const dati = {
+  modo: 'ore',
+  squadre: [
+    { capo:'Operaio Utente', chiusa:false, membri:[
+      {id:1,nome:'Operaio Utente',ruolo:'Caposquadra',capo:true,inviate:null,ore:0,conf:false},
+      {id:2,nome:'Operaio2 Utente',ruolo:'Muratore',inviate:8,ore:8,conf:false},
+      {id:3,nome:'Operaio3 Utente',ruolo:'Manovale',inviate:null,ore:0,conf:false},
+    ]},
+    { capo:'Mario Rossi', chiusa:true, membri:[
+      {id:4,nome:'Mario Rossi',ruolo:'Caposquadra',capo:true,inviate:8,ore:8,conf:true},
+      {id:5,nome:'Luca Bianchi',ruolo:'Carpentiere',inviate:8,ore:8,conf:true},
+    ]},
+  ],
+  aperta:null, menu:null,
+};
+const ini = n => n.split(' ').map(s=>s[0]).join('').slice(0,2).toUpperCase();
+function stato(m){
+  if(m.conf) return ['ok','✓ Confermate'];
+  if(m.inviate!=null) return ['da','● Inviate '+m.inviate+' h · da confermare'];
+  return ['non','○ Non inviate'];
+}
+const daConf = s => s.membri.filter(m=>!m.conf && m.ore>0);
+const confermate = s => s.membri.filter(m=>m.conf).length;
+
+function rigaOre(m, tel){
+  const [c,t] = stato(m);
+  const diversa = m.inviate!=null && m.ore!==m.inviate && !m.conf;
+  const statoTxt = tel ? t.replace(' · da confermare','') : t;
+  let conf;
+  if(m.conf) conf = `<button class="btn conf fatto" onclick="ev(event);sblocca(${m.id})" aria-label="Confermate, tocca per modificare">✓ Fatto</button>`;
+  else if(m.ore>0) conf = `<button class="btn primario conf" onclick="ev(event);conferma(${m.id})">Conferma</button>`;
+  else conf = `<span class="ruolo" style="text-align:right">Segna le ore</span>`;
+  const aperta = dati.aperta===m.id;
+  return `<div class="riga" onclick="apri(${m.id})" style="cursor:pointer">
+    <div class="persona"><span class="avatar ${m.capo?'capo':''}">${ini(m.nome)}</span>
+      <div><div class="nome">${m.nome}</div><div class="ruolo">${m.ruolo}</div></div></div>
+    <div class="stato-cell"><span class="stato ${c}">${statoTxt}</span></div>
+    <div class="ore-cell"><div class="stepper ${diversa?'diversa':''}" onclick="ev(event)">
+      <button ${m.conf?'disabled':''} onclick="ore(${m.id},-1)" aria-label="Meno ore">−</button>
+      <output>${m.ore}<small> h</small></output>
+      <button ${m.conf?'disabled':''} onclick="ore(${m.id},1)" aria-label="Più ore">+</button></div>
+      ${diversa&&!tel?`<div class="nota-inviate">L'operaio ne aveva inviate ${m.inviate}</div>`:''}</div>
+    <div class="conf-cell">${conf}</div>
+    <button class="icona piu" aria-label="Dettagli" onclick="ev(event);apri(${m.id})">${aperta?'▴':'▾'}</button>
+    ${aperta?`<div class="dettagli" onclick="ev(event)">
+      <div><span class="k">Cassa integrazione</span><div class="field">0 h · nessun motivo</div></div>
+      <div><span class="k">Lavorazione svolta</span><div class="field">Casseri dei pilastri al piano terra</div></div>
+      <div><span class="k">&nbsp;</span><button class="btn tonale">📷 Foto</button></div></div>`:''}
+  </div>`;
+}
+function rigaComp(m, s){
+  return `<div class="riga"><div class="persona"><span class="avatar ${m.capo?'capo':''}">${ini(m.nome)}</span>
+    <div><div class="nome">${m.nome}</div><div class="ruolo">${m.ruolo}</div></div></div>
+    ${m.capo?'<span class="ruolo">Caposquadra</span>':`<button class="btn testo">Togli</button>`}</div>`;
+}
+function squadra(s, i, tel){
+  const n = daConf(s).length, tot=s.membri.length, ok=confermate(s);
+  const pct = Math.round(ok/tot*100);
+  let azione='';
+  if(dati.modo==='ore' && n) azione=`<button class="btn tonale" onclick="ev(event);confermaSquadra(${i})">Conferma tutte (${n})</button>`;
+  const menuId = (tel?'t':'p')+i;
+  const menu = dati.modo==='comp' ? `<div class="menu" onclick="ev(event)"><button class="icona" onclick="toggleMenu('${menuId}')" aria-label="Altre azioni">⋮</button>
+    <div class="menu-pop ${dati.menu===menuId?'aperto':''}"><button class="pericolo">✕ Revoca caposquadra…</button></div></div>`:'';
+  const sotto = dati.modo==='ore' ? `${ok} di ${tot} confermate` : `${tot} persone`;
+  const body = dati.modo==='ore'
+    ? s.membri.map(m=>rigaOre(m,tel)).join('')
+    : s.membri.map(m=>rigaComp(m,s)).join('') + `<div class="aggiungi-riga">＋ Aggiungi persona</div>`;
+  return `<article class="squadra ${s.chiusa?'chiusa':''} ${dati.modo==='comp'?'comp':''}">
+    <div class="sq-head" onclick="chiudi(${i})"><span class="chev">▾</span>
+      <div class="sq-titolo"><b>Squadra di ${s.capo}</b><small>${sotto}</small></div>
+      <span class="sp"></span>
+      ${dati.modo==='ore'?`<div class="progress" aria-hidden="true"><i style="width:${pct}%"></i></div>`:''}
+      ${azione}${menu}</div>
+    <div class="sq-body">${body}</div></article>`;
+}
+function vista(tel){
+  const tutte = dati.squadre.flatMap(s=>s.membri);
+  const nDa = dati.squadre.reduce((a,s)=>a+daConf(s).length,0);
+  const nNon = tutte.filter(m=>m.inviate==null&&!m.conf).length;
+  const nOk = tutte.filter(m=>m.conf).length;
+  return `<div class="top"><h2>Squadre</h2>
+     <div class="giorno"><button>‹</button><strong>Gio 17 dic</strong><button>›</button></div></div>
+   <div class="top"><div class="segmented" role="group">
+     <button aria-pressed="${dati.modo==='comp'}" onclick="modo('comp')">👥 Componi squadre</button>
+     <button aria-pressed="${dati.modo==='ore'}" onclick="modo('ore')">🕒 Ore del giorno</button></div></div>
+   ${dati.modo==='ore'?`<div class="riepilogo"><span class="pill"><b>${nDa}</b>da confermare</span><span class="pill"><b>${nNon}</b>non inviate</span><span class="pill"><b>${nOk}</b>confermate</span></div>`:''}
+   ${dati.squadre.map((s,i)=>squadra(s,i,tel)).join('')}
+   ${dati.modo==='comp'?`<button class="btn tonale" style="margin-top:4px">★ Nomina un caposquadra</button>`:''}`;
+}
+function render(){
+  document.getElementById('pc').innerHTML = vista(false);
+  document.getElementById('tel').innerHTML = vista(true);
+  const nDa = dati.squadre.reduce((a,s)=>a+daConf(s).length,0);
+  document.getElementById('barra').innerHTML = dati.modo==='ore'
+    ? `<div class="info"><b>${nDa} da confermare</b>in tutte le squadre</div><button class="btn primario" ${nDa?'':'disabled'} onclick="confermaTutto()">Conferma tutte</button>`
+    : `<div class="info"><b>Componi squadre</b>tocca ⋮ per le azioni</div><button class="btn primario">＋ Persona</button>`;
+}
+const trova = id => dati.squadre.flatMap(s=>s.membri).find(m=>m.id===id);
+function ev(e){e.stopPropagation()}
+function ore(id,d){const m=trova(id);m.ore=Math.max(0,Math.min(16,m.ore+d));render()}
+function conferma(id){trova(id).conf=true;render()}
+function sblocca(id){trova(id).conf=false;render()}
+function confermaSquadra(i){daConf(dati.squadre[i]).forEach(m=>m.conf=true);render()}
+function confermaTutto(){dati.squadre.forEach(s=>daConf(s).forEach(m=>m.conf=true));render()}
+function apri(id){dati.aperta = dati.aperta===id?null:id;render()}
+function chiudi(i){dati.squadre[i].chiusa=!dati.squadre[i].chiusa;render()}
+function modo(m){dati.modo=m;dati.menu=null;render()}
+function toggleMenu(id){dati.menu=dati.menu===id?null:id;render()}
+document.addEventListener('click',()=>{if(dati.menu){dati.menu=null;render()}});
+render();
+</script>
+</body>
+</html>
