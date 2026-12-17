@@ -152,6 +152,17 @@ describe('elenco personale in Excel', () => {
     expect(e?.avviso).toContain('Gestione squadre');
   });
 
+  it('non sposta su un altro cantiere chi è già impegnato: prima va rilasciato', () => {
+    const p = persona({ siteId: 's1', siteFrom: '2026-12-01' });
+    const [e] = righeImport(
+      foglio({ Cognome: 'Rossi', Nome: 'Mario', Cantiere: 'C02', Qualifica: 'Ferraiolo' }),
+      contesto([p]),
+    );
+    expect(e?.dati?.siteId).toBe('s1');
+    expect(e?.dati?.qualification).toBe('Ferraiolo');
+    expect(e?.avviso).toContain('prima va rilasciata');
+  });
+
   it('scarta le righe con errori e dice perché', () => {
     const omonimi = [
       persona({ companyName: null }),

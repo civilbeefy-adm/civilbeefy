@@ -89,10 +89,13 @@ Nessun permesso nuovo: le voci di menu esistono già in `VociMenu` (`maestranze-
 ## Schermate
 - **Elenco personale** (1.12a, `/maestranze/elenco`): filtri Tutti / Ditta / Subappalto / Cottimo / Disponibili /
   Non attivi con i conteggi, ricerca per nome, qualifica o ditta, filtro per cantiere; riga con nome, qualifica,
-  etichetta «Caposquadra», tipo e ditta, cantiere (o «Disponibile») con sotto «dal … · fino al …» («fino a data da
+  etichetta «Caposquadra» e ditta (accanto alla qualifica; la colonna «Tipo» è tolta dalla 1.12w), cantiere (o «Disponibile») con sotto «dal … · fino al …» («fino a data da
   definire» se manca la fine, «scaduto il …» in rosso se è passata: la persona resta impegnata finché l'ufficio non la
-  rilascia), costo orario. Filtro «Impegnati». Impegnando o cambiando cantiere, «dal» è oggi e «fino al» la fine
-  prevista del cantiere, modificabili dalla scheda. Scheda in sola lettura →
+  rilascia), costo orario. Filtro «Impegnati». Impegnando, «dal» è oggi e «fino al» la fine
+  prevista del cantiere, modificabili dalla scheda. **Dalla 1.12w** chi ha già un cantiere non si impegna su un altro:
+  prima si rilascia («Impegna sul cantiere» salta chi è già impegnato, la scheda offre solo il suo cantiere o
+  «Nessuno», l'import Excel lo segnala con un avviso; il server risponde 409). **Rilasciare un caposquadra scioglie la
+  squadra**: le sue persone escono dalla squadra e restano sul cantiere; lui resta caposquadra, senza persone. Scheda in sola lettura →
   «Modifica» (o «Elimina» con conferma), «Aggiungi persona», selezione multipla con «Impegna sul cantiere» e
   «Rilascia», nomina del caposquadra dalla scheda. Su telefono le righe vanno su due livelli.
   **Dalla 1.12i**: scelto un cantiere, compaiono i filtri **«In questo cantiere»** (chi è impegnato lì, come prima) e
@@ -188,7 +191,7 @@ caposquadra (`workers.team_leader_id`); il suo id è quello del caposquadra e il
   prende il cantiere da oggi). Subappalto e cottimo si vedono ma non si assegnano. Senza `:edit` la pagina è in sola
   lettura. Ogni azione è un salvataggio della scheda persona dalla outbox (`squadre.service.ts`, funzioni pure in
   `squadre.model.ts`); le tabelle Dexie `squads` e `squad_members` sono tolte (`version(18)`, che toglie anche le loro
-  modifiche rimaste in coda). Un caposquadra cambia cantiere dall'elenco personale e la sua squadra lo segue.
+  modifiche rimaste in coda). Un caposquadra impegnato dall'elenco personale porta con sé la sua squadra; rilasciato, la squadra si scioglie (1.12w).
 - **Ore, rapportini, lista da fare**: `AppartenenzeSquadra` ricava la squadra dal caposquadra (situazione di oggi;
   per le ore di un giorno passato il caposquadra ha diritto solo se lo storico dice che guidava la persona quel giorno);
   `PersonaDto` e `PersonaOre` portano ancora `squadId` (= id del caposquadra) e `squadName`. Il `group_key` del

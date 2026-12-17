@@ -28,13 +28,7 @@ import {
   testoImpegno,
   testoSquadra,
 } from './personale.filtri';
-import {
-  ETICHETTE_TIPO,
-  Persona,
-  PersonaleService,
-  nomeCompleto,
-  oggiIso,
-} from './personale.service';
+import { Persona, PersonaleService, nomeCompleto, oggiIso } from './personale.service';
 import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
 
 const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
@@ -132,7 +126,11 @@ const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
             ><strong>{{ selezionate().length }}</strong> selezionate</span
           >
           <span class="spacer"></span>
-          <button mat-stroked-button [disabled]="!cantiere()" (click)="impegna(cantiere())">
+          <button
+            mat-stroked-button
+            [disabled]="!cantiere() || impegnabili().length === 0"
+            (click)="impegna(cantiere())"
+          >
             <mat-icon>construction</mat-icon>Impegna su questo cantiere
           </button>
           <button mat-stroked-button (click)="impegna(null)">
@@ -185,8 +183,7 @@ const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
                 aria-label="Seleziona tutte"
               />
             }
-            <span>Persona</span><span>Tipo</span><span>Cantiere</span
-            ><span class="dx">Costo orario</span>
+            <span>Persona</span><span>Cantiere</span><span class="dx">Costo orario</span>
           </div>
           @for (p of visibili(); track p.id) {
             <div
@@ -212,14 +209,11 @@ const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
                     >
                   }
                 </span>
-                <span class="sotto">{{ p.qualification || 'Qualifica non indicata' }}</span>
+                <span class="sotto"
+                  >{{ p.qualification || 'Qualifica non indicata'
+                  }}{{ p.companyName ? ' · ' + p.companyName : '' }}</span
+                >
               </button>
-              <span class="col-tipo">
-                {{ tipi[p.kind] }}
-                @if (p.companyName) {
-                  <span class="sotto">{{ p.companyName }}</span>
-                }
-              </span>
               <span class="col-cantiere" [class.libero]="p.active && !p.siteId">
                 @if (!p.active) {
                   Non attiva
@@ -301,10 +295,7 @@ const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
     .intestazione,
     .riga {
       display: grid;
-      grid-template-columns: minmax(0, 2.2fr) minmax(110px, 1fr) minmax(150px, 1.4fr) minmax(
-          110px,
-          0.8fr
-        );
+      grid-template-columns: minmax(0, 2.2fr) minmax(150px, 1.6fr) minmax(110px, 0.8fr);
       align-items: center;
       column-gap: 20px;
       padding: 0 20px;
@@ -312,10 +303,7 @@ const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
     }
     .intestazione.con-selezione,
     .riga.con-selezione {
-      grid-template-columns: 40px minmax(0, 2.2fr) minmax(110px, 1fr) minmax(150px, 1.4fr) minmax(
-          110px,
-          0.8fr
-        );
+      grid-template-columns: 40px minmax(0, 2.2fr) minmax(150px, 1.6fr) minmax(110px, 0.8fr);
       padding-left: 8px;
     }
     .intestazione {
@@ -383,7 +371,6 @@ const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
       width: 14px;
       height: 14px;
     }
-    .col-tipo,
     .col-cantiere {
       display: flex;
       flex-direction: column;
@@ -505,7 +492,7 @@ const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
         grid-template-columns: auto 1fr auto;
         grid-template-areas:
           'sel nome costo'
-          'sel tipo cantiere';
+          'sel cantiere cantiere';
         row-gap: 6px;
         padding: 12px 16px 12px 8px;
       }
@@ -513,7 +500,7 @@ const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
         grid-template-columns: 1fr auto;
         grid-template-areas:
           'nome costo'
-          'tipo cantiere';
+          'cantiere cantiere';
         padding-left: 16px;
       }
       .col-sel {
@@ -522,15 +509,9 @@ const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
       .col-nome {
         grid-area: nome;
       }
-      .col-tipo {
-        grid-area: tipo;
-        font: var(--mat-sys-body-small);
-      }
       .col-cantiere {
         grid-area: cantiere;
-        justify-self: end;
         font: var(--mat-sys-body-small);
-        text-align: right;
       }
       .col-costo {
         grid-area: costo;
@@ -549,7 +530,6 @@ export class PersonalePage implements OnInit {
   private readonly snack = inject(MatSnackBar);
 
   readonly euro = euro;
-  readonly tipi = ETICHETTE_TIPO;
   readonly gruppi = GRUPPI;
   readonly nome = nomeCompleto;
 
@@ -750,24 +730,34 @@ export class PersonalePage implements OnInit {
     this.persone.set(await this.service.load());
   }
 
+  /**
+   * Chi della selezione si può impegnare sul cantiere: attivo, senza cantiere (chi ne ha uno prima va rilasciato,
+   * voce 1.12w) e non in una squadra (si sposta da Gestione squadre, ADR 0066).
+   */
+  readonly impegnabili = computed(() =>
+    this.selezionate().filter((p) => p.active && !p.siteId && (!p.squadId || p.squadId === p.id)),
+  );
+
   async impegna(siteId: string | null): Promise<void> {
     // Chi è nella squadra di un caposquadra ha il suo cantiere: si sposta dalla pagina Gestione squadre. Il
-    // caposquadra invece si sposta da qui, e la sua squadra lo segue (ADR 0066).
+    // caposquadra invece si rilascia da qui, e la sua squadra si scioglie (voce 1.12w).
     const attive = this.selezionate().filter((p) => p.active);
-    const scelte = attive.filter((p) => !p.squadId || p.squadId === p.id);
-    const inSquadra = attive.length - scelte.length;
+    const fuoriSquadra = attive.filter((p) => !p.squadId || p.squadId === p.id);
+    const inSquadra = attive.length - fuoriSquadra.length;
+    const scelte = siteId ? fuoriSquadra.filter((p) => !p.siteId) : fuoriSquadra;
+    const giaImpegnate = fuoriSquadra.length - scelte.length;
     const fine = this.cantieri().find((c) => c.id === siteId)?.fine ?? null;
     await this.service.assegnaCantiere(scelte, siteId, fine);
     this.selezione.set([]);
     this.persone.set(await this.service.load());
+    const note = [
+      inSquadra > 0 ? `${inSquadra} in squadra: si cambiano da Gestione squadre` : '',
+      giaImpegnate > 0 ? `${giaImpegnate} già su un cantiere: prima vanno rilasciate` : '',
+    ].filter(Boolean);
     if (scelte.length === 0) {
-      this.snack.open(
-        inSquadra === 1
-          ? 'La persona è in una squadra: il cantiere si cambia da Gestione squadre'
-          : 'Sono in una squadra: il cantiere si cambia da Gestione squadre',
-        undefined,
-        { duration: 5000 },
-      );
+      this.snack.open(note.join('; ') || 'Nessuna persona da impegnare', undefined, {
+        duration: 5000,
+      });
       return;
     }
     const una = scelte.length === 1;
@@ -779,10 +769,13 @@ export class PersonalePage implements OnInit {
       : una
         ? 'rilasciata'
         : 'rilasciate';
-    const saltate =
-      inSquadra > 0 ? ` (${inSquadra} in squadra: si cambiano da Gestione squadre)` : '';
-    this.snack.open(`${chi} ${cosa}${saltate}`, undefined, {
-      duration: inSquadra > 0 ? 5000 : 3000,
-    });
+    const sciolte = siteId ? 0 : scelte.filter((p) => p.teamLeader).length;
+    const squadre =
+      sciolte === 1 ? '; la squadra è sciolta' : sciolte > 1 ? '; le squadre sono sciolte' : '';
+    this.snack.open(
+      `${chi} ${cosa}${squadre}${note.length ? ` (${note.join('; ')})` : ''}`,
+      undefined,
+      { duration: note.length || sciolte ? 5000 : 3000 },
+    );
   }
 }

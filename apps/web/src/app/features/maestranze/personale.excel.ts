@@ -371,6 +371,9 @@ export function righeImport(tabella: Tabella, ctx: ContestoImport): RigaImportPe
     const nuovoSito = invariato ? base.siteId : siteId!;
     if (esistente?.squadId && nuovoSito !== base.siteId) {
       avviso = 'è in una squadra: il cantiere si cambia da Gestione squadre';
+    } else if (base.active && base.siteId && nuovoSito && nuovoSito !== base.siteId) {
+      // Un cantiere alla volta: per passare a un altro prima la si rilascia («Disponibile», voce 1.12w).
+      avviso = 'è già su un altro cantiere: prima va rilasciata';
     } else if (nuovoSito !== base.siteId) {
       dati.siteId = nuovoSito;
       dati.siteFrom = nuovoSito ? ctx.oggi : null;

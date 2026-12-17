@@ -280,6 +280,10 @@ class PersonaControllerTest extends TestIntegrazioneBase {
         UUID mario = UUID.randomUUID();
         salva(tenantA, mario, corpo("Rossi", ",\"siteId\":\"" + sitoSalvato + "\"")).andExpect(status().isOk());
 
+        // Già impegnato su un cantiere: non entra nella squadra di un altro cantiere finché non è rilasciato.
+        salva(tenantA, mario, corpo("Rossi", ",\"siteId\":\"" + sitoSalvato + "\",\"teamLeaderId\":\"" + capo + "\""))
+                .andExpect(status().isConflict());
+        salva(tenantA, mario, corpo("Rossi", "")).andExpect(status().isOk());
         // Sotto il caposquadra prende il suo cantiere, anche se il corpo ne dice un altro.
         salva(tenantA, mario, corpo("Rossi", ",\"siteId\":\"" + altro + "\",\"teamLeaderId\":\"" + capo + "\""))
                 .andExpect(status().isOk())
@@ -290,22 +294,39 @@ class PersonaControllerTest extends TestIntegrazioneBase {
         mvc.perform(get("/api/workers/" + capo).with(admin(tenantA)))
                 .andExpect(jsonPath("$.squadId").value(capo.toString()));
 
-        // Il caposquadra cambia cantiere: la sua squadra lo segue.
+        // Il caposquadra non passa direttamente a un altro cantiere: prima va rilasciato.
         salva(tenantA, capo, corpo("Verdi", ",\"teamLeader\":true,\"siteId\":\"" + altro + "\""))
-                .andExpect(status().isOk());
-        mvc.perform(get("/api/workers/" + mario).with(admin(tenantA)))
-                .andExpect(jsonPath("$.siteId").value(altro.toString()));
+                .andExpect(status().isConflict());
 
         // Revocato: le sue persone tornano libere, sul cantiere dove sono.
-        salva(tenantA, capo, corpo("Verdi", ",\"siteId\":\"" + altro + "\"")).andExpect(status().isOk());
+        salva(tenantA, capo, corpo("Verdi", ",\"siteId\":\"" + sitoSquadra + "\"")).andExpect(status().isOk());
         mvc.perform(get("/api/workers/" + mario).with(admin(tenantA)))
                 .andExpect(jsonPath("$.teamLeaderId").doesNotExist())
                 .andExpect(jsonPath("$.squadId").doesNotExist())
-                .andExpect(jsonPath("$.siteId").value(altro.toString()));
+                .andExpect(jsonPath("$.siteId").value(sitoSquadra.toString()));
 
-        // Lo storico ha un periodo per ogni situazione (in squadra sul primo cantiere, poi sul secondo).
-        assertThat(periodiNelloStorico(mario)).isEqualTo(2);
-        assertThat(periodiNelloStorico(capo)).isEqualTo(2);
+        // Lo storico registra solo i periodi in squadra: uno per Mario, uno da caposquadra per Verdi.
+        assertThat(periodiNelloStorico(mario)).isEqualTo(1);
+        assertThat(periodiNelloStorico(capo)).isEqualTo(1);
+    }
+
+    @Test
+    void releasingATeamLeaderBreaksUpTheTeamAndItsPeopleStayOnTheSite() throws Exception {
+        UUID sito = cantiere(tenantA);
+        UUID capo = UUID.randomUUID();
+        salva(tenantA, capo, corpo("Verdi", ",\"teamLeader\":true,\"siteId\":\"" + sito + "\""))
+                .andExpect(status().isOk());
+        UUID mario = UUID.randomUUID();
+        salva(tenantA, mario, corpo("Rossi", ",\"teamLeaderId\":\"" + capo + "\"")).andExpect(status().isOk());
+
+        // Rilasciato (senza cantiere): resta caposquadra, ma la sua squadra si scioglie.
+        salva(tenantA, capo, corpo("Verdi", ",\"teamLeader\":true")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.siteId").doesNotExist())
+                .andExpect(jsonPath("$.teamLeader").value(true));
+        mvc.perform(get("/api/workers/" + mario).with(admin(tenantA)))
+                .andExpect(jsonPath("$.teamLeaderId").doesNotExist())
+                .andExpect(jsonPath("$.squadId").doesNotExist())
+                .andExpect(jsonPath("$.siteId").value(sito.toString()));
     }
 
     @Test

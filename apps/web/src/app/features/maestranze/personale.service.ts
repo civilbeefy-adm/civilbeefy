@@ -128,6 +128,9 @@ export class PersonaleService {
 
   async save(p: Persona, dati: DatiPersona): Promise<void> {
     await this.db.workers.update(p.id, { ...dati });
+    if (p.teamLeader && p.siteId && (!dati.siteId || !dati.teamLeader || !dati.active)) {
+      await this.sciogliSquadra(p.id);
+    }
     await this.sync.enqueue('workers', 'update', { id: p.id, ...dati }, { baseVersion: p.version });
     void this.sync.flush();
   }
@@ -151,6 +154,17 @@ export class PersonaleService {
         siteUntil: siteId ? (giaLi ? p.siteUntil : fine) : null,
       });
     }
+  }
+
+  /**
+   * Copia locale dopo il rilascio di un caposquadra: la sua squadra si scioglie e le persone restano sul cantiere
+   * (voce 1.12w). Lo fa il server con la stessa scrittura in outbox; qui si allinea solo ciò che si vede offline.
+   */
+  private async sciogliSquadra(capoId: string): Promise<void> {
+    await this.db.workers
+      .filter((w) => w.id !== capoId && (w['teamLeaderId'] === capoId || w['squadId'] === capoId))
+      .modify({ teamLeaderId: null, squadId: null, squadName: null });
+    await this.db.workers.update(capoId, { squadId: null, squadName: null });
   }
 
   /**
