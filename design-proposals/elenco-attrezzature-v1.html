@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Civil Beefy · Proposta elenco con dettaglio laterale: Parco attrezzature (v1)</title>
+<meta name="claude:search" content="Prototipo interattivo di un elenco del parco attrezzature di un'impresa edile, con filtri a chip, ricerca, ordinamento, selezione multipla con azioni di gruppo e pannello di dettaglio laterale. Simile a un gestionale master-detail; si naviga anche da tastiera e le azioni si annullano dal messaggio in basso.">
 <!--
   OBIETTIVO
   Un modello unico per le pagine-elenco del gestionale (attrezzature, personale, materiali, cantieri, DDT…).
@@ -30,6 +31,8 @@
 :root { color-scheme: light dark; }
 :root[data-tema="chiaro"] { color-scheme: light; }
 :root[data-tema="scuro"] { color-scheme: dark; }
+:root[data-theme="light"]:not([data-tema="scuro"]) { color-scheme: light; }
+:root[data-theme="dark"]:not([data-tema="chiaro"]) { color-scheme: dark; }
 :root {
   --mat-sys-primary: light-dark(#0b5c8e, #96ccff);
   --mat-sys-on-primary: light-dark(#ffffff, #003353);

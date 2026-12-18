@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Civil Beefy · Proposta shell e dashboard «Oggi» (v1)</title>
+<meta name="claude:search" content="Prototipo interattivo della pagina iniziale di un gestionale per cantieri edili: barra superiore con cantiere corrente, menu laterale, coda delle azioni da fare, semaforo cantieri, costi, ore e scadenze dei mezzi. Si prova la ricerca rapida Ctrl K, il cambio cantiere, il tema scuro e gli stati di caricamento, vuoto, errore e offline.">
 <!--
   OBIETTIVO
   Ridisegno della cornice dell'app (barra superiore + menu) e della pagina iniziale.
@@ -32,6 +33,8 @@
 :root { color-scheme: light dark; }
 :root[data-tema="chiaro"] { color-scheme: light; }
 :root[data-tema="scuro"] { color-scheme: dark; }
+:root[data-theme="light"]:not([data-tema="scuro"]) { color-scheme: light; }
+:root[data-theme="dark"]:not([data-tema="chiaro"]) { color-scheme: dark; }
 :root {
   --mat-sys-primary: light-dark(#0b5c8e, #96ccff);
   --mat-sys-on-primary: light-dark(#ffffff, #003353);

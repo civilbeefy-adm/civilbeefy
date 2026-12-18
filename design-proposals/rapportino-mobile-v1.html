@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Civil Beefy · Proposta rapportino del giorno sul telefono (v1)</title>
+<meta name="claude:search" content="Prototipo al telefono del rapportino giornaliero di cantiere: meteo, presenti con ore, lavorazioni, foto, dettatura che propone cosa compilare e chiusura con riepilogo. Funziona anche come bozza senza rete; pensato per capocantiere e capisquadra.">
 <!--
   OBIETTIVO
   Il rapportino si compila in cantiere, con il telefono, spesso con guanti, sole sullo schermo e rete scarsa.
@@ -29,6 +30,8 @@
 :root { color-scheme: light dark; }
 :root[data-tema="chiaro"] { color-scheme: light; }
 :root[data-tema="scuro"] { color-scheme: dark; }
+:root[data-theme="light"]:not([data-tema="scuro"]) { color-scheme: light; }
+:root[data-theme="dark"]:not([data-tema="chiaro"]) { color-scheme: dark; }
 :root {
   --mat-sys-primary: light-dark(#0b5c8e, #96ccff);
   --mat-sys-on-primary: light-dark(#ffffff, #003353);

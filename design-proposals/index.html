@@ -4,12 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Civil Beefy · Proposte UI/UX (dicembre 2026)</title>
+<meta name="claude:search" content="Indice di tre prototipi di interfaccia per Civil Beefy, gestionale per imprese edili. Si confrontano cornice e dashboard, elenco attrezzature con dettaglio laterale e rapportino giornaliero al telefono, con screenshot e link ai prototipi navigabili.">
 <!-- Indice dei prototipi della revisione UI/UX. Report completo: REPORT-applicazione.md -->
 <style>
 /* ---- Design token (nomi identici a Angular Material 3: --mat-sys-*; i nuovi hanno prefisso --app-*) ---- */
 :root { color-scheme: light dark; }
 :root[data-tema="chiaro"] { color-scheme: light; }
 :root[data-tema="scuro"] { color-scheme: dark; }
+:root[data-theme="light"]:not([data-tema="scuro"]) { color-scheme: light; }
+:root[data-theme="dark"]:not([data-tema="chiaro"]) { color-scheme: dark; }
 :root {
   --mat-sys-primary: light-dark(#0b5c8e, #96ccff);
   --mat-sys-on-primary: light-dark(#ffffff, #003353);
