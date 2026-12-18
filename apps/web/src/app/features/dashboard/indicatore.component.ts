@@ -1,4 +1,5 @@
 import { Component, DestroyRef, effect, inject, input, signal } from '@angular/core';
+import { MIGLIAIA_SEMPRE } from '../../shared/euro';
 
 export type FormatoIndicatore = 'numero' | 'euro' | 'percentuale';
 
@@ -60,6 +61,7 @@ export class IndicatoreComponent {
           style: 'currency',
           currency: 'EUR',
           maximumFractionDigits: 0,
+          ...MIGLIAIA_SEMPRE,
         }).format(v);
       case 'percentuale':
         return `${new Intl.NumberFormat('it-IT', { maximumFractionDigits: 1 }).format(v)}%`;

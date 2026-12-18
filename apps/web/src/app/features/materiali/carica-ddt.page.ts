@@ -290,7 +290,7 @@ interface Pagina {
       gap: 6px;
       width: 100%;
       height: 100%;
-      border: 2px dashed var(--mat-sys-outline-variant);
+      border: 2px dashed var(--mat-sys-outline);
       border-radius: inherit;
       background: none;
       color: var(--mat-sys-primary);

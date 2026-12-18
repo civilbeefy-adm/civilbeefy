@@ -84,6 +84,10 @@ export function apriRicercaMenu(dialog: MatDialog, voci: VocePercorso[]): void {
       padding: 14px 16px;
       border-bottom: 1px solid var(--mat-sys-outline-variant);
     }
+    /* Il campo non ha un contorno proprio: il focus si vede come linea primaria sotto la riga. */
+    .campo:focus-within {
+      box-shadow: inset 0 -2px 0 var(--mat-sys-primary);
+    }
     .campo mat-icon {
       color: var(--mat-sys-on-surface-variant);
     }

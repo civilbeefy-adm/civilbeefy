@@ -93,7 +93,7 @@ import { Situazione, andamentoUtile, calcolaSituazione, percentuale } from './si
       align-items: center;
       min-height: 52px;
       padding: 6px 14px 6px 10px;
-      border: 1px solid var(--mat-sys-outline-variant);
+      border: 1px solid var(--mat-sys-outline);
       border-radius: var(--mat-sys-corner-medium);
       background: var(--mat-sys-surface);
       color: inherit;

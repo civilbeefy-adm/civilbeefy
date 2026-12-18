@@ -695,7 +695,7 @@ function lettera(i: number): string {
     }
     .filtro {
       padding: 6px 12px;
-      border: 1px solid var(--mat-sys-outline-variant);
+      border: 1px solid var(--mat-sys-outline);
       border-radius: var(--mat-sys-corner-full);
       background: transparent;
       color: var(--mat-sys-on-surface);

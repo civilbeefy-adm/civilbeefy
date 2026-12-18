@@ -388,7 +388,7 @@ function spostaGiorni(iso: string, giorni: number): string {
       font: inherit;
       color: var(--mat-sys-on-surface);
       background: var(--mat-sys-surface);
-      border: 1px solid var(--mat-sys-outline-variant);
+      border: 1px solid var(--mat-sys-outline);
       border-radius: var(--mat-sys-corner-small);
     }
     .cella:focus {

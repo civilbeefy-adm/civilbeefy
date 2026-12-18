@@ -1,7 +1,9 @@
+import { MIGLIAIA_SEMPRE } from '../../../shared/euro';
 const EURO = new Intl.NumberFormat('it-IT', {
   style: 'currency',
   currency: 'EUR',
   maximumFractionDigits: 0,
+  ...MIGLIAIA_SEMPRE,
 });
 const ORE = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 1 });
 

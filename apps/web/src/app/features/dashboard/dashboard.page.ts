@@ -249,7 +249,7 @@ const NOMI_DIMENSIONE: Record<DimensioneBlocco, string> = {
       width: min(100%, 360px);
       min-height: 44px;
       padding: 0 14px;
-      border: 1px solid var(--mat-sys-outline-variant);
+      border: 1px solid var(--mat-sys-outline);
       border-radius: var(--mat-sys-corner-full);
       background: var(--mat-sys-surface);
       color: var(--mat-sys-on-surface-variant);
@@ -258,7 +258,7 @@ const NOMI_DIMENSIONE: Record<DimensioneBlocco, string> = {
       transition: border-color 0.15s;
     }
     .cerca:hover {
-      border-color: var(--mat-sys-outline);
+      border-color: var(--mat-sys-on-surface-variant);
     }
     .cerca:focus-visible {
       outline: 2px solid var(--mat-sys-primary);
@@ -273,13 +273,6 @@ const NOMI_DIMENSIONE: Record<DimensioneBlocco, string> = {
       border: 1px solid var(--mat-sys-outline-variant);
       border-radius: var(--mat-sys-corner-extra-small);
       font: var(--mat-sys-label-small);
-    }
-    .solo-lettori {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
     }
     .griglia {
       display: grid;
