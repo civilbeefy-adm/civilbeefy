@@ -9,7 +9,6 @@ import { MatSelectModule } from '@angular/material/select';
 import { AvvisiService } from '../../shared/avvisi';
 import { firstValueFrom } from 'rxjs';
 import { ProfiloService } from '../../core/profilo/profilo.service';
-import { openConfirm } from '../../shared/dialogo-conferma';
 import { CantieriService } from '../cantieri/cantieri.service';
 import { Opzione } from './attrezzatura-scheda.component';
 import {
@@ -493,13 +492,14 @@ export class SegnalazioniPage implements OnInit {
       await this.service.aggiornaSegnalazione(s, esito.dati);
       this.avvisi.avvisa(esito.dati.status === 'closed' ? 'Intervento registrato' : 'Salvato');
     } else if (esito.azione === 'elimina' && s) {
-      const ok = await openConfirm(this.dialog, {
-        title: 'Eliminare la segnalazione?',
-        message: 'Non comparirà più tra le segnalazioni né nella storia del mezzo.',
-        confirm: 'Elimina',
-      });
-      if (!ok) return;
-      await this.service.eliminaSegnalazione(s);
+      // Niente conferma preventiva: l'eliminazione si annulla dal messaggio (voce 4.2b).
+      const rimozione = await this.service.eliminaSegnalazione(s);
+      await this.ricarica();
+      await this.avvisi.annullabile(
+        'Segnalazione eliminata',
+        () => this.service.annullaEliminazione(rimozione),
+        'Segnalazione rimessa',
+      );
     }
     await this.ricarica();
   }

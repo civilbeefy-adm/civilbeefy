@@ -216,7 +216,9 @@ Dettagli: [ADR 0004](decisioni/0004-app-desktop.md) e `apps/desktop/README.md`.
   `flush` la salta, insieme alle voci successive dello stesso record, finché il tempo non è passato,
   e allo scadere invia da solo. Fino ad allora `ritira(id)` toglie la voce e il servizio dell'entità
   rimette la copia locale: è l'«Annulla» del messaggio (`AvvisiService.conAnnulla`, 10 s; la voce parte
-  dopo 12 s). Se l'app si chiude prima, la voce resta in coda e parte al giro successivo.
+  dopo 12 s). Le pagine usano `AvvisiService.annullabile()` con `rimuoviAnnullabile`/`annullaRimozione`
+  (`shared/rimozione-annullabile.ts`). Se l'app si chiude prima, la voce resta in coda e parte al giro successivo.
+  Non si rendono annullabili le azioni con effetti sul server che non si ritirano (utenti e ruoli in Keycloak, invii).
 - **Cancellazione logica** ([ADR 0018](decisioni/0018-cancellazione-logica.md)): `DELETE` valorizza
   `deleted_at` e lascia la riga in tabella come **tombstone**; le letture escludono i record
   cancellati. È l'unico modo di dire a un dispositivo rimasto offline che un record non esiste più:

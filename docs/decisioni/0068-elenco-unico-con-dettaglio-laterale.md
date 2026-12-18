@@ -47,4 +47,8 @@ Il prototipo `design-proposals/elenco-attrezzature-v1.html` mostra la forma volu
   `DdtService` (è un'area di lavoro con foto e lettura IA, e la usano anche la finestra di «DDT senza foto» e la
   pagina dei DDT caricati), e non ha un modo «lettura»: è sempre modificabile, e `inModifica()` confronta i campi
   con l'ultima lettura o salvataggio. Il pannello è largo 600 px invece di 460 per foto e righe.
+- Transizioni di navigazione (voce 4.10): il router usa `withViewTransitions()` (`app.config.ts`); barra superiore,
+  menu laterale/orizzontale e barra in basso hanno un `view-transition-name` in `styles.scss`, così restano ferme e sfuma
+  solo il contenuto. Con `prefers-reduced-motion` la transizione si salta (`skipTransition`); dove il browser non le
+  supporta si naviga come prima.
 - Nessun cambiamento all'API né al database.

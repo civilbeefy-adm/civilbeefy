@@ -4,8 +4,12 @@ import { firstValueFrom } from 'rxjs';
 import { API_URL } from '../../core/api/api-url';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { SincronizzazioneService } from '../../core/sincronizzazione/sincronizzazione.service';
-import { AttrezzaturaLocale, LOCAL_DB, OutboxEntry } from '../../db/db-locale';
-import { RITARDO_INVIO_ANNULLABILE } from '../../shared/avvisi';
+import { AttrezzaturaLocale, LOCAL_DB, SegnalazioneLocale } from '../../db/db-locale';
+import {
+  Rimozione,
+  annullaRimozione,
+  rimuoviAnnullabile,
+} from '../../shared/rimozione-annullabile';
 import { uuidv7 } from '../../shared/uuid';
 import {
   Attrezzatura,
@@ -18,12 +22,6 @@ import {
 const ATTREZZATURE = 'equipment';
 const CARICHI = 'equipment-assignments';
 const SEGNALAZIONI = 'equipment-reports';
-
-/** Rimozione ancora annullabile: la voce della outbox e la copia locale da rimettere. */
-export interface Rimozione {
-  voce: OutboxEntry;
-  riga: AttrezzaturaLocale | undefined;
-}
 
 /** Tipo di allegato delle foto delle segnalazioni (lo stesso nome della tabella sul server). */
 export const ENTITA_FOTO_SEGNALAZIONI = 'equipment_reports';
@@ -111,27 +109,13 @@ export class AttrezzatureService {
    * Toglie l'attrezzatura dall'inventario. La cancellazione parte dopo `RITARDO_INVIO_ANNULLABILE`:
    * fino ad allora `annullaRimozione()` la ritira e rimette la copia locale.
    */
-  async remove(a: Attrezzatura): Promise<Rimozione> {
-    const riga = await this.db.equipment.get(a.id);
-    await this.db.equipment.delete(a.id);
-    const voce = await this.sync.enqueue(
-      ATTREZZATURE,
-      'delete',
-      { id: a.id },
-      { ritardoMs: RITARDO_INVIO_ANNULLABILE },
-    );
-    return { voce, riga };
+  async remove(a: Attrezzatura): Promise<Rimozione<AttrezzaturaLocale>> {
+    return rimuoviAnnullabile(this.sync, this.db.equipment, ATTREZZATURE, a.id);
   }
 
   /** Annulla una rimozione non ancora inviata. `false` se la cancellazione è già partita. */
-  async annullaRimozione({ voce, riga }: Rimozione): Promise<boolean> {
-    if (!(await this.sync.ritira(voce.id))) {
-      return false;
-    }
-    if (riga) {
-      await this.db.equipment.put(riga);
-    }
-    return true;
+  async annullaRimozione(rimozione: Rimozione<AttrezzaturaLocale>): Promise<boolean> {
+    return annullaRimozione(this.sync, this.db.equipment, rimozione);
   }
 
   /**
@@ -204,10 +188,12 @@ export class AttrezzatureService {
     void this.sync.flush();
   }
 
-  async eliminaSegnalazione(s: Segnalazione): Promise<void> {
-    await this.db.equipment_reports.delete(s.id);
-    await this.sync.enqueue(SEGNALAZIONI, 'delete', { id: s.id });
-    void this.sync.flush();
+  async eliminaSegnalazione(s: Segnalazione): Promise<Rimozione<SegnalazioneLocale>> {
+    return rimuoviAnnullabile(this.sync, this.db.equipment_reports, SEGNALAZIONI, s.id);
+  }
+
+  async annullaEliminazione(rimozione: Rimozione<SegnalazioneLocale>): Promise<boolean> {
+    return annullaRimozione(this.sync, this.db.equipment_reports, rimozione);
   }
 
   /** Aggiorna la copia locale senza toccare i record con modifiche ancora in coda. */
