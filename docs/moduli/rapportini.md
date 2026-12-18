@@ -75,6 +75,23 @@ su una copia vecchia diventano un conflitto da risolvere, non una sovrascrittura
   - avviso se ci sono ore **non ancora confermate** per quel giorno, con il link a «Gestione squadre»;
   - «Chiudi il rapportino» / «Riapri per modificare»; «Esporta in Excel» (CSV, come le ore).
   - Su telefono la dettatura usa per ora il microfono della tastiera del telefono (vedi domanda 3).
+  - **Al telefono (voce 4.5, prototipo `design-proposals/rapportino-mobile-v1.html`)**: in alto i passi Meteo,
+    Presenti e Lavori con lo stato («Sereno», «4 di 6», «2 scritte») e una barra di avanzamento; restano visibili
+    mentre si scorre e un tocco porta alla sezione. **Presenti**: una riga per persona (assegnate al cantiere, con
+    ore quel giorno o dalla bozza) con − / + da 44 px a mezz'ora; il primo + su chi non ha ore mette 8 h, il primo −
+    lo segna assente (0 h). «Tutti presenti, 8 h» mette 8 h a chi non ha ancora ore, con «Annulla» per 10 s (le
+    scritture partono dalla outbox dopo 12 s e «Annulla» le ritira). Le ore sono quelle del capocantiere sulle ore del
+    giorno (`work_hours`, ruolo `manager`) e chi le segna qui le conferma; servono `maestranze-personale:edit` o
+    `maestranze-subappalto:edit`, altrimenti i presenti si vedono in sola lettura come prima. Con il rapportino chiuso
+    si vedono i presenti della fotografia di chiusura. **Barra d'azione fissa in basso** (sopra la navigazione della
+    4.7b) con dove sono le modifiche («Tutto salvato», «3 modifiche da inviare», «Salvato sul telefono») e «Chiudi
+    rapportino», che apre un **riepilogo** (meteo, presenti, ore totali, lavorazioni, ore da confermare o bozza) prima
+    di confermare. «Esporta in Excel» resta solo su PC.
+  - «Detta o scrivi tutto» produce **proposte**: ogni parte (una squadra o ditta, le note, il testo non assegnato) si
+    corregge e si applica con il suo «Applica», oppure tutte con «Applica tutte»; niente entra nel rapportino senza un
+    tocco. Il racconto passa a smistato quando tutte le parti sono applicate; una parte già presente nel testo non si
+    aggiunge due volte.
+  - Motivo dell'assenza e foto del giorno: voce 4.5b (servono una colonna sulle ore e un nuovo tipo di allegato).
 - **Archivio rapportini** (`/rapportini/archivio`): settimana corrente in vista, con un giorno per riga (meteo,
   presenti, ore totali, stato; «da chiudere» in evidenza) e «Apri»; sotto, «Mostra lo storico» con tutti i rapportini
   raggruppati per mese («Novembre 2026 · 21 rapportini · 2 da chiudere»). Filtro per cantiere.
