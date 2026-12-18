@@ -24,6 +24,11 @@ export interface VoceMenu {
   prefisso?: boolean;
   /** Modulo non ancora esistente: la rotta mostra la pagina «In arrivo». */
   segnaposto?: boolean;
+  /**
+   * Voce anche nella barra in basso del telefono (voce 4.7b): etichetta breve, icona e posizione
+   * (da sinistra). Compare solo se la voce passa il filtro dei permessi, come nel menu.
+   */
+  mobile?: { posizione: number; etichetta: string; icona: string };
   figli?: VoceMenu[];
 }
 
@@ -41,7 +46,13 @@ const voce = (etichetta: string, rotta: string, chiave: string): VoceMenu => ({
 });
 
 export const MENU: VoceMenu[] = [
-  { etichetta: 'Dashboard', icona: 'dashboard', rotta: '/', permesso: 'home-oggi:view' },
+  {
+    etichetta: 'Dashboard',
+    icona: 'dashboard',
+    rotta: '/',
+    permesso: 'home-oggi:view',
+    mobile: { posizione: 1, etichetta: 'Oggi', icona: 'today' },
+  },
   {
     etichetta: 'Utenti',
     icona: 'manage_accounts',
@@ -70,6 +81,7 @@ export const MENU: VoceMenu[] = [
         etichetta: 'Gestione squadre',
         rotta: '/maestranze/squadre',
         permesso: 'maestranze-elenco:view',
+        mobile: { posizione: 3, etichetta: 'Ore', icona: 'schedule' },
         ancheCon: [
           { chiave: 'maestranze-ore', etichetta: 'Gestione squadre, le mie ore' },
           { chiave: 'maestranze-squadra', etichetta: 'Gestione squadre, ore della squadra' },
@@ -103,6 +115,7 @@ export const MENU: VoceMenu[] = [
         etichetta: 'Ore attrezzature',
         rotta: '/attrezzature/ore',
         permesso: 'attrezzature-ore:view',
+        mobile: { posizione: 4, etichetta: 'Mezzi', icona: 'build' },
       },
       {
         etichetta: 'Inventario di cantiere',
@@ -137,6 +150,7 @@ export const MENU: VoceMenu[] = [
         etichetta: 'Rapportino del giorno',
         rotta: '/rapportini/giorno',
         permesso: 'rapportini-giorno:view',
+        mobile: { posizione: 2, etichetta: 'Rapportino', icona: 'assignment' },
       },
       voce('Lista da fare', '/rapportini/lista', 'rapportini-lista'),
       {

@@ -148,6 +148,11 @@ table.mat-mdc-table {
   border: 0;
 }
 
+// Con la barra in basso del telefono (voce 4.7b) i messaggi brevi compaiono sopra la barra, non sopra le voci.
+.con-navigazione-basso .mat-mdc-snack-bar-container {
+  margin-bottom: calc(72px + var(--app-safe-bottom));
+}
+
 // Movimento ridotto: chi lo chiede al sistema non vede animazioni né transizioni, in tutta l'app
 // (anche nei componenti che non hanno una regola propria).
 @media (prefers-reduced-motion: reduce) {

@@ -62,7 +62,8 @@ Dettagli, prerequisiti e cose da fare prima della vendita (firma, aggiornamenti)
 ## Aspetto grafico e marchio
 
 Interfaccia con **Angular Material** (gratuita, MIT), pensata per il PC: barra superiore leggera (logo, cantiere
-corrente, sincronizzazione, notifiche, profilo) e menu laterale. Scelta e alternative: [ADR 0006](decisioni/0006-interfaccia-angular-material.md).
+corrente, sincronizzazione, notifiche, profilo) e menu laterale; sul telefono anche una barra in basso con le
+destinazioni di tutti i giorni. Scelta e alternative: [ADR 0006](decisioni/0006-interfaccia-angular-material.md).
 
 - **Logo e colori del prodotto**: `apps/web/public/branding/logo.svg` e palette generata dal
   colore principale `#0B5C8E` e di accento `#F2B300`, il giallo del logo (procedura in [apps/web/README.md](../apps/web/README.md)). Il simbolo a celle

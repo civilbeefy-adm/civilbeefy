@@ -137,6 +137,11 @@ Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md), con un file
   Barra superiore leggera (voce 4.7a): su PC al massimo cinque elementi, cioè logo, cantiere corrente (riquadro con
   etichetta «Cantiere» e codice), indicatore di sincronizzazione, notifiche e menu del profilo. Il menu del profilo
   raccoglie azienda («Dati dell'azienda» per chi ha `company:manage`), tema e disposizione del menu.
+  Sul telefono (sotto i 760 px, voce 4.7b) una barra in basso (`NavigazioneBassoComponent`) porta le destinazioni di
+  tutti i giorni: le voci di `menu.config.ts` con la proprietà `mobile` (Oggi, Rapportino, Ore, Mezzi), filtrate per
+  permesso e piano come il menu, più «Altro» che apre la ricerca rapida (Ctrl K). La barra sta nel flusso della
+  cornice, quindi il contenuto non le finisce sotto, e occupa lei l'area sicura in basso; i messaggi brevi si alzano
+  sopra la barra (classe `con-navigazione-basso` sul `body`).
 - **Cantiere corrente** (ADR 0064): si sceglie nell'intestazione (`core/cantiere-corrente/`) tra i cantieri visibili
   all'utente, scelto da sé se è uno solo; le pagine di cantiere leggono `CantiereCorrenteService.id` e non hanno una
   propria scelta del cantiere. La scelta resta nei metadati locali (IndexedDB) e si cancella all'uscita.
