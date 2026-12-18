@@ -207,7 +207,7 @@ Dettagli: [ADR 0004](decisioni/0004-app-desktop.md) e `apps/desktop/README.md`.
   lato server. Il cursore è **per entità** `(updated_at, id)`, codificato in un'unica stringa
   opaca (base64url di un JSON interno, il client non la interpreta): assente per un'entità,
   equivale a "dall'inizio dei tempi" (tombstone compresi), senza un caso speciale per la prima
-  sincronizzazione. La risposta ha una chiave per entità (oggi `attachments`; ogni entità di dominio si
+  sincronizzazione. La risposta ha una chiave per entità (oggi `attachments` e `sites`; ogni entità di dominio si
   aggiunge in `SincronizzazioneService`) — ma **solo** se l'utente ha il permesso di lettura corrispondente
   (l'assenza della chiave è il segnale, non un array vuoto); ogni riga porta `id`, `updatedAt`,
   `version`, `deleted` e, se non cancellata, `data` con lo stesso Dto della sua API REST (un campo riservato si

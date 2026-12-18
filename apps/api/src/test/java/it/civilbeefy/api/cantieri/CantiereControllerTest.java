@@ -152,6 +152,41 @@ class CantiereControllerTest extends TestIntegrazioneBase {
     }
 
     @Test
+    void syncChangesSendOnlyVisibleSitesAndAlwaysTheDeletions() throws Exception {
+        UUID mio = UUID.randomUUID();
+        UUID altro = UUID.randomUUID();
+        salva(tenantA, mio, corpo("C-01", "u-manager"));
+        salva(tenantA, altro, corpo("C-02", "u-altro"));
+        salva(tenantB, UUID.randomUUID(), corpo("C-99", null));
+        JwtRequestPostProcessor manager = JwtDiTest.person(tenantA, "u-manager", "M", "m@example.com", "cantieri-elenco:view");
+
+        // Ambito «tutti»: entrambi i cantieri del proprio tenant, nessuno dell'altro.
+        mvc.perform(get("/api/sync/changes").with(admin(tenantA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.entities.sites.length()").value(2))
+                .andExpect(jsonPath("$.entities.sites[?(@.data.code == 'C-99')]").isEmpty());
+        // Ambito «assegnati»: solo il proprio.
+        mvc.perform(get("/api/sync/changes").with(manager))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.entities.sites.length()").value(1))
+                .andExpect(jsonPath("$.entities.sites[0].id").value(mio.toString()))
+                .andExpect(jsonPath("$.entities.sites[0].data.code").value("C-01"));
+        // Senza permesso di lettura dei cantieri: nessuna voce «sites».
+        mvc.perform(get("/api/sync/changes").with(JwtDiTest.person(tenantA, "u-x", "X", "x@example.com", "altro:view")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.entities.sites").doesNotExist());
+
+        // La cancellazione arriva anche a chi non ha più il cantiere nel proprio ambito, senza dati.
+        mvc.perform(delete("/api/sites/" + mio).with(admin(tenantA))).andExpect(status().isNoContent());
+        mvc.perform(get("/api/sync/changes").with(manager))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.entities.sites.length()").value(1))
+                .andExpect(jsonPath("$.entities.sites[0].id").value(mio.toString()))
+                .andExpect(jsonPath("$.entities.sites[0].deleted").value(true))
+                .andExpect(jsonPath("$.entities.sites[0].data").doesNotExist());
+    }
+
+    @Test
     void workersSeeOnlyTheSiteTheirRecordIsAssignedTo() throws Exception {
         // Modello standard dell'operaio: ambito «assegnati» (voce 1.9i), nessun UPDATE sul ruolo.
         UUID suo = UUID.randomUUID();

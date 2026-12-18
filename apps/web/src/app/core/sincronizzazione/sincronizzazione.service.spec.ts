@@ -246,6 +246,7 @@ describe('SyncService', () => {
       },
     ]);
     expect(await stato()).toEqual([{ key: 'pull', cursor: 'cursore-1' }]);
+    expect(service.aggiornamentiRemoti()).toEqual({ prove: 1 });
   });
 
   it('pullChanges richiama finché hasMore è vero, passando il cursore ricevuto', async () => {
@@ -308,6 +309,8 @@ describe('SyncService', () => {
 
     expect(await done).toBe(0);
     expect(await righe()).toEqual([]);
+    // Nessuna modifica applicata: le pagine aperte non devono rileggere nulla.
+    expect(service.aggiornamentiRemoti()).toEqual({});
   });
 
   it('pullChanges ignora le entità senza una tabella locale', async () => {

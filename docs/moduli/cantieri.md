@@ -1,6 +1,6 @@
 # Modulo Cantieri e nomine
 
-> Stato: implementato, restano pull incrementale e allegati (voce 1.9 🟨 in roadmap; scheda derivata dal prototipo «Cantieri e nomine»). Voce **1.9** di [roadmap.md](../roadmap.md).
+> Stato: implementato, restano gli allegati (voce 1.9 🟨 in roadmap; scheda derivata dal prototipo «Cantieri e nomine»). Voce **1.9** di [roadmap.md](../roadmap.md).
 
 **Scopo.** Il direttore e i capocantiere vedono l'elenco dei cantieri con un semaforo costi/tempi, aprono la scheda
 di un cantiere e tengono aggiornati dati, nomine (le tre figure dell'impresa) e personale esterno (RUP, direttore lavori, CSE…).
@@ -62,9 +62,17 @@ Richiesta di Jorge, 16/12/2026. La scheda *Personale esterno* non esiste più co
 Tabella Dexie `sites` (cancellata all'uscita). L'elenco si legge dal server e, senza rete, dalla copia locale; le
 scritture passano dalla outbox (`PUT`/`DELETE /api/sites/{id}`), idempotenti. L'ultima scrittura vince.
 
+**Aggiornamenti dai colleghi** (voce 1.9j): i cantieri sono nel feed `GET /api/sync/changes` (entità `sites`, permesso
+`cantieri-elenco:view`), quindi il pull periodico in background porta nella copia locale le modifiche, le creazioni e
+le cancellazioni fatte da altri utenti; l'elenco aperto si rilegge da solo dalla copia locale (segnale
+`aggiornamentiRemoti` di `SincronizzazioneService`), senza perdere ricerca, filtri e pagina. Ogni utente riceve solo i
+cantieri del proprio ambito (come `GET /api/sites`); le cancellazioni arrivano sempre, senza dati (solo l'id), perché
+l'ambito «assegnati» non conta più un cantiere cancellato. Un cantiere che esce dall'ambito senza essere cancellato
+sparisce dalla copia locale alla prossima apertura dell'elenco (`load()` riallinea con il server). La scheda aperta
+non si aggiorna mentre la si modifica: rilegge i dati alla prossima apertura.
+
 ## Fuori scope (per ora)
-Pull incrementale da `GET /api/sync/changes` (una modifica fatta da un altro utente si vede al prossimo caricamento
-dell'elenco), allegati dei cantieri, costi calcolati da altri moduli (oggi sono inseriti a mano; il blocco «semaforo cantieri» della Dashboard, voce 1.8d, li legge così).
+Allegati dei cantieri, costi calcolati da altri moduli (oggi sono inseriti a mano; il blocco «semaforo cantieri» della Dashboard, voce 1.8d, li legge così).
 
 ## Note e dipendenze
 Prima applicazione dell'ambito dei dati (voce 2.9). 🔐 introduce una tabella con RLS.

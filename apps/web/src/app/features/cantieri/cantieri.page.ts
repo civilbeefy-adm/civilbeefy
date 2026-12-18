@@ -1,5 +1,5 @@
 import { firstValueFrom } from 'rxjs';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -659,6 +659,17 @@ export class CantieriPage implements OnInit {
     this.stato.set('');
     this.semaforo.set('');
     this.indicePagina.set(0);
+  }
+
+  constructor() {
+    // Un collega ha cambiato, creato o cancellato un cantiere: la sincronizzazione ha già aggiornato la copia locale,
+    // basta rileggerla (senza chiamare il server e senza toccare ricerca, filtri e pagina scelti).
+    effect(() => {
+      if (this.service.aggiornamentiRemoti() === 0) return;
+      untracked(() => {
+        if (!this.caricamento()) void this.service.locale().then((c) => this.cantieri.set(c));
+      });
+    });
   }
 
   async ngOnInit(): Promise<void> {

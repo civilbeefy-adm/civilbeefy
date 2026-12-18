@@ -103,6 +103,11 @@ export class SincronizzazioneService {
    * sincronizzare» non dice mai cosa lo blocca.
    */
   readonly esitoInvio = signal<string | null>(null);
+  /**
+   * Quante volte `pullChanges()` ha applicato modifiche remote, per entità (`sites`, `attachments`…):
+   * una pagina aperta lo segue per rileggere la copia locale quando un collega cambia qualcosa.
+   */
+  readonly aggiornamentiRemoti = signal<Readonly<Record<string, number>>>({});
 
   constructor() {
     if (typeof window !== 'undefined') {
@@ -243,7 +248,7 @@ export class SincronizzazioneService {
       }
       // Lettura della outbox e scrittura nella stessa transazione: una modifica accodata nel
       // frattempo non può essere sovrascritta da un record remoto.
-      applied += await this.db.transaction('rw', table, this.db.outbox, async () => {
+      const applicate = await this.db.transaction('rw', table, this.db.outbox, async () => {
         const pending = await this.pendingByEntity(entity);
         const toUpsert: LocalRow[] = [];
         const toDelete: string[] = [];
@@ -261,6 +266,10 @@ export class SincronizzazioneService {
         if (toDelete.length) await table.bulkDelete(toDelete);
         return toUpsert.length + toDelete.length;
       });
+      if (applicate > 0) {
+        this.aggiornamentiRemoti.update((n) => ({ ...n, [entity]: (n[entity] ?? 0) + 1 }));
+      }
+      applied += applicate;
     }
     return applied;
   }

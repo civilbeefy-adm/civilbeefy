@@ -54,7 +54,7 @@ public record CantiereDto(UUID id, String code, String name, String client, Stri
             @Size(max = 100) List<Map<String, Object>> contacts) {
     }
 
-    static CantiereDto from(Cantiere c) {
+    public static CantiereDto from(Cantiere c) {
         return new CantiereDto(c.getId(), c.getCode(), c.getName(), c.getClient(), c.getCig(), c.getCup(),
                 c.getAddress(), c.getAmount(), c.getBidCost(), c.getDeliveryDate(), c.getEndDate(), c.getStatus(),
                 c.getProgress(), c.getManagerId(), c.getCostsManual(), c.getInvoicedManual(),

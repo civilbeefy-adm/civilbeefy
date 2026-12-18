@@ -19,6 +19,12 @@ import it.civilbeefy.api.accesso.Permesso;
 import it.civilbeefy.api.allegati.Allegato;
 import it.civilbeefy.api.allegati.AllegatoDto;
 import it.civilbeefy.api.allegati.AllegatoRepository;
+import it.civilbeefy.api.accesso.AmbitiDati;
+import it.civilbeefy.api.accesso.AmbitoRisorse;
+import it.civilbeefy.api.cantieri.AmbitoCantieri;
+import it.civilbeefy.api.cantieri.Cantiere;
+import it.civilbeefy.api.cantieri.CantiereDto;
+import it.civilbeefy.api.cantieri.CantiereRepository;
 import it.civilbeefy.api.tenant.ContestoTenant;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -33,7 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
  * l'ultima volta e applicherà localmente le righe restituite, comprese le cancellazioni.
  *
  * <p>Entità incluse: le tabelle con cancellazione logica e {@code updated_at} (ADR 0018). Oggi solo
- * {@code attachments}; ogni nuova entità di dominio si aggiunge in {@link #changes} con un
+ * {@code attachments} e {@code sites} (cantieri, voce 1.9); ogni nuova entità di dominio si aggiunge in {@link #changes} con un
  * {@code syncEntity(...)}, come l'esempio degli allegati, e il suo {@code entityType} in
  * {@code PermessiEntitaDominio}. {@code notifications} resta fuori: non ha quelle colonne (è
  * un registro di soli inserimenti, con stato di lettura a parte) e ha già un proprio canale
@@ -54,12 +60,20 @@ public class SincronizzazioneService {
     static final int DEFAULT_LIMIT = 500;
     static final int MAX_LIMIT = 2000;
 
+    /** Permesso di lettura dei cantieri: lo stesso di {@code GET /api/sites}. */
+    static final String CANTIERI_VIEW = "cantieri-elenco:view";
+
     private final ObjectMapper objectMapper;
     private final AllegatoRepository attachmentsRepo;
+    private final CantiereRepository sitesRepo;
+    private final AmbitiDati ambiti;
 
-    public SincronizzazioneService(ObjectMapper objectMapper, AllegatoRepository attachmentsRepo) {
+    public SincronizzazioneService(ObjectMapper objectMapper, AllegatoRepository attachmentsRepo,
+                                   CantiereRepository sitesRepo, AmbitiDati ambiti) {
         this.objectMapper = objectMapper;
         this.attachmentsRepo = attachmentsRepo;
+        this.sitesRepo = sitesRepo;
+        this.ambiti = ambiti;
     }
 
     @Transactional(readOnly = true)
@@ -74,17 +88,30 @@ public class SincronizzazioneService {
         Map<String, List<ModificaDto>> entities = new LinkedHashMap<>();
         boolean hasMore = false;
 
-        hasMore |= syncEntity("attachments", Permesso.ATTACHMENTS_READ, authorities, cursorIn, cursorOut, entities,
+        hasMore |= syncEntity("attachments", Permesso.ATTACHMENTS_READ.code(), authorities, cursorIn, cursorOut, entities,
                 limit, (after, pageable) -> attachmentsRepo.findChangesSince(tenantId, after.updatedAt(), after.id(), pageable),
                 Allegato::getId, Allegato::getUpdatedAt, Allegato::getVersion, Allegato::isDeleted,
                 AllegatoDto::from,
                 attachment -> hasEntityReadPermission(attachment.getEntityType(), attachment.getEntityId(), utente, authorities));
 
+        // Cantieri: solo quelli nell'ambito dell'utente (come GET /api/sites). Le cancellazioni passano sempre:
+        // sono senza dati (solo id) e l'ambito «assegnati» non conta più un cantiere cancellato, quindi filtrarle
+        // lascerebbe sul dispositivo una copia di un cantiere che non esiste più. Un cantiere uscito dall'ambito
+        // senza essere cancellato sparisce dalla copia locale alla prossima lettura dell'elenco (CantieriService.load).
+        if (authorities.contains(CANTIERI_VIEW)) {
+            AmbitoRisorse ambito = ambiti.risorseVisibili(tenantId, utente, AmbitoCantieri.TIPO);
+            hasMore |= syncEntity("sites", CANTIERI_VIEW, authorities, cursorIn, cursorOut, entities, limit,
+                    (after, pageable) -> sitesRepo.findChangesSince(tenantId, after.updatedAt(), after.id(), pageable),
+                    Cantiere::getId, Cantiere::getUpdatedAt, Cantiere::getVersion, Cantiere::isDeleted,
+                    CantiereDto::from,
+                    site -> site.isDeleted() || ambito.consente(site.getId()));
+        }
+
         return new ModificheDto(encodeCursor(cursorOut), hasMore, entities);
     }
 
     /** Come l'overload con {@code visible}, ma senza filtro di riga: ogni riga letta è nella risposta. */
-    private <T> boolean syncEntity(String entityName, Permesso readPermission, Set<String> authorities,
+    private <T> boolean syncEntity(String entityName, String readPermission, Set<String> authorities,
                                    Map<String, VoceCursore> cursorIn, Map<String, VoceCursore> cursorOut,
                                    Map<String, List<ModificaDto>> out, int limit, RichiestaModifiche<T> query,
                                    Function<T, UUID> idOf, Function<T, Instant> updatedAtOf,
@@ -107,13 +134,13 @@ public class SincronizzazioneService {
      *
      * @return vero se questa entità ha raggiunto il limite di pagina (altre modifiche in coda)
      */
-    private <T> boolean syncEntity(String entityName, Permesso readPermission, Set<String> authorities,
+    private <T> boolean syncEntity(String entityName, String readPermission, Set<String> authorities,
                                    Map<String, VoceCursore> cursorIn, Map<String, VoceCursore> cursorOut,
                                    Map<String, List<ModificaDto>> out, int limit, RichiestaModifiche<T> query,
                                    Function<T, UUID> idOf, Function<T, Instant> updatedAtOf,
                                    Function<T, Long> versionOf, Function<T, Boolean> deletedOf,
                                    Function<T, Object> dataOf, Predicate<T> visible) {
-        if (!authorities.contains(readPermission.code())) {
+        if (!authorities.contains(readPermission)) {
             return false;
         }
         VoceCursore after = cursorIn.getOrDefault(entityName, VoceCursore.BEGINNING);

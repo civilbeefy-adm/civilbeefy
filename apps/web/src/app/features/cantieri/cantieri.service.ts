@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_URL } from '../../core/api/api-url';
 import { ProfiloService } from '../../core/profilo/profilo.service';
@@ -131,6 +131,14 @@ export class CantieriService {
       const copia = await this.db.meta.get(chiave);
       return copia ? (JSON.parse(copia.value) as PersonaScelta[]) : [];
     }
+  }
+
+  /** Cresce ogni volta che la sincronizzazione porta modifiche ai cantieri fatte da altri (voce 1.9). */
+  readonly aggiornamentiRemoti = computed(() => this.sync.aggiornamentiRemoti()['sites'] ?? 0);
+
+  /** Elenco per codice dalla sola copia locale, senza chiamare il server. */
+  locale(): Promise<Cantiere[]> {
+    return this.fromLocal();
   }
 
   /** Elenco per codice. Dal server se raggiungibile (e aggiorna la copia locale), altrimenti dalla copia locale. */

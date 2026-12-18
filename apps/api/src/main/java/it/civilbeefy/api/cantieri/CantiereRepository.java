@@ -1,12 +1,15 @@
 package it.civilbeefy.api.cantieri;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 /** Soggetto a RLS: il filtro per tenant è difesa in profondità. */
 public interface CantiereRepository extends JpaRepository<Cantiere, UUID> {
@@ -32,4 +35,14 @@ public interface CantiereRepository extends JpaRepository<Cantiere, UUID> {
                     WHERE w.tenant_id = :tenantId AND w.user_id = :utente AND w.active AND w.deleted_at IS NULL))
             """)
     List<UUID> idAssegnati(UUID tenantId, String utente);
+
+    /** Modifiche (comprese le cancellazioni logiche) dopo il cursore, per {@code GET /api/sync/changes}. */
+    @Query("""
+            select e from Cantiere e
+            where e.tenantId = :tenantId
+              and (e.updatedAt > :afterUpdatedAt or (e.updatedAt = :afterUpdatedAt and e.id > :afterId))
+            order by e.updatedAt asc, e.id asc
+            """)
+    List<Cantiere> findChangesSince(@Param("tenantId") UUID tenantId, @Param("afterUpdatedAt") Instant afterUpdatedAt,
+            @Param("afterId") UUID afterId, Pageable pageable);
 }
