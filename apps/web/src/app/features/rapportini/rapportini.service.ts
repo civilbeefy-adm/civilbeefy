@@ -7,6 +7,7 @@ import { SincronizzazioneService } from '../../core/sincronizzazione/sincronizza
 import { LOCAL_DB } from '../../db/db-locale';
 import { AllegatiService } from '../../core/allegati/allegati.service';
 import { uuidv7 } from '../../shared/uuid';
+import { giornoIso } from '../maestranze/ore.service';
 
 export type Meteo = 'sunny' | 'cloudy' | 'rain' | 'snow' | 'wind' | 'fog';
 export type TipoGruppo = 'team' | 'person' | 'company';
@@ -119,7 +120,21 @@ export interface GiornoRapportino {
   works: Lavorazione[];
   unconfirmed: number;
   dictations: Racconto[];
+  /** Giorno mai scaricato dal server, aperto sul telefono come bozza (voce 4.4). */
+  bozza?: BozzaGiorno;
 }
+
+/**
+ * Bozza sul telefono: le schede di squadre, persone e ditte vengono dall'ultimo giorno scaricato dello stesso
+ * cantiere (`da`, `null` se non ce n'è uno negli ultimi {@link GIORNI_BOZZA} giorni), senza ore; le lavorazioni di quel
+ * giorno sono solo proposte (`suggestion`), mai scritte senza un tocco.
+ */
+export interface BozzaGiorno {
+  da: string | null;
+}
+
+/** Fino a quanti giorni indietro si cercano le schede da copiare nella bozza. */
+export const GIORNI_BOZZA = 7;
 
 export interface Riepilogo {
   date: string;
@@ -322,11 +337,14 @@ export class RapportiniService {
     const { id, weather, temperature, weatherNote, notes, status } = r;
     // Dalla versione già nota al server: una modifica fatta su una copia vecchia diventa un conflitto da risolvere
     // (stessa regola della Beta: vince l'ultima, ma chi perde viene avvisato) invece di sovrascrivere.
+    // Senza versione solo la prima scrittura di un rapportino nato sul telefono: il server non la lascia riaprire un
+    // rapportino chiuso né sovrascrivere meteo e note di un altro (voce 4.4). Le successive in coda ripartono dalla
+    // versione che il server restituisce alla prima (alignVersions).
     await this.sync.enqueue(
       RAPPORTINI,
       'update',
       { id, siteId, reportDate: date, weather, temperature, weatherNote, notes, status },
-      esistente && esistente.version > 0 ? { baseVersion: esistente.version } : {},
+      esistente ? { baseVersion: esistente.version } : {},
     );
     void this.sync.flush();
     return r;
@@ -536,9 +554,10 @@ export class RapportiniService {
   ): Promise<GiornoRapportino | null> {
     const vista = await this.db.daily_report_views.get(chiave);
     const report = (await this.rapportinoLocale(siteId, date)) ?? null;
-    if (!vista && !report) {
+    if (!vista && date > giornoIso()) {
       return null;
     }
+    const prima = vista ? null : await this.schedeDelGiornoPrima(siteId, date);
     const reportId = report?.id ?? (await this.idRapportino(siteId, date));
     const works = (await this.db.daily_report_works
       .where('reportId')
@@ -554,10 +573,53 @@ export class RapportiniService {
       site: (vista?.['site'] as CantiereBreve) ?? { id: siteId, code: '', name: '' },
       date,
       report,
-      groups: (vista?.['groups'] as Gruppo[]) ?? [],
+      groups: vista ? (vista['groups'] as Gruppo[]) : (prima?.groups ?? []),
       works,
       unconfirmed: report?.status === 'closed' ? 0 : ((vista?.['unconfirmed'] as number) ?? 0),
       dictations,
+      ...(vista ? {} : { bozza: { da: prima?.date ?? null } }),
+    };
+  }
+
+  /**
+   * Schede dell'ultimo giorno scaricato dello stesso cantiere, entro {@link GIORNI_BOZZA} giorni: nomi e qualifiche
+   * senza ore (le ore arrivano dal server), le lavorazioni di quel giorno come proposte. Non scrive nulla.
+   */
+  private async schedeDelGiornoPrima(
+    siteId: string,
+    date: string,
+  ): Promise<{ date: string; groups: Gruppo[] } | null> {
+    const prefisso = `day:${siteId}:`;
+    const vista = await this.db.daily_report_views
+      .where(':id')
+      .between(`${prefisso}${giornoIso(date, -GIORNI_BOZZA)}`, `${prefisso}${date}`, true, false)
+      .last();
+    if (!vista) {
+      return null;
+    }
+    const da = vista.key.slice(prefisso.length);
+    const reportId =
+      (await this.rapportinoLocale(siteId, da))?.id ?? (await this.idRapportino(siteId, da));
+    const lavori = (await this.db.daily_report_works
+      .where('reportId')
+      .equals(reportId)
+      .toArray()) as unknown as Lavorazione[];
+    const testo = (g: Pick<Gruppo, 'kind' | 'key'>) =>
+      lavori.find((l) => l.groupKind === g.kind && l.groupKey === g.key)?.description ?? null;
+    const schede = (vista['groups'] as Gruppo[]).map<Gruppo>((g) => ({
+      ...g,
+      people: g.people.map((p) => ({ ...p, hours: 0, cigHours: 0, confirmed: true })),
+      hours: 0,
+      cigHours: 0,
+      suggestion: testo(g),
+    }));
+    const ditte = gruppiConDitteAggiunte(
+      schede,
+      lavori.filter((l) => l.groupKind === 'company'),
+    ).slice(schede.length);
+    return {
+      date: da,
+      groups: [...schede, ...ditte.map((g) => ({ ...g, suggestion: testo(g) }))],
     };
   }
 }

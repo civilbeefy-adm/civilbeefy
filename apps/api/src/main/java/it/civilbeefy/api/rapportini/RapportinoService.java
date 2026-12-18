@@ -133,16 +133,27 @@ public class RapportinoService {
         Rapportino r = esistente.orElseGet(() -> new Rapportino(id, tenantId, input.siteId(), input.reportDate(),
                 utente, at));
         boolean chiudi = Rapportino.CHIUSO.equals(input.status());
+        // Senza versione la scrittura viene da una bozza nata offline (voce 4.4): non riapre un rapportino chiuso e
+        // non sovrascrive meteo o note già scritti, ma restituisce un conflitto da risolvere (ADR 0029).
         if (r.isClosed()) {
             if (chiudi) {
                 if (!stessiDati(r, input)) {
+                    if (versioneAttesa == null) {
+                        throw new ConflittoVersioneException(RapportinoDto.from(r));
+                    }
                     throw new ResponseStatusException(HttpStatus.CONFLICT, "Il rapportino è chiuso: riaprilo per modificarlo");
                 }
                 return RapportinoDto.from(r);
             }
+            if (versioneAttesa == null) {
+                throw new ConflittoVersioneException(RapportinoDto.from(r));
+            }
             verificaVersione(r, versioneAttesa);
             r.riapri(utente, at);
         } else if (esistente.isPresent()) {
+            if (versioneAttesa == null && haDati(r) && !stessiDati(r, input)) {
+                throw new ConflittoVersioneException(RapportinoDto.from(r));
+            }
             verificaVersione(r, versioneAttesa);
         }
         r.scrivi(input.weather(), input.temperature(), input.weatherNote(), input.notes(), utente, at);
@@ -361,6 +372,12 @@ public class RapportinoService {
                         : i.temperature() != null && r.getTemperature().compareTo(i.temperature()) == 0)
                 && Objects.equals(r.getWeatherNote(), vuotoANull(i.weatherNote()))
                 && Objects.equals(r.getNotes(), vuotoANull(i.notes()));
+    }
+
+    /** Meteo, temperatura o note già scritti: una scrittura senza versione non li sovrascrive. */
+    private static boolean haDati(Rapportino r) {
+        return r.getWeather() != null || r.getTemperature() != null || r.getWeatherNote() != null
+                || r.getNotes() != null;
     }
 
     private static String vuotoANull(String s) {
