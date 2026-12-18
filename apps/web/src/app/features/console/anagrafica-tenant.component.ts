@@ -6,7 +6,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { AvvisiService } from '../../shared/avvisi';
 import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { firstValueFrom } from 'rxjs';
@@ -239,7 +239,7 @@ export class AnagraficaTenantComponent {
 
   private readonly api = inject(ConsoleApiService);
   private readonly dialog = inject(MatDialog);
-  private readonly snack = inject(MatSnackBar);
+  private readonly avvisi = inject(AvvisiService);
 
   readonly columns = ['name', 'contact', 'actions'];
   p: ProfiloAzienda = { ...VUOTO };
@@ -332,10 +332,10 @@ export class AnagraficaTenantComponent {
   private async run(action: () => Promise<unknown>, done: string): Promise<void> {
     try {
       await action();
-      this.snack.open(done, undefined, { duration: 2500 });
+      this.avvisi.avvisa(done);
       this.changed.emit();
     } catch (e) {
-      this.snack.open((e as Error).message, 'OK');
+      this.avvisi.avvisa((e as Error).message, 'OK');
     }
   }
 }

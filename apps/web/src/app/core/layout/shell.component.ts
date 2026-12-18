@@ -9,7 +9,7 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { AvvisiService } from '../../shared/avvisi';
 import { MatSidenav, MatSidenavModule } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -411,7 +411,7 @@ export class ShellComponent {
   }));
   readonly sync = inject(SincronizzazioneService);
   private readonly dialog = inject(MatDialog);
-  private readonly snackBar = inject(MatSnackBar);
+  private readonly avvisi = inject(AvvisiService);
   private readonly entitlements = inject(AbilitazioniService);
   private readonly attachments = inject(AllegatiService);
 
@@ -464,7 +464,7 @@ export class ShellComponent {
       (this.sync.pending() === 0
         ? 'Tutto sincronizzato'
         : `Inviate ${inviate} modifiche, altre sono in attesa`);
-    this.snackBar.open(messaggio, 'OK', { duration: 8000 });
+    this.avvisi.avvisa(messaggio, 'OK', { duration: 8000 });
   }
 
   apriDatiAzienda(): void {

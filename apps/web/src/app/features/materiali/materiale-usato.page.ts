@@ -7,7 +7,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { AvvisiService } from '../../shared/avvisi';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { CampoDataComponent } from '../../shared/campo-data.component';
 import { openConfirm } from '../../shared/dialogo-conferma';
@@ -346,7 +346,7 @@ export class MaterialeUsatoPage implements OnInit {
   private readonly cantieriService = inject(CantieriService);
   private readonly profile = inject(ProfiloService);
   private readonly dialog = inject(MatDialog);
-  private readonly snack = inject(MatSnackBar);
+  private readonly avvisi = inject(AvvisiService);
 
   readonly data = dataIt;
   readonly caricamento = signal(true);
@@ -479,16 +479,12 @@ export class MaterialeUsatoPage implements OnInit {
     const riga = this.inModifica();
     if (riga) {
       await this.service.salva(riga, dati);
-      this.snack.open('Correzione salvata', undefined, { duration: 3000 });
+      this.avvisi.avvisa('Correzione salvata');
     } else {
       await this.service.registra(dati);
       const m = this.materiale();
-      this.snack.open(
+      this.avvisi.avvisa(
         `Registrato: ${this.numero(dati.quantity)} ${m?.unit ?? ''} di ${m?.name ?? ''}`,
-        undefined,
-        {
-          duration: 3000,
-        },
       );
     }
     this.annulla();

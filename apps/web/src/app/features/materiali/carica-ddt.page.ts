@@ -5,7 +5,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { AvvisiService } from '../../shared/avvisi';
 import { RouterLink } from '@angular/router';
 import {
   AllegatoNonAmmessoError,
@@ -405,7 +405,7 @@ export class CaricaDdtPage implements OnInit, OnDestroy {
   private readonly corrente = inject(CantiereCorrenteService);
   private readonly service = inject(DdtService);
   private readonly cantieriService = inject(CantieriService);
-  private readonly snack = inject(MatSnackBar);
+  private readonly avvisi = inject(AvvisiService);
 
   protected readonly accetta = TIPI_AMMESSI.join(',');
   protected readonly massimoPagine = 5;
@@ -482,12 +482,10 @@ export class CaricaDdtPage implements OnInit, OnDestroy {
         this.pagine().map((p) => p.file),
       );
       this.annulla();
-      this.snack.open(
+      this.avvisi.avvisa(
         navigator.onLine
           ? 'DDT inviato al capocantiere'
           : 'DDT salvato: parte appena torna la rete',
-        undefined,
-        { duration: 4000 },
       );
       await this.ricarica();
     } catch (e) {

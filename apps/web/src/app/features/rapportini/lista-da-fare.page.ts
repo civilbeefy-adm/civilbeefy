@@ -7,7 +7,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { AvvisiService } from '../../shared/avvisi';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { openConfirm } from '../../shared/dialogo-conferma';
@@ -521,7 +521,7 @@ export class ListaDaFarePage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly dialog = inject(MatDialog);
-  private readonly snack = inject(MatSnackBar);
+  private readonly avvisi = inject(AvvisiService);
 
   protected readonly cantieri = this.corrente.cantieri;
   protected readonly siteId = this.corrente.id;
@@ -624,9 +624,7 @@ export class ListaDaFarePage implements OnInit {
 
   protected async segna(c: Compito, status: 'open' | 'done'): Promise<void> {
     await this.salva(c.id, { ...datiDi(c), status }, c);
-    this.snack.open(status === 'done' ? 'Segnato come fatto' : 'Segnato come da fare', undefined, {
-      duration: 2500,
-    });
+    this.avvisi.avvisa(status === 'done' ? 'Segnato come fatto' : 'Segnato come da fare');
   }
 
   protected async spostaADomani(c: Compito): Promise<void> {
@@ -636,7 +634,7 @@ export class ListaDaFarePage implements OnInit {
       { ...datiDi(c), dueDate: domani > c.dueDate ? domani : giornoIso(c.dueDate, 1) },
       c,
     );
-    this.snack.open('Spostato a domani', undefined, { duration: 2500 });
+    this.avvisi.avvisa('Spostato a domani');
   }
 
   protected async elimina(c: Compito): Promise<void> {
@@ -719,7 +717,7 @@ export class ListaDaFarePage implements OnInit {
     }
     const prima = parte.gira ? undefined : parte.compito;
     await this.salva(esito.id, esito.dati, prima);
-    this.snack.open(
+    this.avvisi.avvisa(
       esito.dati.stage === 'to_site_manager'
         ? 'Inviato al capocantiere'
         : parte.gira
@@ -727,8 +725,6 @@ export class ListaDaFarePage implements OnInit {
           : prima
             ? 'Compito salvato'
             : 'Compito assegnato',
-      undefined,
-      { duration: 2500 },
     );
     // Dal server tornano nomi, esiti e giri aggiornati.
     void this.carica(siteId, this.giorno());

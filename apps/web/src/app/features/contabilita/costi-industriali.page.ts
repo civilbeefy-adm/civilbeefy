@@ -7,7 +7,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { AvvisiService } from '../../shared/avvisi';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { firstValueFrom } from 'rxjs';
 import { ProfiloService } from '../../core/profilo/profilo.service';
@@ -703,7 +703,7 @@ export class CostiIndustrialiPage implements OnInit {
   private readonly materiali = inject(DdtService);
   private readonly profile = inject(ProfiloService);
   private readonly dialog = inject(MatDialog);
-  private readonly snack = inject(MatSnackBar);
+  private readonly avvisi = inject(AvvisiService);
 
   protected readonly euro = euro;
   protected readonly etichette = ETICHETTE_CATEGORIA;
@@ -890,11 +890,11 @@ export class CostiIndustrialiPage implements OnInit {
       });
       if (!ok) return;
       await this.service.eliminaCosto(costo);
-      this.snack.open('Costo eliminato', undefined, { duration: 3000 });
+      this.avvisi.avvisa('Costo eliminato');
     } else if (esito.azione === 'salva') {
       if (costo) await this.service.salvaCosto(costo, esito.dati);
       else await this.service.creaCosto(esito.dati);
-      this.snack.open('Costo salvato', undefined, { duration: 3000 });
+      this.avvisi.avvisa('Costo salvato');
     }
     await this.dopoScrittura();
   }
@@ -920,7 +920,7 @@ export class CostiIndustrialiPage implements OnInit {
     if (!esito) return;
     await this.service.salvaDatiContratto(esito);
     this.cantieri.set(this.cantieri().map((c) => (c.id === esito.id ? esito : c)));
-    this.snack.open('Dati del contratto salvati', undefined, { duration: 3000 });
+    this.avvisi.avvisa('Dati del contratto salvati');
     await this.dopoScrittura();
   }
 
@@ -948,9 +948,7 @@ export class CostiIndustrialiPage implements OnInit {
     const righe = await firstValueFrom(ref.afterClosed());
     if (!righe?.length) return;
     const n = await this.service.importaCosti(righe);
-    this.snack.open(n === 1 ? '1 costo aggiunto' : `${n} costi aggiunti`, undefined, {
-      duration: 3000,
-    });
+    this.avvisi.avvisa(n === 1 ? '1 costo aggiunto' : `${n} costi aggiunti`);
     await this.dopoScrittura();
   }
 }

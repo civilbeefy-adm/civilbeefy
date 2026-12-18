@@ -7,7 +7,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { AvvisiService } from '../../shared/avvisi';
 import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
@@ -288,7 +288,7 @@ function meseCorrente(): string {
 export class PagamentiPage {
   readonly base = inject(CONSOLE_BASE);
   private readonly api = inject(ConsoleApiService);
-  private readonly snack = inject(MatSnackBar);
+  private readonly avvisi = inject(AvvisiService);
 
   readonly columns = ['tenant', 'month', 'dueOn', 'gross', 'received', 'balance', 'state'];
   readonly stati = ['overdue', 'to_collect', 'partial', 'paid', 'free', 'cancelled'];
@@ -356,16 +356,14 @@ export class PagamentiPage {
     this.busy.set(true);
     try {
       const { created } = await this.api.generateDues();
-      this.snack.open(
+      this.avvisi.avvisa(
         created === 0
           ? 'Nessuna scadenza nuova: erano già tutte generate'
           : `${created} ${created === 1 ? 'scadenza generata' : 'scadenze generate'}`,
-        undefined,
-        { duration: 3000 },
       );
       await this.load();
     } catch (e) {
-      this.snack.open((e as Error).message, 'OK');
+      this.avvisi.avvisa((e as Error).message, 'OK');
     } finally {
       this.busy.set(false);
     }

@@ -130,7 +130,7 @@ export class SincronizzazioneService {
     entity: string,
     operation: OutboxOperation,
     payload: OutboxPayload,
-    options: { baseVersion?: number } = {},
+    options: { baseVersion?: number; ritardoMs?: number } = {},
   ): Promise<OutboxEntry> {
     // Accodamenti in serie, con `createdAt` strettamente crescente: l'ordine di invio è quello di
     // `createdAt`, e due voci nello stesso millisecondo (UUID v7 non monotono) si invertirebbero.
@@ -145,6 +145,9 @@ export class SincronizzazioneService {
         createdAt: new Date(at).toISOString(),
         attempts: 0,
         ...(options.baseVersion === undefined ? {} : { baseVersion: options.baseVersion }),
+        ...(options.ritardoMs
+          ? { nonPrimaDi: new Date(Date.now() + options.ritardoMs).toISOString() }
+          : {}),
       };
       await this.db.outbox.add(entry);
       return entry;
@@ -155,7 +158,28 @@ export class SincronizzazioneService {
     );
     const entry = await run;
     await this.refreshPending();
+    if (options.ritardoMs) {
+      // Allo scadere si invia; se un invio è già in corso (e ha saltato la voce) si aspetta che finisca.
+      setTimeout(
+        () => void (this.flushing ?? Promise.resolve()).then(() => this.flush()),
+        options.ritardoMs,
+      );
+    }
     return entry;
+  }
+
+  /**
+   * Toglie dalla outbox una voce non ancora inviata (l'«Annulla» di una cancellazione accodata con
+   * `ritardoMs`). Restituisce `false` se la voce è già partita: a quel punto non si può più ritirare.
+   */
+  async ritira(entryId: string): Promise<boolean> {
+    const entry = await this.db.outbox.get(entryId);
+    if (!entry?.nonPrimaDi || Date.parse(entry.nonPrimaDi) <= Date.now()) {
+      return false;
+    }
+    await this.db.outbox.delete(entryId);
+    await this.refreshPending();
+    return true;
   }
 
   /** Invia al server le modifiche in outbox. Restituisce le voci inviate con successo. */
@@ -318,8 +342,13 @@ export class SincronizzazioneService {
     // Un record in conflitto blocca le sue modifiche successive: l'utente deve prima scegliere.
     const key = (e: OutboxEntry) => `${e.entity}/${(e.payload as OutboxPayload).id}`;
     const inConflict = new Set(entries.filter((e) => e.conflict).map(key));
+    // Una voce ancora annullabile (`nonPrimaDi` futuro) trattiene anche le successive dello stesso record.
+    const adesso = Date.now();
+    const inAttesa = new Set(
+      entries.filter((e) => e.nonPrimaDi && Date.parse(e.nonPrimaDi) > adesso).map(key),
+    );
     for (const queued of entries) {
-      if (queued.conflict || inConflict.has(key(queued))) {
+      if (queued.conflict || inConflict.has(key(queued)) || inAttesa.has(key(queued))) {
         continue;
       }
       // Riletta: un invio precedente può aver aggiornato la versione di partenza (alignVersions).

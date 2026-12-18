@@ -6,7 +6,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { AvvisiService } from '../../shared/avvisi';
 import { Router, RouterLink } from '@angular/router';
 import { AllegatoNonAmmessoError, TIPI_AMMESSI } from '../../core/allegati/allegati.service';
 import { ProfiloService } from '../../core/profilo/profilo.service';
@@ -315,7 +315,7 @@ export class DdtPage implements OnInit {
   private readonly cantieriService = inject(CantieriService);
   private readonly profilo = inject(ProfiloService);
   private readonly router = inject(Router);
-  private readonly snack = inject(MatSnackBar);
+  private readonly avvisi = inject(AvvisiService);
 
   protected readonly accetta = TIPI_AMMESSI.join(',');
   protected readonly cantieri = this.corrente.cantieri;
@@ -378,7 +378,7 @@ export class DdtPage implements OnInit {
     const siteId = this.siteId();
     if (file.length === 0) return;
     if (!siteId) {
-      this.snack.open('Scegli prima il cantiere', undefined, { duration: 4000 });
+      this.avvisi.avvisa('Scegli prima il cantiere');
       return;
     }
     try {

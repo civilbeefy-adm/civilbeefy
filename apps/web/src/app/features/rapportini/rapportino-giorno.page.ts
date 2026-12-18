@@ -7,7 +7,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { AvvisiService } from '../../shared/avvisi';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { openConfirm } from '../../shared/dialogo-conferma';
@@ -654,7 +654,7 @@ export class RapportinoGiornoPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly dialog = inject(MatDialog);
-  private readonly snack = inject(MatSnackBar);
+  private readonly avvisi = inject(AvvisiService);
 
   protected readonly meteo = METEO;
   protected readonly icone: Record<string, string> = {
@@ -819,7 +819,7 @@ export class RapportinoGiornoPage implements OnInit {
     );
     this.nuovaDitta = '';
     if (esiste) {
-      this.snack.open(`«${nome}» è già nel rapportino`, undefined, { duration: 3000 });
+      this.avvisi.avvisa(`«${nome}» è già nel rapportino`);
       return;
     }
     const siteId = this.siteId()!;
@@ -876,7 +876,7 @@ export class RapportinoGiornoPage implements OnInit {
     this.salvataggio.set(true);
     try {
       await this.salvaStato('closed', {});
-      this.snack.open('Rapportino chiuso', undefined, { duration: 3000 });
+      this.avvisi.avvisa('Rapportino chiuso');
     } finally {
       this.salvataggio.set(false);
     }

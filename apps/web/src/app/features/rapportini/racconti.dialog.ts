@@ -6,7 +6,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { AvvisiService } from '../../shared/avvisi';
 import { openConfirm } from '../../shared/dialogo-conferma';
 import {
   PropostaSmistamento,
@@ -419,7 +419,7 @@ export class RaccontiDialog implements OnDestroy {
   private readonly data = inject<DatiDialogoRacconti>(MAT_DIALOG_DATA);
   private readonly service = inject(RapportiniService);
   private readonly dialog = inject(MatDialog);
-  private readonly snack = inject(MatSnackBar);
+  private readonly avvisi = inject(AvvisiService);
 
   protected readonly stati = STATI;
   protected readonly massimo = SECONDI_MASSIMI / 60;
@@ -466,10 +466,8 @@ export class RaccontiDialog implements OnDestroy {
     try {
       await r.avvia();
     } catch {
-      this.snack.open(
+      this.avvisi.avvisa(
         'Microfono non disponibile: consenti il microfono all’app o scrivi il racconto',
-        undefined,
-        { duration: 5000 },
       );
       return;
     }
@@ -536,7 +534,7 @@ export class RaccontiDialog implements OnDestroy {
       }
       this.ascolto.update((a) => ({ ...a, [r.id]: URL.createObjectURL(blob) }));
     } catch {
-      this.snack.open('Audio non disponibile: serve la rete', undefined, { duration: 4000 });
+      this.avvisi.avvisa('Audio non disponibile: serve la rete');
     }
   }
 
@@ -552,7 +550,7 @@ export class RaccontiDialog implements OnDestroy {
     await this.lavora(async () => {
       await this.data.aggiungi(p);
       this.sostituisci(await this.service.aggiornaRacconto(r, r.text, 'sorted'));
-      this.snack.open('Aggiunto al rapportino', undefined, { duration: 3000 });
+      this.avvisi.avvisa('Aggiunto al rapportino');
     });
   }
 
@@ -577,14 +575,12 @@ export class RaccontiDialog implements OnDestroy {
       await azione();
     } catch (e) {
       const stato = (e as { status?: number }).status;
-      this.snack.open(
+      this.avvisi.avvisa(
         stato === 0 || stato === undefined
           ? 'Serve la rete per usare l’IA: riprova quando torna'
           : stato === 429
             ? 'Troppe richieste all’IA in poco tempo: riprova tra un minuto'
             : 'L’IA non ha risposto: riprova, oppure scrivi a mano nelle lavorazioni',
-        undefined,
-        { duration: 5000 },
       );
     } finally {
       this.lavoro.set(false);

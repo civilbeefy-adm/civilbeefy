@@ -7,7 +7,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatListModule } from '@angular/material/list';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { AvvisiService } from '../../shared/avvisi';
 import { openConfirm } from '../../shared/dialogo-conferma';
 import { EditorPermessi } from './editor-permessi.component';
 import { GerarchiaRuoli } from './gerarchia-ruoli.component';
@@ -302,7 +302,7 @@ export const ORIGINE: Record<Ruolo['kind'], string> = {
 export class RuoliPage implements OnInit {
   private readonly service = inject(RuoliService);
   private readonly dialog = inject(MatDialog);
-  private readonly snack = inject(MatSnackBar);
+  private readonly avvisi = inject(AvvisiService);
 
   readonly origine = ORIGINE;
   readonly ruoli = signal<Ruolo[]>([]);
@@ -357,7 +357,7 @@ export class RuoliPage implements OnInit {
     await this.run(async () => {
       await this.service.saveHierarchy(livelli);
       await this.carica(this.selezionato()?.code);
-      this.snack.open('Gerarchia salvata', 'Chiudi', { duration: 4000 });
+      this.avvisi.avvisa('Gerarchia salvata', 'Chiudi');
     });
   }
 
@@ -415,7 +415,7 @@ export class RuoliPage implements OnInit {
           permissions,
         });
         await this.carica(creato.code);
-        this.snack.open('Ruolo creato', 'Chiudi', { duration: 4000 });
+        this.avvisi.avvisa('Ruolo creato', 'Chiudi');
       } else {
         const corrente = this.selezionato()!;
         await this.service.update(corrente.code, {
@@ -424,7 +424,7 @@ export class RuoliPage implements OnInit {
           version: corrente.version,
         });
         await this.carica(corrente.code);
-        this.snack.open('Ruolo salvato', 'Chiudi', { duration: 4000 });
+        this.avvisi.avvisa('Ruolo salvato', 'Chiudi');
       }
     });
   }
@@ -455,9 +455,7 @@ export class RuoliPage implements OnInit {
     await this.run(async () => {
       await this.service.decideTemplateUpdate(r.code, azione, agg.version);
       await this.carica(r.code);
-      this.snack.open(azione === 'apply' ? 'Modello applicato' : 'Versione ignorata', 'Chiudi', {
-        duration: 4000,
-      });
+      this.avvisi.avvisa(azione === 'apply' ? 'Modello applicato' : 'Versione ignorata', 'Chiudi');
     });
   }
 
@@ -477,7 +475,7 @@ export class RuoliPage implements OnInit {
     await this.run(async () => {
       await this.service.delete(r.code);
       await this.carica();
-      this.snack.open('Ruolo eliminato', 'Chiudi', { duration: 4000 });
+      this.avvisi.avvisa('Ruolo eliminato', 'Chiudi');
     });
   }
 

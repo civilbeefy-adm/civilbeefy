@@ -15,7 +15,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { AvvisiService } from '../../shared/avvisi';
 import { MatTableModule } from '@angular/material/table';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -551,7 +551,7 @@ export class DettaglioTenantPage {
 
   private readonly api = inject(ConsoleApiService);
   private readonly dialog = inject(MatDialog);
-  private readonly snack = inject(MatSnackBar);
+  private readonly avvisi = inject(AvvisiService);
   private readonly clipboard = inject(Clipboard);
 
   private readonly router = inject(Router);
@@ -658,10 +658,10 @@ export class DettaglioTenantPage {
     }
     try {
       await this.api.deleteTenant(t.id, t.name);
-      this.snack.open('Azienda eliminata definitivamente', undefined, { duration: 3000 });
+      this.avvisi.avvisa('Azienda eliminata definitivamente');
       await this.router.navigate([this.base]);
     } catch (e) {
-      this.snack.open((e as Error).message, 'OK');
+      this.avvisi.avvisa((e as Error).message, 'OK');
     }
   }
 
@@ -775,12 +775,8 @@ export class DettaglioTenantPage {
       },
     });
     if (await firstValueFrom(ref.afterClosed())) {
-      this.snack.open(
+      this.avvisi.avvisa(
         role ? 'Ruolo salvato: gli utenti che lo hanno rientrano' : 'Ruolo creato',
-        undefined,
-        {
-          duration: 2500,
-        },
       );
       await Promise.all([this.loadRoles(), this.loadUsers(), this.loadAudit()]);
     }
@@ -847,13 +843,13 @@ export class DettaglioTenantPage {
       });
       await this.loadAudit();
     } catch (e) {
-      this.snack.open((e as Error).message, 'OK');
+      this.avvisi.avvisa((e as Error).message, 'OK');
     }
   }
 
   copy(text: string): void {
     this.clipboard.copy(text);
-    this.snack.open('Copiato', undefined, { duration: 1500 });
+    this.avvisi.avvisa('Copiato');
   }
 
   toggle(feature: string, on: boolean): void {
@@ -936,10 +932,10 @@ export class DettaglioTenantPage {
     }
     try {
       await this.api.rimedioTitolare(this.id(), user.id);
-      this.snack.open(`${user.username}: ruolo di sistema assegnato`, 'OK', { duration: 4000 });
+      this.avvisi.avvisa(`${user.username}: ruolo di sistema assegnato`, 'OK');
       await Promise.all([this.loadUsers(), this.loadAudit()]);
     } catch (e) {
-      this.snack.open((e as Error).message, 'OK');
+      this.avvisi.avvisa((e as Error).message, 'OK');
     }
   }
 
@@ -967,10 +963,10 @@ export class DettaglioTenantPage {
   private async run(action: () => Promise<unknown>, done: string): Promise<void> {
     try {
       await action();
-      this.snack.open(done, undefined, { duration: 2500 });
+      this.avvisi.avvisa(done);
       await this.loadAudit();
     } catch (e) {
-      this.snack.open((e as Error).message, 'OK');
+      this.avvisi.avvisa((e as Error).message, 'OK');
     }
   }
 }

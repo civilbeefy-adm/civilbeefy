@@ -5,7 +5,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { AvvisiService } from '../../shared/avvisi';
 import {
   CompitiService,
   ENTITA_FOTO_COMPITI,
@@ -202,7 +202,7 @@ import { DatiDialogoFoto, FotoDialog } from '../rapportini/foto.dialog';
 })
 export class CompitiDelGiornoComponent {
   private readonly compitiService = inject(CompitiService);
-  private readonly snack = inject(MatSnackBar);
+  private readonly avvisi = inject(AvvisiService);
   private readonly dialog = inject(MatDialog);
 
   readonly giorno = input.required<string>();
@@ -272,9 +272,7 @@ export class CompitiDelGiornoComponent {
           }
         : x,
     );
-    this.snack.open(fatto ? 'Segnato come fatto' : 'Segnato come non fatto', undefined, {
-      duration: 2500,
-    });
+    this.avvisi.avvisa(fatto ? 'Segnato come fatto' : 'Segnato come non fatto');
   }
 
   protected fotoCompito(m: MioCompito): void {

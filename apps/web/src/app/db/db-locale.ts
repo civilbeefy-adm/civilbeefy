@@ -16,6 +16,11 @@ export interface OutboxEntry {
   createdAt: string;
   /** Tentativi di invio falliti. */
   attempts: number;
+  /**
+   * Istante ISO 8601 prima del quale la voce non si invia (voce 4.2 della roadmap): una cancellazione
+   * resta qualche secondo sul dispositivo perché l'utente possa annullarla con `ritira()`.
+   */
+  nonPrimaDi?: string;
   /** Ultimo errore definitivo del server (es. dati non validi): la voce resta in coda da correggere. */
   lastError?: string;
   /**

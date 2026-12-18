@@ -9,7 +9,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { AvvisiService } from '../../shared/avvisi';
 import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { firstValueFrom } from 'rxjs';
@@ -530,7 +530,7 @@ export class EconomiaTenantComponent {
 
   private readonly api = inject(ConsoleApiService);
   private readonly dialog = inject(MatDialog);
-  private readonly snack = inject(MatSnackBar);
+  private readonly avvisi = inject(AvvisiService);
 
   readonly columns = ['month', 'dueOn', 'users', 'gross', 'received', 'state', 'actions'];
   readonly data = signal<EconomiaAzienda | null>(null);
@@ -645,10 +645,10 @@ export class EconomiaTenantComponent {
       this.sogliaAttiva = e.billing.autoSuspendDays != null;
       this.sogliaGiorni = e.billing.autoSuspendDays ?? 30;
       if (done) {
-        this.snack.open(done, undefined, { duration: 2500 });
+        this.avvisi.avvisa(done);
       }
     } catch (err) {
-      this.snack.open((err as Error).message, 'OK');
+      this.avvisi.avvisa((err as Error).message, 'OK');
     } finally {
       this.busy.set(false);
     }

@@ -5,7 +5,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { AvvisiService } from '../../shared/avvisi';
 import { Router } from '@angular/router';
 import { ETICHETTE_ANAGRAFICA } from '../../shared/etichette-anagrafica';
 import { CONSOLE_BASE } from './console-base';
@@ -151,7 +151,7 @@ const INTERVALLO_MS = 15_000;
 })
 export class NotificheConsoleComponent implements OnDestroy {
   private readonly api = inject(ConsoleApiService);
-  private readonly snack = inject(MatSnackBar);
+  private readonly avvisi = inject(AvvisiService);
   private readonly router = inject(Router);
   private readonly base = inject(CONSOLE_BASE);
 
@@ -184,8 +184,8 @@ export class NotificheConsoleComponent implements OnDestroy {
       const nuove = items.filter((n) => !n.readAt && !this.noti.has(n.id));
       if (!this.primo && nuove.length > 0) {
         const n = nuove[0];
-        this.snack
-          .open(
+        this.avvisi
+          .avvisa(
             `${n.tenantName} ha modificato i propri dati (${n.changes.map((c) => this.etichetta(c.field)).join(', ')})`,
             'Apri',
             { duration: 10000 },
