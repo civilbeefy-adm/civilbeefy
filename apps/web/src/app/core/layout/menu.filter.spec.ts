@@ -4,6 +4,7 @@ import {
   filtraMenu,
   normalizzaRicerca,
   righeGruppo,
+  vociMobili,
   vociNavigabili,
 } from './menu.filter';
 import { rotteSegnaposto } from './menu.rotte';
@@ -244,5 +245,30 @@ describe('ricerca nel menu', () => {
 
   it('normalizza accenti e maiuscole', () => {
     expect(normalizzaRicerca('  Contabilità ')).toBe('contabilita');
+  });
+});
+
+describe('barra in basso del telefono', () => {
+  const etichette = (permessi: string[]) =>
+    vociMobili(filtraMenu(MENU, vis(permessi))).map((v) => v.mobile!.etichetta);
+
+  it('con tutti i permessi mostra Oggi, Rapportino, Ore e Mezzi in questo ordine', () => {
+    expect(
+      etichette([
+        'home-oggi:view',
+        'rapportini-giorno:view',
+        'maestranze-squadra:view',
+        'attrezzature-ore:view',
+      ]),
+    ).toEqual(['Oggi', 'Rapportino', 'Ore', 'Mezzi']);
+  });
+
+  it('filtra le voci per permesso come il menu', () => {
+    // Caposquadra: ore della squadra e ore dei mezzi, niente dashboard né rapportino del giorno.
+    expect(etichette(['maestranze-squadra:view', 'attrezzature-ore:view'])).toEqual([
+      'Ore',
+      'Mezzi',
+    ]);
+    expect(etichette([])).toEqual([]);
   });
 });

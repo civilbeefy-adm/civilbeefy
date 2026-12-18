@@ -90,3 +90,11 @@ export function normalizzaRicerca(testo: string): string {
     .toLowerCase()
     .trim();
 }
+
+/** Voci della barra in basso del telefono (voce 4.7b), in ordine di posizione, da un menu già filtrato. */
+export function vociMobili(voci: readonly VoceMenu[]): VoceMenu[] {
+  return vociNavigabili(voci)
+    .map((v) => v.voce)
+    .filter((v) => v.mobile)
+    .sort((a, b) => a.mobile!.posizione - b.mobile!.posizione);
+}

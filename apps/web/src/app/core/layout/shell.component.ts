@@ -23,6 +23,7 @@ import { MenuComandiComponent } from './menu-comandi.component';
 import { MenuPannelloComponent } from './menu-pannello.component';
 import { LayoutService } from './layout.service';
 import { MenuProfiloComponent } from './menu-profilo.component';
+import { NavigazioneBassoComponent } from './navigazione-basso.component';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { IndicatoreSincronizzazioneComponent } from '../sincronizzazione/indicatore-sincronizzazione.component';
 import { SincronizzazioneService } from '../sincronizzazione/sincronizzazione.service';
@@ -32,7 +33,8 @@ import { SincronizzazioneService } from '../sincronizzazione/sincronizzazione.se
  * logo, cantiere corrente, indicatore di sincronizzazione, notifiche e menu del profilo, che contiene
  * azienda, tema e disposizione del menu. Il menu si sceglie tra tre disposizioni (ADR 0039,
  * ADR 0061): barra laterale chiara, barra orizzontale con tendine oppure pannello. Su schermi stretti
- * il menu diventa a scomparsa.
+ * il menu diventa a scomparsa; sotto i 760 px si aggiunge la barra in basso con le destinazioni di tutti
+ * i giorni (voce 4.7b).
  */
 @Component({
   selector: 'app-shell',
@@ -50,6 +52,7 @@ import { SincronizzazioneService } from '../sincronizzazione/sincronizzazione.se
     MenuBarraComponent,
     MenuComandiComponent,
     MenuPannelloComponent,
+    NavigazioneBassoComponent,
     SelettoreCantiereComponent,
   ],
   template: `
@@ -80,7 +83,7 @@ import { SincronizzazioneService } from '../sincronizzazione/sincronizzazione.se
         [badgeVoci]="badgeVoci()"
       />
     }
-    <mat-sidenav-container class="container" autosize>
+    <mat-sidenav-container class="container" [class.sopra-barra-basso]="telefono()" autosize>
       @if (!barraSuperiore()) {
         <mat-sidenav
           #drawer
@@ -119,6 +122,9 @@ import { SincronizzazioneService } from '../sincronizzazione/sincronizzazione.se
         </main>
       </mat-sidenav-content>
     </mat-sidenav-container>
+    @if (telefono()) {
+      <app-navigazione-basso [voci]="nav()" [badgeVoci]="badgeVoci()" />
+    }
   `,
   styles: `
     :host {
@@ -168,6 +174,13 @@ import { SincronizzazioneService } from '../sincronizzazione/sincronizzazione.se
     }
     .container {
       flex: 1;
+    }
+    /*
+     * Con la barra in basso (voce 4.7b) l'area sicura in basso la occupa la barra: il contenuto,
+     * che finisce sopra la barra, non aggiunge un secondo margine.
+     */
+    .container.sopra-barra-basso {
+      --app-safe-bottom: 0px;
     }
     .sidenav {
       width: 264px;
@@ -234,6 +247,14 @@ export class ShellComponent {
   readonly handset = toSignal(
     inject(BreakpointObserver)
       .observe('(max-width: 900px)')
+      .pipe(map((state) => state.matches)),
+    { initialValue: false },
+  );
+
+  /** Telefono vero e proprio (sotto i 760 px): navigazione in basso a portata di pollice (voce 4.7b). */
+  readonly telefono = toSignal(
+    inject(BreakpointObserver)
+      .observe('(max-width: 760px)')
       .pipe(map((state) => state.matches)),
     { initialValue: false },
   );
