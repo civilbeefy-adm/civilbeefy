@@ -153,6 +153,14 @@ table.mat-mdc-table {
   margin-bottom: calc(72px + var(--app-safe-bottom));
 }
 
+// Con la barra d'azione fissa di una pagina (rapportino al telefono, voce 4.5) i messaggi compaiono sopra di essa.
+.con-barra-azione .mat-mdc-snack-bar-container {
+  margin-bottom: calc(80px + var(--app-safe-bottom));
+}
+.con-barra-azione.con-navigazione-basso .mat-mdc-snack-bar-container {
+  margin-bottom: calc(152px + var(--app-safe-bottom));
+}
+
 // Movimento ridotto: chi lo chiede al sistema non vede animazioni né transizioni, in tutta l'app
 // (anche nei componenti che non hanno una regola propria).
 @media (prefers-reduced-motion: reduce) {
