@@ -30,6 +30,8 @@ import {
 } from './rapportini.service';
 import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
 
+const FORMATO_GIORNO = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'long' });
+
 const FORMATO_CHIUSURA = new Intl.DateTimeFormat('it-IT', {
   day: 'numeric',
   month: 'long',
@@ -95,6 +97,15 @@ const FORMATO_CHIUSURA = new Intl.DateTimeFormat('it-IT', {
             <p>Apri questo giorno almeno una volta con la rete per averlo anche offline.</p>
           </section>
         } @else {
+          @if (dati()!.bozza) {
+            <div class="stato bozza" role="status" data-testid="draft-banner">
+              <mat-icon aria-hidden="true">edit_note</mat-icon>
+              <div class="stato-testo">
+                <strong>Bozza sul telefono</strong>
+                <span>{{ testoBozza() }}</span>
+              </div>
+            </div>
+          }
           @if (chiuso()) {
             <div class="stato chiuso" role="status">
               <mat-icon aria-hidden="true">lock</mat-icon>
@@ -205,7 +216,9 @@ const FORMATO_CHIUSURA = new Intl.DateTimeFormat('it-IT', {
                 <header>
                   <mat-icon aria-hidden="true">{{ icone[g.kind] }}</mat-icon>
                   <h3>{{ g.label }}</h3>
-                  @if (g.people.length) {
+                  @if (g.people.length && dati()!.bozza) {
+                    <span class="ore-gruppo">ore al ritorno della rete</span>
+                  } @else if (g.people.length) {
                     <span class="ore-gruppo"
                       >{{ formato(g.hours) }} h
                       @if (g.cigHours) {
@@ -238,17 +251,19 @@ const FORMATO_CHIUSURA = new Intl.DateTimeFormat('it-IT', {
                             <span class="sotto">{{ p.qualification }}</span>
                           }
                         </span>
-                        <span class="ore">
-                          {{ formato(p.hours) }} h
-                          @if (p.cigHours) {
-                            <span class="sotto">+ {{ formato(p.cigHours) }} h cassa int.</span>
-                          }
-                          @if (!p.confirmed && !chiuso()) {
-                            <span class="da-confermare">
-                              <mat-icon aria-hidden="true">schedule</mat-icon>da confermare
-                            </span>
-                          }
-                        </span>
+                        @if (!dati()!.bozza) {
+                          <span class="ore">
+                            {{ formato(p.hours) }} h
+                            @if (p.cigHours) {
+                              <span class="sotto">+ {{ formato(p.cigHours) }} h cassa int.</span>
+                            }
+                            @if (!p.confirmed && !chiuso()) {
+                              <span class="da-confermare">
+                                <mat-icon aria-hidden="true">schedule</mat-icon>da confermare
+                              </span>
+                            }
+                          </span>
+                        }
                       </li>
                     }
                   </ul>
@@ -287,7 +302,7 @@ const FORMATO_CHIUSURA = new Intl.DateTimeFormat('it-IT', {
                     }
                   </div>
                   @if (g.suggestion && !contiene(g)) {
-                    <p class="suggerimento">Dalle ore: «{{ g.suggestion }}»</p>
+                    <p class="suggerimento">{{ origineProposta() }}: «{{ g.suggestion }}»</p>
                   }
                 }
               </article>
@@ -385,6 +400,10 @@ const FORMATO_CHIUSURA = new Intl.DateTimeFormat('it-IT', {
     .stato.chiuso {
       background: var(--mat-sys-secondary-container);
       color: var(--mat-sys-on-secondary-container);
+    }
+    .stato.bozza {
+      background: var(--mat-sys-tertiary-container);
+      color: var(--mat-sys-on-tertiary-container);
     }
     .stato-testo {
       display: flex;
@@ -689,6 +708,22 @@ export class RapportinoGiornoPage implements OnInit {
       ? `${daFare === 1 ? '1 racconto' : daFare + ' racconti'} da aggiungere al rapportino`
       : 'Racconti già aggiunti al rapportino';
   });
+  /** Da dove vengono le schede della bozza (voce 4.4). */
+  protected readonly testoBozza = computed(() => {
+    const da = this.dati()?.bozza?.da;
+    return da
+      ? `Squadre e ditte ${this.quando(da)}, senza ore: le ore e le modifiche partono appena torna la rete.`
+      : 'Nessun giorno recente sul telefono da cui copiare le squadre: aggiungi le ditte presenti. Le modifiche partono appena torna la rete.';
+  });
+  /** Testo davanti alle lavorazioni proposte: dalle ore o, nella bozza, dal giorno copiato. */
+  protected readonly origineProposta = computed(() => {
+    const da = this.dati()?.bozza?.da;
+    if (!da) {
+      return 'Dalle ore';
+    }
+    return da === giornoIso(this.giorno(), -1) ? 'Ieri' : `Il ${this.giornoBreve(da)}`;
+  });
+
   protected readonly chiusoIl = computed(() => {
     const at = this.report()?.closedAt;
     return at ? `Chiuso il ${FORMATO_CHIUSURA.format(new Date(at))}` : 'Chiuso';
@@ -795,6 +830,10 @@ export class RapportinoGiornoPage implements OnInit {
   protected async togliDitta(g: Gruppo): Promise<void> {
     const l = this.lavorazioneDi(g);
     if (!l) {
+      // Ditta copiata nella bozza e non ancora scritta: si toglie solo dalla vista.
+      this.dati.update((d) =>
+        d ? { ...d, groups: d.groups.filter((x) => x.kind !== g.kind || x.key !== g.key) } : d,
+      );
       return;
     }
     const ok = await openConfirm(this.dialog, {
@@ -813,7 +852,17 @@ export class RapportinoGiornoPage implements OnInit {
     if (!d) {
       return;
     }
-    if (d.unconfirmed > 0) {
+    if (d.bozza) {
+      const ok = await openConfirm(this.dialog, {
+        title: 'Chiudere la bozza?',
+        message:
+          'Le ore si fotografano quando il rapportino arriva al server. Se le ore degli operai non sono ancora arrivate, dovrai riaprirlo e richiuderlo.',
+        confirm: 'Chiudi',
+      });
+      if (!ok) {
+        return;
+      }
+    } else if (d.unconfirmed > 0) {
       const ok = await openConfirm(this.dialog, {
         title: 'Chiudere con ore da confermare?',
         message:
@@ -934,6 +983,15 @@ export class RapportinoGiornoPage implements OnInit {
       status,
     });
     this.dati.update((d) => (d ? { ...d, report: nuovo } : d));
+  }
+
+  /** «di ieri» oppure «del 12 dicembre». */
+  private quando(giorno: string): string {
+    return giorno === giornoIso(this.giorno(), -1) ? 'di ieri' : `del ${this.giornoBreve(giorno)}`;
+  }
+
+  private giornoBreve(giorno: string): string {
+    return FORMATO_GIORNO.format(new Date(`${giorno}T12:00:00`));
   }
 
   private lavorazioneDi(g: Gruppo): Lavorazione | undefined {

@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Set;
@@ -146,6 +147,19 @@ class RapportinoControllerTest extends TestIntegrazioneBase {
                 """.formatted(sito, ieri, meteo, stato)));
     }
 
+    private static long versione(ResultActions risposta) throws Exception {
+        return ((Number) JsonPath.read(risposta.andReturn().getResponse().getContentAsString(), "$.version")).longValue();
+    }
+
+    /** Come la outbox dopo il primo invio: con la versione nota al client (`If-Match`). */
+    private ResultActions rapportino(JwtRequestPostProcessor chi, UUID id, String meteo, String stato, long versione)
+            throws Exception {
+        return mvc.perform(put("/api/daily-reports/" + id).with(chi).header("If-Match", "\"" + versione + "\"")
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                {"siteId":"%s","reportDate":"%s","weather":"%s","temperature":12.5,"notes":"Visita DL","status":"%s"}
+                """.formatted(sito, ieri, meteo, stato)));
+    }
+
     private ResultActions lavorazione(JwtRequestPostProcessor chi, UUID id, UUID reportId, String tipo, String chiave,
                                       String testo) throws Exception {
         return mvc.perform(put("/api/daily-report-works/" + id).with(chi).contentType(MediaType.APPLICATION_JSON)
@@ -188,8 +202,8 @@ class RapportinoControllerTest extends TestIntegrazioneBase {
                 .andExpect(jsonPath("$.status").value("open"));
         lavorazione(capocantiere(tenantA), UUID.randomUUID(), id, "person", luca.toString(), "Scavo a sezione")
                 .andExpect(status().isOk());
-        rapportino(capocantiere(tenantA), id, "rain", "closed").andExpect(status().isOk())
-                .andExpect(jsonPath("$.closedBy").value("u-cc"));
+        long chiuso = versione(rapportino(capocantiere(tenantA), id, "rain", "closed").andExpect(status().isOk())
+                .andExpect(jsonPath("$.closedBy").value("u-cc")));
         // Reinvio identico dalla outbox: idempotente.
         rapportino(capocantiere(tenantA), id, "rain", "closed").andExpect(status().isOk());
 
@@ -203,9 +217,32 @@ class RapportinoControllerTest extends TestIntegrazioneBase {
         lavorazione(capocantiere(tenantA), UUID.randomUUID(), id, "company", "Edil Nord", "Intonaci")
                 .andExpect(status().isConflict());
 
-        rapportino(capocantiere(tenantA), id, "rain", "open").andExpect(status().isOk());
+        rapportino(capocantiere(tenantA), id, "rain", "open", chiuso).andExpect(status().isOk());
         giorno(capocantiere(tenantA)).andExpect(jsonPath("$.groups[0].hours").value(6))
                 .andExpect(jsonPath("$.groups[0].cigHours").value(2));
+    }
+
+    @Test
+    void anOfflineDraftDoesNotOverwriteNorReopenWhatAnotherWrote() throws Exception {
+        // Voce 4.4: la bozza nata sul telefono arriva senza versione dopo che un collega ha scritto e chiuso.
+        UUID id = UUID.randomUUID();
+        rapportino(admin(tenantA), id, "rain", "open").andExpect(status().isOk());
+        rapportino(capocantiere(tenantA), id, "sunny", "open").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.type").value("urn:civil-beefy:conflitto-versione"))
+                .andExpect(jsonPath("$.current.weather").value("rain"));
+        rapportino(capocantiere(tenantA), id, "rain", "open").andExpect(status().isOk());
+
+        long chiuso = versione(rapportino(admin(tenantA), id, "rain", "closed").andExpect(status().isOk()));
+        rapportino(capocantiere(tenantA), id, "rain", "open").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.current.status").value("closed"));
+        rapportino(capocantiere(tenantA), id, "sunny", "closed").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.type").value("urn:civil-beefy:conflitto-versione"));
+        // La stessa chiusura ripetuta resta idempotente; «Riapri e invia le mie» riparte dalla versione del server.
+        rapportino(capocantiere(tenantA), id, "rain", "closed").andExpect(status().isOk())
+                .andExpect(jsonPath("$.closedBy").value("u-admin"));
+        rapportino(capocantiere(tenantA), id, "sunny", "open", chiuso).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("open"))
+                .andExpect(jsonPath("$.weather").value("sunny"));
     }
 
     @Test
@@ -290,7 +327,7 @@ class RapportinoControllerTest extends TestIntegrazioneBase {
         UUID id = UUID.randomUUID();
         rapportino(capocantiere(tenantA), id, "rain", "open").andExpect(status().isOk())
                 .andExpect(jsonPath("$.version").value(0));
-        rapportino(capocantiere(tenantA), id, "sunny", "open").andExpect(status().isOk());
+        rapportino(capocantiere(tenantA), id, "sunny", "open", 0).andExpect(status().isOk());
         mvc.perform(put("/api/daily-reports/" + id).with(capocantiere(tenantA)).header("If-Match", "\"0\"")
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"siteId":"%s","reportDate":"%s","weather":"fog","status":"open"}

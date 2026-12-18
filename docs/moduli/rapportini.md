@@ -6,6 +6,7 @@
 > **1.13b** messaggi vocali e smistamento con IA, **1.13c** lista da fare. Fonte: Beta di Alex (modulo `rap`) e il suo
 > documento di specifica (`Jorge.md`, §5.6, §7 riga 2, §15.2 righe 4, 9, 27, 28, Appendice A «Rapportini»). È la
 > priorità n. 2 per le prove, dopo [Maestranze e ore](maestranze.md), su cui poggia.
+> **4.4** (rapportino senza rete come bozza dal giorno precedente): **confermata** il 18/12/2026, in fondo con le decisioni B1–B8.
 
 **Scopo.** A fine giornata il capocantiere apre il rapportino del cantiere: trova già i presenti con le ore (presi
 da Maestranze), sceglie il meteo, scrive (o detta) le lavorazioni per ogni ditta o squadra e lo chiude. L'ufficio,
@@ -82,8 +83,8 @@ su una copia vecchia diventano un conflitto da risolvere, non una sovrascrittura
 ## Offline
 Tabelle Dexie `daily_reports`, `daily_report_works` e `daily_report_views` (ultima risposta di ogni pagina, per
 aprirla senza rete), in una **nuova** `version()` e in `DatiLocaliService.clear()`. Scritture solo dalla outbox,
-idempotenti. I presenti offline si calcolano dalle ore già sul dispositivo (`work_hours`), quindi chi ha aperto le ore
-del giorno vede anche il rapportino. Chiusura offline: si accoda come le altre scritture; lo snapshot lo scrive il
+idempotenti. I presenti offline vengono dalla vista del giorno salvata (`daily_report_views`); un giorno mai aperto con
+la rete si apre come bozza con le schede dell'ultimo giorno scaricato (voce 4.4, sotto). Chiusura offline: si accoda come le altre scritture; lo snapshot lo scrive il
 server quando arriva, con le ore che ha in quel momento. Conflitti: ogni gruppo è una riga sua; sulla stessa riga
 vince l'ultima modifica.
 
@@ -260,3 +261,134 @@ sposta o li chiude. → **Proposta: sì.**
 → **Proposta: no, per ora.** **Deciso**: **sì, notifica** a chi riceve il compito (operai, caposquadra,
 capocantiere quando glielo manda il Manager) e al capocantiere quando arriva un esito.
 **L5. Attrezzature del compito**: solo quelle nell'inventario del cantiere (1.16a). → **Proposta: sì.**
+
+---
+
+# 4.4 Rapportino senza rete: bozza dal giorno precedente 🔐
+
+> Stato: **confermata** il 18/12/2026 (B1–B8 accettate con la raccomandazione). Voce **4.4** di [roadmap.md](../roadmap.md), problema C1
+> di `design-proposals/REPORT-applicazione.md`.
+
+**Scopo.** La mattina in cantiere, senza campo, il capocantiere apre il rapportino di oggi mai aperto con la rete:
+invece del vicolo cieco «Rapportino non disponibile senza rete» trova una **bozza sul telefono** con le schede delle
+squadre e delle ditte dell'ultimo giorno scaricato di quel cantiere, la compila, la può chiudere, e al ritorno della
+rete tutto arriva al server **una volta sola**.
+
+## Com'è oggi (punto di partenza)
+- La pagina mostra il vicolo cieco quando `RapportiniService.giornoLocale` non trova né la vista del giorno
+  (`daily_report_views`, chiave `day:<cantiere>:<giorno>`) né il rapportino locale: succede per ogni giorno mai aperto
+  con la rete. I presenti offline vengono dalla vista salvata, **non** dalle ore locali (`work_hours`), contrariamente a
+  quanto dice la sezione «Offline» della 1.13a.
+- L'id del rapportino è già **deterministico** (UUID v8 da SHA-256 di `daily_reports|cantiere|giorno`), e così quello
+  delle lavorazioni (`daily_report_works|rapportino|tipo|chiave`): due telefoni offline producono gli stessi id. Il
+  server fa upsert per id **oppure** per cantiere e giorno (indice unico parziale `daily_reports_uq` su tenant,
+  cantiere, giorno tra i non cancellati, V17) e lo stesso per le lavorazioni (rapportino, tipo, chiave): **non possono
+  nascere duplicati**.
+- La outbox invia in ordine di accodamento (`createdAt` strettamente crescente) e si ferma al primo errore
+  transitorio: lavorazioni e meteo accodati prima della chiusura partono prima della chiusura. Una chiusura ripetuta
+  con gli stessi dati risponde 200 senza rifare nulla; la voce si toglie dalla coda solo dopo la risposta.
+- Due lacune che la bozza rende probabili:
+  1. il `PUT` di un rapportino mai visto dal server parte **senza** `If-Match` (il client lo manda solo se la versione
+     locale è > 0): se nel frattempo un altro l'ha creato, meteo e note si **sovrascrivono in silenzio**; se un altro
+     l'ha **chiuso**, un `PUT` con `status = open` (qualsiasi modifica a meteo o note fatta nella bozza) lo **riapre in
+     silenzio** e la fotografia di chiusura si perde;
+  2. una lavorazione che arriva su un rapportino chiuso riceve un 409 «chiuso» (non un conflitto di versione): resta
+     in coda con l'errore e si ritenta a ogni invio, senza una scelta per l'utente.
+
+## Cosa contiene la bozza
+| Dato | Nella bozza | Perché |
+|------|-------------|--------|
+| Cantiere (codice, nome) | dalla vista dell'ultimo giorno scaricato o dall'elenco dei cantieri già sul telefono | serve solo per l'intestazione |
+| Schede squadre, persone singole, ditte (tipo, chiave, etichetta, nomi e qualifiche) | **copiate** dall'ultimo giorno scaricato dello stesso cantiere (vedi B2) | la squadra di solito è la stessa; la chiave `team` è l'id del caposquadra, stabile tra i giorni |
+| Ore e cassa integrazione | **no**: «ore al ritorno della rete» (vedi B7) | i presenti non si salvano nel rapportino aperto; la fotografia la fa il server alla chiusura con le ore che ha |
+| Lavorazioni | **non scritte**: sotto ogni scheda «Ieri: …» con «Copia» (vedi B1) | copiarle in automatico metterebbe nel giornale dei lavori testo non vero e sovrascriverebbe quello di un collega sullo stesso gruppo |
+| Meteo, temperatura, nota meteo, note del giorno | **no** | sono del giorno |
+| Racconti, foto, audio, suggerimenti dalle ore | **no** | del giorno; i suggerimenti servono la rete |
+| Ore da confermare | non note offline: la chiusura avvisa (vedi B6) | |
+
+Aprire la bozza **non scrive nulla**: è una vista costruita in memoria. La prima modifica (meteo, una lavorazione, un
+racconto, la chiusura) crea il rapportino locale e accoda le scritture come oggi, con gli id deterministici.
+
+## Due persone sullo stesso giorno (proposta)
+- **Stesso giorno creato da due telefoni**: stesso id, upsert per cantiere e giorno → un solo rapportino. Le lavorazioni
+  sono righe per gruppo: gruppi diversi si sommano, sullo stesso gruppo vince l'ultima (come oggi).
+- **Meteo e note già scritti da un altro** (B4): un `PUT` senza versione nota su un rapportino che sul server ha già
+  meteo o note **diversi** diventa conflitto di versione (409 `urn:civil-beefy:conflitto-versione` con lo stato del
+  server, [ADR 0029](../decisioni/0029-conflitti-di-versione.md)) e si risolve con la finestra dei conflitti che c'è
+  già; se sul server sono vuoti (rapportino nato solo da una lavorazione o da un racconto) o uguali, passa.
+- **Giorno già chiuso da un altro** (B5): la **riapertura richiede `If-Match`**; senza, il server risponde conflitto di
+  versione e non riapre. Il client manda la versione (anche 0) per ogni scrittura su un rapportino che ha già in locale:
+  parte senza solo la prima scrittura di un rapportino nato sul telefono, e quelle accodate dopo ricevono la versione
+  restituita dal server (`alignVersions`). Una chiusura senza versione con dati diversi da quelli chiusi è anch'essa un
+  conflitto. Le lavorazioni e i racconti su un rapportino chiuso restano il 409 «chiuso» di oggi (vedi Fuori scopo).
+
+## Ruoli e permessi
+Nessun permesso nuovo: `rapportini-giorno:view` per vedere la bozza, `rapportini-giorno:edit` per scrivere e chiudere
+(controllati dal server a ogni `PUT` della outbox, con l'ambito del cantiere di `AmbitiDati`). Chi non ha `:edit` vede
+la bozza in sola lettura. Se il permesso o il cantiere vengono tolti mentre si è offline, il server risponde 403/404 e
+la voce resta in coda con l'errore (comportamento attuale della outbox).
+
+## Schermate
+- Rapportino del giorno: al posto del vicolo cieco, etichetta **«Bozza sul telefono»** (icona e testo) con la riga
+  «Squadre di <giorno>: le ore arrivano al ritorno della rete»; l'etichetta resta finché il server non ha mai restituito
+  quel giorno o ci sono scritture in coda per il rapportino. Se non c'è nessun giorno scaricato utilizzabile: bozza
+  vuota (meteo, note, «Aggiungi una ditta presente ma senza ore segnate»).
+- «Chiudi il rapportino» nella bozza: conferma con il testo di B6.
+- Al ritorno della rete la pagina si ricarica dal server (schede vere, ore, stato) come oggi.
+
+## Offline
+Nessuna tabella Dexie nuova e nessuna nuova `version()`: l'ultimo giorno scaricato si trova sulla chiave primaria di
+`daily_report_views` (intervallo `day:<cantiere>:` … `day:<cantiere>:<giorno>`, l'ultima), le lavorazioni di quel giorno
+su `daily_report_works` per id del rapportino. Nessun pre-scaricamento (B3): costo zero in banda e IndexedDB.
+Non serve `ritardoMs` né `ritira` della outbox (voce 4.2a).
+
+## 🔐 Sicurezza e dati personali
+- Tenant e RLS invariati: ogni scrittura della bozza passa dagli stessi `PUT` (tenant dal JWT, RLS, ambito del cantiere,
+  giorno non nel futuro → 422). L'id deterministico non apre collisioni tra aziende: dipende dall'id del cantiere, e
+  `findByIdAndTenantId` sotto RLS non vede righe di altri tenant.
+- Dati personali: la bozza riusa nomi e qualifiche **già** salvati sul telefono nelle viste del rapportino (nessun dato
+  nuovo copiato in locale); si cancellano con `DatiLocaliService.clear()` all'uscita, come oggi. Nessuna ora copiata.
+- La bozza si costruisce solo da viste dello **stesso cantiere** scelto dall'elenco dei cantieri dell'utente.
+- Revisione: `/security-review` sulla diff (regole di conflitto e riapertura nel backend).
+
+## Backend e database
+- **Nessuna migrazione Flyway** (V44 resta libera) e **nessun endpoint nuovo**.
+- `RapportinoService.upsert`: riapertura solo con `If-Match`; `PUT` senza versione su rapportino con meteo o note
+  diversi, o che chiude con dati diversi un rapportino già chiuso → conflitto di versione.
+- Test: bozza creata da due id uguali e da due utenti (un solo rapportino), chiusura ripetuta (200, una sola
+  fotografia), `PUT` aperto senza `If-Match` su rapportino chiuso → 409 e resta chiuso, `PUT` senza versione su meteo
+  diverso → 409 conflitto, su rapportino vuoto → 200; isolamento tra aziende e `DELETE` ripetuto restano quelli della 1.13a.
+
+## Fuori scopo (4.4)
+Calcolo offline dei presenti e delle ore dalle ore locali (`work_hours`), pre-scaricamento di giorni o cantieri,
+fusione automatica di testi in conflitto, bozza di giorni futuri, avanzamento in quattro passi da telefono (voce 4.5).
+**Limite noto**: una lavorazione o un racconto scritti nella bozza su un giorno che un collega ha chiuso nel frattempo
+ricevono il 409 «chiuso» e restano in coda con l'errore. Con «Riapri e invia le mie» sul conflitto del rapportino
+partono all'invio successivo; con «Tieni quella chiusa» restano in coda finché il rapportino non viene riaperto
+(la coda non ha ancora un «scarta» per le voci rifiutate: voce da aggiungere alla roadmap).
+
+## Fatto quando (4.4)
+Telefono in modalità aereo, rapportino di oggi mai aperto: si apre come «Bozza sul telefono» con le squadre dell'ultimo
+giorno scaricato, si compilano meteo e una lavorazione e si chiude; al ritorno della rete il server ha **un** rapportino
+chiuso con quelle lavorazioni (nessun duplicato, nessun errore in coda). Un rapportino chiuso da un altro non viene
+riaperto da una bozza arrivata dopo. Test di backend sopra, test del servizio web (bozza dall'ultimo giorno, bozza vuota,
+nessuna scrittura all'apertura), schermate su PC e telefono in tema chiaro e scuro, documentazione.
+
+## Decisioni (4.4), confermate il 18/12/2026 con la raccomandazione
+**B1. Lavorazioni di ieri nella bozza**: copiarle in automatico o proporle? → **Raccomandazione: proporle** («Ieri: …»
+sotto la scheda, con «Copia» che le mette nel campo da correggere); mai scritte senza un tocco.
+**B2. Da quale giorno copiare le schede**: → **l'ultimo giorno scaricato dello stesso cantiere, non più vecchio di 7
+giorni**; oltre, o se non c'è, bozza vuota.
+**B3. Pre-scaricare giorni o cantieri**: → **no**: il capocantiere apre di norma il rapportino del giorno prima per
+chiuderlo, e la mattina non ci sono ancora ore da scaricare; costo zero.
+**B4. Meteo e note già scritti da un collega sullo stesso giorno**: → **conflitto da risolvere** con la finestra dei
+conflitti (si sceglie quale tenere), non sovrascrittura silenziosa; le lavorazioni restano «per gruppo, vince l'ultima».
+**B5. Giorno chiuso da un altro mentre ero offline**: → **resta chiuso**; le mie modifiche diventano un conflitto: «Tieni
+quella chiusa» (scarto le mie) oppure «Riapri e invia le mie» (serve `rapportini-giorno:edit`, la fotografia si rifà
+alla nuova chiusura).
+**B6. Chiusura offline**: → **sì, con avviso**: «Le ore si fotografano quando il rapportino arriva al server. Se le ore
+degli operai non sono ancora arrivate, dovrai riaprirlo e richiuderlo.»
+**B7. Ore nella bozza**: → **solo i nomi**, con «ore al ritorno della rete»; niente calcolo dalle ore locali (fuori
+scopo, richiederebbe di rifare sul telefono il raggruppamento per squadra del server).
+**B8. Quali giorni**: → **qualsiasi giorno non futuro** mai aperto con la rete (stesso meccanismo di oggi), con la stessa
+etichetta «Bozza sul telefono».
