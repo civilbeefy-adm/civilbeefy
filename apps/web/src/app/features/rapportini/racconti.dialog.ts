@@ -1,4 +1,5 @@
 import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule } from '@angular/material/dialog';
@@ -9,6 +10,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { AvvisiService } from '../../shared/avvisi';
 import { openConfirm } from '../../shared/dialogo-conferma';
 import {
+  ParteProposta,
   PropostaSmistamento,
   RapportiniService,
   Racconto,
@@ -41,13 +43,15 @@ function durata(secondi: number): string {
 
 /**
  * «Detta o scrivi tutto» (voce 1.13b): il capocantiere racconta la giornata a voce o per iscritto, l'IA trascrive e
- * propone come dividere il testo tra squadre e ditte; la proposta si corregge e si aggiunge al rapportino solo con
- * «Aggiungi al rapportino». La registrazione funziona anche senza rete: parte con gli allegati.
+ * propone come dividere il testo tra squadre e ditte; ogni parte della proposta si corregge e entra nel rapportino solo
+ * con «Applica», una per una o tutte insieme (voce 4.5): mai scritture automatiche. La registrazione funziona anche
+ * senza rete: parte con gli allegati.
  */
 @Component({
   selector: 'app-racconti-dialog',
   imports: [
     FormsModule,
+    NgTemplateOutlet,
     MatButtonModule,
     MatDialogModule,
     MatFormFieldModule,
@@ -203,49 +207,108 @@ function durata(secondi: number): string {
           </div>
 
           @if (r.proposal && r.status === 'ready' && proposte()[r.id]; as p) {
-            <section class="proposta" aria-label="Proposta di smistamento">
-              <h4>Proposta: correggi e aggiungi</h4>
+            <section class="proposta" aria-label="Proposte da applicare">
+              <h4>Proposte: correggi e applica</h4>
+              <p class="nota-proposte">Niente entra nel rapportino finché non premi «Applica».</p>
               @for (parte of p.groups; track parte.kind + parte.key) {
-                <mat-form-field subscriptSizing="dynamic" class="pieno">
-                  <mat-label>{{ parte.label }}</mat-label>
-                  <textarea matInput rows="2" maxlength="4000" [(ngModel)]="parte.text"></textarea>
-                  @if (parte.uncertain) {
-                    <mat-hint>L'IA non è sicura che sia di questo gruppo: controlla.</mat-hint>
-                  }
-                </mat-form-field>
+                <div class="parte" [class.applicata]="applicata(r, chiaveGruppo(parte))">
+                  <mat-form-field subscriptSizing="dynamic" class="pieno">
+                    <mat-label>{{ parte.label }}</mat-label>
+                    <textarea
+                      matInput
+                      rows="2"
+                      maxlength="4000"
+                      [disabled]="applicata(r, chiaveGruppo(parte))"
+                      [(ngModel)]="parte.text"
+                    ></textarea>
+                    @if (parte.uncertain) {
+                      <mat-hint>L'IA non è sicura che sia di questo gruppo: controlla.</mat-hint>
+                    }
+                  </mat-form-field>
+                  <ng-container
+                    *ngTemplateOutlet="
+                      applica;
+                      context: { r: r, p: p, chiave: chiaveGruppo(parte), testo: parte.text }
+                    "
+                  />
+                </div>
               }
-              <mat-form-field subscriptSizing="dynamic" class="pieno">
-                <mat-label>Note del giorno</mat-label>
-                <textarea matInput rows="2" maxlength="4000" [(ngModel)]="p.notes"></textarea>
-              </mat-form-field>
+              @if (p.notes !== null) {
+                <div class="parte" [class.applicata]="applicata(r, 'notes')">
+                  <mat-form-field subscriptSizing="dynamic" class="pieno">
+                    <mat-label>Note del giorno</mat-label>
+                    <textarea
+                      matInput
+                      rows="2"
+                      maxlength="4000"
+                      [disabled]="applicata(r, 'notes')"
+                      [(ngModel)]="p.notes"
+                    ></textarea>
+                  </mat-form-field>
+                  <ng-container
+                    *ngTemplateOutlet="
+                      applica;
+                      context: { r: r, p: p, chiave: 'notes', testo: p.notes }
+                    "
+                  />
+                </div>
+              }
               @if (p.unassigned) {
-                <mat-form-field subscriptSizing="dynamic" class="pieno">
-                  <mat-label>Non assegnato a nessun gruppo (va nelle note)</mat-label>
-                  <textarea
-                    matInput
-                    rows="2"
-                    maxlength="4000"
-                    [(ngModel)]="p.unassigned"
-                  ></textarea>
-                </mat-form-field>
+                <div class="parte" [class.applicata]="applicata(r, 'unassigned')">
+                  <mat-form-field subscriptSizing="dynamic" class="pieno">
+                    <mat-label>Non assegnato a nessun gruppo (va nelle note)</mat-label>
+                    <textarea
+                      matInput
+                      rows="2"
+                      maxlength="4000"
+                      [disabled]="applicata(r, 'unassigned')"
+                      [(ngModel)]="p.unassigned"
+                    ></textarea>
+                  </mat-form-field>
+                  <ng-container
+                    *ngTemplateOutlet="
+                      applica;
+                      context: { r: r, p: p, chiave: 'unassigned', testo: p.unassigned }
+                    "
+                  />
+                </div>
               }
-              <div class="azioni-racconto">
-                <span class="spazio"></span>
+              @if (daApplicare(r, p).length > 1) {
                 <button
                   mat-flat-button
                   type="button"
+                  class="applica-tutte"
                   [disabled]="lavoro()"
-                  (click)="aggiungi(r, p)"
+                  (click)="applicaTutte(r, p)"
                   data-testid="dictation-add"
                 >
-                  <mat-icon>playlist_add</mat-icon>Aggiungi al rapportino
+                  <mat-icon>done_all</mat-icon>Applica tutte e {{ daApplicare(r, p).length }}
                 </button>
-              </div>
+              }
             </section>
           }
         </article>
       }
     </mat-dialog-content>
+    <ng-template #applica let-r="r" let-p="p" let-chiave="chiave" let-testo="testo">
+      <div class="applica">
+        @if (applicata(r, chiave)) {
+          <span class="fatto" role="status"
+            ><mat-icon aria-hidden="true">check</mat-icon>Applicata</span
+          >
+        } @else {
+          <button
+            mat-stroked-button
+            type="button"
+            [disabled]="lavoro() || !testo?.trim()"
+            (click)="applicaUna(r, p, chiave)"
+            [attr.data-testid]="'dictation-apply-' + chiave"
+          >
+            Applica
+          </button>
+        }
+      </div>
+    </ng-template>
     <mat-dialog-actions align="end">
       <button mat-button mat-dialog-close>Chiudi</button>
     </mat-dialog-actions>
@@ -400,7 +463,34 @@ function durata(secondi: number): string {
     }
     .proposta h4 {
       font: var(--mat-sys-title-small);
-      margin: 0 0 4px;
+      margin: 0;
+    }
+    .nota-proposte {
+      margin: 0 0 8px;
+      font: var(--mat-sys-body-small);
+    }
+    .parte {
+      margin-top: 8px;
+    }
+    .applica {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 4px;
+    }
+    .applica button,
+    .applica-tutte {
+      min-height: 44px;
+    }
+    .applica-tutte {
+      width: 100%;
+      margin-top: 12px;
+    }
+    .fatto {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      min-height: 44px;
+      font: var(--mat-sys-label-large);
     }
     @media (max-width: 600px) {
       .registra {
@@ -438,6 +528,8 @@ export class RaccontiDialog implements OnDestroy {
   protected readonly proposte = signal<Record<string, PropostaSmistamento>>(
     this.copie(this.data.racconti),
   );
+  /** Parti delle proposte già applicate al rapportino, per racconto. */
+  protected readonly applicate = signal<Record<string, string[]>>({});
   protected readonly tempo = computed(() => durata(this.secondi()));
   protected readonly durataAudio = computed(() => durata(this.audio()?.secondi ?? 0));
   protected testo = '';
@@ -546,11 +638,43 @@ export class RaccontiDialog implements OnDestroy {
     await this.lavora(async () => this.sostituisci(await this.service.smista(r, r.text ?? '')));
   }
 
-  protected async aggiungi(r: Racconto, p: PropostaSmistamento): Promise<void> {
+  protected chiaveGruppo(parte: ParteProposta): string {
+    return `g:${parte.kind}|${parte.key}`;
+  }
+
+  protected applicata(r: Racconto, chiave: string): boolean {
+    return this.applicate()[r.id]?.includes(chiave) ?? false;
+  }
+
+  /** Parti della proposta con un testo e non ancora applicate. */
+  protected daApplicare(r: Racconto, p: PropostaSmistamento): string[] {
+    return chiaviProposta(p).filter((c) => !this.applicata(r, c));
+  }
+
+  protected async applicaUna(r: Racconto, p: PropostaSmistamento, chiave: string): Promise<void> {
+    await this.applica(r, p, [chiave]);
+  }
+
+  protected async applicaTutte(r: Racconto, p: PropostaSmistamento): Promise<void> {
+    await this.applica(r, p, this.daApplicare(r, p));
+  }
+
+  private async applica(r: Racconto, p: PropostaSmistamento, chiavi: string[]): Promise<void> {
+    if (!chiavi.length) {
+      return;
+    }
     await this.lavora(async () => {
-      await this.data.aggiungi(p);
+      await this.data.aggiungi(parteDi(p, chiavi));
+      this.applicate.update((a) => ({ ...a, [r.id]: [...(a[r.id] ?? []), ...chiavi] }));
+      if (this.daApplicare(r, p).length) {
+        this.avvisi.avvisa(
+          chiavi.length === 1 ? 'Applicata al rapportino' : 'Applicate al rapportino',
+        );
+        return;
+      }
+      // Tutte le parti applicate: il racconto è smistato.
       this.sostituisci(await this.service.aggiornaRacconto(r, r.text, 'sorted'));
-      this.avvisi.avvisa('Aggiunto al rapportino');
+      this.avvisi.avvisa('Racconto aggiunto al rapportino: controlla e chiudi');
     });
   }
 
@@ -632,4 +756,23 @@ export class RaccontiDialog implements OnDestroy {
       this.timer = null;
     }
   }
+}
+
+/** Chiavi delle parti di una proposta che hanno un testo: un gruppo, le note e il testo non assegnato. */
+export function chiaviProposta(p: PropostaSmistamento): string[] {
+  return [
+    ...p.groups.filter((g) => g.text.trim()).map((g) => `g:${g.kind}|${g.key}`),
+    ...(p.notes?.trim() ? ['notes'] : []),
+    ...(p.unassigned?.trim() ? ['unassigned'] : []),
+  ];
+}
+
+/** La parte della proposta da applicare: solo i gruppi, le note e il testo non assegnato scelti. */
+export function parteDi(p: PropostaSmistamento, chiavi: string[]): PropostaSmistamento {
+  const scelte = new Set(chiavi);
+  return {
+    groups: p.groups.filter((g) => scelte.has(`g:${g.kind}|${g.key}`)),
+    notes: scelte.has('notes') ? p.notes : null,
+    unassigned: scelte.has('unassigned') ? p.unassigned : null,
+  };
 }

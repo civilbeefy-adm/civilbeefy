@@ -322,6 +322,58 @@ export class OreService {
     return this.accoda(aggiornata, { role: 'manager', ...dati });
   }
 
+  /**
+   * Il capocantiere segna e conferma più persone presenti con le stesse ore in un tocco («Tutti presenti, 8 h» del
+   * rapportino, voce 4.5): le scritture partono dopo `ritardoMs` e fino ad allora `annulla()` le ritira e rimette le copie locali
+   * di prima. `annulla()` risolve a `false` se almeno una scrittura era già partita (quelle rimaste sono ritirate).
+   */
+  async segnaPresenti(
+    workerIds: string[],
+    siteId: string,
+    workDate: string,
+    ore: number,
+    ritardoMs: number,
+  ): Promise<{ righe: RigaOre[]; annulla: () => Promise<boolean> }> {
+    const righe: RigaOre[] = [];
+    const annullabili: { voce: string; prima: RigaOre | null; id: string }[] = [];
+    for (const workerId of workerIds) {
+      const prima = await this.rigaLocale(workerId, siteId, workDate);
+      const riga = prima ?? (await this.rigaPer(workerId, siteId, workDate));
+      const { riga: nuova, voce } = await this.scrivi(
+        { ...riga, managerHours: ore, confirmedAt: riga.confirmedAt ?? new Date().toISOString() },
+        {
+          role: 'manager',
+          managerHours: ore,
+          managerActivity: riga.managerActivity,
+          cigHours: riga.cigHours,
+          cigReason: riga.cigReason,
+          confirmed: true,
+        },
+        ritardoMs,
+      );
+      righe.push(nuova);
+      annullabili.push({ voce, prima: prima ?? null, id: riga.id });
+    }
+    return {
+      righe,
+      annulla: async () => {
+        let tutte = true;
+        for (const a of annullabili) {
+          if (!(await this.sync.ritira(a.voce))) {
+            tutte = false;
+            continue;
+          }
+          if (a.prima) {
+            await this.db.work_hours.put({ ...a.prima });
+          } else {
+            await this.db.work_hours.delete(a.id);
+          }
+        }
+        return tutte;
+      },
+    };
+  }
+
   /** Toglie una riga (solo capocantiere): cancellazione logica sul server. */
   async remove(riga: RigaOre): Promise<void> {
     await this.db.work_hours.delete(riga.id);
@@ -330,6 +382,14 @@ export class OreService {
   }
 
   private async accoda(riga: RigaOre, corpo: Record<string, unknown>): Promise<RigaOre> {
+    return (await this.scrivi(riga, corpo)).riga;
+  }
+
+  private async scrivi(
+    riga: RigaOre,
+    corpo: Record<string, unknown>,
+    ritardoMs?: number,
+  ): Promise<{ riga: RigaOre; voce: string }> {
     const completa: RigaOre = {
       ...riga,
       effectiveHours: oreEffettive(riga),
@@ -339,23 +399,38 @@ export class OreService {
       cigDiffers: cigDiversa(riga),
     };
     await this.db.work_hours.put({ ...completa });
-    await this.sync.enqueue(ENTITA, 'update', {
-      id: riga.id,
-      workerId: riga.workerId,
-      siteId: riga.siteId,
-      workDate: riga.workDate,
-      ...corpo,
-    });
-    void this.sync.flush();
-    return completa;
+    const voce = await this.sync.enqueue(
+      ENTITA,
+      'update',
+      {
+        id: riga.id,
+        workerId: riga.workerId,
+        siteId: riga.siteId,
+        workDate: riga.workDate,
+        ...corpo,
+      },
+      ritardoMs ? { ritardoMs } : {},
+    );
+    if (!ritardoMs) {
+      void this.sync.flush();
+    }
+    return { riga: completa, voce: voce.id };
   }
 
-  private async rigaPer(workerId: string, siteId: string, workDate: string): Promise<RigaOre> {
-    const esistente = (await this.db.work_hours
+  private async rigaLocale(
+    workerId: string,
+    siteId: string,
+    workDate: string,
+  ): Promise<RigaOre | undefined> {
+    return (await this.db.work_hours
       .where('workerId')
       .equals(workerId)
       .filter((r) => r.siteId === siteId && r.workDate === workDate)
       .first()) as unknown as RigaOre | undefined;
+  }
+
+  private async rigaPer(workerId: string, siteId: string, workDate: string): Promise<RigaOre> {
+    const esistente = await this.rigaLocale(workerId, siteId, workDate);
     if (esistente) {
       return esistente;
     }
