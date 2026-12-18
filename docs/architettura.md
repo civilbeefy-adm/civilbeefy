@@ -128,9 +128,12 @@ Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md), con un file
   rimasti vuoti spariscono) e `rotteSegnaposto` le rotte «In arrivo» dei moduli non ancora esistenti, con
   `permissionGuard`/`featureGuard`. La visibilità usa solo permessi (due per ogni voce con pagina, `<voce>:view` e `<voce>:edit`,
   da `VociMenu` nel backend, più quelli già esistenti; `roles:manage` apre anche le API dei ruoli), mai il nome del ruolo; il backend resta la protezione. Tre
-  disposizioni a scelta dell'utente (`LayoutService`, `SelettoreLayoutComponent` nella barra superiore, preferenza
+  disposizioni a scelta dell'utente (`LayoutService`, scelta dal menu del profilo `MenuProfiloComponent`, preferenza
   in `localStorage` `civil-beefy.layout`): barra laterale chiara con ricerca rapida, riducibile alle icone, barra
   orizzontale con tendine, oppure pannello tonale a tre stati (aperto, icone, chiuso; `MenuPannelloComponent`, ADR 0061). Il profilo sta solo nel menu utente in alto a destra.
+  Barra superiore leggera (voce 4.7a): su PC al massimo cinque elementi, cioè logo, cantiere corrente (riquadro con
+  etichetta «Cantiere» e codice), indicatore di sincronizzazione, notifiche e menu del profilo. Il menu del profilo
+  raccoglie azienda («Dati dell'azienda» per chi ha `company:manage`), tema e disposizione del menu.
 - **Cantiere corrente** (ADR 0064): si sceglie nell'intestazione (`core/cantiere-corrente/`) tra i cantieri visibili
   all'utente, scelto da sé se è uno solo; le pagine di cantiere leggono `CantiereCorrenteService.id` e non hanno una
   propria scelta del cantiere. La scelta resta nei metadati locali (IndexedDB) e si cancella all'uscita.
@@ -140,7 +143,7 @@ Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md), con un file
   esagonale + nome in due parti, con l'ultima parola nel riquadro giallo dell'accento.
 - **Tema chiaro/scuro**: la palette usa `light-dark()` e segue `color-scheme`; `TemaService` lo imposta
   (chiaro, scuro, come il dispositivo) e ricorda la scelta in `localStorage` (`civil-beefy.tema`).
-  Selettore nella barra superiore, nella console e nella pagina di accesso.
+  Scelta nel menu del profilo dell'app; selettore nella console e nella pagina di accesso.
 - **Telefoni**: sotto i 700px le tabelle `mat-table` diventano elenchi di schede (CSS in `styles.scss`;
   `TabelleResponsiveService` copia le intestazioni in `data-label`); dialoghi a tutta larghezza.
   - **Web**: nessun service worker ([ADR 0057](decisioni/0057-web-senza-service-worker.md)): ogni caricamento prende l'ultima versione, l'uso offline è delle app.
@@ -233,13 +236,16 @@ Dettagli: [ADR 0004](decisioni/0004-app-desktop.md) e `apps/desktop/README.md`.
   (nelle WebView di Android e iOS l'evento `online` non è affidabile), sempre dopo `flush()`.
   Un `401` durante l'invio fa rinnovare il token con `AutenticazioneService.rinnova()` e ripete la
   richiesta: dopo un lungo periodo offline il rinnovo automatico di oidc-client-ts non si riarma da
-  solo. L'indicatore «modifiche non inviate» nella barra superiore mostra
-  `SincronizzazioneService.pending()` ed è un pulsante: riprova l'invio e mostra
-  `esitoInvio()` (sessione scaduta, server non raggiungibile, modifica rifiutata dal server).
+  solo. Un solo indicatore di sincronizzazione nella barra superiore
+  (`IndicatoreSincronizzazioneComponent`, voce 4.7a) unisce `pending()`, `conflicts()`, `esitoInvio()` e `online()`
+  (eventi `online`/`offline` del browser) in tre stati con testo: «Tutto salvato», «N da inviare», «Offline».
+  Con conflitti o un invio non riuscito diventa «N da risolvere» o «N non inviate». Le voci ritardate (`nonPrimaDi`)
+  contano come da inviare, senza segnalare un problema. Il pannello di dettaglio spiega lo stato, mostra `esitoInvio()`
+  (sessione scaduta, server non raggiungibile, modifica rifiutata dal server) e offre «Invia adesso» e «Risolvi i conflitti».
 - **Conflitti**: con 50 utenti che modificano soprattutto la propria parte, i conflitti sono
   rari. Senza `If-Match` vale *last-write-wins* per record. Con `If-Match: "<version>"` (ADR 0029,
   attivo sulle entità che lo richiedono) una scrittura da una versione superata riceve `409` con lo stato del server
-  e l'utente sceglie dal pulsante «da risolvere» nella barra superiore. I casi critici (es. giacenze) andranno gestiti con operazioni di
+  e l'utente sceglie da «Risolvi i conflitti» nel pannello dell'indicatore di sincronizzazione. I casi critici (es. giacenze) andranno gestiti con operazioni di
   dominio invece che con sovrascritture di campi.
 
 ## Backend

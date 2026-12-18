@@ -4,10 +4,15 @@ import { Injectable, inject, signal } from '@angular/core';
 /** Scelta dell'utente: `sistema` segue l'impostazione del dispositivo. */
 export type Tema = 'sistema' | 'chiaro' | 'scuro';
 
+/** Le tre scelte del tema, nell'ordine in cui si mostrano. */
+export const TEMI: readonly { tema: Tema; label: string; icon: string }[] = [
+  { tema: 'chiaro', label: 'Chiaro', icon: 'light_mode' },
+  { tema: 'scuro', label: 'Scuro', icon: 'dark_mode' },
+  { tema: 'sistema', label: 'Come il dispositivo', icon: 'brightness_auto' },
+];
+
 /** Chiave (localStorage) della preferenza: archivio tecnico, elencato in /privacy. */
 export const TEMA_STORAGE_KEY = 'civil-beefy.tema';
-
-const TEMI: readonly Tema[] = ['sistema', 'chiaro', 'scuro'];
 
 /**
  * Tema chiaro/scuro. La palette usa `light-dark()` (vedi styles.scss): basta impostare
@@ -42,7 +47,7 @@ export class TemaService {
   private read(): Tema {
     try {
       const value = localStorage.getItem(TEMA_STORAGE_KEY) as Tema | null;
-      return value && TEMI.includes(value) ? value : 'sistema';
+      return value && TEMI.some((t) => t.tema === value) ? value : 'sistema';
     } catch {
       return 'sistema';
     }

@@ -32,11 +32,9 @@ import { CantiereCorrenteService } from './cantiere-corrente.service';
           [matMenuTriggerFor]="menu"
           [attr.aria-label]="'Cantiere corrente: ' + c.name + '. Apri per cambiarlo'"
         >
-          <mat-icon aria-hidden="true">location_city</mat-icon>
+          <span class="segno" aria-hidden="true"><mat-icon>location_city</mat-icon></span>
           <span class="testo">
-            @if (c.code) {
-              <span class="codice">{{ c.code }}</span>
-            }
+            <span class="etichetta">Cantiere{{ c.code ? ' ' + c.code : '' }}</span>
             <span class="nome">{{ c.name }}</span>
           </span>
           <mat-icon aria-hidden="true" class="freccia">expand_more</mat-icon>
@@ -65,11 +63,9 @@ import { CantiereCorrenteService } from './cantiere-corrente.service';
         </mat-menu>
       } @else {
         <span class="cantiere" data-testid="cantiere-corrente" [matTooltip]="c.name">
-          <mat-icon aria-hidden="true">location_city</mat-icon>
+          <span class="segno" aria-hidden="true"><mat-icon>location_city</mat-icon></span>
           <span class="testo">
-            @if (c.code) {
-              <span class="codice">{{ c.code }}</span>
-            }
+            <span class="etichetta">Cantiere{{ c.code ? ' ' + c.code : '' }}</span>
             <span class="nome">{{ c.name }}</span>
           </span>
         </span>
@@ -86,46 +82,70 @@ import { CantiereCorrenteService } from './cantiere-corrente.service';
       align-items: center;
       min-width: 0;
     }
+    /*
+     * Il cantiere corrente cambia il significato di ogni pagina (voce 4.7a): è l'elemento più evidente
+     * della barra, con l'etichetta che dice cos'è e il segno sull'accento del marchio.
+     */
     .cantiere {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
       min-width: 0;
-      max-width: 320px;
-      height: 40px;
-      padding: 0 12px;
-      border-radius: var(--mat-sys-corner-full);
-      background: var(--mat-sys-surface-container-high);
+      max-width: 340px;
+      height: 44px;
+      box-sizing: border-box;
+      padding: 0 10px 0 6px;
+      border: 1px solid var(--mat-sys-outline);
+      border-radius: var(--mat-sys-corner-medium);
+      background: var(--mat-sys-surface);
       color: var(--mat-sys-on-surface);
-      font: var(--mat-sys-label-large);
+      text-align: left;
     }
     .scegli {
       appearance: none;
-      border: 0;
       cursor: pointer;
       transition: background-color 120ms ease;
     }
     .scegli:hover {
-      background: var(--mat-sys-surface-container-highest);
+      background: var(--mat-sys-surface-container);
     }
     .scegli:focus-visible {
       outline: 2px solid var(--mat-sys-primary);
       outline-offset: 2px;
     }
+    .segno {
+      display: grid;
+      place-items: center;
+      flex: none;
+      width: 30px;
+      height: 30px;
+      border-radius: var(--mat-sys-corner-small);
+      background: var(--mat-sys-tertiary);
+    }
+    .segno mat-icon {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+      color: var(--mat-sys-on-tertiary);
+    }
     .testo {
       display: flex;
-      align-items: baseline;
-      gap: 6px;
+      flex-direction: column;
       min-width: 0;
+      line-height: 1.2;
     }
-    .codice {
+    .etichetta {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font: var(--mat-sys-label-small);
       color: var(--mat-sys-on-surface-variant);
-      font: var(--mat-sys-label-medium);
     }
     .nome {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+      font: var(--mat-sys-title-small);
     }
     mat-icon {
       flex: none;
@@ -147,11 +167,26 @@ import { CantiereCorrenteService } from './cantiere-corrente.service';
       font: var(--mat-sys-label-small);
       color: var(--mat-sys-on-surface-variant);
     }
+    @media (prefers-reduced-motion: reduce) {
+      .scegli {
+        transition: none;
+      }
+    }
     @media (max-width: 599px) {
       .cantiere {
-        max-width: 160px;
+        max-width: 170px;
+        gap: 8px;
+        padding: 0 6px 0 4px;
       }
-      .codice {
+      .segno {
+        width: 26px;
+        height: 26px;
+      }
+      .freccia {
+        display: none;
+      }
+      /* Sul telefono conta il nome: l'etichetta e il codice restano nel nome accessibile e nel menu. */
+      .etichetta {
         display: none;
       }
     }

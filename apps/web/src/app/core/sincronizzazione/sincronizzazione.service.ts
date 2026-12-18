@@ -103,12 +103,21 @@ export class SincronizzazioneService {
    * sincronizzare» non dice mai cosa lo blocca.
    */
   readonly esitoInvio = signal<string | null>(null);
+  /**
+   * Il dispositivo ha una rete (`navigator.onLine`). È un'indicazione: `true` non garantisce che il
+   * server risponda, ma `false` vuol dire certamente niente invii (indicatore della cornice, voce 4.7a).
+   */
+  readonly online = signal(typeof navigator === 'undefined' ? true : navigator.onLine);
 
   constructor() {
     if (typeof window !== 'undefined') {
       // Prima si inviano le modifiche locali, poi si scaricano quelle remote: così il pull non
       // salta più i record appena inviati e vede il loro stato definitivo.
-      const onOnline = () => void this.flush().then(() => this.pullChanges());
+      const onOnline = () => {
+        this.online.set(navigator.onLine);
+        void this.flush().then(() => this.pullChanges());
+      };
+      const onOffline = () => this.online.set(false);
       // Nelle WebView di Android e iOS «online» non arriva sempre (o arriva prima che la rete sia
       // usabile): al ritorno in primo piano si riprova comunque.
       const onVisible = () => {
@@ -117,9 +126,11 @@ export class SincronizzazioneService {
         }
       };
       window.addEventListener('online', onOnline);
+      window.addEventListener('offline', onOffline);
       document.addEventListener('visibilitychange', onVisible);
       inject(DestroyRef).onDestroy(() => {
         window.removeEventListener('online', onOnline);
+        window.removeEventListener('offline', onOffline);
         document.removeEventListener('visibilitychange', onVisible);
       });
     }
