@@ -3,6 +3,8 @@ import {
   Azienda,
   chiave,
   cerca,
+  confrontaLettura,
+  LetturaAzienda,
   controlloPartitaIva,
   conteggi,
   doppione,
@@ -134,5 +136,53 @@ describe('collegamenti e export', () => {
     expect(righe[1][0]).toEqual({ value: 'Rossi' });
     expect(righe[1][13]).toEqual({ value: 'Elenco materiali' });
     expect(righe[1][14]).toEqual({ value: 'Da completare' });
+  });
+});
+
+describe('confrontaLettura (1.18a2)', () => {
+  const vuota = {
+    name: null,
+    category: 'materials',
+    vatNumber: null,
+    address: null,
+    city: null,
+    keywords: null,
+    contactName: null,
+    phone: null,
+    email: null,
+    pec: null,
+    website: null,
+  };
+  const letti: LetturaAzienda = {
+    name: 'Calcestruzzi Verdi S.r.l.',
+    category: 'rentals',
+    vatNumber: '01234567897',
+    address: 'Via Roma 1',
+    city: 'Brescia (BS)',
+    keywords: null,
+    contactName: null,
+    phone: '030 123456',
+    email: null,
+    pec: null,
+    website: null,
+  };
+
+  it('riempie i campi vuoti, anche la categoria di una scheda nuova', () => {
+    const esito = confrontaLettura(vuota, letti, false);
+    expect(esito.compilati).toEqual(['name', 'category', 'vatNumber', 'address', 'city', 'phone']);
+    expect(esito.diversi).toEqual([]);
+  });
+
+  it('segnala i valori scritti diversi e ignora quelli uguali a meno di forma', () => {
+    const esito = confrontaLettura(
+      { ...vuota, name: 'CALCESTRUZZI VERDI SRL', vatNumber: 'IT 01234567897', city: 'Bergamo' },
+      letti,
+      true,
+    );
+    expect(esito.diversi).toEqual([
+      { campo: 'category', scritto: 'materials', letto: 'rentals' },
+      { campo: 'city', scritto: 'Bergamo', letto: 'Brescia (BS)' },
+    ]);
+    expect(esito.compilati).toEqual(['address', 'phone']);
   });
 });

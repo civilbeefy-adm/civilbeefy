@@ -9,6 +9,7 @@ import { uuidv7 } from '../../shared/uuid';
 import {
   Azienda,
   DatiAzienda,
+  LetturaAzienda,
   chiave,
   partitaIvaValida,
   pulisciPartitaIva,
@@ -100,10 +101,40 @@ export class FornitoriService {
     void this.sync.flush();
   }
 
+  /**
+   * «Compila in automatico» (voce 1.18a2): il server fa leggere all'IA un documento (foto, PDF, fattura XML) o un
+   * testo e risponde con i dati trovati. Solo online, e non salva niente: non passa dalla coda.
+   */
+  async leggi(documento: { file: File } | { testo: string }): Promise<LetturaAzienda> {
+    const corpo =
+      'file' in documento
+        ? { mimeType: tipoDocumento(documento.file), data: await base64(documento.file) }
+        : { text: documento.testo };
+    return firstValueFrom(this.http.post<LetturaAzienda>(`${this.apiUrl}/read`, corpo));
+  }
+
   private async fromLocal(): Promise<Azienda[]> {
     const righe = (await this.db.suppliers.toArray()) as unknown as Azienda[];
     return senzaDoppioni(
       righe.map((a) => (a.id?.startsWith(ID_DA_COMPLETARE) ? { ...a, id: null } : a)),
     ).sort((a, b) => a.name.localeCompare(b.name, 'it'));
   }
+}
+
+/** Massimo del server per un documento da leggere. */
+export const MASSIMO_BYTE_DOCUMENTO = 10 * 1024 * 1024;
+
+/** Il browser non sempre dà il tipo di una fattura XML: si riconosce dall'estensione. */
+export function tipoDocumento(file: File): string {
+  if (/\.xml$/i.test(file.name)) return 'text/xml';
+  return file.type || 'application/octet-stream';
+}
+
+function base64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const lettore = new FileReader();
+    lettore.onload = () => resolve(String(lettore.result).replace(/^data:[^,]*,/, ''));
+    lettore.onerror = () => reject(lettore.error);
+    lettore.readAsDataURL(file);
+  });
 }

@@ -227,3 +227,74 @@ export function linkSito(sito: string | null | undefined): string | null {
   if (/^[a-z][a-z0-9+.-]*:/i.test(s)) return null;
   return `https://${s}`;
 }
+
+/** Dati di un'azienda letti con l'IA (voce 1.18a2, `POST /api/suppliers/read`): null se il documento non li ha. */
+export interface LetturaAzienda {
+  name: string | null;
+  category: CategoriaAzienda | null;
+  vatNumber: string | null;
+  address: string | null;
+  city: string | null;
+  keywords: string | null;
+  contactName: string | null;
+  phone: string | null;
+  email: string | null;
+  pec: string | null;
+  website: string | null;
+}
+
+export type CampoLetto = keyof LetturaAzienda;
+
+export const ETICHETTE_CAMPI: Record<CampoLetto, string> = {
+  name: 'Ragione sociale',
+  category: 'Categoria',
+  vatNumber: 'Partita IVA',
+  address: 'Indirizzo',
+  city: 'Città',
+  keywords: 'Cosa fa o vende',
+  contactName: 'Referente',
+  phone: 'Telefono',
+  email: 'Email',
+  pec: 'PEC',
+  website: 'Sito internet',
+};
+
+export interface Differenza {
+  campo: CampoLetto;
+  scritto: string;
+  letto: string;
+}
+
+/**
+ * Confronto tra la scheda e i dati letti: i campi vuoti si riempiono (`compilati`), quelli già scritti con un valore
+ * diverso si mostrano alla persona (`diversi`), che sceglie «Usa i dati letti» o «Tieni quelli scritti». La categoria
+ * conta come vuota se la persona non l'ha ancora scelta (`categoriaScelta` falso: scheda nuova).
+ */
+export function confrontaLettura(
+  scheda: Record<CampoLetto, string | null>,
+  letti: LetturaAzienda,
+  categoriaScelta: boolean,
+): { compilati: CampoLetto[]; diversi: Differenza[] } {
+  const compilati: CampoLetto[] = [];
+  const diversi: Differenza[] = [];
+  for (const campo of Object.keys(ETICHETTE_CAMPI) as CampoLetto[]) {
+    const letto = letti[campo]?.trim();
+    if (!letto) continue;
+    const scritto = scheda[campo]?.trim() ?? '';
+    const vuoto = !scritto || (campo === 'category' && !categoriaScelta);
+    if (vuoto) {
+      if (scritto !== letto) compilati.push(campo);
+    } else if (!uguali(campo, scritto, letto)) {
+      diversi.push({ campo, scritto, letto });
+    }
+  }
+  return { compilati, diversi };
+}
+
+/** Uguali a meno di maiuscole, spazi e punteggiatura (partita IVA: solo le cifre; nome: come `chiave`). */
+function uguali(campo: CampoLetto, a: string, b: string): boolean {
+  if (campo === 'vatNumber') return pulisciPartitaIva(a) === pulisciPartitaIva(b);
+  if (campo === 'name') return chiave(a) === chiave(b);
+  const semplice = (s: string) => parole(s).join(' ');
+  return semplice(a) === semplice(b);
+}

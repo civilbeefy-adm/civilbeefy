@@ -14,6 +14,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -25,10 +26,15 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/suppliers")
 public class FornitoreController {
 
-    private final FornitoreService service;
+    static final String VIEW = "fornitori-indagine:view";
+    static final String EDIT = "fornitori-indagine:edit";
 
-    public FornitoreController(FornitoreService service) {
+    private final FornitoreService service;
+    private final LetturaAziendaService lettura;
+
+    public FornitoreController(FornitoreService service, LetturaAziendaService lettura) {
         this.service = service;
+        this.lettura = lettura;
     }
 
     @GetMapping
@@ -43,6 +49,17 @@ public class FornitoreController {
     public FornitoreDto upsert(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
                                @Valid @RequestBody FornitoreDto.Input input) {
         return service.upsert(id, input, jwt.getSubject());
+    }
+
+    /**
+     * «Compila in automatico» (voce 1.18a2): l'IA legge visura, fattura, biglietto o testo e risponde con i dati
+     * trovati. Non salva niente: la scheda la salva la persona.
+     */
+    @PostMapping("/read")
+    @PreAuthorize("hasAuthority('fornitori-indagine:edit')")
+    public LetturaAziendaDto read(@AuthenticationPrincipal Jwt jwt,
+                                  @Valid @RequestBody LetturaAziendaDto.Richiesta richiesta) {
+        return lettura.leggi(richiesta, jwt.getSubject());
     }
 
     @DeleteMapping("/{id}")
