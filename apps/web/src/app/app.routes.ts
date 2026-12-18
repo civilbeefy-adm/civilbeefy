@@ -123,6 +123,8 @@ export const routes: Routes = [
         canActivate: [permissionGuard('maestranze-elenco:view')],
         loadComponent: () =>
           import('./features/maestranze/personale.page').then((m) => m.PersonalePage),
+        // Scheda della persona nel pannello laterale (voce 4.6b): la pagina legge l'id, nessun componente figlio.
+        children: [{ path: ':id', children: [] }],
       },
       {
         path: 'maestranze/squadre',

@@ -9,7 +9,7 @@ import {
   siNo,
   trovaColonne,
 } from '../../shared/import-excel';
-import type { Opzione } from './persona.dialog';
+import type { Opzione } from './persona-scheda.component';
 import {
   DatiPersona,
   ETICHETTE_TIPO,

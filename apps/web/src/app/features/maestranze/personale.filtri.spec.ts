@@ -1,4 +1,4 @@
-import { conteggi, filtra, statoImpegno, testoImpegno, testoSquadra } from './personale.filtri';
+import { filtra, nelGruppo, statoImpegno, testoImpegno, testoSquadra } from './personale.filtri';
 import { Persona } from './personale.service';
 
 function persona(campi: Partial<Persona>): Persona {
@@ -35,16 +35,14 @@ describe("filtri dell'elenco personale", () => {
     persona({ lastName: 'Neri', active: false }),
   ];
 
-  it('conta i gruppi senza mescolare le persone non attive', () => {
-    expect(conteggi(persone)).toEqual({
-      tutti: 3,
-      company: 2,
-      subcontract: 1,
-      piecework: 0,
-      disponibili: 1,
-      impegnati: 2,
-      inattivi: 1,
-    });
+  it('mette le persone non attive solo nel loro gruppo', () => {
+    const quante = (g: Parameters<typeof nelGruppo>[1]) =>
+      persone.filter((p) => nelGruppo(p, g)).length;
+    expect(
+      (
+        ['', 'company', 'subcontract', 'piecework', 'disponibili', 'impegnati', 'inattivi'] as const
+      ).map(quante),
+    ).toEqual([3, 2, 1, 0, 1, 2, 1]);
   });
 
   it('mostra tutto il personale, impegnato su qualunque cantiere o disponibile', () => {

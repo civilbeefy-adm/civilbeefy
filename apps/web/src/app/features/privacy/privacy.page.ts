@@ -193,11 +193,6 @@ export class PrivacyPage {
       duration: 'fino a quando non la cambi',
     },
     {
-      name: 'Persone per pagina (localStorage, chiave civil-beefy.personale.pagina)',
-      purpose: "Ricorda quante persone mostrare per pagina nell'Elenco personale.",
-      duration: 'fino a quando non la cambi',
-    },
-    {
       name: 'Indirizzo del server (localStorage, solo app desktop)',
       purpose: 'Server della tua azienda scelto al primo avvio.',
       duration: 'fino a «Cambia server»',

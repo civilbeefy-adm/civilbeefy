@@ -41,5 +41,5 @@ Il prototipo `design-proposals/elenco-attrezzature-v1.html` mostra la forma volu
 - La densità scelta non si ricorda tra una visita e l'altra: tenerla richiederebbe un nuovo archivio nel browser, da
   dichiarare nella pagina della privacy. Si deciderà se serve.
 - Il contenitore del pannello ha l'altezza della finestra meno la barra superiore (64 + 3 px, 56 + 3 sotto i 600 px):
-  se la barra cambia altezza, va aggiornato anche `attrezzature.page.ts`.
+  se la barra cambia altezza, vanno aggiornati anche `attrezzature.page.ts` e `personale.page.ts` (4.6b).
 - Nessun cambiamento all'API né al database.
