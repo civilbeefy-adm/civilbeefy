@@ -2,8 +2,8 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { leggiFile } from '../utenti/importa-utenti.logica';
-import { ContestoImport, EsitoImport, RigaImportPersona, righeImport } from './personale.excel';
+import { Tabella, leggiFile } from '../features/utenti/importa-utenti.logica';
+import { EsitoImport, RigaAnteprima } from './import-excel';
 
 const ETICHETTE: Record<EsitoImport, string> = {
   nuova: 'Nuova',
@@ -13,21 +13,37 @@ const ETICHETTE: Record<EsitoImport, string> = {
 };
 
 const ICONE: Record<EsitoImport, string> = {
-  nuova: 'person_add',
+  nuova: 'add_circle',
   aggiornata: 'edit',
   invariata: 'check',
   errore: 'error',
 };
 
+/** Cosa riceve la finestra d'import: i testi e la regola che decide l'esito di ogni riga del foglio. */
+export interface DatiImportExcel<R extends RigaAnteprima = RigaAnteprima> {
+  titolo: string;
+  /** Paragrafi di spiegazione mostrati prima di scegliere il file. */
+  istruzioni: readonly string[];
+  /** Legge il foglio (prima riga = intestazione); lancia un errore se mancano le colonne obbligatorie. */
+  leggi: (tabella: Tabella) => R[];
+  /** Ciò che si salva, al singolare e al plurale (es. «persona», «persone»). */
+  cosa: readonly [string, string];
+  /** Scarica il modello del file da compilare, se c'è. */
+  modello?: () => Promise<void>;
+  /** Prefisso dei `data-testid` del campo file e del pulsante di conferma. */
+  testId: string;
+}
+
 /**
- * «Importa da Excel» dell'elenco personale (voce 1.12i): legge il file (.xlsx o .csv), mostra riga per riga cosa
- * succederà (nuova, da aggiornare, invariata, scartata con il motivo) e applica solo dopo la conferma.
+ * «Importa da Excel» delle anagrafiche (personale 1.12i, attrezzature 1.16h): legge il file (.xlsx o .csv), mostra
+ * riga per riga cosa succederà (nuova, da aggiornare, invariata, scartata con il motivo) e restituisce le righe da
+ * salvare solo dopo la conferma.
  */
 @Component({
-  selector: 'app-importa-personale-dialog',
+  selector: 'app-importa-excel-dialog',
   imports: [MatButtonModule, MatDialogModule, MatIconModule],
   template: `
-    <h2 mat-dialog-title>Importa il personale da Excel</h2>
+    <h2 mat-dialog-title>{{ dati.titolo }}</h2>
     <mat-dialog-content>
       <input
         #file
@@ -35,24 +51,22 @@ const ICONE: Record<EsitoImport, string> = {
         type="file"
         accept=".xlsx,.csv"
         (change)="scegli($event)"
-        data-testid="import-workers-file"
+        [attr.data-testid]="dati.testId + '-file'"
       />
       @if (!righe()) {
         <section class="scegli">
           <mat-icon aria-hidden="true">upload_file</mat-icon>
-          <p>
-            Servono almeno le colonne <strong>Cognome</strong> e <strong>Nome</strong>; le altre
-            sono quelle di «Esporta in Excel» (Tipo, Ditta, Qualifica, Costo orario, Telefono,
-            Email, Attiva, Cantiere, In cantiere dal, Fino al, Note).
-          </p>
-          <p>
-            Chi è già in elenco si riconosce dall'email o da cognome, nome e ditta e viene
-            aggiornato, non duplicato. Le celle vuote non cancellano nulla; «Disponibile» nella
-            colonna Cantiere rilascia la persona. Vedrai l'anteprima prima di salvare.
-          </p>
+          @for (p of dati.istruzioni; track $index) {
+            <p>{{ p }}</p>
+          }
           <button mat-flat-button (click)="file.click()">
             <mat-icon>folder_open</mat-icon>Scegli il file
           </button>
+          @if (dati.modello) {
+            <button mat-button (click)="dati.modello()">
+              <mat-icon>download</mat-icon>Scarica il modello
+            </button>
+          }
           @if (errore()) {
             <p class="errore" role="alert">{{ errore() }}</p>
           }
@@ -99,10 +113,10 @@ const ICONE: Record<EsitoImport, string> = {
         mat-flat-button
         [disabled]="daApplicare().length === 0"
         (click)="conferma()"
-        data-testid="import-workers-confirm"
+        [attr.data-testid]="dati.testId + '-confirm'"
       >
         Salva {{ daApplicare().length || '' }}
-        {{ daApplicare().length === 1 ? 'persona' : 'persone' }}
+        {{ daApplicare().length === 1 ? dati.cosa[0] : dati.cosa[1] }}
       </button>
     </mat-dialog-actions>
   `,
@@ -211,10 +225,9 @@ const ICONE: Record<EsitoImport, string> = {
     }
   `,
 })
-export class ImportaPersonaleDialog {
-  private readonly contesto = inject<ContestoImport>(MAT_DIALOG_DATA);
-  private readonly ref =
-    inject<MatDialogRef<ImportaPersonaleDialog, RigaImportPersona[]>>(MatDialogRef);
+export class ImportaExcelDialog<R extends RigaAnteprima = RigaAnteprima> {
+  protected readonly dati = inject<DatiImportExcel<R>>(MAT_DIALOG_DATA);
+  private readonly ref = inject<MatDialogRef<ImportaExcelDialog<R>, R[]>>(MatDialogRef);
   protected readonly etichette = ETICHETTE;
   protected readonly icone = ICONE;
   protected readonly ordine: readonly EsitoImport[] = [
@@ -224,7 +237,7 @@ export class ImportaPersonaleDialog {
     'errore',
   ];
 
-  protected readonly righe = signal<RigaImportPersona[] | null>(null);
+  protected readonly righe = signal<R[] | null>(null);
   protected readonly errore = signal('');
   protected readonly conta = computed(() => {
     const n: Record<EsitoImport, number> = { nuova: 0, aggiornata: 0, invariata: 0, errore: 0 };
@@ -249,14 +262,16 @@ export class ImportaPersonaleDialog {
       return;
     }
     try {
-      const righe = righeImport(tabella, this.contesto);
+      const righe = this.dati.leggi(tabella);
       if (righe.length === 0) {
         this.errore.set("Il file non contiene righe sotto l'intestazione.");
         return;
       }
       this.righe.set(righe);
     } catch (e) {
-      this.errore.set(`${(e as Error).message}: usa il file di «Esporta in Excel» come modello.`);
+      this.errore.set(
+        `${(e as Error).message}: ${this.dati.modello ? 'scarica il modello' : 'usa il file di «Esporta in Excel»'} e riprova.`,
+      );
     }
   }
 

@@ -16,8 +16,13 @@ import { openConfirm } from '../../shared/dialogo-conferma';
 import { euro } from '../../shared/euro';
 import { UtentiService } from '../utenti/utenti.service';
 import { CantieriService } from '../cantieri/cantieri.service';
-import { ImportaPersonaleDialog } from './importa-personale.dialog';
-import { ContestoImport, RigaImportPersona, esportaPersonale } from './personale.excel';
+import { DatiImportExcel, ImportaExcelDialog } from '../../shared/importa-excel.dialog';
+import {
+  ContestoImport,
+  RigaImportPersona,
+  esportaPersonale,
+  righeImport,
+} from './personale.excel';
 import { DatiDialogoPersona, EsitoDialogoPersona, Opzione, PersonaDialog } from './persona.dialog';
 import {
   Gruppo,
@@ -601,16 +606,30 @@ export class PersonalePage implements OnInit {
 
   /** Import da Excel con anteprima: le righe confermate si salvano in outbox come le modifiche a mano. */
   async importa(): Promise<void> {
-    const data: ContestoImport = {
+    const contesto: ContestoImport = {
       persone: this.persone(),
       cantieri: this.cantieri(),
       nomeCantiere: (id) => this.nomeCantiere(id),
       oggi: this.oggi,
     };
-    const ref = this.dialog.open<ImportaPersonaleDialog, ContestoImport, RigaImportPersona[]>(
-      ImportaPersonaleDialog,
-      { data, width: '720px', maxWidth: '95vw' },
-    );
+    const data: DatiImportExcel<RigaImportPersona> = {
+      titolo: 'Importa il personale da Excel',
+      istruzioni: [
+        'Servono almeno le colonne Cognome e Nome; le altre sono quelle di «Esporta in Excel» ' +
+          '(Tipo, Ditta, Qualifica, Costo orario, Telefono, Email, Attiva, Cantiere, In cantiere dal, Fino al, Note).',
+        "Chi è già in elenco si riconosce dall'email o da cognome, nome e ditta e viene aggiornato, non duplicato. " +
+          'Le celle vuote non cancellano nulla; «Disponibile» nella colonna Cantiere rilascia la persona. ' +
+          "Vedrai l'anteprima prima di salvare.",
+      ],
+      leggi: (tabella) => righeImport(tabella, contesto),
+      cosa: ['persona', 'persone'],
+      testId: 'import-workers',
+    };
+    const ref = this.dialog.open<
+      ImportaExcelDialog<RigaImportPersona>,
+      DatiImportExcel<RigaImportPersona>,
+      RigaImportPersona[]
+    >(ImportaExcelDialog, { data, width: '720px', maxWidth: '95vw' });
     const righe = await firstValueFrom(ref.afterClosed());
     if (!righe?.length) {
       return;

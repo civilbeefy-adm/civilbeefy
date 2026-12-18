@@ -184,6 +184,19 @@ Decisioni di Alex del 16/12/2026 (da costruire; dove cambiano una regola già fa
     giacenza e capacità; compare nell'export Excel.
 22. **Import da Excel** delle attrezzature entra nelle prove di fine dicembre: una riga con una matricola già presente
     aggiorna il mezzo invece di duplicarlo. Le fatture di manutenzione restano con Fornitori.
+    **Fatta (voce 1.16h, 18/12/2026)**: nel «Parco di proprietà» il pulsante «Excel» esporta le attrezzature mostrate
+    (il costo orario solo per chi vede i costi) e, per chi ha `attrezzature-parco:edit`, «Importa da Excel» (.xlsx o
+    .csv) con «Scarica il modello» e un'anteprima riga per riga: nuova, da aggiornare, invariata o scartata con il
+    motivo. Colonne: Nome (obbligatoria), Categoria, Matricola o targa, Marca e modello, Quantità, Con scheda, Costo
+    orario, Stato, scadenze di revisione, assicurazione e manutenzione, Note. Un'attrezzatura già nel parco si
+    riconosce dalla **matricola o targa** (senza spazi, trattini né maiuscole) e, senza matricola, dal **nome**; una
+    matricola nuova si aggiunge all'unica omonima che non ne ha. Le celle vuote non cancellano nulla. Scartate: una
+    matricola di un noleggio, di un acquisto o di un mezzo venduto; più omonime senza matricola; la stessa
+    attrezzatura due volte nel file; una quantità sotto quella caricata sui cantieri; «Con scheda» con quantità oltre 1.
+    **Scelte provvisorie**: l'import riguarda solo il parco di proprietà (noleggi e acquisti hanno cantiere, fornitore
+    e tariffa e restano da inserire a mano); un'attrezzatura nuova con la matricola ha la sua scheda, senza è una riga a
+    quantità. Le scritture passano dalla outbox come le modifiche a mano: nessun endpoint nuovo. La finestra d'anteprima
+    è la stessa dell'import del personale (1.12i), ora in comune.
 23. **Impegni in conflitto senza rete**: vale il primo arrivato; l'altro riceve un avviso e il suo carico resta «da
     rivedere» (oggi viene solo rifiutato e compare tra i conflitti).
 24. **Notifiche**: segnalazioni aperte e ore da approvare si vedono con il numero in cerchio rosso.
