@@ -21,7 +21,6 @@ import { filter, firstValueFrom, map, startWith } from 'rxjs';
 import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { AvvisiService } from '../../shared/avvisi';
-import { openConfirm } from '../../shared/dialogo-conferma';
 import {
   CellaElenco,
   ColonnaElenco,
@@ -728,17 +727,16 @@ export class PersonalePage implements OnInit {
   /** Esito della scheda nel pannello. */
   async esitoPannello(persona: Persona, esito: EsitoSchedaPersona): Promise<void> {
     if (esito.azione === 'elimina') {
-      // La conferma resta finché l'eliminazione non si annulla dal messaggio (voce 4.2b).
-      const ok = await openConfirm(this.dialog, {
-        title: 'Eliminare questa persona?',
-        message: `${nomeCompleto(persona)} non comparirà più nell'elenco.`,
-        confirm: 'Elimina',
-      });
-      if (!ok) return;
+      // Niente conferma preventiva: l'eliminazione si annulla dal messaggio (voce 4.2b).
       // La scheda è in modifica (il pulsante sta nel modulo): si chiude senza il controllo delle modifiche.
       await this.chiudiDettaglio(true);
-      await this.service.remove(persona);
-      this.avvisi.avvisa('Persona eliminata');
+      const rimozione = await this.service.remove(persona);
+      await this.ricarica();
+      await this.avvisi.annullabile(
+        `${nomeCompleto(persona)} eliminata dall'elenco`,
+        () => this.service.annullaRimozione(rimozione),
+        `${nomeCompleto(persona)} rimessa nell'elenco`,
+      );
     } else {
       await this.service.save(persona, esito.dati);
       this.avvisi.avvisa('Salvato');

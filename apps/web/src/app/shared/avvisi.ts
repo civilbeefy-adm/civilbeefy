@@ -49,4 +49,22 @@ export class AvvisiService {
     const ref = this.avvisa(testo, 'Annulla', { duration: TEMPO_PER_ANNULLARE });
     return (await firstValueFrom(ref.afterDismissed())).dismissedByAction;
   }
+
+  /**
+   * Messaggio con «Annulla» per un'azione già eseguita in locale. Se l'utente annulla chiama `annulla`
+   * (che dice se la cancellazione era ancora ritirabile) e conferma l'esito con un secondo messaggio.
+   * Risolve a `true` se l'azione è stata annullata, così la pagina può rimettere a posto la vista.
+   */
+  async annullabile(
+    testo: string,
+    annulla: () => Promise<boolean>,
+    rimessa: string,
+  ): Promise<boolean> {
+    if (!(await this.conAnnulla(testo))) {
+      return false;
+    }
+    const fatto = await annulla();
+    this.avvisa(fatto ? rimessa : 'Non più annullabile: la modifica è già stata inviata');
+    return fatto;
+  }
 }

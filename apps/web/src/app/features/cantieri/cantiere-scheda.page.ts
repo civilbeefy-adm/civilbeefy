@@ -8,10 +8,10 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTabsModule } from '@angular/material/tabs';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { CampoDataComponent } from '../../shared/campo-data.component';
+import { AvvisiService } from '../../shared/avvisi';
 import { openConfirm } from '../../shared/dialogo-conferma';
 import {
   Cantiere,
@@ -692,7 +692,7 @@ export class CantiereSchedaPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly dialog = inject(MatDialog);
-  private readonly snack = inject(MatSnackBar);
+  private readonly avvisi = inject(AvvisiService);
 
   readonly quota = quota;
   readonly nomine = NOMINE;
@@ -872,7 +872,7 @@ export class CantiereSchedaPage implements OnInit {
     this.cantiere.set({ ...c, ...dati });
     this.dati = { ...dati };
     this.fotoDati = JSON.stringify(this.dati);
-    this.snack.open('Dati salvati', 'Chiudi', { duration: 3000 });
+    this.avvisi.avvisa('Dati salvati');
   }
 
   async salvaNomine(): Promise<void> {
@@ -892,7 +892,7 @@ export class CantiereSchedaPage implements OnInit {
     this.fotoDati = capo ? JSON.stringify(this.dati) : this.fotoDati;
     this.appuntamenti = { ...pulite };
     this.fotoNomine = JSON.stringify(this.appuntamenti);
-    this.snack.open('Nomine salvate', 'Chiudi', { duration: 3000 });
+    this.avvisi.avvisa('Nomine salvate');
   }
 
   async salvaContatti(): Promise<void> {
@@ -903,7 +903,7 @@ export class CantiereSchedaPage implements OnInit {
     this.cantiere.set({ ...c, contacts: pulite });
     this.contatti.set(pulite);
     this.fotoContatti = JSON.stringify(pulite);
-    this.snack.open('Personale esterno salvato', 'Chiudi', { duration: 3000 });
+    this.avvisi.avvisa('Personale esterno salvato');
   }
 
   async elimina(): Promise<void> {

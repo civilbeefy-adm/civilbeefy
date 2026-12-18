@@ -2,17 +2,15 @@ import { Component, OnInit, computed, effect, inject, signal, untracked } from '
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute } from '@angular/router';
 import { ProfiloService } from '../../core/profilo/profilo.service';
-import { openConfirm } from '../../shared/dialogo-conferma';
+import { AvvisiService } from '../../shared/avvisi';
 import { CantieriService } from '../cantieri/cantieri.service';
 import { SceltaGiornoComponent, formatoOre, motivoMancante, oltreLaGiornata } from './ore-comandi';
 import {
@@ -633,8 +631,7 @@ export class OreCantierePage implements OnInit {
   private readonly service = inject(OreService);
   private readonly cantieriService = inject(CantieriService);
   private readonly profilo = inject(ProfiloService);
-  private readonly snack = inject(MatSnackBar);
-  private readonly dialog = inject(MatDialog);
+  private readonly avvisi = inject(AvvisiService);
   private readonly pallino = inject(OreDaVerificareService);
 
   protected readonly oggi = giornoIso();
@@ -844,7 +841,7 @@ export class OreCantierePage implements OnInit {
     const managerHours =
       'managerHours' in cambio ? (cambio.managerHours ?? null) : (prima?.managerHours ?? null);
     if (oltreLaGiornata(managerHours, cig)) {
-      this.snack.open('Ore lavorate e cassa integrazione insieme non superano 24', 'OK');
+      this.avvisi.avvisa('Ore lavorate e cassa integrazione insieme non superano 24', 'OK');
       return;
     }
     const riga = await this.service.salvaCapocantiere(
@@ -879,9 +876,7 @@ export class OreCantierePage implements OnInit {
         );
       }
       this.sostituisci(nuove);
-      this.snack.open(`Confermate le ore di ${nuove.length} persone`, undefined, {
-        duration: 3000,
-      });
+      this.avvisi.avvisa(`Confermate le ore di ${nuove.length} persone`);
     } finally {
       this.salvataggio.set(false);
     }
@@ -891,17 +886,19 @@ export class OreCantierePage implements OnInit {
     if (!r.ore) {
       return;
     }
-    const ok = await openConfirm(this.dialog, {
-      title: 'Togliere queste ore?',
-      message: `Le ore di ${nomePersona(r.persona)} del giorno non saranno più conteggiate.`,
-      confirm: 'Togli',
-    });
-    if (ok) {
-      await this.service.remove(r.ore);
-      const id = r.ore.id;
-      this.vista.update((v) => (v ? { ...v, rows: v.rows.filter((x) => x.id !== id) } : v));
-      void this.pallino.aggiornaDopoInvio();
+    // Niente conferma preventiva: si annulla dal messaggio (voce 4.2b).
+    const riga = r.ore;
+    const rimozione = await this.service.remove(riga);
+    this.vista.update((v) => (v ? { ...v, rows: v.rows.filter((x) => x.id !== riga.id) } : v));
+    const annullata = await this.avvisi.annullabile(
+      `Ore di ${nomePersona(r.persona)} tolte`,
+      () => this.service.annullaRimozione(rimozione),
+      `Ore di ${nomePersona(r.persona)} rimesse`,
+    );
+    if (annullata) {
+      this.vista.update((v) => (v ? { ...v, rows: [...v.rows, riga] } : v));
     }
+    void this.pallino.aggiornaDopoInvio();
   }
 
   protected aggiungi(p: PersonaOre): void {

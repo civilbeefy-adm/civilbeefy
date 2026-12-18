@@ -8,7 +8,7 @@ import {
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
-import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { provideRouter, withComponentInputBinding, withViewTransitions } from '@angular/router';
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
 import { MatIconRegistry } from '@angular/material/icon';
 import { routes } from './app.routes';
@@ -50,7 +50,19 @@ export const appConfig: ApplicationConfig = {
         }
       }
     }),
-    provideRouter(routes, withComponentInputBinding()),
+    provideRouter(
+      routes,
+      withComponentInputBinding(),
+      // Transizioni tra le pagine (voce 4.10): dove il browser non le supporta il router naviga
+      // come prima. Con «riduci movimento» la transizione si salta: la pagina cambia di colpo.
+      withViewTransitions({
+        onViewTransitionCreated: ({ transition }) => {
+          if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            transition.skipTransition();
+          }
+        },
+      }),
+    ),
     provideHttpClient(withInterceptors([authInterceptor])),
   ],
 };

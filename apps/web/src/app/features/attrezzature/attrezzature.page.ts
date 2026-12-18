@@ -1061,12 +1061,10 @@ export class AttrezzaturePage implements OnInit {
       // Niente conferma preventiva: la rimozione si annulla dal messaggio (voce 4.2 della roadmap).
       const rimozione = await this.service.remove(a);
       await this.ricarica();
-      if (!(await this.avvisi.conAnnulla(`«${a.name}» tolta dall'inventario`))) return;
-      const rimessa = await this.service.annullaRimozione(rimozione);
-      this.avvisi.avvisa(
-        rimessa
-          ? "Rimessa nell'inventario"
-          : 'Non più annullabile: la rimozione è già stata inviata',
+      await this.avvisi.annullabile(
+        `«${a.name}» tolta dall'inventario`,
+        () => this.service.annullaRimozione(rimozione),
+        "Rimessa nell'inventario",
       );
     } else if (esito.azione === 'salva') {
       if (a) {
