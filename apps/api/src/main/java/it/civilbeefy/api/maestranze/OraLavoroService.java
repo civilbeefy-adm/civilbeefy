@@ -238,7 +238,7 @@ public class OraLavoroService {
                 input.workDate(), utente, at));
         if (capocantiere) {
             riga.scriviCapocantiere(input.managerHours(), input.managerActivity(), input.cigHours(), input.cigReason(),
-                    input.confirmed(), utente, at);
+                    input.confirmed(), input.absenceReason(), utente, at);
         } else {
             riga.scriviOperaio(input.workerHours(), input.workerActivity(), input.workerCigHours(),
                     input.workerCigReason(), input.workerWeather(), input.send(), utente, at);

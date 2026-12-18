@@ -552,4 +552,25 @@ class OraLavoroControllerTest extends TestIntegrazioneBase {
                 .andExpect(jsonPath("$.people.length()").value(0))
                 .andExpect(jsonPath("$.rows.length()").value(0));
     }
+
+    @Test
+    void absenceReasonIsKeptOnlyForZeroHoursAndValidated() throws Exception {
+        UUID riga = UUID.randomUUID();
+        String assente = """
+                {"role":"manager","workerId":"%s","siteId":"%s","workDate":"%s","managerHours":0,
+                 "confirmed":true,"absenceReason":"sick"}
+                """.formatted(mario, sito, oggi);
+        ore(capocantiere(tenantA), riga, assente).andExpect(status().isOk())
+                .andExpect(jsonPath("$.absenceReason").value("sick"));
+        // Idempotente: la stessa scrittura ripetuta dalla outbox dà lo stesso risultato.
+        ore(capocantiere(tenantA), riga, assente).andExpect(status().isOk())
+                .andExpect(jsonPath("$.absenceReason").value("sick"));
+        // Con ore segnate il motivo si perde.
+        ore(capocantiere(tenantA), riga, capocantiereScrive(mario, "8", "0", true).replace("\"confirmed\"",
+                "\"absenceReason\":\"holiday\",\"confirmed\"")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.absenceReason").doesNotExist());
+        // Un valore fuori elenco è rifiutato.
+        ore(capocantiere(tenantA), UUID.randomUUID(), assente.replace("sick", "boh"))
+                .andExpect(status().isBadRequest());
+    }
 }

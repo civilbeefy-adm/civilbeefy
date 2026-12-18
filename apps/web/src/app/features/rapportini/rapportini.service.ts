@@ -535,7 +535,8 @@ export class RapportiniService {
     return (await this.profile.load())?.tenant?.id ?? '';
   }
 
-  private idRapportino(siteId: string, date: string): Promise<string> {
+  /** Id del rapportino di un cantiere e giorno, anche se non esiste ancora (le foto del giorno si legano a questo). */
+  idRapportino(siteId: string, date: string): Promise<string> {
     return idDa(`daily_reports|${siteId}|${date}`);
   }
 

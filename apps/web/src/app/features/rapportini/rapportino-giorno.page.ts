@@ -17,6 +17,8 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { AllegatiService } from '../../core/allegati/allegati.service';
+import { AllegatiComponent } from '../allegati/allegati.component';
 import { AvvisiService } from '../../shared/avvisi';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ProfiloService } from '../../core/profilo/profilo.service';
@@ -46,11 +48,13 @@ import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-c
 import { firstValueFrom } from 'rxjs';
 
 interface Passo {
-  id: 'meteo' | 'presenti' | 'lavori';
+  id: 'meteo' | 'presenti' | 'lavori' | 'foto';
   nome: string;
   icona: string;
   fatto: boolean;
   stato: string;
+  /** Non serve per chiudere né conta nell'avanzamento (le foto). */
+  facoltativo?: boolean;
 }
 
 const FORMATO_GIORNO = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'long' });
@@ -84,6 +88,7 @@ const FORMATO_CHIUSURA = new Intl.DateTimeFormat('it-IT', {
     SceltaGiornoComponent,
     MezziGiornoComponent,
     PresentiGiornoComponent,
+    AllegatiComponent,
   ],
   template: `
     <div class="page">
@@ -395,6 +400,26 @@ const FORMATO_CHIUSURA = new Intl.DateTimeFormat('it-IT', {
             }
           </section>
 
+          <section class="blocco" id="passo-foto" aria-labelledby="t-foto">
+            <header class="titolo-blocco">
+              <h2 id="t-foto" tabindex="-1">Foto</h2>
+              <span class="stato-passo" [class.ok]="passo('foto').fatto">{{
+                passo('foto').stato
+              }}</span>
+            </header>
+            <p class="aiuto-foto">
+              Scatta dal telefono: le foto restano sul telefono e partono appena c’è rete.
+            </p>
+            @if (idGiorno(); as idFoto) {
+              <app-attachments
+                entityType="daily_reports"
+                [entityId]="idFoto"
+                [titolo]="null"
+                [soloLettura]="solaLettura()"
+              />
+            }
+          </section>
+
           <section class="blocco" aria-labelledby="t-mezzi">
             <app-mezzi-giorno
               [siteId]="siteId()!"
@@ -483,7 +508,7 @@ const FORMATO_CHIUSURA = new Intl.DateTimeFormat('it-IT', {
     }
     .passi ol {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       gap: 8px;
       margin: 0;
       padding: 0;
@@ -594,6 +619,11 @@ const FORMATO_CHIUSURA = new Intl.DateTimeFormat('it-IT', {
       margin-bottom: 32px;
       /* Il salto da un passo lascia la sezione sotto la barra dei passi. */
       scroll-margin-top: 132px;
+    }
+    .aiuto-foto {
+      margin: 4px 0 8px;
+      font: var(--mat-sys-body-medium);
+      color: var(--mat-sys-on-surface-variant);
     }
     .blocco h2 {
       font: var(--mat-sys-title-large);
@@ -861,6 +891,12 @@ export class RapportinoGiornoPage implements OnInit {
   protected readonly lavorazioniScritte = computed(
     () => (this.dati()?.works ?? []).filter((l) => !!l.description?.trim()).length,
   );
+  private readonly allegati = inject(AllegatiService);
+  /** Id del rapportino del giorno, anche se non esiste ancora: le foto si legano a questo. */
+  protected readonly idGiorno = signal<string | null>(null);
+  protected readonly numeroFoto = computed(() =>
+    this.idGiorno() ? this.allegati.items().length : 0,
+  );
   protected readonly passi = computed<Passo[]>(() => {
     const meteo = METEO.find((m) => m.valore === this.report()?.weather);
     const pr = this.presenti();
@@ -887,10 +923,22 @@ export class RapportinoGiornoPage implements OnInit {
         fatto: n > 0,
         stato: n ? (n === 1 ? '1 scritta' : `${n} scritte`) : 'Da fare',
       },
+      {
+        id: 'foto',
+        nome: 'Foto',
+        icona: 'photo_camera',
+        fatto: this.numeroFoto() > 0,
+        stato: this.numeroFoto()
+          ? this.numeroFoto() === 1
+            ? '1 foto'
+            : `${this.numeroFoto()} foto`
+          : 'Facoltative',
+        facoltativo: true,
+      },
     ];
   });
   protected readonly avanzamento = computed(() => {
-    const p = this.passi();
+    const p = this.passi().filter((x) => !x.facoltativo);
     return (p.filter((x) => x.fatto).length / p.length) * 100;
   });
   /** Testo della barra d'azione: dove sono le modifiche (sul server, in invio o solo sul telefono). */
@@ -953,7 +1001,13 @@ export class RapportinoGiornoPage implements OnInit {
       const siteId = this.siteId();
       const giorno = this.giorno();
       untracked(() => {
+        this.idGiorno.set(null);
         if (siteId) {
+          void this.service.idRapportino(siteId, giorno).then((id) => {
+            if (this.siteId() === siteId && this.giorno() === giorno) {
+              this.idGiorno.set(id);
+            }
+          });
           void this.carica(siteId, giorno);
           void this.router.navigate([], {
             queryParams: { site: siteId, date: giorno },
@@ -1113,6 +1167,9 @@ export class RapportinoGiornoPage implements OnInit {
       lavorazioni: this.lavorazioniScritte(),
       unconfirmed: d.unconfirmed,
       bozza: !!d.bozza,
+      assenti: pr?.assenti ?? 0,
+      assentiSenzaMotivo: pr?.assentiSenzaMotivo ?? 0,
+      foto: this.numeroFoto(),
     };
     const telefono = this.document.defaultView?.matchMedia('(max-width: 760px)').matches;
     const ok = await firstValueFrom(

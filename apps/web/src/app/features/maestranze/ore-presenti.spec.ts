@@ -95,4 +95,47 @@ describe('OreService.segnaPresenti', () => {
     const locali = await db.work_hours.toArray();
     expect(locali.map((r) => r.workerId)).toEqual(['p1']);
   });
+
+  // Voce 4.5b: il motivo dell'assenza vale solo con 0 ore e non si perde se un'altra pagina riscrive le ore.
+  it("segna il motivo dell'assenza con 0 ore e lo manda con la scrittura del capocantiere", async () => {
+    const riga = await service.salvaCapocantiere('p1', SITO, GIORNO, {
+      managerHours: 0,
+      managerActivity: null,
+      cigHours: null,
+      cigReason: null,
+      confirmed: true,
+      absenceReason: 'sick',
+    });
+    expect(riga.absenceReason).toBe('sick');
+    expect(enqueue.mock.calls[0][2]).toMatchObject({ role: 'manager', absenceReason: 'sick' });
+  });
+
+  it('senza indicazioni tiene il motivo già salvato, con ore maggiori di zero lo toglie', async () => {
+    await service.salvaCapocantiere('p1', SITO, GIORNO, {
+      managerHours: 0,
+      managerActivity: null,
+      cigHours: null,
+      cigReason: null,
+      confirmed: true,
+      absenceReason: 'holiday',
+    });
+    const ancora = await service.salvaCapocantiere('p1', SITO, GIORNO, {
+      managerHours: 0,
+      managerActivity: null,
+      cigHours: null,
+      cigReason: null,
+      confirmed: true,
+    });
+    expect(ancora.absenceReason).toBe('holiday');
+    const presente = await service.salvaCapocantiere('p1', SITO, GIORNO, {
+      managerHours: 8,
+      managerActivity: null,
+      cigHours: null,
+      cigReason: null,
+      confirmed: true,
+      absenceReason: 'holiday',
+    });
+    expect(presente.absenceReason).toBeNull();
+    expect(enqueue.mock.calls[2][2]).toMatchObject({ absenceReason: null });
+  });
 });

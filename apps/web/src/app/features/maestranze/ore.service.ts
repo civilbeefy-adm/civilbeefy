@@ -52,6 +52,8 @@ export interface RigaOre {
   /** Cassa integrazione del capocantiere: vuota = vale la proposta dell'operaio. */
   cigHours: number | null;
   cigReason: MotivoCig | null;
+  /** Motivo dell'assenza (voce 4.5b): solo con 0 ore del capocantiere. */
+  absenceReason: MotivoAssenza | null;
   confirmedBy: string | null;
   confirmedAt: string | null;
   enteredBy: string | null;
@@ -62,6 +64,20 @@ export interface RigaOre {
   cigDiffers: boolean;
   version: number;
 }
+
+/** Motivi dell'assenza di chi ha 0 ore (voce 4.5b). */
+export type MotivoAssenza = 'holiday' | 'sick' | 'leave' | 'other_site';
+
+export const MOTIVI_ASSENZA: readonly {
+  valore: MotivoAssenza;
+  etichetta: string;
+  icona: string;
+}[] = [
+  { valore: 'holiday', etichetta: 'Ferie', icona: 'beach_access' },
+  { valore: 'sick', etichetta: 'Malattia', icona: 'medical_services' },
+  { valore: 'leave', etichetta: 'Permesso', icona: 'event_busy' },
+  { valore: 'other_site', etichetta: 'Altro cantiere', icona: 'swap_horiz' },
+];
 
 /** Motivi della cassa integrazione (voce 1.12e). */
 export type MotivoCig = 'rain' | 'snow_frost' | 'wind' | 'heat' | 'other';
@@ -129,6 +145,8 @@ export interface DatiCapocantiere {
   cigHours: number | null;
   cigReason: MotivoCig | null;
   confirmed: boolean;
+  /** Omesso = resta il motivo già salvato; vale solo con 0 ore. */
+  absenceReason?: MotivoAssenza | null;
 }
 
 const ENTITA = 'work-hours';
@@ -316,15 +334,18 @@ export class OreService {
     dati: DatiCapocantiere,
   ): Promise<RigaOre> {
     const riga = await this.rigaPer(workerId, siteId, workDate);
+    const assenza =
+      dati.managerHours === 0 ? (dati.absenceReason ?? riga.absenceReason ?? null) : null;
     const aggiornata: RigaOre = {
       ...riga,
       managerHours: dati.managerHours,
       managerActivity: dati.managerActivity?.trim() || null,
       cigHours: dati.cigHours,
       cigReason: dati.cigHours ? dati.cigReason : null,
+      absenceReason: assenza,
       confirmedAt: dati.confirmed ? (riga.confirmedAt ?? new Date().toISOString()) : null,
     };
-    return this.accoda(aggiornata, { role: 'manager', ...dati });
+    return this.accoda(aggiornata, { role: 'manager', ...dati, absenceReason: assenza });
   }
 
   /**
@@ -345,7 +366,12 @@ export class OreService {
       const prima = await this.rigaLocale(workerId, siteId, workDate);
       const riga = prima ?? (await this.rigaPer(workerId, siteId, workDate));
       const { riga: nuova, voce } = await this.scrivi(
-        { ...riga, managerHours: ore, confirmedAt: riga.confirmedAt ?? new Date().toISOString() },
+        {
+          ...riga,
+          managerHours: ore,
+          absenceReason: null,
+          confirmedAt: riga.confirmedAt ?? new Date().toISOString(),
+        },
         {
           role: 'manager',
           managerHours: ore,
@@ -353,6 +379,7 @@ export class OreService {
           cigHours: riga.cigHours,
           cigReason: riga.cigReason,
           confirmed: true,
+          absenceReason: null,
         },
         ritardoMs,
       );
@@ -456,6 +483,7 @@ export class OreService {
       managerActivity: null,
       cigHours: null,
       cigReason: null,
+      absenceReason: null,
       confirmedBy: null,
       confirmedAt: null,
       enteredBy: null,

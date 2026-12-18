@@ -2,6 +2,7 @@ package it.civilbeefy.api.rapportini;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -393,5 +394,41 @@ class RapportinoControllerTest extends TestIntegrazioneBase {
                 .andExpect(jsonPath("$.groups.length()").value(2))
                 .andExpect(jsonPath("$.groups[?(@.kind=='team')].label").value("Squadra di Mario Verdi"))
                 .andExpect(jsonPath("$.groups[?(@.kind=='person')].key").value(mario.toString()));
+    }
+
+    @Test
+    void dayPhotosFollowTheReportRules() throws Exception {
+        UUID id = UUID.randomUUID();
+        rapportino(capocantiere(tenantA), id, "sunny", "open").andExpect(status().isOk());
+        JwtRequestPostProcessor conFoto = JwtDiTest.person(tenantA, "u-cc", "Capocantiere", "cc@example.com",
+                "rapportini-giorno:view", "rapportini-giorno:edit", "attachments:read", "attachments:write");
+        JwtRequestPostProcessor soloFoto = JwtDiTest.person(tenantA, "u-cc", "Capocantiere", "cc@example.com",
+                "attachments:read", "attachments:write");
+        JwtRequestPostProcessor altraAzienda = JwtDiTest.person(tenantB, "u-x", "X", "x@example.com",
+                "rapportini-giorno:view", "rapportini-giorno:edit", "attachments:read", "attachments:write");
+
+        mvc.perform(get("/api/attachments").param("entityType", "daily_reports").param("entityId", id.toString())
+                .with(conFoto)).andExpect(status().isOk());
+        // Senza il permesso del rapportino la foto non si legge, e un'altra azienda non vede nulla.
+        mvc.perform(get("/api/attachments").param("entityType", "daily_reports").param("entityId", id.toString())
+                .with(soloFoto)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/attachments").param("entityType", "daily_reports").param("entityId", id.toString())
+                .with(altraAzienda)).andExpect(status().isForbidden());
+
+        // Chiuso: si leggono e una foto scattata offline può ancora arrivare.
+        rapportino(capocantiere(tenantA), id, "sunny", "closed").andExpect(status().isOk());
+        mvc.perform(get("/api/attachments").param("entityType", "daily_reports").param("entityId", id.toString())
+                .with(conFoto)).andExpect(status().isOk());
+        mvc.perform(post("/api/attachments/upload-url").with(conFoto).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"id":"%s","entityType":"daily_reports","entityId":"%s","filename":"giorno.jpg",
+                         "mimeType":"image/jpeg","sizeBytes":1024}
+                        """.formatted(UUID.randomUUID(), id))).andExpect(status().isOk());
+        // Senza permesso di modifica del rapportino non si aggiunge nulla.
+        mvc.perform(post("/api/attachments/upload-url").with(soloFoto).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"id":"%s","entityType":"daily_reports","entityId":"%s","filename":"giorno.jpg",
+                         "mimeType":"image/jpeg","sizeBytes":1024}
+                        """.formatted(UUID.randomUUID(), id))).andExpect(status().isForbidden());
     }
 }

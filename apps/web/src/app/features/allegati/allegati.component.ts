@@ -24,8 +24,10 @@ import { openConfirm } from '../../shared/dialogo-conferma';
   imports: [HaPermessoDirective, MatButtonModule, MatIconModule, MatListModule],
   template: `
     <div class="head">
-      <h3>Foto e allegati</h3>
-      <div class="actions" *appHasPermission="'attachments:write'">
+      @if (titolo()) {
+        <h3>{{ titolo() }}</h3>
+      }
+      <div class="actions" *appHasPermission="'attachments:write'" [hidden]="soloLettura()">
         <!-- Fotocamera posteriore sul telefono; su PC apre la scelta del file. -->
         <input
           #camera
@@ -74,6 +76,7 @@ import { openConfirm } from '../../shared/dialogo-conferma';
               mat-icon-button
               type="button"
               *appHasPermission="'attachments:write'"
+              [hidden]="soloLettura()"
               aria-label="Rimuovi"
               (click)="remove(a)"
             >
@@ -116,6 +119,10 @@ import { openConfirm } from '../../shared/dialogo-conferma';
 export class AllegatiComponent {
   readonly entityType = input.required<string>();
   readonly entityId = input.required<string>();
+  /** Titolo dell'elenco; `null` quando lo dà già la sezione che lo contiene. */
+  readonly titolo = input<string | null>('Foto e allegati');
+  /** Niente scatto né rimozione (record chiuso): si vedono e si aprono soltanto. */
+  readonly soloLettura = input(false);
 
   readonly service = inject(AllegatiService);
   private readonly dialog = inject(MatDialog);
