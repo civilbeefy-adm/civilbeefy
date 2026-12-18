@@ -193,12 +193,8 @@ export const routes: Routes = [
         path: 'materiali/ddt',
         canActivate: [permissionGuard('materiali-ddt:view')],
         loadComponent: () => import('./features/materiali/ddt.page').then((m) => m.DdtPage),
-      },
-      {
-        path: 'materiali/ddt/:id',
-        canActivate: [permissionGuard('materiali-ddt:view')],
-        loadComponent: () =>
-          import('./features/materiali/ddt-scheda.page').then((m) => m.DdtSchedaPage),
+        // Scheda del DDT nel pannello laterale (voce 4.6c): la pagina legge l'id, nessun componente figlio.
+        children: [{ path: ':id', children: [] }],
       },
       {
         path: 'materiali/carica-ddt',
@@ -209,7 +205,6 @@ export const routes: Routes = [
       {
         path: 'materiali/carica-ddt/:id',
         canActivate: [permissionGuard('materiali-carica-ddt:view')],
-        data: { modo: 'caricati' },
         loadComponent: () =>
           import('./features/materiali/ddt-scheda.page').then((m) => m.DdtSchedaPage),
       },

@@ -63,8 +63,13 @@ Nessuna voce di menu nuova: esistono già in `VociMenu` (`materiali-elenco`, `ma
 - **Carica DDT** (telefono prima di tutto): pulsante grande «Fotografa il DDT» (fotocamera del telefono, si possono
   aggiungere altre pagine), cantiere già scelto se la persona lavora in un solo cantiere, nota facoltativa, «Invia».
   Sotto, «I DDT che ho caricato» con stato (in attesa di rete / da controllare / confermato).
-- **DDT** (PC e telefono): elenco con filtri (cantiere, stato, fornitore, periodo) e ordinamento, «Da controllare»
-  in evidenza; «DDT senza foto» per inserirlo a mano. Scheda del DDT:
+- **DDT** (PC e telefono): elenco unico (`app-elenco`, ADR 0068, voce 4.6c) dei DDT del cantiere corrente, con i
+  filtri a chip «Da controllare», «Confermati», «Possibili doppioni», ricerca su fornitore, numero, cantiere e chi
+  l'ha caricato, e ordinamento; i DDT da controllare stanno in cima. «DDT senza foto» per inserirlo a mano (in una
+  finestra). La scheda si apre nel **pannello laterale** con l'indirizzo `/materiali/ddt/:id` (si copia e si
+  riapre, ↑ ↓ la fanno seguire alla riga); con modifiche non salvate non si cambia riga né si chiude finché non si
+  salva o si sceglie «Annulla le modifiche». Chi ha solo «Carica DDT» apre i suoi a pagina intera
+  (`/materiali/carica-ddt/:id`). Scheda del DDT:
   - foto a sinistra (su telefono in alto) con «Ingrandisci»; a destra fornitore, numero, data, WBS del DDT;
   - righe: descrizione, quantità (si possono scrivere operazioni, es. `12*3+4`), unità, materiale abbinato
     (o «nuovo materiale»), WBS; righe incerte in giallo con testo «da verificare»; «+ Aggiungi riga», «Togli riga»;
@@ -73,7 +78,9 @@ Nessuna voce di menu nuova: esistono già in `VociMenu` (`materiali-elenco`, `ma
     assegnato X in più* (sempre con testo, non solo colore);
   - «Controlla e conferma» (stato → confermato, scrive i movimenti), «Salva le modifiche» su un DDT già confermato
     (sostituisce i movimenti), con «confermato da… il…» e «modificato da… il…» in vista.
-- **Elenco materiali**: tabella con ricerca e filtri (categoria, fornitore, «costo da completare»), quantità
+- **Elenco materiali**: elenco unico (`app-elenco`, voce 4.6c) con ricerca (nome, fornitore, categoria) e filtri a
+  chip («In uso», «Sotto scorta», «Costo da completare», «Non più in uso»), selezione con «Esporta» ed «Elimina»
+  per chi modifica, quantità
   caricata per cantiere, scheda con «Modifica dati», «Nuovo a mano», «Esporta in Excel» (scarica `materiali.csv`, non un file `.xlsx`: separatore «;», numeri con la virgola, si apre in Excel; le colonne dei costi ci sono solo con `materiali-elenco:view`).
 - Stati vuoti e di caricamento con testo, tema chiaro e scuro, marchio del cliente (regole di CLAUDE.md).
 
