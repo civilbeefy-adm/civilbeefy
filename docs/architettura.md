@@ -119,7 +119,8 @@ Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md), con un file
   della scheda sono allegati con `entityType = suppliers` (`DocumentiFornitoreConfig`).
 - **Elenco unico** (voce 4.6a, ADR 0068): `shared/elenco/elenco.component.ts` (`app-elenco`) è il modello delle
   pagine-elenco (tabella ordinabile, filtri, ricerca, selezione, tastiera); il dettaglio va in un `mat-drawer` con
-  rotta figlia senza componente. Prima pagina: Parco attrezzature.
+  rotta figlia senza componente. Prima pagina: Parco attrezzature. Il filtro iniziale può arrivare dall'indirizzo
+  (`?filtro=<chiave del chip>`, voce 4.8), per i link già filtrati della dashboard.
 - **Attrezzature** (voce 1.16, [modulo](moduli/attrezzature.md), ADR 0046): `attrezzature.page.ts` serve parco,
   inventario e noleggi (modo dalla rotta), `segnalazioni.page.ts` le segnalazioni; tabelle Dexie `equipment`,
   `equipment_reports`, `material_movements`. Nel backend il pacchetto `attrezzature/` tiene le quantità caricate

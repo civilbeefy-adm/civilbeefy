@@ -32,9 +32,12 @@ describe('pallino delle ore da verificare', () => {
   it('chi gestisce il subappalto legge il numero dal server', async () => {
     const { service, http } = crea(['maestranze-subappalto:view']);
     const fatto = service.aggiorna();
-    http.expectOne('/api/work-hours/to-verify/count').flush({ count: 3 });
+    http
+      .expectOne('/api/work-hours/to-verify/count')
+      .flush({ count: 3, firstDate: '2026-12-15', firstSiteId: 's1' });
     await fatto;
     expect(service.conteggio()).toBe(3);
+    expect(service.prima()).toEqual({ giorno: '2026-12-15', cantiere: 's1' });
   });
 
   it('senza permesso resta a zero e non chiama il server', async () => {

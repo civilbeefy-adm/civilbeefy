@@ -7,7 +7,19 @@ import { SincronizzazioneService } from '../../core/sincronizzazione/sincronizza
 
 /** Intervallo di aggiornamento del pallino, come i contatori delle notifiche. */
 const POLL_MS = 60_000;
-const PERMESSO = 'maestranze-subappalto:view';
+export const PERMESSO_ORE_DA_VERIFICARE = 'maestranze-subappalto:view';
+
+/** Giorno e cantiere della riga da verificare più vecchia: la dashboard apre lì la pagina (voce 4.8). */
+export interface PrimaDaVerificare {
+  giorno: string;
+  cantiere: string;
+}
+
+interface Conteggio {
+  count: number;
+  firstDate?: string | null;
+  firstSiteId?: string | null;
+}
 
 /**
  * Pallino sulla voce di menu «Subappalto e cottimo» (voce 1.12f, decisione di Alex del 16/12/2026): quante righe di
@@ -23,6 +35,9 @@ export class OreDaVerificareService {
   private readonly sync = inject(SincronizzazioneService);
 
   readonly conteggio = signal(0);
+  readonly prima = signal<PrimaDaVerificare | null>(null);
+  /** Vero dopo la prima lettura (riuscita o no): prima la dashboard mostra il caricamento, non «niente in sospeso». */
+  readonly pronto = signal(false);
   private avviato = false;
 
   /** Avvia l'aggiornamento periodico (idempotente). */
@@ -47,17 +62,23 @@ export class OreDaVerificareService {
   }
 
   async aggiorna(): Promise<void> {
-    if (!this.profile.hasPermission(PERMESSO)) {
+    if (!this.profile.hasPermission(PERMESSO_ORE_DA_VERIFICARE)) {
       this.conteggio.set(0);
+      this.prima.set(null);
+      this.pronto.set(true);
       return;
     }
     try {
-      const { count } = await firstValueFrom(
-        this.http.get<{ count: number }>(`${this.apiUrl}/work-hours/to-verify/count`),
+      const r = await firstValueFrom(
+        this.http.get<Conteggio>(`${this.apiUrl}/work-hours/to-verify/count`),
       );
-      this.conteggio.set(count);
+      this.conteggio.set(r.count);
+      this.prima.set(
+        r.firstDate && r.firstSiteId ? { giorno: r.firstDate, cantiere: r.firstSiteId } : null,
+      );
     } catch {
       // Offline o sessione scaduta: resta l'ultimo valore.
     }
+    this.pronto.set(true);
   }
 }

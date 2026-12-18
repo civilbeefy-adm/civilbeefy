@@ -17,7 +17,8 @@ interface Riga {
 
 /**
  * «Operativa di oggi» (voce 1.8d, sostituisce «Da fare»): tutto ciò che aspetta un'azione, ogni riga con il permesso
- * della pagina che la risolve (lo decide il server: un conteggio assente non si mostra).
+ * della pagina che la risolve (lo decide il server: un conteggio assente non si mostra). Segnalazioni e rapportini da
+ * chiudere stanno nella coda «Da fare adesso» in testa alla pagina (voce 4.8), non qui.
  */
 @Component({
   selector: 'app-blocco-operativa-oggi',
@@ -199,28 +200,12 @@ export class OperativaOggiBlocco {
       'Controlla',
     );
     aggiungi(
-      'segnalazioni',
-      o?.openReports,
-      'segnalazione aperta sui mezzi',
-      'segnalazioni aperte sui mezzi',
-      '/attrezzature/segnalazioni',
-      'Apri',
-    );
-    aggiungi(
       'compiti',
       o?.tasksOpen,
       'compito aperto di oggi o in ritardo',
       'compiti aperti di oggi o in ritardo',
       '/rapportini/lista',
       'Apri',
-    );
-    aggiungi(
-      'rapportini',
-      o?.reportsNotClosed,
-      'rapportino dei giorni scorsi da chiudere',
-      'rapportini dei giorni scorsi da chiudere',
-      '/rapportini/archivio',
-      'Chiudi',
     );
     aggiungi(
       'notifiche',

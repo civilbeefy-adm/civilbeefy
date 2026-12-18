@@ -12,8 +12,10 @@ import {
   input,
   output,
   signal,
+  linkedSignal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { ActivatedRoute } from '@angular/router';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatChipsModule } from '@angular/material/chips';
@@ -574,7 +576,22 @@ export class ElencoComponent<T extends { id: string }> {
   /** `focus` vero con Invio: la pagina sposta il focus nel dettaglio; falso con clic e frecce. */
   readonly apri = output<{ riga: T; focus: boolean }>();
 
-  readonly filtro = signal('');
+  /** Chiave del filtro chiesta dall'indirizzo (`?filtro=scadenze`), per i link già filtrati della dashboard (voce 4.8). */
+  private readonly filtroIndirizzo =
+    inject(ActivatedRoute, { optional: true })?.snapshot.queryParamMap.get('filtro') ?? '';
+  /**
+   * Il filtro scelto: parte da quello dell'indirizzo se è uno dei chip, altrimenti da «tutte»; se i filtri cambiano
+   * resta la scelta fatta, finché è ancora uno dei chip.
+   */
+  readonly filtro = linkedSignal<FiltroElenco<T>[], string>({
+    source: this.filtri,
+    computation: (filtri, prima) => {
+      const valida = (k: string | undefined) =>
+        k !== undefined && filtri.some((f) => f.chiave === k);
+      if (prima?.source.length && valida(prima.value)) return prima.value;
+      return valida(this.filtroIndirizzo) ? this.filtroIndirizzo : '';
+    },
+  });
   readonly ricerca = signal('');
   readonly densita = signal<Densita>('comoda');
   readonly ordine = signal<Sort>({ active: '', direction: '' });

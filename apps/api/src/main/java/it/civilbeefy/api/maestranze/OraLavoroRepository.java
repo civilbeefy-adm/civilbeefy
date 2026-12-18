@@ -27,9 +27,10 @@ public interface OraLavoroRepository extends JpaRepository<OraLavoro, UUID> {
 
     /**
      * Righe «da verificare» di subappalto e cottimo per cantiere (voce 1.12f): ore inviate dalla persona che il
-     * capocantiere non ha ancora né corretto né confermato. L'ambito dei cantieri lo applica il servizio.
+     * capocantiere non ha ancora né corretto né confermato, con il giorno più vecchio (per aprire la pagina già su quel
+     * giorno, voce 4.8). L'ambito dei cantieri lo applica il servizio.
      */
-    @Query(value = "select r.site_id as siteId, count(*) as righe from work_hours r join workers w "
+    @Query(value = "select r.site_id as siteId, count(*) as righe, cast(min(r.work_date) as text) as primoGiorno from work_hours r join workers w "
             + "on w.id = r.worker_id and w.tenant_id = r.tenant_id where r.tenant_id = :tenantId "
             + "and r.deleted_at is null and r.worker_sent_at is not null and r.worker_hours is not null "
             + "and r.manager_hours is null and r.confirmed_at is null and w.deleted_at is null "
@@ -39,6 +40,8 @@ public interface OraLavoroRepository extends JpaRepository<OraLavoro, UUID> {
     interface DaVerificare {
         UUID getSiteId();
         long getRighe();
+        /** Data ISO (aaaa-mm-gg): come testo, per non dipendere dalla conversione delle date native. */
+        String getPrimoGiorno();
     }
 
     /** Codice e nome dei cantieri indicati (senza dipendere dal modulo cantieri). */
