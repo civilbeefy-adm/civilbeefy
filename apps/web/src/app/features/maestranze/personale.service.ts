@@ -4,7 +4,12 @@ import { firstValueFrom } from 'rxjs';
 import { API_URL } from '../../core/api/api-url';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { SincronizzazioneService } from '../../core/sincronizzazione/sincronizzazione.service';
-import { LOCAL_DB } from '../../db/db-locale';
+import { LOCAL_DB, PersonaLocale } from '../../db/db-locale';
+import {
+  Rimozione,
+  annullaRimozione,
+  rimuoviAnnullabile,
+} from '../../shared/rimozione-annullabile';
 import { uuidv7 } from '../../shared/uuid';
 
 export type TipoPersona = 'company' | 'subcontract' | 'piecework';
@@ -190,10 +195,13 @@ export class PersonaleService {
     void this.sync.flush();
   }
 
-  async remove(p: Persona): Promise<void> {
-    await this.db.workers.delete(p.id);
-    await this.sync.enqueue('workers', 'delete', { id: p.id });
-    void this.sync.flush();
+  /** Toglie la persona; la cancellazione parte dopo `RITARDO_INVIO_ANNULLABILE`, fino ad allora si annulla. */
+  async remove(p: Persona): Promise<Rimozione<PersonaLocale>> {
+    return rimuoviAnnullabile(this.sync, this.db.workers, 'workers', p.id);
+  }
+
+  async annullaRimozione(rimozione: Rimozione<PersonaLocale>): Promise<boolean> {
+    return annullaRimozione(this.sync, this.db.workers, rimozione);
   }
 
   private async fromLocal(): Promise<Persona[]> {
