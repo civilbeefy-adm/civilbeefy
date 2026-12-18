@@ -30,6 +30,10 @@ qualifica «Operaio»/«Caposquadra», costo orario 0 (da completare) e ditta co
 esiste già, anche cancellata, non viene ricreata. Per gli utenti già presenti, `POST /api/users/allinea-persone`
 (`users:manage` o `maestranze-elenco:edit`, idempotente) crea le schede mancanti; l'elenco lo chiama all'apertura.
 Un errore nella creazione della scheda non blocca mai l'utente.
+**Dalla 1.12y** vale anche per il ruolo `subappaltatore` («Subappaltatore / Cottimista»): la scheda nasce nel
+**subappalto**, qualifica «Subappaltatore», ditta «Cognome Nome» (il subappalto la richiede; l'ufficio la corregge e
+sposta la persona nel cottimo dalla scheda se serve). Così subappaltatori e cottimisti con un utente compaiono
+nell'elenco e nei filtri «Subappalto» e «Cottimo».
 Cantiere e caposquadra si verificano nel servizio sulla stessa azienda, perché le chiavi esterne non applicano la RLS.
 
 Tabella `work_hours` (**V16**, ore del giorno; RLS, sincronizzazione): una riga per **persona, cantiere e giorno**
@@ -101,6 +105,9 @@ Nessun permesso nuovo: le voci di menu esistono già in `VociMenu` (`maestranze-
   **Dalla 1.12x** l'elenco è **tutto il personale dell'azienda**, lo stesso qualunque sia il cantiere scelto
   nell'intestazione: ogni persona con il suo cantiere o «Disponibile». Il cantiere corrente serve solo a «Impegna su
   questo cantiere» (prima si vedevano solo le persone del cantiere corrente e quelle disponibili, ADR 0064).
+  **Dalla 1.12y** l'elenco è **paginato** come Utenti (20, 50 o 100 per pagina, scelta ricordata nel browser; filtri
+  e ricerca tornano alla prima pagina) e **«Rilascia»** è attivo solo se tra le selezionate c'è chi ha un cantiere
+  (non nella squadra di un altro): per chi è già disponibile non ha senso.
   Menu **«Excel»**: «Esporta in Excel» scarica un vero file .xlsx delle persone mostrate (con i filtri) con le colonne
   Cognome, Nome, Tipo, Ditta, Qualifica, Costo orario, Telefono, Email, Attiva, Cantiere («Disponibile» se libera),
   In cantiere dal, Fino al, Caposquadra, Note; «Importa da Excel» (solo `maestranze-elenco:edit`) legge un .xlsx o

@@ -21,6 +21,8 @@ public class PersonaService {
 
     static final String RUOLO_OPERAIO = "operaio";
     static final String RUOLO_CAPOSQUADRA = "caposquadra";
+    /** «Subappaltatore / Cottimista»: la scheda nasce nel subappalto, l'ufficio la sposta nel cottimo se serve. */
+    static final String RUOLO_SUBAPPALTATORE = "subappaltatore";
 
     private static final String TIPO_CANTIERE = "cantiere";
 
@@ -176,8 +178,9 @@ public class PersonaService {
     }
 
     /**
-     * Crea la scheda persona di un utente con ruolo operaio o caposquadra (la crea una sola volta: se esiste già
-     * una scheda collegata all'utente, anche cancellata, non fa nulla). Costo orario 0, da completare dall'ufficio.
+     * Crea la scheda persona di un utente con ruolo operaio, caposquadra o subappaltatore (voce 1.12y: tipo
+     * subappalto, qualifica «Subappaltatore», ditta «Cognome Nome» da correggere; il cottimo si sceglie nella
+     * scheda). La crea una sola volta (se esiste già una scheda collegata all'utente, anche cancellata, non fa nulla). Costo orario 0, da completare dall'ufficio.
      * Se nell'elenco c'è <b>una sola</b> scheda attiva senza utente con la stessa email (per esempio una persona del
      * subappalto o del cottimo, voce 1.12f), collega quella invece di crearne una nuova: così la persona invia le sue
      * ore sulla scheda che l'ufficio ha già. Il collegamento per email avviene solo con {@code collegaPerEmail}, cioè
@@ -190,7 +193,8 @@ public class PersonaService {
                                 boolean attivo, java.util.Collection<String> ruoli, String utente,
                                 boolean collegaPerEmail) {
         boolean capo = ruoli.contains(RUOLO_CAPOSQUADRA);
-        if (!capo && !ruoli.contains(RUOLO_OPERAIO)) {
+        boolean ditta = capo || ruoli.contains(RUOLO_OPERAIO);
+        if (!ditta && !ruoli.contains(RUOLO_SUBAPPALTATORE)) {
             return false;
         }
         UUID tenantId = ContestoTenant.require();
@@ -211,7 +215,9 @@ public class PersonaService {
         String n = nome == null || nome.isBlank() ? username : nome;
         String c = cognome == null || cognome.isBlank() ? username : cognome;
         Persona p = new Persona(UUID.randomUUID(), tenantId, utente, at);
-        p.aggiorna(new PersonaDto.Input("company", n, c, capo ? "Caposquadra" : "Operaio", null, BigDecimal.ZERO,
+        p.aggiorna(new PersonaDto.Input(ditta ? "company" : "subcontract", n, c,
+                capo ? "Caposquadra" : ditta ? "Operaio" : "Subappaltatore", ditta ? null : c + " " + n,
+                BigDecimal.ZERO,
                 null, email == null || email.isBlank() ? null : email, attivo, null, null, null, capo, null, userId,
                 null), utente, at);
         repository.saveAndFlush(p);

@@ -177,10 +177,15 @@ class PersonaControllerTest extends TestIntegrazioneBase {
         org.junit.jupiter.api.Assertions.assertTrue(prima);
         org.junit.jupiter.api.Assertions.assertFalse(seconda);
         org.junit.jupiter.api.Assertions.assertFalse(manager);
+        boolean sub = ContestoTenant.callAs(tenantA, () -> personaService.creaDaUtente("u-sub", "ezio", "Ezio", "Bruni",
+                null, true, java.util.List.of("subappaltatore"), "admin"));
         org.junit.jupiter.api.Assertions.assertTrue(capo);
+        org.junit.jupiter.api.Assertions.assertTrue(sub);
         mvc.perform(get("/api/workers").with(admin(tenantA)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[?(@.userId=='u-sub')].kind").value("subcontract"))
+                .andExpect(jsonPath("$[?(@.userId=='u-sub')].companyName").value("Bruni Ezio"))
                 .andExpect(jsonPath("$[?(@.userId=='u-capo')].teamLeader").value(true))
                 .andExpect(jsonPath("$[?(@.userId=='u-op')].qualification").value("Operaio"));
         mvc.perform(get("/api/workers").with(admin(tenantB))).andExpect(jsonPath("$.length()").value(0));

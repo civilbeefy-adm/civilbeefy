@@ -94,7 +94,7 @@ public class UtentiAziendaController {
         return importazioni.dettaglio(id);
     }
 
-    /** Crea le schede persona mancanti degli utenti operaio e caposquadra (idempotente). */
+    /** Crea le schede persona mancanti degli utenti operaio, caposquadra e subappaltatore (idempotente). */
     @PostMapping("/allinea-persone")
     @PreAuthorize("hasAnyAuthority('users:manage', 'maestranze-elenco:edit')")
     public java.util.Map<String, Integer> allineaPersone(@AuthenticationPrincipal Jwt jwt) {
