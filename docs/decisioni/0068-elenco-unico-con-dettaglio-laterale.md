@@ -41,5 +41,10 @@ Il prototipo `design-proposals/elenco-attrezzature-v1.html` mostra la forma volu
 - La densità scelta non si ricorda tra una visita e l'altra: tenerla richiederebbe un nuovo archivio nel browser, da
   dichiarare nella pagina della privacy. Si deciderà se serve.
 - Il contenitore del pannello ha l'altezza della finestra meno la barra superiore (64 + 3 px, 56 + 3 sotto i 600 px):
-  se la barra cambia altezza, vanno aggiornati anche `attrezzature.page.ts` e `personale.page.ts` (4.6b).
+  se la barra cambia altezza, vanno aggiornati anche `attrezzature.page.ts`, `personale.page.ts` (4.6b) e
+  `ddt.page.ts` (4.6c).
+- La scheda del DDT (4.6c) si discosta dal punto 6 in due cose: legge da sé DDT, foto e voci WBS e salva con
+  `DdtService` (è un'area di lavoro con foto e lettura IA, e la usano anche la finestra di «DDT senza foto» e la
+  pagina dei DDT caricati), e non ha un modo «lettura»: è sempre modificabile, e `inModifica()` confronta i campi
+  con l'ultima lettura o salvataggio. Il pannello è largo 600 px invece di 460 per foto e righe.
 - Nessun cambiamento all'API né al database.

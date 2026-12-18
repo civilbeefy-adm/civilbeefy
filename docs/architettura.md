@@ -96,9 +96,11 @@ Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md), con un file
   chiusura. Lista da fare (1.13c): `lista-da-fare.page.ts` e `compito.dialog.ts`, compiti sopra la squadra in «Gestione squadre» (`compiti-del-giorno.component.ts`),
   tabelle Dexie `todo_tasks`, `todo_task_outcomes`, `todo_task_views`; `CompitoService` manda le notifiche.
 - **Materiali e DDT** (voce 1.14a, [modulo](moduli/materiali-ddt.md), ADR 0044): pagine `carica-ddt.page.ts`
-  (telefono di chi scarica: foto, cantiere, invio), `ddt.page.ts` (elenco con «Da controllare»), `ddt-scheda.page.ts`
-  (foto e righe con voce WBS, Duplica e quantità come operazioni; sola lettura per chi ha solo «Carica DDT») ed
-  `elenco-materiali.page.ts` in `features/materiali/`, tabelle Dexie `materials`, `delivery_notes` e
+  (telefono di chi scarica: foto, cantiere, invio), `ddt.page.ts` (elenco unico con «Da controllare» e scheda nel
+  pannello laterale, rotta `/materiali/ddt/:id`, voce 4.6c), `ddt-scheda.component.ts` (foto e righe con voce WBS,
+  Duplica e quantità come operazioni; sola lettura per chi ha solo «Carica DDT»; usata dal pannello, da
+  `ddt-nuovo.dialog.ts` per «DDT senza foto» e da `ddt-scheda.page.ts` per i DDT caricati da me) ed
+  `elenco-materiali.page.ts` (elenco unico) in `features/materiali/`, tabelle Dexie `materials`, `delivery_notes` e
   `delivery_note_views`. Il DDT viaggia con tutte le righe in un'unica scrittura dalla outbox; le foto sono allegati
   `delivery_notes` che partono da soli. Nel backend il pacchetto `materiali/` scrive i movimenti di carico alla
   conferma e li sostituisce a ogni salvataggio di un DDT confermato. `LetturaDdtService` (1.14b) legge le foto con
