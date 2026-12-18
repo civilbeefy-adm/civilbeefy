@@ -226,7 +226,7 @@ class OraMacchinaControllerTest extends TestIntegrazioneBase {
     }
 
     @Test
-    void reportsNotClosedAreCountedForWhoManagesThem() throws Exception {
+    void onlyNewReportsAreCountedForWhoManagesThem() throws Exception {
         JwtRequestPostProcessor capocantiere = JwtDiTest.person(tenantA, "u-admin", "Carlo Cantiere",
                 "cc@example.com", "attrezzature-segnalazioni:view", "attrezzature-segnalazioni:edit");
         JwtRequestPostProcessor operaio = JwtDiTest.person(tenantA, "u-op", "Mario Rossi", "op@example.com",
@@ -246,13 +246,7 @@ class OraMacchinaControllerTest extends TestIntegrazioneBase {
                 .content("""
                         {"equipmentId":"%s","siteId":"%s","kind":"fault","description":"Perde olio","status":"taken"}
                         """.formatted(escavatore, sito))).andExpect(status().isOk());
-        mvc.perform(get("/api/equipment-reports/open/count").with(capocantiere))
-                .andExpect(jsonPath("$.count").value(1));
-        mvc.perform(put("/api/equipment-reports/" + id).with(capocantiere).contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"equipmentId":"%s","siteId":"%s","kind":"fault","description":"Perde olio","status":"closed",
-                         "outcome":"Sostituito il tubo","conditionAfter":"ok"}
-                        """.formatted(escavatore, sito))).andExpect(status().isOk());
+        // Presa in carico: non è più nuova, il numero scende (risposta di Alex del 18/12/2026).
         mvc.perform(get("/api/equipment-reports/open/count").with(capocantiere))
                 .andExpect(jsonPath("$.count").value(0));
     }

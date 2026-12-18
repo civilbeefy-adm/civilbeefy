@@ -71,7 +71,7 @@ public class SegnalazioneService {
     }
 
     /**
-     * Segnalazioni da gestire (non chiuse) sui cantieri del proprio ambito (voce 1.16g, numero rosso sulla voce
+     * Segnalazioni nuove (non ancora prese in carico) sui cantieri del proprio ambito (voce 1.16g, numero rosso sulla voce
      * «Segnalazioni»); quelle senza cantiere contano per tutti, come nell'elenco.
      */
     @Transactional(readOnly = true)
