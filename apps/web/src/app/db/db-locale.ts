@@ -133,6 +133,7 @@ export class DbLocale extends Dexie {
   fuel_movements!: Table<MovimentoGasolioLocale, string>;
   material_movements!: Table<MovimentoLocale, string>;
   suppliers!: Table<AziendaLocale, string>;
+  equipment_maintenance_invoices!: Table<FatturaManutenzioneLocale, string>;
   todo_tasks!: Table<CompitoLocale, string>;
   todo_task_outcomes!: Table<EsitoCompitoLocale, string>;
   todo_task_views!: Table<VistaCompitiLocale, string>;
@@ -266,6 +267,11 @@ export class DbLocale extends Dexie {
     this.version(19).stores({
       suppliers: 'id, tenantId, name',
     });
+    // Fatture di manutenzione dei mezzi (voce 1.16e): una riga per mezzo dentro la fattura, come le righe dei DDT. Il
+    // nome è quello dell'entità del backend (`/api/equipment-maintenance-invoices`) con i trattini bassi.
+    this.version(20).stores({
+      equipment_maintenance_invoices: 'id, tenantId, invoiceDate',
+    });
   }
 }
 
@@ -373,6 +379,14 @@ export const LOCAL_DB = new InjectionToken<DbLocale>('LOCAL_DB', {
 /** Ultima risposta di una pagina dei rapportini (presenti del giorno o archivio), per aprirla senza rete. */
 export interface VistaRapportiniLocale {
   key: string;
+  [campo: string]: unknown;
+}
+
+/** Fattura di manutenzione nella copia locale: stessi campi di `GET /api/equipment-maintenance-invoices`. */
+export interface FatturaManutenzioneLocale {
+  id: string;
+  tenantId?: string;
+  invoiceDate: string;
   [campo: string]: unknown;
 }
 

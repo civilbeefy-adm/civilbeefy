@@ -128,6 +128,7 @@ public class FornitoreService {
                     || almenoUno(autorita, "attrezzature-parco", "attrezzature-noleggi");
             case "subcontract", "piecework" -> almenoUno(autorita, "maestranze-elenco", "maestranze-subappalto");
             case "sals" -> almenoUno(autorita, "contabilita-passiva");
+            case "maintenance" -> almenoUno(autorita, "fornitori-fatture");
             default -> false;
         };
     }
@@ -153,6 +154,7 @@ public class FornitoreService {
             case "equipment" -> "rentals";
             case "subcontract", "sals" -> "subcontract";
             case "piecework" -> "piecework";
+            case "maintenance" -> "services";
             default -> "other";
         };
     }

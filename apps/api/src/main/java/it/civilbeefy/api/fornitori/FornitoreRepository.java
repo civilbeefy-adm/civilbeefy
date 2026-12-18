@@ -47,6 +47,9 @@ public interface FornitoreRepository extends JpaRepository<Fornitore, UUID> {
             union
             select distinct 'sals', company_name, null
               from subcontract_sals where tenant_id = :tenantId and deleted_at is null
+            union
+            select distinct 'maintenance', supplier_name, 'Manutenzione mezzi'
+              from equipment_maintenance_invoices where tenant_id = :tenantId and deleted_at is null
             ) nomi
             order by case source when 'materials' then 1 when 'delivery_notes' then 2 when 'equipment' then 3
                                  when 'fuel' then 4 when 'subcontract' then 5 when 'piecework' then 6 else 7 end,

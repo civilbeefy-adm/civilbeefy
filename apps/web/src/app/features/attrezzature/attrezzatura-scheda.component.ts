@@ -25,6 +25,8 @@ import { CampoDataComponent } from '../../shared/campo-data.component';
 import { euro } from '../../shared/euro';
 import { CALENDARIO_PREDEFINITO, Calendario } from '../gantt/gantt.calendario';
 import { GanttService } from '../gantt/gantt.service';
+import { VoceManutenzione, etichettaTipo } from '../fornitori/fatture.model';
+import { FattureManutenzioneService } from '../fornitori/fatture.service';
 import {
   Attrezzatura,
   DatiAttrezzatura,
@@ -253,6 +255,49 @@ export type EsitoSchedaAttrezzatura =
             @if (spesaInterventi() > 0) {
               <p class="totale">
                 Spesa per interventi: <strong class="num">{{ euro(spesaInterventi()) }}</strong>
+              </p>
+            }
+          }
+        </section>
+
+        <section class="storia" aria-label="Manutenzioni">
+          <h3>
+            <mat-icon aria-hidden="true">build_circle</mat-icon>Manutenzioni
+            @if (manutenzioni(); as m) {
+              <span class="conta">{{ m.length }}</span>
+            }
+          </h3>
+          @if (manutenzioni() === undefined) {
+            <p class="sotto">Caricamento delle fatture di manutenzione…</p>
+          } @else if (manutenzioni() === null) {
+            <p class="sotto">
+              Manutenzioni non disponibili senza connessione: riapri la scheda quando c'è campo.
+            </p>
+          } @else if (manutenzioni()!.length === 0) {
+            <p class="sotto">Nessuna fattura di manutenzione per questo mezzo.</p>
+          } @else {
+            <ul>
+              @for (m of manutenzioni(); track m.invoiceId + m.description) {
+                <li>
+                  <span class="quando">{{ data(m.invoiceDate) }}</span>
+                  <span class="cosa">
+                    <strong>{{ tipoManutenzione(m.kind) }}</strong> · {{ m.description }}
+                    <span class="sotto"
+                      >{{ m.supplierName
+                      }}{{ m.invoiceNumber ? ' · fattura ' + m.invoiceNumber : '' }}</span
+                    >
+                  </span>
+                  <span class="num">
+                    @if (m.taxableAmount != null) {
+                      {{ euro(m.taxableAmount) }}
+                    }
+                  </span>
+                </li>
+              }
+            </ul>
+            @if (spesaManutenzioni(); as t) {
+              <p class="totale">
+                Spesa per manutenzioni: <strong class="num">{{ euro(t) }}</strong>
               </p>
             }
           }
@@ -737,6 +782,7 @@ export class AttrezzaturaScheda implements OnInit {
   }
 
   private readonly gantt = inject(GanttService);
+  private readonly fatture = inject(FattureManutenzioneService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
@@ -764,12 +810,25 @@ export class AttrezzaturaScheda implements OnInit {
   protected readonly costoMaturato = computed(() =>
     this.a ? maturato(this.a, new Date(), this.calendario()) : null,
   );
+  /** Undefined mentre carica, null senza connessione. */
+  protected readonly manutenzioni = signal<VoceManutenzione[] | null | undefined>(undefined);
+  protected readonly tipoManutenzione = etichettaTipo;
+  protected readonly spesaManutenzioni = computed(() =>
+    (this.manutenzioni() ?? []).reduce((s, m) => s + (m.taxableAmount ?? 0), 0),
+  );
   protected readonly spesaInterventi = computed(() =>
     this.data_.segnalazioni.reduce((s, x) => s + (x.cost ?? 0), 0),
   );
 
   ngOnInit(): void {
     this.inizializza();
+    if (this.a) {
+      // Righe delle fatture di manutenzione (voce 1.16e): importi solo per chi vede le fatture (decisione 10).
+      this.fatture
+        .delMezzo(this.a.id)
+        .then((v) => this.manutenzioni.set(v))
+        .catch(() => this.manutenzioni.set(null));
+    }
     const cantiere = this.a?.origin === 'rented' ? this.a.siteId : null;
     if (cantiere) {
       void this.gantt

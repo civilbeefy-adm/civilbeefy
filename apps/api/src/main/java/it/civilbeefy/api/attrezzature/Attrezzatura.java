@@ -183,6 +183,14 @@ public class Attrezzatura {
         }
     }
 
+    /** «Prossima manutenzione» scritta insieme a una fattura di manutenzione (voce 1.16e). */
+    void prossimaManutenzione(LocalDate data, String utente, Instant at) {
+        if (data != null && !data.equals(maintenanceDue)) {
+            this.maintenanceDue = data;
+            segna(utente, at);
+        }
+    }
+
     /** Cancellazione logica, idempotente. */
     void markDeleted(String utente, Instant at) {
         if (deletedAt == null) {

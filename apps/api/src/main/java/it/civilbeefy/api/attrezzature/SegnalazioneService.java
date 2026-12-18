@@ -164,6 +164,28 @@ public class SegnalazioneService {
         repository.flush();
     }
 
+    /**
+     * Una fattura di manutenzione chiude la segnalazione aperta del mezzo (voce 1.16e, decisione 12): esito = cosa è
+     * stato fatto, costo = imponibile della riga, mezzo di nuovo in ordine se non restano altri guasti. Una segnalazione
+     * già chiusa (reinvio della stessa fattura dalla outbox) resta com'è; una di un altro mezzo o cancellata risponde 422.
+     */
+    void chiudiDaFattura(UUID tenantId, UUID id, Attrezzatura mezzo, String esito, java.math.BigDecimal costo,
+                         String utente, Instant at) {
+        Segnalazione s = repository.findByIdAndTenantId(id, tenantId)
+                .filter(x -> !x.isDeleted() && x.getEquipmentId().equals(mezzo.getId()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                        "Segnalazione non trovata per questo mezzo"));
+        if (!s.isAperta()) {
+            return;
+        }
+        s.gestisci(Segnalazione.CHIUSA, esito, costo, true, Attrezzatura.IN_ORDINE, utente, at);
+        Segnalazione salvata = repository.saveAndFlush(s);
+        aggiornaMezzo(tenantId, salvata, mezzo, utente, at);
+        if (!utente.equals(s.getReportedBy())) {
+            avvisaChiusura(tenantId, salvata);
+        }
+    }
+
     /** Controllo di riga delle foto: chi l'ha aperta, o chi gestisce le segnalazioni del cantiere. */
     public boolean puoAccedere(UUID id, String utente, Set<String> autorita, boolean scrittura) {
         if (utente == null) {
