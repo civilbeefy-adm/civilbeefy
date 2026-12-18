@@ -8,7 +8,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ProfiloService } from '../../core/profilo/profilo.service';
-import { openConfirm } from '../../shared/dialogo-conferma';
+import { AvvisiService } from '../../shared/avvisi';
 import { AziendaDialog, DatiDialogoAzienda } from './azienda.dialog';
 import { esportaExcel } from './fornitori.esporta';
 import {
@@ -552,6 +552,7 @@ export class IndagineMercatoPage implements OnInit {
   private readonly service = inject(FornitoriService);
   private readonly profilo = inject(ProfiloService);
   private readonly dialog = inject(MatDialog);
+  private readonly avvisi = inject(AvvisiService);
 
   protected readonly categorie = CATEGORIE;
   protected readonly aziende = signal<Azienda[]>([]);
@@ -638,16 +639,19 @@ export class IndagineMercatoPage implements OnInit {
   }
 
   protected async togli(a: Azienda): Promise<void> {
-    const ok = await openConfirm(this.dialog, {
-      title: `Togliere «${a.name}» dall'elenco?`,
-      message: a.foundIn.length
-        ? "Si perdono contatti, valutazione e note. L'azienda resta nell'elenco con la scheda da completare, perché compare in altri moduli."
-        : 'Si perdono contatti, valutazione e note.',
-      confirm: "Togli dall'elenco",
-    });
-    if (!ok) return;
-    await this.service.remove(a);
+    // Niente conferma preventiva: si annulla dal messaggio (voce 4.2b).
+    const rimozione = await this.service.remove(a);
+    if (!rimozione) return;
     await this.carica();
+    const resta = a.foundIn.length
+      ? ': resta tra le aziende da completare perché compare in altri moduli'
+      : '';
+    const annullata = await this.avvisi.annullabile(
+      `«${a.name}» tolta dall'elenco${resta}`,
+      () => this.service.annullaRimozione(rimozione),
+      `«${a.name}» rimessa nell'elenco`,
+    );
+    if (annullata) await this.carica();
   }
 
   protected async esporta(): Promise<void> {

@@ -4,7 +4,12 @@ import { firstValueFrom } from 'rxjs';
 import { API_URL } from '../../core/api/api-url';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { SincronizzazioneService } from '../../core/sincronizzazione/sincronizzazione.service';
-import { LOCAL_DB } from '../../db/db-locale';
+import { AziendaLocale, LOCAL_DB } from '../../db/db-locale';
+import {
+  Rimozione,
+  annullaRimozione,
+  rimuoviAnnullabile,
+} from '../../shared/rimozione-annullabile';
 import { uuidv7 } from '../../shared/uuid';
 import {
   Azienda,
@@ -94,11 +99,13 @@ export class FornitoriService {
   }
 
   /** «Togli dall'elenco»: l'azienda torna «da completare» se compare negli altri moduli (al prossimo caricamento). */
-  async remove(a: Azienda): Promise<void> {
-    if (!a.id) return;
-    await this.db.suppliers.delete(a.id);
-    await this.sync.enqueue(FORNITORI, 'delete', { id: a.id });
-    void this.sync.flush();
+  async remove(a: Azienda): Promise<Rimozione<AziendaLocale> | null> {
+    if (!a.id) return null;
+    return rimuoviAnnullabile(this.sync, this.db.suppliers, FORNITORI, a.id);
+  }
+
+  async annullaRimozione(rimozione: Rimozione<AziendaLocale>): Promise<boolean> {
+    return annullaRimozione(this.sync, this.db.suppliers, rimozione);
   }
 
   /**

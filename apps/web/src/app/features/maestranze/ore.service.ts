@@ -4,7 +4,12 @@ import { firstValueFrom } from 'rxjs';
 import { API_URL } from '../../core/api/api-url';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { SincronizzazioneService } from '../../core/sincronizzazione/sincronizzazione.service';
-import { LOCAL_DB } from '../../db/db-locale';
+import { LOCAL_DB, OraLocale } from '../../db/db-locale';
+import {
+  Rimozione,
+  annullaRimozione,
+  rimuoviAnnullabile,
+} from '../../shared/rimozione-annullabile';
 import { TipoPersona } from './personale.service';
 import type { Meteo } from '../rapportini/rapportini.service';
 
@@ -374,11 +379,13 @@ export class OreService {
     };
   }
 
-  /** Toglie una riga (solo capocantiere): cancellazione logica sul server. */
-  async remove(riga: RigaOre): Promise<void> {
-    await this.db.work_hours.delete(riga.id);
-    await this.sync.enqueue(ENTITA, 'delete', { id: riga.id });
-    void this.sync.flush();
+  /** Toglie una riga (solo capocantiere): cancellazione logica sul server, annullabile fino all'invio. */
+  async remove(riga: RigaOre): Promise<Rimozione<OraLocale>> {
+    return rimuoviAnnullabile(this.sync, this.db.work_hours, ENTITA, riga.id);
+  }
+
+  async annullaRimozione(rimozione: Rimozione<OraLocale>): Promise<boolean> {
+    return annullaRimozione(this.sync, this.db.work_hours, rimozione);
   }
 
   private async accoda(riga: RigaOre, corpo: Record<string, unknown>): Promise<RigaOre> {
