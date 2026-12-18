@@ -7,6 +7,7 @@ import java.util.UUID;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -43,15 +44,26 @@ public class OraMacchinaController {
     /** Upsert idempotente, compatibile con il reinvio dalla outbox. */
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyAuthority('attrezzature-ore:edit', 'rapportini-giorno:edit')")
-    public OraMacchinaDto upsert(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
+    public OraMacchinaDto upsert(@AuthenticationPrincipal Jwt jwt, Authentication auth, @PathVariable UUID id,
                                  @Valid @RequestBody OraMacchinaDto.Input input) {
-        return service.upsert(id, input, jwt.getSubject());
+        return service.upsert(id, input, jwt.getSubject(), AttrezzaturaController.permessi(auth));
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAnyAuthority('attrezzature-ore:edit', 'rapportini-giorno:edit')")
-    public void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
-        service.delete(id, jwt.getSubject());
+    public void delete(@AuthenticationPrincipal Jwt jwt, Authentication auth, @PathVariable UUID id) {
+        service.delete(id, jwt.getSubject(), AttrezzaturaController.permessi(auth));
+    }
+
+    /** Numero delle righe di ore in attesa di conferma (numero rosso sul menu, voce 1.16g). */
+    @GetMapping("/to-approve/count")
+    @PreAuthorize("hasAuthority('equipment-hours:approve')")
+    public Conteggio toApproveCount(@AuthenticationPrincipal Jwt jwt) {
+        return new Conteggio(service.daApprovare(jwt.getSubject()));
+    }
+
+    /** Solo un numero, per il cerchio rosso sulle voci di menu delle Attrezzature (voce 1.16g). */
+    public record Conteggio(long count) {
     }
 }

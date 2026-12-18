@@ -13,12 +13,14 @@ import {
   OraMacchina,
   mezziConOre,
   oggiIso,
+  oreConfermate,
   settimanaDi,
   totaleOre,
 } from './attrezzature.model';
 import { AttrezzatureService } from './attrezzature.service';
 import { oreValide } from './mezzi-giorno.component';
 import { OreMacchineService } from './ore-macchine.service';
+import { DaGestireAttrezzatureService } from './da-gestire.service';
 import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
 
 const GIORNO = new Intl.DateTimeFormat('it-IT', { weekday: 'short', day: 'numeric' });
@@ -42,7 +44,8 @@ function spostaGiorni(iso: string, giorni: number): string {
 /**
  * Registro delle ore delle macchine (voce 1.16c): per cantiere e settimana, una griglia mezzi × giorni. Le ore sono
  * le stesse del rapportino del giorno (una riga per mezzo e giorno). Il costo lo calcola la Contabilità, solo per i
- * mezzi di proprietà (ore × costo orario); i noleggi restano a canone.
+ * mezzi di proprietà (ore × costo orario); i noleggi restano a canone. Le ore del caposquadra sono una proposta in
+ * attesa di conferma: il capocantiere le conferma o le corregge, e solo allora contano (voce 1.16g).
  */
 @Component({
   selector: 'app-ore-attrezzature',
@@ -98,6 +101,53 @@ function spostaGiorni(iso: string, giorni: number): string {
         </p>
       }
 
+      @if (!caricamento() && daConfermare().length) {
+        <section class="attesa-blocco" aria-labelledby="t-attesa">
+          <div class="attesa-titolo">
+            <mat-icon aria-hidden="true">pending_actions</mat-icon>
+            <h2 id="t-attesa">
+              {{
+                daConfermare().length === 1
+                  ? '1 riga in attesa di conferma'
+                  : daConfermare().length + ' righe in attesa di conferma'
+              }}
+            </h2>
+            @if (puoConfermare() && daConfermare().length > 1) {
+              <button mat-flat-button type="button" (click)="confermaTutte()">
+                <mat-icon>done_all</mat-icon>Conferma tutte
+              </button>
+            }
+          </div>
+          @if (puoConfermare()) {
+            <p class="sotto">
+              Ore scritte dal caposquadra: non contano nei costi finché non le confermi. Per
+              correggerle, scrivi le ore giuste nella griglia: valgono come confermate.
+            </p>
+            <ul class="attesa-elenco">
+              @for (o of daConfermare(); track o.id) {
+                <li>
+                  <span class="attesa-testo">
+                    <strong>{{ nomeMezzo(o.equipmentId) }}</strong> ·
+                    {{ etichettaGiorno(o.workDate) }} · proposta {{ o.hours }} h
+                    @if (o.approvedHours != null) {
+                      <span class="sotto-voce">(confermate oggi: {{ o.approvedHours }} h)</span>
+                    }
+                  </span>
+                  <button mat-stroked-button type="button" (click)="conferma(o)">
+                    <mat-icon>check</mat-icon>Conferma
+                  </button>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="sotto">
+              Le ore che hai scritto aspettano la conferma del capocantiere: fino ad allora non
+              entrano nei costi. Le celle in attesa sono evidenziate.
+            </p>
+          }
+        </section>
+      }
+
       @if (caricamento()) {
         <div class="scheletro" aria-busy="true" aria-label="Caricamento"></div>
       } @else if (!siteId()) {
@@ -131,7 +181,13 @@ function spostaGiorni(iso: string, giorni: number): string {
                     <span class="origine">{{ r.origine }}</span>
                   </th>
                   @for (g of giorni(); track g) {
-                    <td [class.oggi]="g === oggi">
+                    <td
+                      [class.oggi]="g === oggi"
+                      [class.in-attesa]="oraDi(r.id, g)?.pending"
+                      [attr.title]="
+                        oraDi(r.id, g)?.pending ? 'Proposta in attesa di conferma' : null
+                      "
+                    >
                       @if (puoScrivere() && (r.presente || oraDi(r.id, g))) {
                         <input
                           class="cella"
@@ -142,10 +198,18 @@ function spostaGiorni(iso: string, giorni: number): string {
                           inputmode="decimal"
                           [value]="oraDi(r.id, g)?.hours ?? ''"
                           (change)="segna(r.id, g, $event)"
-                          [attr.aria-label]="r.nome + ', ' + etichettaGiorno(g)"
+                          [attr.aria-label]="
+                            r.nome +
+                            ', ' +
+                            etichettaGiorno(g) +
+                            (oraDi(r.id, g)?.pending ? ', in attesa di conferma' : '')
+                          "
                         />
                       } @else {
                         {{ oraDi(r.id, g)?.hours ?? '' }}
+                      }
+                      @if (oraDi(r.id, g)?.pending) {
+                        <span class="etichetta-attesa">in attesa</span>
                       }
                     </td>
                   }
@@ -165,8 +229,8 @@ function spostaGiorni(iso: string, giorni: number): string {
           </table>
         </div>
         <p class="nota">
-          Il costo (ore × costo orario) entra nei costi del cantiere solo per i mezzi di proprietà:
-          i mezzi a noleggio si pagano a canone.
+          I totali contano solo le ore confermate. Il costo (ore × costo orario) entra nei costi del
+          cantiere solo per i mezzi di proprietà: i mezzi a noleggio si pagano a canone.
         </p>
       }
     </div>
@@ -270,6 +334,53 @@ function spostaGiorni(iso: string, giorni: number): string {
     .griglia tfoot {
       font: var(--mat-sys-title-small);
     }
+    .attesa-blocco {
+      margin: 0 0 16px;
+      padding: 12px 16px;
+      border-radius: var(--mat-sys-corner-large);
+      background: var(--mat-sys-tertiary-container);
+      color: var(--mat-sys-on-tertiary-container);
+    }
+    .attesa-blocco .sotto {
+      color: inherit;
+    }
+    .attesa-titolo {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+    }
+    .attesa-titolo h2 {
+      flex: 1;
+      margin: 0;
+      font: var(--mat-sys-title-medium);
+    }
+    .attesa-elenco {
+      list-style: none;
+      margin: 8px 0 0;
+      padding: 0;
+    }
+    .attesa-elenco li {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 0;
+      border-top: 1px solid var(--mat-sys-outline-variant);
+      font: var(--mat-sys-body-medium);
+    }
+    .sotto-voce {
+      font: var(--mat-sys-body-small);
+    }
+    .griglia td.in-attesa {
+      background: var(--mat-sys-tertiary-container);
+      color: var(--mat-sys-on-tertiary-container);
+    }
+    .etichetta-attesa {
+      display: block;
+      font: var(--mat-sys-label-small);
+    }
     .cella {
       width: 56px;
       padding: 6px;
@@ -293,6 +404,7 @@ export class OreAttrezzaturePage implements OnInit {
   private readonly service = inject(OreMacchineService);
   private readonly profilo = inject(ProfiloService);
   private readonly snack = inject(MatSnackBar);
+  private readonly daGestire = inject(DaGestireAttrezzatureService);
 
   protected readonly oggi = oggiIso();
   protected readonly settimanaDi = settimanaDi;
@@ -307,6 +419,15 @@ export class OreAttrezzaturePage implements OnInit {
     const p = this.profilo.permissions();
     return p.has('attrezzature-ore:edit') || p.has('rapportini-giorno:edit');
   });
+  protected readonly puoConfermare = computed(() =>
+    this.profilo.permissions().has('equipment-hours:approve'),
+  );
+  /** Proposte del caposquadra della settimana, in ordine di giorno (voce 1.16g). */
+  protected readonly daConfermare = computed(() =>
+    this.ore()
+      .filter((o) => o.pending)
+      .sort((a, b) => a.workDate.localeCompare(b.workDate)),
+  );
   protected readonly giorni = computed(() => settimanaDi(this.lunedi()));
   protected readonly questaSettimana = computed(() => this.giorni().includes(this.oggi));
   protected readonly periodo = computed(() => {
@@ -341,7 +462,11 @@ export class OreAttrezzaturePage implements OnInit {
   private readonly indice = computed(
     () => new Map(this.ore().map((o) => [`${o.equipmentId}|${o.workDate}`, o])),
   );
-  protected readonly totale = computed(() => totaleOre(this.ore()));
+  /** Totali sulle sole ore confermate: una proposta non conta finché il capocantiere non la conferma. */
+  private readonly confermate = computed(() =>
+    this.ore().map((o) => ({ ...o, hours: oreConfermate(o) ?? 0 })),
+  );
+  protected readonly totale = computed(() => totaleOre(this.confermate()));
 
   constructor() {
     effect(() => {
@@ -377,12 +502,38 @@ export class OreAttrezzaturePage implements OnInit {
   }
 
   protected totaleRiga(equipmentId: string): string {
-    const t = totaleOre(this.ore().filter((o) => o.equipmentId === equipmentId));
+    const t = totaleOre(this.confermate().filter((o) => o.equipmentId === equipmentId));
     return t ? `${t} h` : '';
   }
 
   protected totaleGiorno(giorno: string): number {
-    return totaleOre(this.ore().filter((o) => o.workDate === giorno));
+    return totaleOre(this.confermate().filter((o) => o.workDate === giorno));
+  }
+
+  protected nomeMezzo(equipmentId: string): string {
+    return this.righe().find((r) => r.id === equipmentId)?.nome ?? 'Mezzo non più in elenco';
+  }
+
+  protected async conferma(o: OraMacchina): Promise<void> {
+    const riga = await this.service.conferma(this.ore(), o);
+    this.ore.update((l) => l.map((x) => (x.id === riga.id ? riga : x)));
+    await this.dopoConferma();
+  }
+
+  protected async confermaTutte(): Promise<void> {
+    for (const o of this.daConfermare()) {
+      const riga = await this.service.conferma(this.ore(), o);
+      this.ore.update((l) => l.map((x) => (x.id === riga.id ? riga : x)));
+    }
+    await this.dopoConferma();
+  }
+
+  private async dopoConferma(): Promise<void> {
+    await this.daGestire.aggiornaDopoInvio();
+    const siteId = this.siteId();
+    if (siteId) {
+      void this.carica(siteId, this.lunedi());
+    }
   }
 
   protected sposta(giorni: number): void {
@@ -399,6 +550,13 @@ export class OreAttrezzaturePage implements OnInit {
     }
     const testo = campo.value.trim();
     if (testo === '' || Number(testo) === 0) {
+      if (prima && oreConfermate(prima) != null && !this.puoConfermare()) {
+        campo.value = String(prima.hours);
+        this.snack.open('Le ore già confermate le toglie il capocantiere', undefined, {
+          duration: 4000,
+        });
+        return;
+      }
       if (prima) {
         await this.service.cancella(prima);
         this.ore.update((l) => l.filter((o) => o.id !== prima.id));
@@ -412,7 +570,11 @@ export class OreAttrezzaturePage implements OnInit {
       this.snack.open('Le ore vanno da 0,25 a 24', undefined, { duration: 3000 });
       return;
     }
-    if (prima?.hours === ore && prima.siteId === siteId) {
+    if (
+      prima?.hours === ore &&
+      prima.siteId === siteId &&
+      !(prima.pending && this.puoConfermare())
+    ) {
       return;
     }
     const riga = await this.service.segna(this.ore(), {
@@ -426,6 +588,9 @@ export class OreAttrezzaturePage implements OnInit {
     campo.value = String(ore);
     this.ore.update((l) => [...l.filter((o) => o.id !== riga.id), riga]);
     await this.service.invia();
+    if (this.puoConfermare()) {
+      void this.daGestire.aggiorna();
+    }
     void this.carica(siteId, this.lunedi());
   }
 

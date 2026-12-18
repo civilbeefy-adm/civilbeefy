@@ -7,6 +7,7 @@ import { SincronizzazioneService } from '../../core/sincronizzazione/sincronizza
 import { LOCAL_DB } from '../../db/db-locale';
 import { uuidv7 } from '../../shared/uuid';
 import { OraMacchina } from './attrezzature.model';
+import { APPROVA_ORE } from './da-gestire.service';
 
 const ORE = 'equipment-hours';
 
@@ -14,7 +15,8 @@ const ORE = 'equipment-hours';
  * Ore delle macchine (voce 1.16c), dal registro delle Attrezzature e dal rapportino del giorno. Le letture vengono
  * dal server e, offline, dalla copia locale; le scritture passano solo dalla outbox (`PUT`/`DELETE` idempotenti su
  * `/api/equipment-hours`). Una riga per mezzo e giorno: segnare di nuovo lo stesso mezzo nello stesso giorno ne
- * sostituisce le ore.
+ * sostituisce le ore. Chi ha `equipment-hours:approve` (capocantiere) scrive ore confermate; gli altri (caposquadra)
+ * una proposta «in attesa di conferma» che non conta finché il capocantiere non la conferma (voce 1.16g).
  */
 @Injectable({ providedIn: 'root' })
 export class OreMacchineService {
@@ -69,9 +71,13 @@ export class OreMacchineService {
     const prima = esistenti.find(
       (o) => o.equipmentId === dati.equipmentId && o.workDate === dati.workDate,
     );
+    const approva = this.puoConfermare();
+    const confermate = approva ? dati.hours : (prima?.approvedHours ?? null);
     const riga: OraMacchina = {
       notes: null,
       ...dati,
+      approvedHours: confermate,
+      pending: confermate !== dati.hours,
       id: prima?.id ?? uuidv7(),
       version: prima?.version ?? 0,
     };
@@ -88,6 +94,17 @@ export class OreMacchineService {
     await this.sync.enqueue(ORE, prima ? 'update' : 'create', corpo);
     void this.sync.flush();
     return riga;
+  }
+
+  /** Conferma le ore proposte dal caposquadra così come sono (voce 1.16g): il capocantiere le riscrive. */
+  conferma(esistenti: readonly OraMacchina[], o: OraMacchina): Promise<OraMacchina> {
+    const { equipmentId, siteId, workDate, hours, source, notes } = o;
+    return this.segna(esistenti, { equipmentId, siteId, workDate, hours, source, notes });
+  }
+
+  /** Conferma e correzione delle ore del caposquadra (Capocantiere, Manager e Proprietà nei ruoli standard). */
+  puoConfermare(): boolean {
+    return this.profile.hasPermission(APPROVA_ORE);
   }
 
   /**

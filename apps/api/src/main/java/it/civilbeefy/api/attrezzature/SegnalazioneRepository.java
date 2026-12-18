@@ -21,4 +21,12 @@ public interface SegnalazioneRepository extends JpaRepository<Segnalazione, UUID
     @Query("select count(s) > 0 from Segnalazione s where s.tenantId = :tenantId and s.equipmentId = :equipmentId "
             + "and s.id <> :escluso and s.kind = 'fault' and s.status <> 'closed' and s.deletedAt is null")
     boolean altriGuastiAperti(UUID tenantId, UUID equipmentId, UUID escluso);
+
+    /**
+     * Segnalazioni non ancora chiuse (aperte o prese in carico), per cantiere: le stesse «da gestire» della pagina
+     * (voce 1.16g, numero rosso sul menu).
+     */
+    @Query("select s.siteId as siteId, count(s) as righe from Segnalazione s where s.tenantId = :tenantId "
+            + "and s.status <> 'closed' and s.deletedAt is null group by s.siteId")
+    List<OraMacchinaRepository.PerCantiere> aperte(UUID tenantId);
 }

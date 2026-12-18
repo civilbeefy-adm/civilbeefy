@@ -11,9 +11,14 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-/** Ore di un mezzo in un giorno (voce 1.16c). Il costo non c'è: lo calcola la Contabilità. */
+/**
+ * Ore di un mezzo in un giorno (voce 1.16c). Il costo non c'è: lo calcola la Contabilità. {@code hours} è l'ultimo
+ * valore scritto, {@code approvedHours} quello confermato dal capocantiere (voce 1.16g): {@code pending} quando sono
+ * diversi o la riga non è mai stata confermata.
+ */
 public record OraMacchinaDto(UUID id, UUID equipmentId, UUID siteId, LocalDate workDate, BigDecimal hours,
-                             String source, String notes, String updatedBy, long version) {
+                             BigDecimal approvedHours, boolean pending, String source, String notes,
+                             String updatedBy, long version) {
 
     public record Input(
             @NotNull UUID equipmentId,
@@ -27,6 +32,6 @@ public record OraMacchinaDto(UUID id, UUID equipmentId, UUID siteId, LocalDate w
 
     static OraMacchinaDto from(OraMacchina o) {
         return new OraMacchinaDto(o.getId(), o.getEquipmentId(), o.getSiteId(), o.getWorkDate(), o.getHours(),
-                o.getSource(), o.getNotes(), o.getUpdatedBy(), o.getVersion());
+                o.getApprovedHours(), o.isPending(), o.getSource(), o.getNotes(), o.getUpdatedBy(), o.getVersion());
     }
 }

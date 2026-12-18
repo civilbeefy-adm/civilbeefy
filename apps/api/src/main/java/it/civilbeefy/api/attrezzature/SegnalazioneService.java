@@ -70,6 +70,19 @@ public class SegnalazioneService {
                 .map(s -> SegnalazioneDto.from(s, costi)).toList();
     }
 
+    /**
+     * Segnalazioni da gestire (non chiuse) sui cantieri del proprio ambito (voce 1.16g, numero rosso sulla voce
+     * «Segnalazioni»); quelle senza cantiere contano per tutti, come nell'elenco.
+     */
+    @Transactional(readOnly = true)
+    public long aperte(String utente) {
+        UUID tenantId = ContestoTenant.require();
+        AmbitoRisorse ambito = ambiti.risorseVisibili(tenantId, utente, AttrezzaturaService.TIPO_CANTIERE);
+        return repository.aperte(tenantId).stream()
+                .filter(c -> c.getSiteId() == null || ambito.consente(c.getSiteId()))
+                .mapToLong(OraMacchinaRepository.PerCantiere::getRighe).sum();
+    }
+
     /** Upsert idempotente: apertura, correzione della descrizione, presa in carico, chiusura, riapertura. */
     @Transactional
     public SegnalazioneDto upsert(UUID id, SegnalazioneDto.Input input, String utente, String nome,

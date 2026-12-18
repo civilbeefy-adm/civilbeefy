@@ -30,6 +30,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * Ore delle macchine (voce 1.16c): una riga per mezzo e giorno tra rapportino e registro, solo mezzi con scheda sul
  * cantiere, isolamento tra aziende, cancellazione ripetibile, costo nei costi industriali solo per i mezzi di proprietà.
+ * Voce 1.16g: le ore del caposquadra contano solo dopo la conferma del capocantiere.
  */
 @AutoConfigureMockMvc
 class OraMacchinaControllerTest extends TestIntegrazioneBase {
@@ -162,6 +163,98 @@ class OraMacchinaControllerTest extends TestIntegrazioneBase {
         ore(caposquadra, UUID.randomUUID(), escavatore, "7", "register").andExpect(status().isOk());
         ore(operaio, UUID.randomUUID(), escavatore, "7", "register").andExpect(status().isForbidden());
         elenco(operaio).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+    }
+
+    private ResultActions costiMezzi() throws Exception {
+        return mvc.perform(get("/api/accounting/industrial-costs?siteId=" + sito).with(admin(tenantA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.categories[3].category").value("equipment"));
+    }
+
+    @Test
+    void theForemansHoursCountOnlyAfterTheSiteManagerConfirmsThem() throws Exception {
+        JwtRequestPostProcessor caposquadra = JwtDiTest.person(tenantA, "u-cs", "Ciro Squadra", "cs@example.com",
+                "attrezzature-ore:view", "attrezzature-ore:edit");
+        JwtRequestPostProcessor capocantiere = JwtDiTest.person(tenantA, "u-admin", "Carlo Cantiere",
+                "cc@example.com", "attrezzature-ore:view", "attrezzature-ore:edit", "equipment-hours:approve");
+        JwtRequestPostProcessor capocantiereB = JwtDiTest.person(tenantB, "u-admin", "Bruno Altro",
+                "b@example.com", "equipment-hours:approve");
+        UUID id = UUID.randomUUID();
+        // Il caposquadra (offline, poi la outbox) scrive 6 ore: proposta in attesa, nessun costo.
+        ore(caposquadra, id, escavatore, "6", "register").andExpect(status().isOk())
+                .andExpect(jsonPath("$.pending").value(true))
+                .andExpect(jsonPath("$.approvedHours").doesNotExist());
+        costiMezzi().andExpect(jsonPath("$.categories[3].total").value(0.0));
+        mvc.perform(get("/api/equipment-hours/to-approve/count").with(capocantiere))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.count").value(1));
+        mvc.perform(get("/api/equipment-hours/to-approve/count").with(capocantiereB))
+                .andExpect(jsonPath("$.count").value(0));
+        mvc.perform(get("/api/equipment-hours/to-approve/count").with(caposquadra))
+                .andExpect(status().isForbidden());
+
+        // Il capocantiere conferma: entrano nei costi (6 h × 45 €) e il numero rosso si azzera.
+        ore(capocantiere, UUID.randomUUID(), escavatore, "6", "register").andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id.toString()))
+                .andExpect(jsonPath("$.pending").value(false))
+                .andExpect(jsonPath("$.approvedHours").value(6.0));
+        costiMezzi().andExpect(jsonPath("$.categories[3].total").value(270.0));
+        mvc.perform(get("/api/equipment-hours/to-approve/count").with(capocantiere))
+                .andExpect(jsonPath("$.count").value(0));
+
+        // Una nuova proposta del caposquadra non toglie dai costi le ore confermate, e lui non le cancella.
+        ore(caposquadra, id, escavatore, "8", "register").andExpect(status().isOk())
+                .andExpect(jsonPath("$.hours").value(8.0))
+                .andExpect(jsonPath("$.approvedHours").value(6.0))
+                .andExpect(jsonPath("$.pending").value(true));
+        costiMezzi().andExpect(jsonPath("$.categories[3].total").value(270.0));
+        mvc.perform(delete("/api/equipment-hours/" + id).with(caposquadra)).andExpect(status().isForbidden());
+
+        // Il capocantiere corregge a 7: vale 7.
+        ore(capocantiere, id, escavatore, "7", "register").andExpect(jsonPath("$.pending").value(false));
+        costiMezzi().andExpect(jsonPath("$.categories[3].total").value(315.0));
+        mvc.perform(delete("/api/equipment-hours/" + id).with(capocantiere)).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void theForemanWithdrawsAProposalNeverConfirmed() throws Exception {
+        JwtRequestPostProcessor caposquadra = JwtDiTest.person(tenantA, "u-cs", "Ciro Squadra", "cs@example.com",
+                "attrezzature-ore:view", "attrezzature-ore:edit");
+        UUID id = UUID.randomUUID();
+        ore(caposquadra, id, escavatore, "6", "register").andExpect(status().isOk());
+        mvc.perform(delete("/api/equipment-hours/" + id).with(caposquadra)).andExpect(status().isNoContent());
+        elenco(caposquadra).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void reportsNotClosedAreCountedForWhoManagesThem() throws Exception {
+        JwtRequestPostProcessor capocantiere = JwtDiTest.person(tenantA, "u-admin", "Carlo Cantiere",
+                "cc@example.com", "attrezzature-segnalazioni:view", "attrezzature-segnalazioni:edit");
+        JwtRequestPostProcessor operaio = JwtDiTest.person(tenantA, "u-op", "Mario Rossi", "op@example.com",
+                "attrezzature-segnalazioni:view");
+        UUID id = UUID.randomUUID();
+        mvc.perform(put("/api/equipment-reports/" + id).with(operaio).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"equipmentId":"%s","siteId":"%s","kind":"fault","description":"Perde olio"}
+                        """.formatted(escavatore, sito))).andExpect(status().isOk());
+        mvc.perform(get("/api/equipment-reports/open/count").with(capocantiere))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.count").value(1));
+        mvc.perform(get("/api/equipment-reports/open/count").with(operaio)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/equipment-reports/open/count")
+                .with(JwtDiTest.person(tenantB, "u-admin", "Bruno", "b@example.com", "attrezzature-segnalazioni:edit")))
+                .andExpect(jsonPath("$.count").value(0));
+        mvc.perform(put("/api/equipment-reports/" + id).with(capocantiere).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"equipmentId":"%s","siteId":"%s","kind":"fault","description":"Perde olio","status":"taken"}
+                        """.formatted(escavatore, sito))).andExpect(status().isOk());
+        mvc.perform(get("/api/equipment-reports/open/count").with(capocantiere))
+                .andExpect(jsonPath("$.count").value(1));
+        mvc.perform(put("/api/equipment-reports/" + id).with(capocantiere).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"equipmentId":"%s","siteId":"%s","kind":"fault","description":"Perde olio","status":"closed",
+                         "outcome":"Sostituito il tubo","conditionAfter":"ok"}
+                        """.formatted(escavatore, sito))).andExpect(status().isOk());
+        mvc.perform(get("/api/equipment-reports/open/count").with(capocantiere))
+                .andExpect(jsonPath("$.count").value(0));
     }
 
     @Test

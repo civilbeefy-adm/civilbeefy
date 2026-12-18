@@ -58,6 +58,9 @@ public final class ModelliRuolo {
     /** Correggere o cancellare un carico di gasolio con il prezzo (risposta 4 di Alex del 15/12/2026): Capocantiere. */
     private static final String CORREGGE_GASOLIO = "fuel:correct";
 
+    /** Confermare o correggere le ore dei mezzi scritte dal caposquadra (voce 1.16g, decisione 20 di Alex). */
+    private static final String APPROVA_ORE_MEZZI = "equipment-hours:approve";
+
     public static final List<ModelloRuolo> STANDARD = List.of(
             // Proprietà: tutte le voci di menu in modifica e le funzioni operative. Non ha roles:manage, che per
             // impostazione ha solo il ruolo di sistema (ADR 0035, sezione 9).
@@ -65,10 +68,12 @@ public final class ModelliRuolo {
             // Versione 3: aggiunto accounting:approve (lucchetto della Contabilità, voce 1.17b).
             // Versione 4: voce «Situazione cantiere» (voce 1.17d).
             // Versione 5: prezzo del gasolio (fuel:price, voce 1.16d).
-            new ModelloRuolo("proprieta", 5, "Proprietà", unisci(VociMenu.tutti(), Set.of(
+            // Versione 6 (proprietà), 8 (manager) e 9 (capocantiere): confermano le ore dei mezzi scritte dal
+            // caposquadra (equipment-hours:approve, voce 1.16g).
+            new ModelloRuolo("proprieta", 6, "Proprietà", unisci(VociMenu.tutti(), Set.of(
                     Permesso.USERS_MANAGE.code(), Permesso.NOTIFICATIONS_SEND.code(), Permesso.ASSISTANT_USE.code(),
                     Permesso.ATTACHMENTS_WRITE.code(), Permesso.COMPANY_MANAGE.code(), APPROVA_CONTABILITA,
-                    PREZZO_GASOLIO)), "all"),
+                    PREZZO_GASOLIO, APPROVA_ORE_MEZZI)), "all"),
             // Versione 3: le voci di menu sostituiscono i permessi site:* e management:view (modifica dove prima
             // c'era la voce). Versione 2: tolto roles:manage (era una bozza); un'azienda può concederlo al Manager
             // personalizzando il ruolo.
@@ -79,8 +84,9 @@ public final class ModelliRuolo {
             // Versione 5 (manager): accounting:approve, conferma e sblocca i SAL e segna i pagamenti (voce 1.17b).
             // Versione 6 (manager): voce «Situazione cantiere» (voce 1.17d).
             // Versione 7 (manager e amministrativo): prezzo del gasolio (fuel:price, decisione di Alex, voce 1.16d).
-            new ModelloRuolo("manager", 7, "Manager", unisci(conAllegati(VociMenu.modifica(Area.DIREZIONE,
-                    Area.COORDINAMENTO, Area.CANTIERE)), Set.of(APPROVA_CONTABILITA, PREZZO_GASOLIO)), "all"),
+            new ModelloRuolo("manager", 8, "Manager", unisci(conAllegati(VociMenu.modifica(Area.DIREZIONE,
+                    Area.COORDINAMENTO, Area.CANTIERE)), Set.of(APPROVA_CONTABILITA, PREZZO_GASOLIO,
+                    APPROVA_ORE_MEZZI)), "all"),
             // Versione 3 (amministrativo): DDT ed elenco materiali in sola lettura, con le foto dei DDT, per
             // controllare le fatture (decisione di Alex, voce 1.14a); un'azienda può dargli la modifica dai Ruoli.
             // Versione 4 (amministrativo): parco, inventario e noleggi delle attrezzature in sola lettura, con i costi
@@ -111,10 +117,10 @@ public final class ModelliRuolo {
             // cui sono responsabili o su cui è impegnata la loro scheda in Maestranze (AmbitoCantieri). Il capocantiere
             // non crea né cancella cantieri (cantieri-elenco:edit): li crea chi sta sopra e lo nomina (richiesta di
             // Jorge del 17/12/2026, voce 1.9).
-            new ModelloRuolo("capocantiere", 8, "Capocantiere", conAllegati(senza(unisci(
+            new ModelloRuolo("capocantiere", 9, "Capocantiere", conAllegati(senza(unisci(
                     VociMenu.modifica(Area.COORDINAMENTO, Area.CANTIERE), Set.of(Permesso.USERS_MANAGE.code(),
                             "contabilita-passiva:view", "contabilita-passiva:edit", "contabilita-attiva:view",
-                            "contabilita-attiva:edit", CORREGGE_GASOLIO)),
+                            "contabilita-attiva:edit", CORREGGE_GASOLIO, APPROVA_ORE_MEZZI)),
                     "attrezzature-parco:edit", "cantieri-elenco:edit")), "assigned"),
             // Versione 4 (caposquadra e operaio): il rapportino del giorno passa all'area COORDINAMENTO, quindi non lo
             // vedono più (come nella Beta: le lavorazioni le scrivono nelle ore, voce 1.13a).

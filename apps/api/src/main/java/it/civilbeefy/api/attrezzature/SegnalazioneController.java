@@ -35,6 +35,13 @@ public class SegnalazioneController {
         return service.elenco(jwt.getSubject(), AttrezzaturaController.permessi(auth));
     }
 
+    /** Numero delle segnalazioni da gestire, cioè non chiuse (numero rosso sul menu, voce 1.16g). */
+    @GetMapping("/open/count")
+    @PreAuthorize("hasAuthority('attrezzature-segnalazioni:edit')")
+    public OraMacchinaController.Conteggio openCount(@AuthenticationPrincipal Jwt jwt) {
+        return new OraMacchinaController.Conteggio(service.aperte(jwt.getSubject()));
+    }
+
     /** Upsert idempotente, compatibile con il reinvio dalla outbox. */
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyAuthority('attrezzature-segnalazioni:view', 'attrezzature-segnalazioni:edit')")

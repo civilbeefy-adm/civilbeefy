@@ -62,7 +62,8 @@ class CatalogoPermessiTest {
         Set<String> usati = codiciUsatiDagliEndpoint();
 
         // Le voci di menu sono permessi del catalogo di produzione: un modulo ne usa il codice nei suoi endpoint.
-        CatalogoPermessi completo = new CatalogoPermessi(List.of(new PermessiNucleo(), new PermessiMenu()));
+        CatalogoPermessi completo = new CatalogoPermessi(List.of(new PermessiNucleo(), new PermessiMenu(),
+                new it.civilbeefy.api.attrezzature.PermessiAttrezzature()));
         assertThat(usati).isNotEmpty();
         assertThat(usati).allSatisfy(codice -> assertThat(completo.contiene(codice))
                 .as("il permesso %s è usato da un endpoint ma manca dal catalogo", codice).isTrue());

@@ -42,6 +42,15 @@ public class OraMacchina {
 
     private String notes;
 
+    @Column(name = "approved_hours")
+    private BigDecimal approvedHours;
+
+    @Column(name = "approved_by")
+    private String approvedBy;
+
+    @Column(name = "approved_at")
+    private Instant approvedAt;
+
     @Version
     @Column(nullable = false)
     private long version;
@@ -73,14 +82,29 @@ public class OraMacchina {
         this.createdAt = at;
     }
 
-    /** Ore, cantiere, provenienza e nota: l'ultimo invio sostituisce i valori (niente somme). */
-    void segna(UUID cantiere, BigDecimal ore, String provenienza, String nota, String utente, Instant at) {
+    /**
+     * Ore, cantiere, provenienza e nota: l'ultimo invio sostituisce i valori (niente somme). Chi approva (capocantiere)
+     * scrive ore già confermate; gli altri (caposquadra) una proposta «in attesa di conferma» che non tocca le ore
+     * confermate fino all'approvazione (voce 1.16g, decisione 20 di Alex).
+     */
+    void segna(UUID cantiere, BigDecimal ore, String provenienza, String nota, boolean approva, String utente,
+               Instant at) {
         this.siteId = cantiere;
         this.hours = ore;
         this.source = provenienza;
         this.notes = nota == null || nota.isBlank() ? null : nota.strip();
         this.updatedBy = utente;
         this.updatedAt = at;
+        if (approva) {
+            this.approvedHours = ore;
+            this.approvedBy = utente;
+            this.approvedAt = at;
+        }
+    }
+
+    /** Ore confermate: le sole che contano nei costi e nel rapportino. */
+    boolean isConfermata() {
+        return approvedHours != null;
     }
 
     void markDeleted(String utente, Instant at) {
@@ -102,6 +126,9 @@ public class OraMacchina {
     public BigDecimal getHours() { return hours; }
     public String getSource() { return source; }
     public String getNotes() { return notes; }
+    public BigDecimal getApprovedHours() { return approvedHours; }
+    /** In attesa di conferma: mai confermate, o proposta diversa dal valore confermato. */
+    public boolean isPending() { return approvedHours == null || approvedHours.compareTo(hours) != 0; }
     public String getUpdatedBy() { return updatedBy; }
     public long getVersion() { return version; }
 }
