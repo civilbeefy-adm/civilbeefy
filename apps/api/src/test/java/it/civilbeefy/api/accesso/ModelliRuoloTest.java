@@ -82,6 +82,17 @@ class ModelliRuoloTest {
     }
 
     @Test
+    void indagineDiMercatoComeDecisoDaAlex() {
+        // Voce 1.18a, docs/moduli/fornitori.md: Capocantiere, Manager, Amministrativo e Proprietà.
+        for (String r : new String[] { "proprieta", "manager", "amministrativo", "capocantiere" }) {
+            assertThat(permessi(r)).as(r).contains("fornitori-indagine:view", "fornitori-indagine:edit");
+        }
+        for (String r : new String[] { "caposquadra", "operaio", "subappaltatore" }) {
+            assertThat(permessi(r)).as(r).doesNotContain("fornitori-indagine:view");
+        }
+    }
+
+    @Test
     void attrezzatureComeDecisoDaAlex() {
         // Il parco lo modificano solo Manager e Proprietà; il capocantiere lo consulta e carica sui cantieri.
         assertThat(permessi("capocantiere")).contains("attrezzature-parco:view", "attrezzature-inventario:edit",

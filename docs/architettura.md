@@ -107,6 +107,12 @@ Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md), con un file
   (`MessaggioIa.attachments`) e risposte solo JSON (`RichiestaIa.jsonOutput`).
   Il materiale usato (1.14c, ADR 0046) sta in `materiale-usato.page.ts` e scrive movimenti `out` con
   `MaterialeUsatoService`; la giacenza è calcolata nella query dell'elenco.
+- **Fornitori, Indagine di mercato** (voce 1.18a, [modulo](moduli/fornitori.md)): `indagine.page.ts` (rubrica per
+  iniziale, ricerca con tutte le parole, categorie con i conteggi, «Da completare») e `azienda.dialog.ts` in
+  `features/fornitori/`, regole pure in `fornitori.regole.ts`, export xlsx in `fornitori.esporta.ts`; tabella Dexie
+  `suppliers`, che conserva anche le aziende trovate negli altri moduli (id `da-completare:<nome normalizzato>`).
+  Nel backend il pacchetto `fornitori/` calcola l'elenco unico unendo `suppliers` ai nomi scritti come testo negli
+  altri moduli (una query SQL, nessuna dipendenza dai loro pacchetti).
 - **Elenco unico** (voce 4.6a, ADR 0068): `shared/elenco/elenco.component.ts` (`app-elenco`) è il modello delle
   pagine-elenco (tabella ordinabile, filtri, ricerca, selezione, tastiera); il dettaglio va in un `mat-drawer` con
   rotta figlia senza componente. Prima pagina: Parco attrezzature.
