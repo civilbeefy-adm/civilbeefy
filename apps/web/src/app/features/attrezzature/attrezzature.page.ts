@@ -7,10 +7,12 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatSelectModule } from '@angular/material/select';
 import { firstValueFrom } from 'rxjs';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { AvvisiService } from '../../shared/avvisi';
+import { DatiImportExcel, ImportaExcelDialog } from '../../shared/importa-excel.dialog';
 import { euro } from '../../shared/euro';
 import { CantieriService } from '../cantieri/cantieri.service';
 import { CALENDARIO_PREDEFINITO, Calendario } from '../gantt/gantt.calendario';
@@ -37,6 +39,7 @@ import {
   sulCantiere,
   testoScadenza,
 } from './attrezzature.model';
+import { RigaImportAttrezzatura, esportaParco, righeImport } from './attrezzature.excel';
 import { AttrezzatureService } from './attrezzature.service';
 import { CaricaDialog, DatiDialogoCarica, EsitoDialogoCarica } from './carica.dialog';
 import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
@@ -70,6 +73,7 @@ const TITOLI: Record<Modo, string> = {
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    MatMenuModule,
     MatSelectModule,
   ],
   template: `
@@ -78,6 +82,25 @@ const TITOLI: Record<Modo, string> = {
         <h1>{{ titolo }}</h1>
         <span class="subtitle">{{ sottotitolo() }}</span>
         <span class="spacer"></span>
+        @if (modo === 'parco') {
+          <button mat-stroked-button [matMenuTriggerFor]="menuExcel" data-testid="equipment-excel">
+            <mat-icon>table_view</mat-icon>Excel<mat-icon iconPositionEnd>arrow_drop_down</mat-icon>
+          </button>
+          <mat-menu #menuExcel="matMenu">
+            <button mat-menu-item [disabled]="daEsportare().length === 0" (click)="esporta()">
+              <mat-icon>download</mat-icon>
+              <span
+                >Esporta in Excel ({{ daEsportare().length }}
+                {{ daEsportare().length === 1 ? 'attrezzatura' : 'attrezzature' }})</span
+              >
+            </button>
+            @if (puo('attrezzature-parco:edit')) {
+              <button mat-menu-item (click)="importa()" data-testid="import-equipment">
+                <mat-icon>upload</mat-icon><span>Importa da Excel</span>
+              </button>
+            }
+          </mat-menu>
+        }
         @if (modo === 'parco' && puo('attrezzature-parco:edit')) {
           <button mat-flat-button (click)="nuova('owned')" data-testid="new-equipment">
             <mat-icon>add</mat-icon>Aggiungi al parco
@@ -644,6 +667,9 @@ export class AttrezzaturePage implements OnInit {
     return this.base().filter((a) => f.prova(a) && corrisponde(a, this.ricerca()));
   });
 
+  /** Le attrezzature mostrate nel parco (con i filtri), senza quelle vendute: quelle che finiscono nel file. */
+  readonly daEsportare = computed(() => this.visibili().filter((a) => !a.soldOn));
+
   readonly sottotitolo = computed(() => {
     const n = this.conta()[''] ?? 0;
     return n === 1 ? '1 attrezzatura' : `${n} attrezzature`;
@@ -825,6 +851,55 @@ export class AttrezzaturePage implements OnInit {
   private puoModificare(a: Attrezzatura | Origine): boolean {
     const origine = typeof a === 'string' ? a : a.origin;
     return this.puo(origine === 'owned' ? 'attrezzature-parco:edit' : 'attrezzature-noleggi:edit');
+  }
+
+  async esporta(): Promise<void> {
+    const lista = this.daEsportare();
+    await esportaParco(
+      lista,
+      lista.some((a) => a.costsVisible),
+      `parco-attrezzature-${new Date().toISOString().slice(0, 10)}.xlsx`,
+    );
+  }
+
+  /** Import da Excel con anteprima (voce 1.16h): le righe confermate si salvano in outbox come le modifiche a mano. */
+  async importa(): Promise<void> {
+    const tutte = this.tutte();
+    const data: DatiImportExcel<RigaImportAttrezzatura> = {
+      titolo: 'Importa il parco da Excel',
+      istruzioni: [
+        'Serve almeno la colonna Nome; le altre sono quelle del modello (Categoria, Matricola o targa, ' +
+          'Marca e modello, Quantità, Con scheda, Costo orario, Stato, Scadenze di revisione, assicurazione e ' +
+          'manutenzione, Note).',
+        "Un'attrezzatura già nel parco si riconosce dalla matricola o targa (o, senza, dal nome) e viene " +
+          "aggiornata, non duplicata. Le celle vuote non cancellano nulla. Vedrai l'anteprima prima di salvare.",
+      ],
+      leggi: (tabella) => righeImport(tabella, tutte),
+      cosa: ['attrezzatura', 'attrezzature'],
+      modello: () => esportaParco([], true, 'modello-parco-attrezzature.xlsx'),
+      testId: 'import-equipment',
+    };
+    const ref = this.dialog.open<
+      ImportaExcelDialog<RigaImportAttrezzatura>,
+      DatiImportExcel<RigaImportAttrezzatura>,
+      RigaImportAttrezzatura[]
+    >(ImportaExcelDialog, { data, width: '720px', maxWidth: '95vw' });
+    const righe = await firstValueFrom(ref.afterClosed());
+    if (!righe?.length) return;
+    await this.service.importa(righe.map((r) => ({ esistente: r.esistente, dati: r.dati! })));
+    const nuove = righe.filter((r) => r.esito === 'nuova').length;
+    const aggiornate = righe.length - nuove;
+    this.avvisi.avvisa(
+      [
+        nuove ? `${nuove} ${nuove === 1 ? 'attrezzatura aggiunta' : 'attrezzature aggiunte'}` : '',
+        aggiornate
+          ? `${aggiornate} ${aggiornate === 1 ? 'attrezzatura aggiornata' : 'attrezzature aggiornate'}`
+          : '',
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    );
+    await this.ricarica();
   }
 
   nuova(origine: Origine): Promise<void> {

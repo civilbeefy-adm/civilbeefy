@@ -1,6 +1,14 @@
 import type { Cell, Row } from 'write-excel-file/browser';
 import { importoDaTesto } from '../contabilita/contabilita.model';
 import type { Tabella } from '../utenti/importa-utenti.logica';
+import {
+  EsitoImport,
+  RigaAnteprima,
+  dataDaTesto,
+  normalizza,
+  siNo,
+  trovaColonne,
+} from '../../shared/import-excel';
 import type { Opzione } from './persona.dialog';
 import {
   DatiPersona,
@@ -92,17 +100,7 @@ export async function esportaPersonale(
 
 // ---------------------------------------------------------------- import
 
-export type EsitoImport = 'nuova' | 'aggiornata' | 'invariata' | 'errore';
-
-export interface RigaImportPersona {
-  /** Numero della riga nel file (la prima è l'intestazione). */
-  riga: number;
-  nome: string;
-  esito: EsitoImport;
-  /** Perché la riga è scartata. */
-  errore?: string;
-  /** Cosa non si è potuto applicare, senza scartare la riga (es. cantiere di chi è in squadra). */
-  avviso?: string;
+export interface RigaImportPersona extends RigaAnteprima {
   /** La persona già in elenco che la riga aggiorna. */
   esistente?: Persona;
   dati?: DatiPersona;
@@ -140,27 +138,6 @@ const NOMI_COLONNA: Record<Campo, readonly string[]> = {
   note: ['note'],
 };
 
-export const normalizza = (t: string) =>
-  t
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-
-/** Indice di ogni colonna riconosciuta nell'intestazione. */
-function colonne(intestazione: readonly string[]): Partial<Record<Campo, number>> {
-  const norm = intestazione.map(normalizza);
-  const trovate: Partial<Record<Campo, number>> = {};
-  for (const [campo, nomi] of Object.entries(NOMI_COLONNA) as [Campo, readonly string[]][]) {
-    const i = norm.findIndex((h) => nomi.includes(h));
-    if (i >= 0) {
-      trovate[campo] = i;
-    }
-  }
-  return trovate;
-}
-
 const TIPI: Record<string, TipoPersona> = {
   ditta: 'company',
   dipendente: 'company',
@@ -172,24 +149,6 @@ const TIPI: Record<string, TipoPersona> = {
   cottimista: 'piecework',
   piecework: 'piecework',
 };
-
-function siNo(v: string): boolean | null {
-  const n = normalizza(v);
-  if (['si', 's', 'x', '1', 'vero', 'true'].includes(n)) return true;
-  if (['no', 'n', '0', 'falso', 'false'].includes(n)) return false;
-  return null;
-}
-
-/** Da `gg/mm/aaaa` o `aaaa-mm-gg` (anche con l'ora) a `aaaa-mm-gg`; null se non è una data. */
-function dataDaTesto(v: string): string | null {
-  let m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(v);
-  if (m) {
-    const iso = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
-    return Number.isNaN(Date.parse(iso)) ? null : iso;
-  }
-  m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v);
-  return m && !Number.isNaN(Date.parse(m[0])) ? m[0] : null;
-}
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -226,7 +185,7 @@ function cercaCantiere(testo: string, cantieri: readonly Opzione[]): Opzione | n
  */
 export function righeImport(tabella: Tabella, ctx: ContestoImport): RigaImportPersona[] {
   const [intestazione = [], ...corpo] = tabella;
-  const col = colonne(intestazione);
+  const col = trovaColonne(intestazione, NOMI_COLONNA);
   if (col.cognome === undefined || col.nome === undefined) {
     throw new Error('Mancano le colonne «Cognome» e «Nome»');
   }
