@@ -171,6 +171,15 @@ Decisioni di Alex del 16/12/2026 (da costruire; dove cambiano una regola già fa
 20. **Ore del caposquadra sempre da approvare**: le ore scritte dal caposquadra sono una **proposta** («In attesa di
     conferma») e contano, anche nei costi, solo dopo l'approvazione del capocantiere. Sostituisce P4 per la parte
     «il caposquadra segna le ore dal registro» e P2 per le ore del caposquadra.
+    **Fatta (voce 1.16g, 18/12/2026)**: ogni riga di ore ha le ore scritte (`hours`, l'ultimo invio) e le **ore
+    confermate** (`approved_hours`, migrazione V43). Chi ha il permesso nuovo `equipment-hours:approve` (Capocantiere,
+    Manager e Proprietà nei ruoli standard) scrive ore già confermate; il caposquadra scrive una proposta «In attesa di
+    conferma». Il capocantiere la **conferma** (pulsante «Conferma» o «Conferma tutte» nel registro «Ore attrezzature»,
+    «Conferma» nel rapportino) o la **corregge** scrivendo le ore giuste, che valgono come confermate. Nei costi
+    industriali, nel totale e nel costo del rapportino contano solo le ore confermate; se il caposquadra propone una
+    correzione su ore già confermate, finché il capocantiere non decide resta valido il valore confermato. Il
+    caposquadra ritira una sua proposta mai confermata, ma non cancella ore confermate (le toglie il capocantiere).
+    Le ore segnate prima di questa voce restano confermate.
 21. **Travaso** tra due cisterne dello stesso cantiere: aggiorna i litri di tutte e due, con gli stessi limiti di
     giacenza e capacità; compare nell'export Excel.
 22. **Import da Excel** delle attrezzature entra nelle prove di fine dicembre: una riga con una matricola già presente
@@ -178,6 +187,11 @@ Decisioni di Alex del 16/12/2026 (da costruire; dove cambiano una regola già fa
 23. **Impegni in conflitto senza rete**: vale il primo arrivato; l'altro riceve un avviso e il suo carico resta «da
     rivedere» (oggi viene solo rifiutato e compare tra i conflitti).
 24. **Notifiche**: segnalazioni aperte e ore da approvare si vedono con il numero in cerchio rosso.
+    **Fatta (voce 1.16g)**: numero rosso sulla voce «Ore attrezzature» (ore in attesa di conferma sui cantieri del
+    proprio ambito, per chi le conferma) e sulla voce «Segnalazioni» (segnalazioni non chiuse, le stesse «da gestire»
+    della pagina, per chi le gestisce con `attrezzature-segnalazioni:edit`); si aggiorna ogni minuto e dopo una
+    conferma o una presa in carico. **Scelta provvisoria**: anche le segnalazioni già prese in carico contano finché
+    non sono chiuse (come «Da gestire» nella pagina).
 25. **Costi e capocantiere**: il capocantiere vede i costi delle attrezzature **nei rapportini**, ma **non i costi
     industriali** del cantiere (Contabilità). Manager, Amministrativo e Proprietà vedono tutto.
     **Fatta (voce 1.16f)**: nel rapportino, sezione «Mezzi presenti», chi vede i costi delle attrezzature vede il costo
@@ -217,5 +231,8 @@ della stessa azienda, costi nascosti a chi non li vede), pagine con Dexie e outb
 `fuel:price`, isolamento tra aziende, `DELETE` ripetuto, costo litri × prezzo), pagina Registro gasolio con export;
 risposte del 15/12/2026: test dei carichi con il prezzo (Capocantiere sì, Caposquadra e Operaio no, altra azienda no)
 e della notifica di riserva (una sola sotto il 20%, di nuovo dopo la risalita, solo ai capocantiere).
+1.16g: migrazione V43, test (proposta del caposquadra senza costo, conferma del capocantiere che entra nei costi,
+correzione proposta che lascia valido il valore confermato, il caposquadra non cancella ore confermate, numeri del
+menu per ambito e per azienda), registro e rapportino con le righe in attesa.
 1.16c: migrazione V30, test (una riga per mezzo e giorno, solo mezzi con scheda sul cantiere, isolamento tra aziende,
 `DELETE` ripetuto, chi scrive e chi legge, costo solo per i mezzi di proprietà), registro e sezione del rapportino.

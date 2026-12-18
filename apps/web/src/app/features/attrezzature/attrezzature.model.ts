@@ -337,7 +337,15 @@ export interface OraMacchina {
   equipmentId: string;
   siteId: string;
   workDate: string;
+  /** Ultimo valore scritto: per il caposquadra è una proposta (voce 1.16g). */
   hours: number;
+  /**
+   * Ore confermate dal capocantiere, le sole che contano nei costi e nel rapportino; `null` se mai confermate.
+   * Assente solo nelle copie locali salvate prima della voce 1.16g, che valevano subito.
+   */
+  approvedHours?: number | null;
+  /** In attesa di conferma: mai confermate o proposta diversa dalle ore confermate. */
+  pending?: boolean;
   /** `report` dal rapportino del giorno, `register` dal registro delle ore. */
   source: 'report' | 'register';
   notes: string | null;
@@ -371,6 +379,11 @@ export function settimanaDi(iso: string): string[] {
 }
 
 /** Somma delle ore (arrotondata ai centesimi). */
+/** Ore che contano (confermate dal capocantiere): `null` se la riga è solo una proposta (voce 1.16g). */
+export function oreConfermate(o: Pick<OraMacchina, 'hours' | 'approvedHours'>): number | null {
+  return o.approvedHours === undefined ? o.hours : o.approvedHours;
+}
+
 export function totaleOre(righe: readonly Pick<OraMacchina, 'hours'>[]): number {
   return Math.round(righe.reduce((s, r) => s + r.hours, 0) * 100) / 100;
 }

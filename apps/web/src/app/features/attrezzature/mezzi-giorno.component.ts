@@ -14,10 +14,12 @@ import {
   OraMacchina,
   costoNoleggio,
   mezziConOre,
+  oreConfermate,
   totaleOre,
 } from './attrezzature.model';
 import { AttrezzatureService } from './attrezzature.service';
 import { OreMacchineService } from './ore-macchine.service';
+import { DaGestireAttrezzatureService } from './da-gestire.service';
 
 /** Ore valide per un mezzo in un giorno: da 0,25 a 24, arrotondate al quarto d'ora. */
 export function oreValide(v: unknown): number | null {
@@ -62,7 +64,9 @@ export function costoDelGiorno(
 /**
  * «Mezzi presenti» del rapportino del giorno (voce 1.16c): i mezzi con scheda del cantiere con le loro ore. Le ore
  * finiscono nella stessa riga del registro delle ore delle Attrezzature (una per mezzo e giorno), quindi segnarle
- * qui o là è la stessa cosa. Chi vede i costi delle attrezzature vede anche il costo di ogni mezzo nel giorno.
+ * qui o là è la stessa cosa. Chi vede i costi delle attrezzature vede anche il costo di ogni mezzo nel giorno. Le ore
+ * proposte dal caposquadra sono «in attesa di conferma» e non contano finché il capocantiere non le conferma o le
+ * corregge (voce 1.16g): ore totali e costo usano solo quelle confermate.
  */
 @Component({
   selector: 'app-mezzi-giorno',
@@ -93,7 +97,14 @@ export function costoDelGiorno(
         <mat-icon class="icona" aria-hidden="true">agriculture</mat-icon>
         <div class="nome">
           <span>{{ r.nome }}</span>
-          @if (r.ora.source === 'register') {
+          @if (r.ora.pending) {
+            <span class="attesa">
+              Proposta del caposquadra: {{ r.ora.hours }} h, in attesa di conferma
+              @if (r.confermate != null) {
+                (confermate: {{ r.confermate }} h)
+              }
+            </span>
+          } @else if (r.ora.source === 'register') {
             <span class="fonte">dal registro delle ore</span>
           }
         </div>
@@ -102,6 +113,11 @@ export function costoDelGiorno(
             {{ euro(r.costo) }}
             <span class="spiega">{{ r.spiegazione }}</span>
           </span>
+        }
+        @if (r.ora.pending && puoConfermare() && !solaLettura()) {
+          <button mat-stroked-button type="button" (click)="conferma(r.ora)">
+            <mat-icon>check</mat-icon>Conferma
+          </button>
         }
         @if (solaLettura()) {
           <span class="ore-lette">{{ r.ora.hours }} h</span>
@@ -217,6 +233,14 @@ export function costoDelGiorno(
     .fonte {
       font: var(--mat-sys-body-small);
     }
+    .attesa {
+      align-self: flex-start;
+      padding: 2px 8px;
+      border-radius: var(--mat-sys-corner-small);
+      font: var(--mat-sys-label-medium);
+      background: var(--mat-sys-tertiary-container);
+      color: var(--mat-sys-on-tertiary-container);
+    }
     .ore {
       width: 110px;
     }
@@ -253,6 +277,7 @@ export class MezziGiornoComponent {
   private readonly attrezzature = inject(AttrezzatureService);
   private readonly service = inject(OreMacchineService);
   private readonly gantt = inject(GanttService);
+  private readonly daGestire = inject(DaGestireAttrezzatureService);
 
   readonly siteId = input.required<string>();
   readonly giorno = input.required<string>();
@@ -268,14 +293,20 @@ export class MezziGiornoComponent {
   protected nuoveOre: number | null = 8;
 
   protected readonly mezziCantiere = computed(() => mezziConOre(this.mezzi(), this.siteId()));
+  protected readonly puoConfermare = computed(() => this.service.puoConfermare());
   protected readonly righe = computed(() => {
     const perId = new Map(this.mezzi().map((m) => [m.id, m]));
     return this.ore().map((ora) => {
       const m = perId.get(ora.equipmentId);
+      const confermate = oreConfermate(ora);
       return {
         ora,
+        confermate,
         nome: m ? this.etichetta(m) : 'Mezzo non più in elenco',
-        ...costoDelGiorno(m, ora.hours, this.giorno(), this.calendario()),
+        // Una proposta mai confermata non costa; una correzione proposta costa il valore confermato.
+        ...(confermate == null
+          ? { costo: null, spiegazione: '' }
+          : costoDelGiorno(m, confermate, this.giorno(), this.calendario())),
       };
     });
   });
@@ -290,7 +321,9 @@ export class MezziGiornoComponent {
     const segnati = new Set(this.ore().map((o) => o.equipmentId));
     return this.mezziCantiere().filter((m) => !segnati.has(m.id));
   });
-  protected readonly totale = computed(() => totaleOre(this.ore()));
+  protected readonly totale = computed(() =>
+    totaleOre(this.righe().map((r) => ({ hours: r.confermate ?? 0 }))),
+  );
 
   constructor() {
     void this.attrezzature
@@ -344,12 +377,19 @@ export class MezziGiornoComponent {
       campo.value = String(o.hours);
       return;
     }
-    if (ore === o.hours) {
+    if (ore === o.hours && !(o.pending && this.puoConfermare())) {
       return;
     }
     const riga = await this.service.segna(this.ore(), { ...o, hours: ore, source: 'report' });
     this.ore.update((l) => l.map((x) => (x.id === riga.id ? riga : x)));
     void this.riallinea();
+  }
+
+  protected async conferma(o: OraMacchina): Promise<void> {
+    const riga = await this.service.conferma(this.ore(), o);
+    this.ore.update((l) => l.map((x) => (x.id === riga.id ? riga : x)));
+    await this.daGestire.aggiornaDopoInvio();
+    await this.carica(this.siteId(), this.giorno());
   }
 
   protected async togli(o: OraMacchina): Promise<void> {

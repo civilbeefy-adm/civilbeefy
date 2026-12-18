@@ -1,4 +1,5 @@
 import { OreDaVerificareService } from '../../features/maestranze/ore-da-verificare.service';
+import { DaGestireAttrezzatureService } from '../../features/attrezzature/da-gestire.service';
 import { DatiAziendaDialog } from '../../features/azienda/dati-azienda.dialog';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, computed, inject, viewChild } from '@angular/core';
@@ -401,9 +402,12 @@ export class ShellComponent {
   readonly profile = inject(ProfiloService);
   readonly notifications = inject(NotificheService);
   private readonly oreDaVerificare = inject(OreDaVerificareService);
+  private readonly attrezzatureDaGestire = inject(DaGestireAttrezzatureService);
   /** Pallini con un numero sulle voci di menu diverse dalle notifiche. */
   protected readonly badgeVoci = computed(() => ({
     '/maestranze/subappalto': this.oreDaVerificare.conteggio(),
+    '/attrezzature/ore': this.attrezzatureDaGestire.oreDaConfermare(),
+    '/attrezzature/segnalazioni': this.attrezzatureDaGestire.segnalazioniAperte(),
   }));
   readonly sync = inject(SincronizzazioneService);
   private readonly dialog = inject(MatDialog);
@@ -477,6 +481,7 @@ export class ShellComponent {
     void this.sync.refreshPending();
     this.sync.startPullPolling();
     this.oreDaVerificare.avvia();
+    this.attrezzatureDaGestire.avvia();
     // Foto scattate senza campo nella sessione precedente: partono appena c'è connessione.
     void this.attachments.uploadPending();
   }

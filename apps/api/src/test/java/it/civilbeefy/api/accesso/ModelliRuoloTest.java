@@ -119,7 +119,7 @@ class ModelliRuoloTest {
     void soloIlRuoloDiSistemaHaRolesManagePerImpostazione() {
         assertThat(ModelliRuolo.STANDARD).noneMatch(m -> m.permessi().contains("roles:manage"));
         assertThat(ModelliRuolo.STANDARD.stream().filter(m -> m.codice().equals("manager")).findFirst().orElseThrow()
-                .versione()).isEqualTo(7);
+                .versione()).isEqualTo(8);
     }
 
     @Test
@@ -139,6 +139,17 @@ class ModelliRuoloTest {
         assertThat(permessi("capocantiere")).contains("fuel:correct");
         for (String r : new String[] { "caposquadra", "operaio" }) {
             assertThat(permessi(r)).as(r).doesNotContain("fuel:correct");
+        }
+    }
+
+    @Test
+    void oreDeiMezziConfermateDalCapocantiere() {
+        // Voce 1.16g, decisione 20 di Alex del 16/12/2026: le ore del caposquadra sono una proposta da confermare.
+        for (String r : new String[] { "proprieta", "manager", "capocantiere" }) {
+            assertThat(permessi(r)).as(r).contains("equipment-hours:approve");
+        }
+        for (String r : new String[] { "amministrativo", "caposquadra", "operaio" }) {
+            assertThat(permessi(r)).as(r).doesNotContain("equipment-hours:approve");
         }
     }
 

@@ -256,15 +256,17 @@ public class CostiIndustrialiService {
             avvisi.add("Attrezzature senza costo: " + String.join(", ", senzaCosto));
         }
         // Mezzi di proprietà: ore segnate (rapportino o registro, una riga per mezzo e giorno) × costo orario. Le ore
-        // dei noleggi non costano: il noleggio è già a canone (voce 1.16c, decisione di Alex del 14/12/2026).
+        // dei noleggi non costano: il noleggio è già a canone (voce 1.16c, decisione di Alex del 14/12/2026). Contano
+        // solo le ore confermate dal capocantiere: una proposta del caposquadra no (voce 1.16g, decisione 20).
         Date dal = from == null ? null : Date.valueOf(from);
         Date al = to == null ? null : Date.valueOf(to);
         List<String> senzaCostoOrario = new ArrayList<>();
         jdbc.query("""
-                SELECT e.id, e.name, e.hourly_cost, sum(h.hours) AS ore
+                SELECT e.id, e.name, e.hourly_cost, sum(h.approved_hours) AS ore
                 FROM equipment_hours h
                 JOIN equipment e ON e.id = h.equipment_id AND e.tenant_id = h.tenant_id
-                WHERE h.tenant_id = ? AND h.site_id = ? AND h.deleted_at IS NULL AND e.origin = 'owned'
+                WHERE h.tenant_id = ? AND h.site_id = ? AND h.deleted_at IS NULL AND h.approved_hours IS NOT NULL
+                  AND e.origin = 'owned'
                   AND e.deleted_at IS NULL
                   AND (?::date IS NULL OR h.work_date >= ?) AND (?::date IS NULL OR h.work_date <= ?)
                 GROUP BY e.id, e.name, e.hourly_cost

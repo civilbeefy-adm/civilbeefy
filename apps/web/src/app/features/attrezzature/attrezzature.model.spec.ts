@@ -8,6 +8,7 @@ import {
   libere,
   mezziConOre,
   settimanaDi,
+  oreConfermate,
   totaleOre,
   maturato,
   scadenze,
@@ -151,3 +152,15 @@ describe('ore delle macchine (1.16c)', () => {
 function carico(equipmentId: string, siteId: string) {
   return { id: `${equipmentId}-${siteId}`, equipmentId, siteId, quantity: 1, version: 0 };
 }
+
+describe('ore da confermare (1.16g)', () => {
+  it('contano solo le ore confermate dal capocantiere', () => {
+    expect(oreConfermate({ hours: 6, approvedHours: null })).toBeNull();
+    expect(oreConfermate({ hours: 8, approvedHours: 6 })).toBe(6);
+    expect(oreConfermate({ hours: 7, approvedHours: 7 })).toBe(7);
+  });
+
+  it('una copia locale salvata prima della voce 1.16g vale come confermata', () => {
+    expect(oreConfermate({ hours: 5 })).toBe(5);
+  });
+});

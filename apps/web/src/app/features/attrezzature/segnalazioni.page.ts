@@ -26,6 +26,7 @@ import {
   SegnalazioneDialog,
 } from './segnalazione.dialog';
 import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
+import { DaGestireAttrezzatureService } from './da-gestire.service';
 
 /**
  * Segnalazioni su attrezzature e mezzi (voce 1.16b). Dal telefono chiunque lavori in cantiere fa «Segnala un
@@ -352,6 +353,7 @@ export class SegnalazioniPage implements OnInit {
   private readonly profile = inject(ProfiloService);
   private readonly dialog = inject(MatDialog);
   private readonly snack = inject(MatSnackBar);
+  private readonly contatori = inject(DaGestireAttrezzatureService);
 
   readonly data = dataIt;
   readonly tipi = ETICHETTE_TIPO_SEGNALAZIONE;
@@ -406,6 +408,8 @@ export class SegnalazioniPage implements OnInit {
   }
 
   private async ricarica(): Promise<void> {
+    // Numero rosso sulla voce «Segnalazioni» (voce 1.16g): dopo una presa in carico o una chiusura.
+    if (this.gestore()) void this.contatori.aggiornaDopoInvio();
     const r = await this.service.segnalazioni();
     this.segnalazioni.set(r.segnalazioni);
     this.offline.set(r.offline);
