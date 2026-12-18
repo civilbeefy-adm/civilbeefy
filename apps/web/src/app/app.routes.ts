@@ -184,6 +184,12 @@ export const routes: Routes = [
           import('./features/fornitori/indagine.page').then((m) => m.IndagineMercatoPage),
       },
       {
+        path: 'fornitori/fatture',
+        canActivate: [permissionGuard('fornitori-fatture:view')],
+        loadComponent: () =>
+          import('./features/fornitori/fatture.page').then((m) => m.FattureManutenzionePage),
+      },
+      {
         path: 'materiali/elenco',
         canActivate: [permissionGuard('materiali-elenco:view')],
         loadComponent: () =>

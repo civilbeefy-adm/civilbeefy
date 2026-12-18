@@ -66,12 +66,19 @@ annullata si può riaprire: torna al passo in cui era. **In ritardo**: `needed_b
   autore, ora): è la storia della richiesta.
 - Documenti della richiesta (computo, disegni, schede tecniche, foto; 10 MB a file) come allegati.
 
-**1.16e — `equipment_maintenance_invoices`**: `equipment_id`, `supplier_name`, `invoice_number`, `invoice_date`,
-`kind` (`ordinary` tagliando / `repair` riparazione / `inspection` revisione o verifica / `tyres` pneumatici o
-cingoli / `other`), `description`, `taxable_amount`, fattura allegata. Lettura con IA: fornitore, numero, data,
-imponibile, cosa è stato fatto, tipo e mezzo (cercato per targa o matricola, poi per nome); se il mezzo non si trova,
-lo sceglie la persona. Per un mezzo con scheda si può aggiornare insieme la «prossima manutenzione» del mezzo.
-Ogni fattura compare nella scheda del mezzo, alla riga «Manutenzioni».
+**1.16e — `equipment_maintenance_invoices`** (V46, costruita): `supplier_name`, `invoice_number`, `invoice_date`,
+`notes` e le **righe** (`lines`, JSONB): una per mezzo, con `equipment_id`, `kind` (`ordinary` tagliando / `repair`
+riparazione / `inspection` revisione o verifica / `tyres` pneumatici o cingoli / `other`), `description`,
+`taxable_amount`, `report_id` (segnalazione chiusa dalla riga) e `next_maintenance_due` (decisione 9). Il totale è la
+somma delle righe. La fattura (PDF o foto) resta allegata (`entityType = equipment_maintenance_invoices`); la
+fattura elettronica XML si legge ma non si allega. Lettura con IA (`POST /api/equipment-maintenance-invoices/read`,
+non salva niente): fornitore, numero, data e una riga per mezzo, con il mezzo cercato per targa o matricola, poi per
+nome; se non si trova, la riga lo mostra «da abbinare» e lo sceglie la persona. Si sceglie qualunque mezzo del parco,
+di proprietà o a noleggio (decisione 11). Una riga con la data aggiorna la «prossima manutenzione» del mezzo; una riga
+collegata a una segnalazione aperta del mezzo la chiude con quel costo (decisione 12, `GET …/open-reports`). Ogni
+riga compare nella scheda del suo mezzo, alla sezione «Manutenzioni» (`GET /api/equipment/{id}/maintenance`): con
+l'importo solo per chi vede la voce Fatture manutenzioni, senza per gli altri (decisione 10). Il fornitore entra
+nell'elenco unico con «Trovata in: Fatture manutenzioni».
 
 ## Ruoli e permessi
 
@@ -104,8 +111,9 @@ voce Fatture manutenzioni.
   scritto), note per l'ufficio, documenti.
 - **Dettaglio richiesta**: dati, azioni secondo il ruolo e lo stato, aziende interpellate (con «offerta arrivata»),
   tabella delle offerte, messaggi e passaggi, documenti, codice della richiesta con «Copia».
-- **Fatture di manutenzione**: elenco con ricerca e filtro per mezzo, totale imponibile; «Carica fattura» con lettura
-  automatica; nella scheda del mezzo la riga «Manutenzioni» con le sue fatture.
+- **Fatture di manutenzione**: elenco con filtro per tipo di intervento, ricerca (fornitore, numero, mezzo,
+  intervento) e imponibile delle fatture mostrate; «Carica fattura» con lettura automatica e righe per mezzo; nella
+  scheda del mezzo la sezione «Manutenzioni» con le sue righe.
 
 Notifiche (modulo `notifiche/`): all'ufficio per ogni richiesta nuova; al richiedente a ogni cambio di stato e a ogni
 messaggio dell'ufficio; al cantiere quando la richiesta è ordinata (fornitore e consegna prevista).
@@ -162,3 +170,12 @@ costo della riga). Se 1.18b non sta in una sessione, si divide: richieste e offe
 6. **Prezzo dell'ordine subito**: l'ordine è diviso per materiale e il suo prezzo unitario è quello che conta nei DDT.
 7. **Posta**: la lettura automatica delle offerte dalle mail si fa dopo, a parte.
 8. **Ordine delle parti**: 1.18a elenco, poi 1.16e fatture di manutenzione, poi 1.18b richieste di offerta.
+
+Decisioni di Alex sulla 1.16e (18/12/2026):
+
+9. **Righe per mezzo**: una fattura ha una riga per mezzo (mezzo, tipo, descrizione, imponibile); ogni mezzo vede la
+   sua parte.
+10. **Interventi senza importi**: la sezione «Manutenzioni» della scheda del mezzo la vede anche chi non ha la voce
+    Fatture manutenzioni, ma senza importi (data, officina, cosa è stato fatto).
+11. **Proprietà e noleggio**: si sceglie qualunque mezzo del parco, di proprietà o a noleggio.
+12. **Collegamento facoltativo**: una riga può chiudere una segnalazione aperta del mezzo (1.16b), con quel costo.
