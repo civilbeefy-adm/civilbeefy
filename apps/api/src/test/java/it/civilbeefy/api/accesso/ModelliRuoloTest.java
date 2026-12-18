@@ -13,7 +13,8 @@ class ModelliRuoloTest {
 
     private final CatalogoPermessi catalogo = new CatalogoPermessi(List.of(new PermessiNucleo(), new PermessiMenu(),
             new it.civilbeefy.api.contabilita.PermessiContabilita(),
-            new it.civilbeefy.api.attrezzature.PermessiAttrezzature()));
+            new it.civilbeefy.api.attrezzature.PermessiAttrezzature(),
+            new it.civilbeefy.api.fornitori.PermessiFornitori()));
 
     @Test
     void ogniPermessoDeiModelliEsisteNelCatalogo() {
@@ -62,8 +63,11 @@ class ModelliRuoloTest {
         assertThat(permessi("amministrativo")).containsAll(VociMenu.modifica(VociMenu.Area.DIREZIONE))
                 .contains("materiali-ddt:view", "materiali-elenco:view", "attachments:read")
                 .doesNotContain("materiali-ddt:edit", "materiali-elenco:edit");
-        assertThat(permessi("manager")).containsAll(VociMenu.modifica(VociMenu.Area.DIREZIONE,
+        // Tranne «chiedere un'offerta», che fa solo il capocantiere (voce 1.18b, decisione 2).
+        Set<String> vociManager = new java.util.HashSet<>(VociMenu.modifica(VociMenu.Area.DIREZIONE,
                 VociMenu.Area.COORDINAMENTO, VociMenu.Area.CANTIERE));
+        vociManager.remove("fornitori-offerte:edit");
+        assertThat(permessi("manager")).containsAll(vociManager);
         assertThat(permessi("subappaltatore")).isEmpty();
     }
 
