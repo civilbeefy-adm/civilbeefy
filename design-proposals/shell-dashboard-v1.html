@@ -1,0 +1,831 @@
+<!doctype html>
+<html lang="it" data-tema="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Civil Beefy · Proposta shell e dashboard «Oggi» (v1)</title>
+<meta name="claude:search" content="Prototipo interattivo della pagina iniziale di un gestionale per cantieri edili: barra superiore con cantiere corrente, menu laterale, coda delle azioni da fare, semaforo cantieri, costi, ore e scadenze dei mezzi. Si prova la ricerca rapida Ctrl K, il cambio cantiere, il tema scuro e gli stati di caricamento, vuoto, errore e offline.">
+<!--
+  OBIETTIVO
+  Ridisegno della cornice dell'app (barra superiore + menu) e della pagina iniziale.
+  Oggi la barra superiore ospita fino a 9 elementi (logo, cantiere, azienda, conflitti, modifiche in coda,
+  selettore layout, selettore tema, campanella, profilo): il contesto più importante, il cantiere corrente,
+  compete con impostazioni usate una volta al mese. La dashboard mostra numeri, ma non dice «cosa devo fare adesso».
+
+  SCELTE CHIAVE
+  1. Barra superiore a 3 zone: identità + contesto (cantiere) | ricerca globale (Ctrl K) | stato e persona.
+     Tema e disposizione del menu passano nel menu del profilo (preferenze, non azioni).
+  2. Un solo indicatore di sincronizzazione con 3 stati (allineato / N in coda / offline) e un pannello di dettaglio:
+     sostituisce i due pulsanti separati «conflitti» e «modifiche in coda».
+  3. Menu raggruppato per frequenza d'uso (Operatività / Gestione / Azienda), voci «in arrivo» marcate e disattivate.
+  4. Dashboard «Oggi»: prima la coda delle azioni (cose da approvare, da chiudere, in scadenza), poi i numeri.
+     Ogni scheda d'azione porta direttamente alla pagina filtrata: un clic invece di tre.
+  5. Su telefono: barra di navigazione in basso con le 4 destinazioni del lavoro in cantiere + «Altro».
+  6. Palette comandi con pagine E azioni («Nuovo rapportino», «Registra ore»), non solo pagine.
+
+  TOKEN
+  Gli stessi nomi di Angular Material 3 (--mat-sys-*), con i valori della palette del marchio (#0B5C8E / #F2B300),
+  più pochi token --app-* nuovi: success/warning container, bordo dei controlli a 3:1, spazi, ombre, movimento.
+  Nessuna dipendenza esterna: icone SVG inline (disegno in stile Lucide, ISC), font di sistema.
+-->
+<style>
+/* ---- Design token (nomi identici a Angular Material 3: --mat-sys-*; i nuovi hanno prefisso --app-*) ---- */
+:root { color-scheme: light dark; }
+:root[data-tema="chiaro"] { color-scheme: light; }
+:root[data-tema="scuro"] { color-scheme: dark; }
+:root[data-theme="light"]:not([data-tema="scuro"]) { color-scheme: light; }
+:root[data-theme="dark"]:not([data-tema="chiaro"]) { color-scheme: dark; }
+:root {
+  --mat-sys-primary: light-dark(#0b5c8e, #96ccff);
+  --mat-sys-on-primary: light-dark(#ffffff, #003353);
+  --mat-sys-primary-container: light-dark(#cee5ff, #004a75);
+  --mat-sys-on-primary-container: light-dark(#001d32, #cee5ff);
+  --mat-sys-tertiary: #f2b300;
+  --mat-sys-on-tertiary: #1d1d1b;
+  --mat-sys-surface: light-dark(#f8f9fe, #111417);
+  --mat-sys-surface-container-lowest: light-dark(#ffffff, #0c0e12);
+  --mat-sys-surface-container-low: light-dark(#f2f3f8, #191c1f);
+  --mat-sys-surface-container: light-dark(#eceef2, #1d2023);
+  --mat-sys-surface-container-high: light-dark(#e7e8ed, #272a2e);
+  --mat-sys-surface-container-highest: light-dark(#e1e2e7, #323539);
+  --mat-sys-on-surface: light-dark(#191c1f, #e1e2e7);
+  --mat-sys-on-surface-variant: light-dark(#41474f, #c1c7d0);
+  --mat-sys-outline: light-dark(#717880, #8b919a);
+  --mat-sys-outline-variant: light-dark(#c1c7d0, #41474f);
+  --mat-sys-error: light-dark(#ba1a1a, #ffb4ab);
+  --mat-sys-error-container: light-dark(#ffdad6, #93000a);
+  --mat-sys-on-error-container: light-dark(#410002, #ffdad6);
+  --mat-sys-inverse-surface: light-dark(#2e3134, #e1e2e7);
+  --mat-sys-inverse-on-surface: light-dark(#eff0f5, #2e3134);
+  --mat-sys-inverse-primary: light-dark(#96ccff, #0b5c8e);
+  /* Semantici aggiunti (oggi esistono solo --app-success / --app-warning come colore singolo) */
+  --app-success: light-dark(#1b6b3a, #7fd99a);
+  --app-success-container: light-dark(#d7f5df, #0f3a1f);
+  --app-on-success-container: light-dark(#0f4d28, #b6f2c6);
+  --app-warning: light-dark(#8a5a00, #ffc94d);
+  --app-warning-container: light-dark(#fff1c7, #4d3800);
+  --app-on-warning-container: light-dark(#4d3800, #ffe08a);
+  /* Bordo dei controlli: ≥ 3:1 sul fondo (WCAG 1.4.11), al posto di outline-variant (1,7:1) */
+  --app-control-border: var(--mat-sys-outline);
+  /* Forme, spazi, ombre, movimento */
+  --mat-sys-corner-small: 6px; --mat-sys-corner-medium: 8px; --mat-sys-corner-large: 12px; --mat-sys-corner-full: 999px;
+  --app-space-1: 4px; --app-space-2: 8px; --app-space-3: 12px; --app-space-4: 16px; --app-space-5: 24px; --app-space-6: 32px;
+  --app-shadow-1: 0 1px 2px rgb(0 0 0 / .06), 0 1px 3px rgb(0 0 0 / .08);
+  --app-shadow-3: 0 8px 24px rgb(0 0 0 / .16), 0 2px 6px rgb(0 0 0 / .08);
+  --app-motion-fast: 120ms; --app-motion-medium: 220ms; --app-ease: cubic-bezier(.2, 0, 0, 1);
+  /* Tipografia: nel prodotto Inter Variable (testo) e Archivo Variable (titoli), inclusi nell'app */
+  --app-font-text: 'Inter Variable', Inter, 'Segoe UI', Roboto, system-ui, sans-serif;
+  --app-font-brand: 'Archivo Variable', Archivo, 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body { font: 400 14px/1.45 var(--app-font-text); background: var(--mat-sys-surface-container-low); color: var(--mat-sys-on-surface); -webkit-font-smoothing: antialiased; }
+.i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.i.s { width: 16px; height: 16px; } .i.l { width: 24px; height: 24px; }
+:focus-visible { outline: 2px solid var(--mat-sys-primary); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.skip-link { position: absolute; left: 8px; top: 8px; z-index: 1000; padding: 8px 16px; border-radius: var(--mat-sys-corner-small); background: var(--mat-sys-primary); color: var(--mat-sys-on-primary); font-weight: 600; text-decoration: none; transform: translateY(-150%); }
+.skip-link:focus { transform: none; }
+/* Pulsanti (equivalenti di mat-flat-button, mat-stroked-button, mat-button, mat-icon-button) */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: var(--mat-sys-corner-medium); border: 1px solid transparent; font: 600 14px/1 var(--app-font-text); cursor: pointer; background: none; color: var(--mat-sys-primary); transition: background var(--app-motion-fast), box-shadow var(--app-motion-fast); text-decoration: none; white-space: nowrap; }
+.btn:hover { background: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent); }
+.btn.flat { background: var(--mat-sys-primary); color: var(--mat-sys-on-primary); }
+.btn.flat:hover { background: color-mix(in srgb, var(--mat-sys-primary) 88%, var(--mat-sys-on-primary)); box-shadow: var(--app-shadow-1); }
+.btn.tonal { background: var(--mat-sys-primary-container); color: var(--mat-sys-on-primary-container); }
+.btn.stroked { border-color: var(--app-control-border); }
+.btn.icon { width: 40px; padding: 0; border-radius: var(--mat-sys-corner-full); color: var(--mat-sys-on-surface-variant); }
+.btn.icon:hover { background: color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+kbd { font: 600 11px/1 var(--app-font-text); padding: 3px 6px; border-radius: 4px; border: 1px solid var(--mat-sys-outline-variant); border-bottom-width: 2px; color: var(--mat-sys-on-surface-variant); background: var(--mat-sys-surface-container-lowest); }
+/* Stati con icona + parola, mai solo colore */
+.stato { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px 2px 6px; border-radius: var(--mat-sys-corner-full); font: 600 12px/20px var(--app-font-text); white-space: nowrap; }
+.stato .i { width: 14px; height: 14px; }
+.stato.ok { background: var(--app-success-container); color: var(--app-on-success-container); }
+.stato.attenzione { background: var(--app-warning-container); color: var(--app-on-warning-container); }
+.stato.critico { background: var(--mat-sys-error-container); color: var(--mat-sys-on-error-container); }
+.stato.info { background: var(--mat-sys-primary-container); color: var(--mat-sys-on-primary-container); }
+.stato.neutro { background: var(--mat-sys-surface-container-high); color: var(--mat-sys-on-surface-variant); }
+/* Scheletri di caricamento */
+.sk { position: relative; overflow: hidden; background: var(--mat-sys-surface-container-high); border-radius: 6px; }
+.sk::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--mat-sys-surface-container-lowest) 60%, transparent), transparent); animation: luccichio 1.4s infinite; }
+@keyframes luccichio { to { transform: translateX(100%); } }
+/* Toast (equivalente di MatSnackBar con azione «Annulla») */
+.toast-zona { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 900; display: grid; gap: 8px; pointer-events: none; }
+.toast { pointer-events: auto; display: flex; align-items: center; gap: 12px; min-width: 300px; max-width: min(560px, calc(100vw - 32px)); padding: 10px 10px 10px 16px; border-radius: var(--mat-sys-corner-medium); background: var(--mat-sys-inverse-surface); color: var(--mat-sys-inverse-on-surface); box-shadow: var(--app-shadow-3); animation: entra var(--app-motion-medium) var(--app-ease); }
+.toast span { flex: 1; }
+.toast .btn { color: var(--mat-sys-inverse-primary); min-height: 36px; }
+@keyframes entra { from { opacity: 0; transform: translateY(12px); } }
+/* Barra dei controlli del prototipo (non fa parte del design) */
+.proto { position: fixed; right: 12px; bottom: 12px; z-index: 950; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: calc(100vw - 24px); padding: 6px 8px; border-radius: 10px; border: 1px dashed var(--mat-sys-outline); background: var(--mat-sys-surface-container-lowest); box-shadow: var(--app-shadow-3); font-size: 12px; }
+.proto strong { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--mat-sys-on-surface-variant); padding: 0 4px; }
+.proto button { font: 600 12px var(--app-font-text); padding: 6px 10px; border-radius: 6px; border: 1px solid var(--mat-sys-outline-variant); background: none; color: var(--mat-sys-on-surface); cursor: pointer; }
+.proto button[aria-pressed="true"] { background: var(--mat-sys-primary); color: var(--mat-sys-on-primary); border-color: transparent; }
+
+
+/* ---------------------------------------------------------------- cornice */
+.app { display: grid; grid-template-rows: auto 1fr; height: 100vh; height: 100dvh; }
+.topbar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; height: 60px; padding: 0 12px 0 8px; background: var(--mat-sys-surface-container-lowest); border-bottom: 1px solid var(--mat-sys-outline-variant); position: relative; z-index: 5; }
+.topbar::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; background: linear-gradient(90deg, var(--mat-sys-tertiary) 0 72px, transparent 72px); }
+.zona { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.marchio { display: flex; align-items: center; gap: 10px; padding: 0 8px; color: var(--mat-sys-on-surface); text-decoration: none; font: 700 17px/1 var(--app-font-brand); font-stretch: 88%; letter-spacing: -.01em; }
+.esagono { width: 30px; height: 34px; display: grid; place-items: center; background: var(--mat-sys-primary); color: var(--mat-sys-on-primary); clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%); }
+.esagono .i { width: 16px; height: 16px; }
+.contesto { display: flex; align-items: center; gap: 10px; min-width: 0; max-width: 320px; height: 44px; padding: 0 10px 0 8px; border: 1px solid var(--app-control-border); border-radius: var(--mat-sys-corner-medium); background: var(--mat-sys-surface); color: var(--mat-sys-on-surface); cursor: pointer; text-align: left; font: inherit; }
+.contesto:hover { background: var(--mat-sys-surface-container); }
+.contesto .pallino { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px; background: var(--mat-sys-tertiary); color: var(--mat-sys-on-tertiary); flex: none; }
+.contesto .testi { display: grid; min-width: 0; line-height: 1.15; }
+.contesto small { font-size: 11px; color: var(--mat-sys-on-surface-variant); text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+.contesto b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.ricerca { justify-self: center; width: min(100%, 520px); display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 8px 0 12px; border-radius: var(--mat-sys-corner-full); border: 1px solid var(--app-control-border); background: var(--mat-sys-surface); color: var(--mat-sys-on-surface-variant); font: inherit; cursor: text; }
+.ricerca:hover { background: var(--mat-sys-surface-container); }
+.ricerca span { flex: 1; text-align: left; }
+.sync { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px 0 10px; border-radius: var(--mat-sys-corner-full); border: 0; font: 600 13px var(--app-font-text); cursor: pointer; }
+.sync[data-stato="ok"] { background: transparent; color: var(--app-success); }
+.sync[data-stato="coda"] { background: var(--app-warning-container); color: var(--app-on-warning-container); }
+.sync[data-stato="offline"] { background: var(--mat-sys-inverse-surface); color: var(--mat-sys-inverse-on-surface); }
+.sync[data-stato="ok"] .etichetta-lunga { color: var(--mat-sys-on-surface-variant); font-weight: 500; }
+.campanella { position: relative; }
+.badge { position: absolute; top: 3px; right: 2px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--mat-sys-tertiary); color: var(--mat-sys-on-tertiary); font: 700 11px/18px var(--app-font-text); text-align: center; box-shadow: 0 0 0 2px var(--mat-sys-surface-container-lowest); }
+.avatar { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--mat-sys-primary-container); color: var(--mat-sys-on-primary-container); font: 700 13px var(--app-font-text); border: 0; cursor: pointer; }
+.corpo { display: grid; grid-template-columns: auto minmax(0, 1fr); min-height: 0; }
+
+/* ---------------------------------------------------------------- menu laterale */
+.nav { width: 248px; display: flex; flex-direction: column; gap: 2px; padding: 12px 8px; overflow-y: auto; background: var(--mat-sys-surface-container-lowest); border-right: 1px solid var(--mat-sys-outline-variant); transition: width var(--app-motion-medium) var(--app-ease); }
+.nav h2 { margin: 14px 12px 6px; font: 700 11px/1 var(--app-font-text); letter-spacing: .08em; text-transform: uppercase; color: var(--mat-sys-on-surface-variant); }
+.nav h2:first-of-type { margin-top: 4px; }
+.voce { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: var(--mat-sys-corner-medium); color: var(--mat-sys-on-surface); text-decoration: none; font-weight: 500; white-space: nowrap; position: relative; }
+.voce:hover { background: var(--mat-sys-surface-container); }
+.voce[aria-current="page"] { background: var(--mat-sys-primary-container); color: var(--mat-sys-on-primary-container); font-weight: 650; }
+.voce[aria-current="page"]::before { content: ''; position: absolute; left: -8px; top: 8px; bottom: 8px; width: 4px; border-radius: 0 4px 4px 0; background: var(--mat-sys-primary); }
+.voce .conta { margin-left: auto; min-width: 22px; padding: 0 6px; border-radius: 10px; background: var(--mat-sys-tertiary); color: var(--mat-sys-on-tertiary); font: 700 11px/20px var(--app-font-text); text-align: center; }
+.voce[aria-disabled="true"] { color: var(--mat-sys-on-surface-variant); cursor: default; }
+.voce[aria-disabled="true"]:hover { background: none; }
+.voce .presto { margin-left: auto; font: 600 10px/1 var(--app-font-text); text-transform: uppercase; letter-spacing: .05em; padding: 4px 6px; border-radius: 4px; border: 1px solid var(--mat-sys-outline-variant); }
+.nav .riduci { margin-top: auto; }
+.app.ridotto .nav { width: 64px; }
+.app.ridotto .nav h2, .app.ridotto .voce .etichetta, .app.ridotto .voce .presto { display: none; }
+.app.ridotto .voce .conta { position: absolute; top: 2px; right: 2px; min-width: 16px; padding: 0 4px; font-size: 10px; line-height: 16px; }
+.app.ridotto .riduci .i { transform: rotate(180deg); }
+
+/* ---------------------------------------------------------------- pagina */
+main { overflow-y: auto; min-width: 0; }
+main:focus { outline: none; }
+.pagina { max-width: 1440px; margin: 0 auto; padding: 24px 28px 96px; }
+.testata { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px 24px; margin-bottom: 20px; }
+.testata h1 { margin: 0; font: 650 28px/1.15 var(--app-font-brand); font-stretch: 88%; letter-spacing: -.015em; text-wrap: balance; }
+.testata p { margin: 4px 0 0; color: var(--mat-sys-on-surface-variant); }
+.testata .azioni { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+.sezione-titolo { display: flex; align-items: baseline; gap: 10px; margin: 28px 0 12px; }
+.sezione-titolo h2 { margin: 0; font: 650 16px/1.2 var(--app-font-text); }
+.sezione-titolo span { color: var(--mat-sys-on-surface-variant); font-size: 13px; }
+
+/* coda delle azioni */
+.coda { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; list-style: none; margin: 0; padding: 0; }
+.azione { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; height: 100%; padding: 14px 14px 14px 12px; border-radius: var(--mat-sys-corner-large); background: var(--mat-sys-surface-container-lowest); border: 1px solid var(--mat-sys-outline-variant); color: inherit; text-decoration: none; transition: border-color var(--app-motion-fast), transform var(--app-motion-fast), box-shadow var(--app-motion-fast); }
+.azione:hover { border-color: var(--mat-sys-outline); box-shadow: var(--app-shadow-1); transform: translateY(-1px); }
+.azione .ico { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; }
+.azione[data-tono="critico"] .ico { background: var(--mat-sys-error-container); color: var(--mat-sys-on-error-container); }
+.azione[data-tono="attenzione"] .ico { background: var(--app-warning-container); color: var(--app-on-warning-container); }
+.azione[data-tono="info"] .ico { background: var(--mat-sys-primary-container); color: var(--mat-sys-on-primary-container); }
+.azione b { display: block; font-size: 22px; line-height: 1.1; font-variant-numeric: tabular-nums; font-family: var(--app-font-brand); }
+.azione span { display: block; color: var(--mat-sys-on-surface-variant); font-size: 13px; }
+.azione > .i { color: var(--mat-sys-on-surface-variant); }
+
+/* griglia a blocchi (bento) */
+.bento { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
+.blocco { grid-column: span 4; display: flex; flex-direction: column; min-width: 0; padding: 16px 18px 18px; border-radius: var(--mat-sys-corner-large); background: var(--mat-sys-surface-container-lowest); border: 1px solid var(--mat-sys-outline-variant); }
+.blocco.l6 { grid-column: span 6; } .blocco.l8 { grid-column: span 8; }
+.blocco header { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.blocco h3 { margin: 0; font: 650 15px/1.2 var(--app-font-text); display: flex; align-items: center; gap: 8px; }
+.blocco h3 .i { color: var(--mat-sys-primary); }
+.blocco header a { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--mat-sys-primary); text-decoration: none; display: inline-flex; align-items: center; gap: 2px; }
+.blocco header a:hover { text-decoration: underline; }
+.semaforo { list-style: none; margin: 0; padding: 0; display: grid; }
+.semaforo li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--mat-sys-outline-variant); }
+.semaforo li:first-child { border-top: 0; }
+.semaforo .nome { min-width: 0; }
+.semaforo .nome b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.semaforo .nome span { font-size: 12px; color: var(--mat-sys-on-surface-variant); }
+.avanz { width: 120px; }
+.avanz .barra { display: block; height: 6px; border-radius: 3px; background: var(--mat-sys-surface-container-high); overflow: hidden; }
+.avanz .barra i { display: block; height: 100%; background: var(--mat-sys-primary); border-radius: 3px; }
+.avanz .barra i { width: 0; }
+.avanz small { display: flex; justify-content: space-between; font-size: 11px; color: var(--mat-sys-on-surface-variant); margin-top: 4px; font-variant-numeric: tabular-nums; }
+.kpi { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.kpi b { font: 650 30px/1 var(--app-font-brand); font-stretch: 92%; font-variant-numeric: tabular-nums; }
+.delta { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 600; }
+.delta.su { color: var(--app-success); } .delta.giu { color: var(--mat-sys-error); }
+.nota { font-size: 12px; color: var(--mat-sys-on-surface-variant); margin: 6px 0 0; }
+.grafico { margin-top: auto; padding-top: 12px; }
+.grafico svg { width: 100%; height: 84px; display: block; overflow: visible; }
+.colonne { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; align-items: end; height: 150px; margin-top: auto; padding-top: 16px; }
+.colonna { display: grid; grid-template-rows: auto 1fr auto; justify-items: center; height: 100%; gap: 4px; font-size: 12px; color: var(--mat-sys-on-surface-variant); font-variant-numeric: tabular-nums; }
+.colonna .asta { align-self: end; width: 100%; max-width: 56px; border-radius: 6px 6px 2px 2px; background: var(--mat-sys-primary); }
+.colonna.oggi .asta { background: repeating-linear-gradient(135deg, var(--mat-sys-tertiary) 0 6px, color-mix(in srgb, var(--mat-sys-tertiary) 60%, transparent) 6px 12px); }
+.colonna.oggi b { color: var(--mat-sys-on-surface); }
+.grafico .asse { stroke: var(--mat-sys-outline-variant); }
+.grafico .barra-g { fill: var(--mat-sys-primary); }
+.grafico .barra-g.oggi { fill: var(--mat-sys-tertiary); }
+.grafico text { fill: var(--mat-sys-on-surface-variant); font: 500 11px var(--app-font-text); }
+.grafico .linea { fill: none; stroke: var(--mat-sys-primary); stroke-width: 2; }
+.grafico .area { fill: color-mix(in srgb, var(--mat-sys-primary) 14%, transparent); }
+.scadenze { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.scadenze li { display: flex; align-items: center; gap: 10px; }
+.scadenze li .cosa { flex: 1; min-width: 0; }
+.scadenze li .cosa b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scadenze li .cosa span { font-size: 12px; color: var(--mat-sys-on-surface-variant); }
+.attivita { list-style: none; margin: 0; padding: 0; position: relative; }
+.attivita li { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; padding: 8px 0; align-items: start; }
+.attivita .punto { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--mat-sys-surface-container); color: var(--mat-sys-on-surface-variant); }
+.attivita .punto .i { width: 14px; height: 14px; }
+.attivita time { font-size: 12px; color: var(--mat-sys-on-surface-variant); white-space: nowrap; }
+
+/* stati del prototipo */
+.vuoto, .errore { display: grid; justify-items: center; text-align: center; gap: 8px; padding: 48px 24px; border: 1px dashed var(--mat-sys-outline-variant); border-radius: var(--mat-sys-corner-large); background: var(--mat-sys-surface-container-lowest); }
+.vuoto .grande, .errore .grande { width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; background: var(--app-success-container); color: var(--app-on-success-container); }
+.errore .grande { background: var(--mat-sys-error-container); color: var(--mat-sys-on-error-container); }
+.vuoto h3, .errore h3 { margin: 8px 0 0; font: 650 18px var(--app-font-brand); }
+.vuoto p, .errore p { margin: 0; max-width: 46ch; color: var(--mat-sys-on-surface-variant); }
+[hidden] { display: none !important; }
+.banner-offline { display: flex; align-items: center; gap: 12px; padding: 10px 14px; margin-bottom: 16px; border-radius: var(--mat-sys-corner-medium); background: var(--mat-sys-inverse-surface); color: var(--mat-sys-inverse-on-surface); }
+.banner-offline span { flex: 1; }
+
+/* ---------------------------------------------------------------- pannelli a comparsa (popover) */
+.pop { position: fixed; z-index: 20; min-width: 280px; padding: 8px; border-radius: var(--mat-sys-corner-large); background: var(--mat-sys-surface-container-lowest); border: 1px solid var(--mat-sys-outline-variant); box-shadow: var(--app-shadow-3); animation: pop var(--app-motion-medium) var(--app-ease); }
+@keyframes pop { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
+.pop h3 { margin: 6px 10px 8px; font: 700 11px/1 var(--app-font-text); text-transform: uppercase; letter-spacing: .07em; color: var(--mat-sys-on-surface-variant); }
+.opzione { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 10px; border: 0; border-radius: var(--mat-sys-corner-medium); background: none; color: var(--mat-sys-on-surface); font: inherit; text-align: left; cursor: pointer; text-decoration: none; }
+.opzione:hover, .opzione:focus-visible { background: var(--mat-sys-surface-container); }
+.opzione[aria-selected="true"], .opzione[aria-checked="true"] { background: var(--mat-sys-primary-container); color: var(--mat-sys-on-primary-container); }
+.opzione small { display: block; font-size: 12px; color: var(--mat-sys-on-surface-variant); }
+.opzione[aria-selected="true"] small { color: inherit; opacity: .85; }
+.opzione .dx { margin-left: auto; }
+.segmentato { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 0 6px 8px; padding: 4px; border-radius: var(--mat-sys-corner-medium); background: var(--mat-sys-surface-container); }
+.segmentato button { min-height: 36px; border: 0; border-radius: 6px; background: none; color: var(--mat-sys-on-surface); font: 600 12px var(--app-font-text); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+.segmentato button[aria-pressed="true"] { background: var(--mat-sys-surface-container-lowest); box-shadow: var(--app-shadow-1); }
+.separatore { height: 1px; margin: 6px 4px; background: var(--mat-sys-outline-variant); }
+.persona { display: flex; gap: 10px; align-items: center; padding: 6px 10px 10px; }
+.persona small { display: block; color: var(--mat-sys-on-surface-variant); }
+
+/* ---------------------------------------------------------------- palette comandi */
+dialog.palette { width: min(640px, calc(100vw - 24px)); margin: 10vh auto auto; padding: 0; border: 1px solid var(--mat-sys-outline-variant); border-radius: 16px; background: var(--mat-sys-surface-container-lowest); color: var(--mat-sys-on-surface); box-shadow: var(--app-shadow-3); }
+dialog.palette[open] { animation: pop var(--app-motion-medium) var(--app-ease); }
+dialog::backdrop { background: rgb(0 0 0 / .32); backdrop-filter: blur(2px); }
+.palette .campo { display: flex; align-items: center; gap: 12px; padding: 0 16px; height: 56px; border-bottom: 1px solid var(--mat-sys-outline-variant); }
+.palette .campo:focus-within { box-shadow: inset 0 -2px 0 var(--mat-sys-primary); }
+.palette input { flex: 1; min-width: 0; border: 0; outline: none; background: none; color: inherit; font: 400 17px var(--app-font-text); }
+.palette ul { list-style: none; margin: 0; padding: 8px; max-height: min(420px, 60vh); overflow-y: auto; }
+.palette li[role="presentation"] { padding: 10px 10px 4px; font: 700 11px/1 var(--app-font-text); text-transform: uppercase; letter-spacing: .07em; color: var(--mat-sys-on-surface-variant); }
+.palette li[role="option"] { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 6px 10px; border-radius: var(--mat-sys-corner-medium); cursor: pointer; }
+.palette li[role="option"] .percorso { margin-left: auto; font-size: 12px; color: var(--mat-sys-on-surface-variant); }
+.palette li[aria-selected="true"] { background: var(--mat-sys-primary-container); color: var(--mat-sys-on-primary-container); }
+.palette li[aria-selected="true"] .percorso { color: inherit; }
+.palette mark { background: none; color: inherit; font-weight: 700; text-decoration: underline; text-decoration-color: var(--mat-sys-tertiary); text-decoration-thickness: 3px; text-underline-offset: 2px; }
+.palette footer { display: flex; gap: 16px; padding: 10px 16px; border-top: 1px solid var(--mat-sys-outline-variant); font-size: 12px; color: var(--mat-sys-on-surface-variant); }
+.palette footer span { display: inline-flex; gap: 6px; align-items: center; }
+.palette .nessuno { padding: 28px; text-align: center; color: var(--mat-sys-on-surface-variant); }
+
+/* ---------------------------------------------------------------- telefono */
+.bottom-nav { display: none; }
+@media (max-width: 1100px) {
+  .bento .blocco, .bento .blocco.l6 { grid-column: span 6; }
+  .bento .blocco.l8 { grid-column: span 12; }
+  .ricerca span, .ricerca kbd { display: none; }
+  .ricerca { width: 40px; padding: 0; justify-content: center; justify-self: end; }
+}
+@media (max-width: 760px) {
+  .topbar { grid-template-columns: minmax(0, 1fr) auto; gap: 4px; padding: 0 6px; height: 56px; }
+  .topbar .zona:first-child { flex: 1; } .contesto { flex: 1; min-width: 0; }
+  .campanella { display: none; }
+  .marchio span { display: none; }
+  .contesto { max-width: none; width: 100%; height: 40px; }
+  .contesto small { display: none; }
+  .sync .etichetta-lunga { display: none; }
+  .ricerca { display: none; }
+  .nav { display: none; }
+  .corpo { grid-template-columns: 1fr; }
+  .pagina { padding: 16px 14px 96px; }
+  .testata h1 { font-size: 24px; }
+  .testata .azioni { margin-left: 0; width: 100%; }
+  .testata .azioni .btn { flex: 1; min-height: 44px; }
+  .bento .blocco, .bento .blocco.l6, .bento .blocco.l8 { grid-column: span 12; }
+  .coda { grid-template-columns: 1fr; }
+  .btn.icon { width: 44px; min-height: 44px; }
+  .bottom-nav { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); background: var(--mat-sys-surface-container-lowest); border-top: 1px solid var(--mat-sys-outline-variant); }
+  .bottom-nav a { display: grid; justify-items: center; gap: 2px; padding: 4px 0; color: var(--mat-sys-on-surface-variant); text-decoration: none; font: 600 11px var(--app-font-text); position: relative; }
+  .bottom-nav a .pill { width: 56px; height: 30px; border-radius: 15px; display: grid; place-items: center; }
+  .bottom-nav a[aria-current="page"] { color: var(--mat-sys-on-surface); }
+  .bottom-nav a[aria-current="page"] .pill { background: var(--mat-sys-primary-container); color: var(--mat-sys-on-primary-container); }
+  .bottom-nav .badge { top: 0; right: calc(50% - 26px); }
+  .proto { bottom: 84px; }
+  .toast-zona { bottom: 88px; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="i-dashboard" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></symbol>
+    <symbol id="i-hardhat" viewBox="0 0 24 24"><path d="M2 18a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v2z"/><path d="M10 10V5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v5"/><path d="M4 15v-3a6 6 0 0 1 6-6"/><path d="M14 6a6 6 0 0 1 6 6v3"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></symbol>
+    <symbol id="i-clipboard" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4M12 16h4M8 11h.01M8 16h.01"/></symbol>
+    <symbol id="i-package" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></symbol>
+    <symbol id="i-truck" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></symbol>
+    <symbol id="i-gantt" viewBox="0 0 24 24"><path d="M10 6h8M12 16h6M8 11h7"/><path d="M3 3v16a2 2 0 0 0 2 2h16"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+    <symbol id="i-megaphone" viewBox="0 0 24 24"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+    <symbol id="i-cloud-off" viewBox="0 0 24 24"><path d="m2 2 20 20"/><path d="M5.78 5.78A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.31-.2"/><path d="M21.53 16.5A4.5 4.5 0 0 0 17.5 10h-1.79A7 7 0 0 0 10.2 5.27"/></symbol>
+    <symbol id="i-cloud-check" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/><path d="m9 13 2 2 4-4"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></symbol>
+    <symbol id="i-cloud-rain" viewBox="0 0 24 24"><path d="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2"/><path d="M16 14v6M8 14v6M12 16v6"/></symbol>
+    <symbol id="i-snow" viewBox="0 0 24 24"><path d="M2 12h20M12 2v20M4.9 4.9l14.2 14.2M19.1 4.9 4.9 19.1"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></symbol>
+    <symbol id="i-x-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+    <symbol id="i-sort" viewBox="0 0 24 24"><path d="m21 16-4 4-4-4M17 20V4M3 8l4-4 4 4M7 4v16"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/></symbol>
+    <symbol id="i-trending" viewBox="0 0 24 24"><path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+    <symbol id="i-move" viewBox="0 0 24 24"><path d="m16 3 4 4-4 4M20 7H4M8 21l-4-4 4-4M4 17h16"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+    <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></symbol>
+    <symbol id="i-euro" viewBox="0 0 24 24"><path d="M4 10h12M4 14h9M19 6a7.7 7.7 0 0 0-5.2-2A7.9 7.9 0 0 0 6 12c0 4.4 3.5 8 7.8 8 2 0 3.8-.8 5.2-2"/></symbol>
+    <symbol id="i-corner" viewBox="0 0 24 24"><path d="M9 10 4 15l5 5"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/></symbol>
+  </defs>
+</svg>
+
+<a class="skip-link" href="#contenuto">Vai al contenuto</a>
+
+<div class="app" id="app">
+  <header class="topbar">
+    <div class="zona">
+      <a class="marchio" href="#" aria-label="Civil Beefy, vai alla dashboard">
+        <span class="esagono" aria-hidden="true"><svg class="i"><use href="#i-hardhat"/></svg></span>
+        <span>Civil Beefy</span>
+      </a>
+      <button class="contesto" id="btn-cantiere" aria-haspopup="listbox" aria-expanded="false" aria-controls="pop-cantiere">
+        <span class="pallino" aria-hidden="true"><svg class="i s"><use href="#i-pin"/></svg></span>
+        <span class="testi"><small>Cantiere</small><b id="nome-cantiere">Residenza Le Querce · Bergamo</b></span>
+        <svg class="i s" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+      </button>
+    </div>
+
+    <button class="ricerca" id="btn-ricerca" aria-label="Cerca pagine e azioni (Ctrl K)">
+      <svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
+      <span>Cerca pagine, azioni, cantieri…</span>
+      <kbd aria-hidden="true">Ctrl K</kbd>
+    </button>
+
+    <div class="zona">
+      <button class="sync" id="btn-sync" data-stato="ok" aria-haspopup="dialog" aria-expanded="false" aria-controls="pop-sync">
+        <svg class="i s" aria-hidden="true"><use href="#i-cloud-check"/></svg>
+        <span class="etichetta-lunga" id="sync-testo">Tutto salvato</span>
+      </button>
+      <button class="btn icon campanella" aria-label="Notifiche, 4 da leggere">
+        <svg class="i" aria-hidden="true"><use href="#i-bell"/></svg><span class="badge" aria-hidden="true">4</span>
+      </button>
+      <button class="avatar" id="btn-profilo" aria-haspopup="menu" aria-expanded="false" aria-controls="pop-profilo" aria-label="Profilo di Marco Ferrari, capocantiere">MF</button>
+    </div>
+  </header>
+
+  <div class="corpo">
+    <nav class="nav" aria-label="Menu principale">
+      <h2 id="g1">Operatività</h2>
+      <a class="voce" href="#" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-dashboard"/></svg><span class="etichetta">Oggi</span></a>
+      <a class="voce" href="#"><svg class="i" aria-hidden="true"><use href="#i-clipboard"/></svg><span class="etichetta">Rapportini</span><span class="conta" aria-label="1 da chiudere">1</span></a>
+      <a class="voce" href="#"><svg class="i" aria-hidden="true"><use href="#i-users"/></svg><span class="etichetta">Maestranze</span><span class="conta" aria-label="6 ore da approvare">6</span></a>
+      <a class="voce" href="#"><svg class="i" aria-hidden="true"><use href="#i-wrench"/></svg><span class="etichetta">Attrezzature</span><span class="conta" aria-label="2 segnalazioni aperte">2</span></a>
+      <a class="voce" href="#"><svg class="i" aria-hidden="true"><use href="#i-package"/></svg><span class="etichetta">Materiali</span></a>
+      <h2>Gestione</h2>
+      <a class="voce" href="#"><svg class="i" aria-hidden="true"><use href="#i-hardhat"/></svg><span class="etichetta">Cantieri</span></a>
+      <a class="voce" href="#"><svg class="i" aria-hidden="true"><use href="#i-wallet"/></svg><span class="etichetta">Contabilità</span></a>
+      <a class="voce" href="#"><svg class="i" aria-hidden="true"><use href="#i-gantt"/></svg><span class="etichetta">Gantt e WBS</span></a>
+      <a class="voce" aria-disabled="true" role="link" title="Disponibile con un prossimo aggiornamento"><svg class="i" aria-hidden="true"><use href="#i-truck"/></svg><span class="etichetta">Fornitori</span><span class="presto">presto</span></a>
+      <h2>Azienda</h2>
+      <a class="voce" href="#"><svg class="i" aria-hidden="true"><use href="#i-user"/></svg><span class="etichetta">Utenti e ruoli</span></a>
+      <a class="voce" href="#"><svg class="i" aria-hidden="true"><use href="#i-folder"/></svg><span class="etichetta">Archivio</span></a>
+      <a class="voce" href="#"><svg class="i" aria-hidden="true"><use href="#i-megaphone"/></svg><span class="etichetta">Comunicazione</span></a>
+      <button class="voce btn riduci" id="btn-riduci" aria-pressed="false" style="justify-content:flex-start;color:var(--mat-sys-on-surface-variant);font-weight:500">
+        <svg class="i" aria-hidden="true"><use href="#i-chevron-left"/></svg><span class="etichetta">Riduci menu</span>
+      </button>
+    </nav>
+
+    <main id="contenuto" tabindex="-1">
+      <div class="pagina">
+        <div class="banner-offline" id="banner-offline" role="status" hidden>
+          <svg class="i" aria-hidden="true"><use href="#i-cloud-off"/></svg>
+          <span><b>Sei offline.</b> Vedi i dati dell'ultimo aggiornamento (oggi 07:42). Puoi continuare a lavorare: le modifiche partono quando torna la rete.</span>
+        </div>
+
+        <div class="testata">
+          <div>
+            <h1>Buongiorno, Marco</h1>
+            <p><time datetime="2026-12-18">Venerdì 18 dicembre</time> · 3 cantieri attivi · 22 persone in squadra oggi</p>
+          </div>
+          <div class="azioni">
+            <button class="btn stroked" data-toast="Ore registrate per 8 persone. ">
+              <svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>Registra ore
+            </button>
+            <button class="btn flat">
+              <svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Rapportino di oggi
+            </button>
+          </div>
+        </div>
+
+        <!-- STATO: contenuto -->
+        <div id="stato-contenuto">
+          <div class="sezione-titolo"><h2 id="t-coda">Da fare adesso</h2><span>4 cose che aspettano te</span></div>
+          <ul class="coda" aria-labelledby="t-coda">
+            <li><a class="azione" href="#" data-tono="critico">
+              <span class="ico" aria-hidden="true"><svg class="i"><use href="#i-alert"/></svg></span>
+              <span><b>1</b><span>revisione scaduta · Autocarro Iveco FG 482 TR</span></span>
+              <svg class="i s" aria-hidden="true"><use href="#i-chevron-right"/></svg></a></li>
+            <li><a class="azione" href="#" data-tono="attenzione">
+              <span class="ico" aria-hidden="true"><svg class="i"><use href="#i-clock"/></svg></span>
+              <span><b>6</b><span>giornate di ore da approvare</span></span>
+              <svg class="i s" aria-hidden="true"><use href="#i-chevron-right"/></svg></a></li>
+            <li><a class="azione" href="#" data-tono="attenzione">
+              <span class="ico" aria-hidden="true"><svg class="i"><use href="#i-wrench"/></svg></span>
+              <span><b>2</b><span>segnalazioni guasti aperte</span></span>
+              <svg class="i s" aria-hidden="true"><use href="#i-chevron-right"/></svg></a></li>
+            <li><a class="azione" href="#" data-tono="info">
+              <span class="ico" aria-hidden="true"><svg class="i"><use href="#i-clipboard"/></svg></span>
+              <span><b>1</b><span>rapportino di ieri da chiudere</span></span>
+              <svg class="i s" aria-hidden="true"><use href="#i-chevron-right"/></svg></a></li>
+          </ul>
+
+          <div class="sezione-titolo"><h2>Andamento</h2><span>aggiornato alle 07:42</span></div>
+          <div class="bento">
+            <section class="blocco l8" aria-labelledby="b-sem">
+              <header><h3 id="b-sem"><svg class="i" aria-hidden="true"><use href="#i-hardhat"/></svg>Semaforo cantieri</h3><a href="#">Tutti<svg class="i s" aria-hidden="true"><use href="#i-chevron-right"/></svg></a></header>
+              <ul class="semaforo">
+                <li><span class="nome"><b>Residenza Le Querce</b><span>Bergamo · consegna 30/06/2027</span></span>
+                  <span class="avanz" aria-label="Avanzamento 62%, tempo trascorso 58%"><span class="barra"><i style="width:62%"></i></span><small><span>62%</span><span>tempo 58%</span></small></span>
+                  <span class="stato ok"><svg class="i" aria-hidden="true"><use href="#i-check-circle"/></svg>In linea</span></li>
+                <li><span class="nome"><b>Ristrutturazione scuola G. Pascoli</b><span>Seriate · consegna 15/03/2027</span></span>
+                  <span class="avanz" aria-label="Avanzamento 41%, tempo trascorso 55%"><span class="barra"><i style="width:41%"></i></span><small><span>41%</span><span>tempo 55%</span></small></span>
+                  <span class="stato attenzione"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>In ritardo</span></li>
+                <li><span class="nome"><b>Capannone Logistica Orio</b><span>Grassobbio · consegna 20/01/2027</span></span>
+                  <span class="avanz" aria-label="Avanzamento 78%, tempo trascorso 91%"><span class="barra"><i style="width:78%"></i></span><small><span>78%</span><span>tempo 91%</span></small></span>
+                  <span class="stato critico"><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg>Costi oltre budget</span></li>
+              </ul>
+            </section>
+
+            <section class="blocco" aria-labelledby="b-costi">
+              <header><h3 id="b-costi"><svg class="i" aria-hidden="true"><use href="#i-euro"/></svg>Costi operativi</h3></header>
+              <div class="kpi"><b>€ 48.320</b><span class="delta giu"><svg class="i s" aria-hidden="true"><use href="#i-trending"/></svg>+6% vs budget</span></div>
+              <p class="nota">Dicembre, tutti i cantieri · budget € 45.600</p>
+              <div class="grafico">
+                <svg viewBox="0 0 240 70" role="img" aria-label="Costi cumulati di dicembre: crescita costante, sopra il budget dal giorno 12">
+                  <line class="asse" x1="0" y1="66" x2="240" y2="66"/>
+                  <line x1="0" y1="62" x2="240" y2="18" stroke="var(--mat-sys-outline)" stroke-dasharray="4 4"/>
+                  <path class="area" d="M0 64 L30 58 L60 52 L90 47 L120 40 L150 30 L180 24 L210 16 L210 66 L0 66 Z"/>
+                  <path class="linea" d="M0 64 L30 58 L60 52 L90 47 L120 40 L150 30 L180 24 L210 16"/>
+                  <circle cx="210" cy="16" r="4" fill="var(--mat-sys-primary)"/>
+                  <text x="236" y="10" text-anchor="end">budget</text>
+                </svg>
+              </div>
+            </section>
+
+            <section class="blocco l6" aria-labelledby="b-ore">
+              <header><h3 id="b-ore"><svg class="i" aria-hidden="true"><use href="#i-users"/></svg>Ore della settimana</h3><a href="#">Dettaglio<svg class="i s" aria-hidden="true"><use href="#i-chevron-right"/></svg></a></header>
+              <div class="kpi"><b>684 h</b><span class="delta su"><svg class="i s" aria-hidden="true"><use href="#i-trending"/></svg>+4% vs settimana scorsa</span></div>
+              <div class="colonne" role="img" aria-label="Ore per giorno: lunedì 172, martedì 168, mercoledì 176, giovedì 168, venerdì in corso">
+                <span class="colonna" aria-hidden="true"><span>172</span><span class="asta" style="height:98%"></span><span>lun</span></span>
+                <span class="colonna" aria-hidden="true"><span>168</span><span class="asta" style="height:95%"></span><span>mar</span></span>
+                <span class="colonna" aria-hidden="true"><span>176</span><span class="asta" style="height:100%"></span><span>mer</span></span>
+                <span class="colonna" aria-hidden="true"><span>168</span><span class="asta" style="height:95%"></span><span>gio</span></span>
+                <span class="colonna oggi" aria-hidden="true"><span>in corso</span><span class="asta" style="height:8%"></span><b>ven</b></span>
+              </div>
+            </section>
+
+            <section class="blocco l6" aria-labelledby="b-scad">
+              <header><h3 id="b-scad"><svg class="i" aria-hidden="true"><use href="#i-calendar"/></svg>Scadenze dei mezzi</h3><a href="#">Parco<svg class="i s" aria-hidden="true"><use href="#i-chevron-right"/></svg></a></header>
+              <ul class="scadenze">
+                <li><span class="cosa"><b>Autocarro Iveco Eurocargo</b><span>Revisione · FG 482 TR</span></span><span class="stato critico"><svg class="i" aria-hidden="true"><use href="#i-x-circle"/></svg>Scaduta da 3 gg</span></li>
+                <li><span class="cosa"><b>Gru a torre Potain MDT 219</b><span>Verifica periodica INAIL</span></span><span class="stato attenzione"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>Tra 12 giorni</span></li>
+                <li><span class="cosa"><b>Escavatore Kubota KX057-5</b><span>Tagliando 500 h</span></span><span class="stato attenzione"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>Tra 40 ore</span></li>
+                <li><span class="cosa"><b>Fiat Ducato · GH 117 KL</b><span>Assicurazione</span></span><span class="stato ok"><svg class="i" aria-hidden="true"><use href="#i-check-circle"/></svg>Tra 2 mesi</span></li>
+              </ul>
+            </section>
+
+            <section class="blocco l6" aria-labelledby="b-att" style="grid-column: span 12">
+              <header><h3 id="b-att"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg>Ultime attività</h3></header>
+              <ul class="attivita">
+                <li><span class="punto" aria-hidden="true"><svg class="i"><use href="#i-clipboard"/></svg></span><span><b>Luca Bonfanti</b> ha chiuso il rapportino di <b>Capannone Logistica Orio</b></span><time datetime="2026-12-18T07:31">07:31</time></li>
+                <li><span class="punto" aria-hidden="true"><svg class="i"><use href="#i-truck"/></svg></span><span>Caricato il DDT n. 2291 di <b>Edilcommercio Bergamasca</b> · 14 righe</span><time datetime="2026-12-17T17:05">ieri 17:05</time></li>
+                <li><span class="punto" aria-hidden="true"><svg class="i"><use href="#i-wrench"/></svg></span><span><b>Ahmed Rahimi</b> ha segnalato un guasto: <b>Betoniera Imer Syntesi 350</b></span><time datetime="2026-12-17T15:48">ieri 15:48</time></li>
+              </ul>
+            </section>
+          </div>
+        </div>
+
+        <!-- STATO: caricamento (scheletri con la stessa geometria del contenuto: nessuno spostamento al termine) -->
+        <div id="stato-caricamento" hidden aria-busy="true" aria-label="Caricamento della dashboard">
+          <div class="sezione-titolo"><div class="sk" style="width:140px;height:18px"></div></div>
+          <div class="coda" aria-hidden="true">
+            <div class="sk" style="height:72px;border-radius:12px"></div><div class="sk" style="height:72px;border-radius:12px"></div><div class="sk" style="height:72px;border-radius:12px"></div><div class="sk" style="height:72px;border-radius:12px"></div>
+          </div>
+          <div class="sezione-titolo"><div class="sk" style="width:110px;height:18px"></div></div>
+          <div class="bento" aria-hidden="true">
+            <div class="blocco l8"><div class="sk" style="width:40%;height:16px;margin-bottom:18px"></div><div class="sk" style="height:34px;margin-bottom:12px"></div><div class="sk" style="height:34px;margin-bottom:12px"></div><div class="sk" style="height:34px"></div></div>
+            <div class="blocco"><div class="sk" style="width:50%;height:16px;margin-bottom:18px"></div><div class="sk" style="width:70%;height:30px;margin-bottom:16px"></div><div class="sk" style="height:70px"></div></div>
+          </div>
+        </div>
+
+        <!-- STATO: vuoto (tutto fatto) -->
+        <div id="stato-vuoto" hidden>
+          <div class="vuoto">
+            <span class="grande" aria-hidden="true"><svg class="i l"><use href="#i-check"/></svg></span>
+            <h3>Niente in sospeso per oggi</h3>
+            <p>Ore approvate, rapportini chiusi e nessuna scadenza nei prossimi 15 giorni. Le novità compariranno qui.</p>
+            <button class="btn tonal"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Apri il rapportino di oggi</button>
+          </div>
+        </div>
+
+        <!-- STATO: errore -->
+        <div id="stato-errore" hidden>
+          <div class="errore" role="alert">
+            <span class="grande" aria-hidden="true"><svg class="i l"><use href="#i-alert"/></svg></span>
+            <h3>Non riusciamo a caricare la dashboard</h3>
+            <p>Il server non risponde. I dati salvati sul dispositivo restano disponibili nelle singole pagine.</p>
+            <button class="btn flat" data-stato="contenuto"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg>Riprova</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <nav class="bottom-nav" aria-label="Navigazione rapida">
+    <a href="#" aria-current="page"><span class="pill"><svg class="i" aria-hidden="true"><use href="#i-dashboard"/></svg></span>Oggi</a>
+    <a href="#"><span class="pill"><svg class="i" aria-hidden="true"><use href="#i-clipboard"/></svg></span>Rapportino<span class="badge" aria-label="1 da chiudere">1</span></a>
+    <a href="#"><span class="pill"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg></span>Ore</a>
+    <a href="#"><span class="pill"><svg class="i" aria-hidden="true"><use href="#i-wrench"/></svg></span>Mezzi</a>
+    <a href="#" id="btn-altro"><span class="pill"><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg></span>Altro</a>
+  </nav>
+</div>
+
+<!-- Pannelli a comparsa -->
+<div class="pop" id="pop-cantiere" role="listbox" aria-label="Cantiere corrente" hidden>
+  <h3>Cambia cantiere</h3>
+  <button class="opzione" role="option" aria-selected="true" data-nome="Residenza Le Querce · Bergamo"><span><b>Residenza Le Querce</b><small>Bergamo · 9 persone oggi</small></span><svg class="i s dx" aria-hidden="true"><use href="#i-check"/></svg></button>
+  <button class="opzione" role="option" aria-selected="false" data-nome="Scuola G. Pascoli · Seriate"><span><b>Ristrutturazione scuola G. Pascoli</b><small>Seriate · 7 persone oggi</small></span></button>
+  <button class="opzione" role="option" aria-selected="false" data-nome="Capannone Logistica Orio · Grassobbio"><span><b>Capannone Logistica Orio</b><small>Grassobbio · 6 persone oggi</small></span></button>
+  <div class="separatore"></div>
+  <button class="opzione" role="option" aria-selected="false" data-nome="Tutti i cantieri"><span><b>Tutti i cantieri</b><small>Vista d'insieme</small></span></button>
+</div>
+
+<div class="pop" id="pop-sync" role="dialog" aria-label="Stato della sincronizzazione" hidden style="width:320px">
+  <h3>Sincronizzazione</h3>
+  <div style="padding:4px 10px 10px" id="sync-dettaglio"></div>
+</div>
+
+<div class="pop" id="pop-profilo" role="menu" aria-label="Profilo" hidden style="width:300px">
+  <div class="persona"><span class="avatar" aria-hidden="true">MF</span><span><b>Marco Ferrari</b><small>Capocantiere · Edil Ferrari S.r.l.</small></span></div>
+  <div class="separatore"></div>
+  <h3 id="t-tema">Tema</h3>
+  <div class="segmentato" role="group" aria-labelledby="t-tema">
+    <button aria-pressed="false" data-tema="chiaro"><svg class="i s" aria-hidden="true"><use href="#i-sun"/></svg>Chiaro</button>
+    <button aria-pressed="false" data-tema="scuro"><svg class="i s" aria-hidden="true"><use href="#i-moon"/></svg>Scuro</button>
+    <button aria-pressed="true" data-tema="auto">Auto</button>
+  </div>
+  <button class="opzione" role="menuitemcheckbox" aria-checked="false" id="mi-riduci"><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg>Menu compatto (solo icone)</button>
+  <div class="separatore"></div>
+  <a class="opzione" role="menuitem" href="#"><svg class="i" aria-hidden="true"><use href="#i-user"/></svg>Profilo e notifiche</a>
+  <a class="opzione" role="menuitem" href="#"><svg class="i" aria-hidden="true"><use href="#i-pencil"/></svg>Dati dell'azienda</a>
+  <a class="opzione" role="menuitem" href="#"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>App per Windows e Android</a>
+  <div class="separatore"></div>
+  <button class="opzione" role="menuitem"><svg class="i" aria-hidden="true"><use href="#i-logout"/></svg>Esci</button>
+</div>
+
+<dialog class="palette" id="palette" aria-label="Cerca pagine e azioni">
+  <div class="campo">
+    <svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
+    <input id="palette-input" role="combobox" aria-expanded="true" aria-controls="palette-lista" aria-autocomplete="list" aria-activedescendant="" placeholder="Cosa vuoi fare? es. «ore», «gru», «nuovo»" autocomplete="off">
+    <kbd>Esc</kbd>
+  </div>
+  <ul id="palette-lista" role="listbox" aria-label="Risultati"></ul>
+  <div class="sr-only" aria-live="polite" id="palette-annuncio"></div>
+  <footer><span><kbd>↑</kbd><kbd>↓</kbd> scegli</span><span><kbd>Invio</kbd> apri</span><span><kbd>Esc</kbd> chiudi</span></footer>
+</dialog>
+
+<div class="toast-zona" aria-live="polite" id="toast-zona"></div>
+
+<div class="proto" role="toolbar" aria-label="Controlli del prototipo">
+  <strong>Prototipo</strong>
+  <button data-stato="contenuto" aria-pressed="true">Dati</button>
+  <button data-stato="caricamento" aria-pressed="false">Caricamento</button>
+  <button data-stato="vuoto" aria-pressed="false">Vuoto</button>
+  <button data-stato="errore" aria-pressed="false">Errore</button>
+  <button id="proto-sync">Sync: allineato</button>
+</div>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const app = $('#app');
+
+  /* ---------- stati della pagina */
+  const stati = ['contenuto', 'caricamento', 'vuoto', 'errore'];
+  function mostraStato(s) {
+    stati.forEach(x => $('#stato-' + x).hidden = x !== s);
+    $$('.proto [data-stato]').forEach(b => b.setAttribute('aria-pressed', b.dataset.stato === s));
+    if (s === 'caricamento') setTimeout(() => { if (!$('#stato-caricamento').hidden) mostraStato('contenuto'); }, 1800);
+  }
+  document.addEventListener('click', e => { const b = e.target.closest('[data-stato]'); if (b && !b.closest('.sync')) mostraStato(b.dataset.stato); });
+
+  /* ---------- pannelli a comparsa, ancorati al pulsante */
+  let aperto = null;
+  function chiudiPop(ritornaFocus = true) {
+    if (!aperto) return;
+    const { pop, btn } = aperto;
+    pop.hidden = true; btn.setAttribute('aria-expanded', 'false');
+    if (ritornaFocus) btn.focus();
+    aperto = null;
+  }
+  function apriPop(btn, pop, allineaDestra) {
+    if (aperto && aperto.pop === pop) return chiudiPop();
+    chiudiPop(false);
+    pop.hidden = false;
+    const r = btn.getBoundingClientRect(), w = pop.offsetWidth;
+    pop.style.top = (r.bottom + 6) + 'px';
+    pop.style.left = Math.max(8, Math.min(allineaDestra ? r.right - w : r.left, innerWidth - w - 8)) + 'px';
+    btn.setAttribute('aria-expanded', 'true');
+    aperto = { pop, btn };
+    (pop.querySelector('[aria-selected="true"], [aria-pressed="true"], button, a') || pop).focus();
+  }
+  $('#btn-cantiere').addEventListener('click', e => apriPop(e.currentTarget, $('#pop-cantiere')));
+  $('#btn-profilo').addEventListener('click', e => apriPop(e.currentTarget, $('#pop-profilo'), true));
+  $('#btn-sync').addEventListener('click', e => apriPop(e.currentTarget, $('#pop-sync'), true));
+  document.addEventListener('click', e => { if (aperto && !aperto.pop.contains(e.target) && !aperto.btn.contains(e.target)) chiudiPop(false); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && aperto) { e.preventDefault(); chiudiPop(); }
+    if (aperto && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      const items = $$('button, a', aperto.pop); const i = items.indexOf(document.activeElement);
+      if (i > -1) { e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus(); }
+    }
+  });
+
+  $$('#pop-cantiere [role="option"]').forEach(o => o.addEventListener('click', () => {
+    $$('#pop-cantiere [role="option"]').forEach(x => { x.setAttribute('aria-selected', x === o); const c = x.querySelector('.dx'); if (c) c.remove(); });
+    o.insertAdjacentHTML('beforeend', '<svg class="i s dx" aria-hidden="true"><use href="#i-check"/></svg>');
+    $('#nome-cantiere').textContent = o.dataset.nome;
+    chiudiPop();
+    toast('Cantiere corrente: ' + o.dataset.nome + '. Pagine e numeri si riferiscono a questo cantiere.');
+  }));
+
+  /* ---------- tema e menu compatto (preferenze, nel menu del profilo) */
+  $$('[data-tema]').forEach(b => b.addEventListener('click', () => {
+    document.documentElement.dataset.tema = b.dataset.tema;
+    $$('[data-tema]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  }));
+  function alternaRiduzione() {
+    const r = app.classList.toggle('ridotto');
+    $('#btn-riduci').setAttribute('aria-pressed', r);
+    $('#btn-riduci .etichetta').textContent = r ? 'Espandi menu' : 'Riduci menu';
+    $('#mi-riduci').setAttribute('aria-checked', r);
+  }
+  $('#btn-riduci').addEventListener('click', alternaRiduzione);
+  $('#mi-riduci').addEventListener('click', alternaRiduzione);
+
+  /* ---------- sincronizzazione: un solo indicatore, tre stati */
+  const SYNC = {
+    ok: { icona: 'i-cloud-check', testo: 'Tutto salvato', aria: 'Sincronizzazione: tutto salvato sul server', det: '<p style="margin:0 0 8px"><span class="stato ok"><svg class="i" aria-hidden="true"><use href="#i-check-circle"/></svg>Allineato</span></p><p class="nota" style="margin:0">Ultimo invio alle 07:42. Le modifiche fatte senza rete restano sul dispositivo e partono da sole.</p>' },
+    coda: { icona: 'i-refresh', testo: '3 da inviare', aria: 'Sincronizzazione: 3 modifiche da inviare', det: '<p style="margin:0 0 8px"><span class="stato attenzione"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>3 modifiche in coda</span></p><ul class="nota" style="margin:0 0 10px;padding-left:18px"><li>Ore di 2 persone · Le Querce</li><li>Rapportino 17/12 · Le Querce</li></ul><button class="btn tonal" style="width:100%"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg>Invia adesso</button>' },
+    offline: { icona: 'i-cloud-off', testo: 'Offline', aria: 'Sincronizzazione: sei offline', det: '<p style="margin:0 0 8px"><span class="stato neutro"><svg class="i" aria-hidden="true"><use href="#i-cloud-off"/></svg>Nessuna rete</span></p><p class="nota" style="margin:0">Continua pure: tutto quello che salvi resta sul dispositivo e parte quando torna la rete.</p>' },
+  };
+  const ordine = ['ok', 'coda', 'offline']; let si = 0;
+  function impostaSync(s) {
+    const b = $('#btn-sync'), d = SYNC[s];
+    b.dataset.stato = s; b.setAttribute('aria-label', d.aria);
+    b.querySelector('use').setAttribute('href', '#' + d.icona);
+    $('#sync-testo').textContent = d.testo; $('#sync-dettaglio').innerHTML = d.det;
+    $('#banner-offline').hidden = s !== 'offline';
+    $('#proto-sync').textContent = 'Sync: ' + { ok: 'allineato', coda: 'in coda', offline: 'offline' }[s];
+  }
+  $('#proto-sync').addEventListener('click', () => impostaSync(ordine[si = (si + 1) % 3]));
+  impostaSync('ok');
+
+  /* ---------- toast con «Annulla» */
+  function toast(msg, annulla) {
+    const t = document.createElement('div'); t.className = 'toast';
+    t.innerHTML = '<span></span>' + (annulla ? '<button class="btn">Annulla</button>' : '') + '<button class="btn icon" aria-label="Chiudi"><svg class="i s" aria-hidden="true"><use href="#i-x"/></svg></button>';
+    t.querySelector('span').textContent = msg;
+    const via = () => t.remove();
+    t.querySelector('.btn.icon').onclick = via;
+    if (annulla) t.querySelector('.btn:not(.icon)').onclick = () => { via(); annulla(); };
+    $('#toast-zona').append(t); setTimeout(via, 6000);
+  }
+  $$('[data-toast]').forEach(b => b.addEventListener('click', () => toast(b.dataset.toast, () => toast('Registrazione annullata.'))));
+
+  /* ---------- palette comandi: pagine + azioni, filtro tollerante, tastiera completa */
+  const VOCI = [
+    { g: 'Azioni', t: 'Nuovo rapportino di oggi', p: 'Rapportini', i: 'i-plus' },
+    { g: 'Azioni', t: 'Registra ore della squadra', p: 'Maestranze', i: 'i-clock' },
+    { g: 'Azioni', t: 'Segnala un guasto', p: 'Attrezzature', i: 'i-alert' },
+    { g: 'Azioni', t: 'Carica un DDT (foto o PDF)', p: 'Materiali', i: 'i-camera' },
+    { g: 'Pagine', t: 'Rapportino del giorno', p: 'Rapportini', i: 'i-clipboard' },
+    { g: 'Pagine', t: 'Archivio rapportini', p: 'Rapportini', i: 'i-archive' },
+    { g: 'Pagine', t: 'Gestione squadre', p: 'Maestranze', i: 'i-users' },
+    { g: 'Pagine', t: 'Elenco personale', p: 'Maestranze', i: 'i-users' },
+    { g: 'Pagine', t: 'Parco di proprietà', p: 'Attrezzature', i: 'i-wrench' },
+    { g: 'Pagine', t: 'Ore attrezzature', p: 'Attrezzature', i: 'i-clock' },
+    { g: 'Pagine', t: 'Registro gasolio', p: 'Attrezzature', i: 'i-truck' },
+    { g: 'Pagine', t: 'DDT', p: 'Materiali', i: 'i-package' },
+    { g: 'Pagine', t: 'Situazione cantiere (SAL)', p: 'Contabilità', i: 'i-wallet' },
+    { g: 'Pagine', t: 'Costi industriali', p: 'Contabilità', i: 'i-euro' },
+    { g: 'Pagine', t: 'Gantt', p: 'Gantt e WBS', i: 'i-gantt' },
+    { g: 'Cantieri', t: 'Residenza Le Querce', p: 'Bergamo', i: 'i-pin' },
+    { g: 'Cantieri', t: 'Ristrutturazione scuola G. Pascoli', p: 'Seriate', i: 'i-pin' },
+    { g: 'Cantieri', t: 'Capannone Logistica Orio', p: 'Grassobbio', i: 'i-pin' },
+    { g: 'Attrezzature', t: 'Gru a torre Potain MDT 219', p: 'Le Querce', i: 'i-wrench' },
+    { g: 'Attrezzature', t: 'Escavatore Kubota KX057-5', p: 'Scuola Pascoli', i: 'i-wrench' },
+  ];
+  const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const dlg = $('#palette'), inp = $('#palette-input'), lista = $('#palette-lista');
+  let risultati = [], attivo = 0, ultimoFocus = null;
+  function evidenzia(t, q) {
+    const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+    if (!q) return esc(t);
+    const i = norm(t).indexOf(norm(q));
+    return i < 0 ? esc(t) : esc(t.slice(0, i)) + '<mark>' + esc(t.slice(i, i + q.length)) + '</mark>' + esc(t.slice(i + q.length));
+  }
+  function disegna() {
+    const q = inp.value.trim();
+    const parole = norm(q).split(/\s+/).filter(Boolean);
+    risultati = VOCI.filter(v => parole.every(w => norm(v.t + ' ' + v.p + ' ' + v.g).includes(w)));
+    if (!q) risultati = risultati.filter(v => v.g !== 'Attrezzature').slice(0, 9);
+    attivo = Math.min(attivo, Math.max(0, risultati.length - 1));
+    if (!risultati.length) {
+      lista.innerHTML = '<li class="nessuno" role="presentation">Nessun risultato per «' + q.replace(/</g, '&lt;') + '». Prova con un\'altra parola.</li>';
+      inp.setAttribute('aria-activedescendant', ''); $('#palette-annuncio').textContent = 'Nessun risultato'; return;
+    }
+    let html = '', g = '';
+    risultati.forEach((v, i) => {
+      if (v.g !== g) { g = v.g; html += '<li role="presentation">' + g + '</li>'; }
+      html += '<li role="option" id="opt-' + i + '" aria-selected="' + (i === attivo) + '" data-i="' + i + '"><svg class="i" aria-hidden="true"><use href="#' + v.i + '"/></svg><span>' + evidenzia(v.t, q) + '</span><span class="percorso">' + v.p + '</span></li>';
+    });
+    lista.innerHTML = html;
+    inp.setAttribute('aria-activedescendant', 'opt-' + attivo);
+    $('#palette-annuncio').textContent = risultati.length + ' risultati';
+  }
+  function muovi(d) {
+    if (!risultati.length) return;
+    attivo = (attivo + d + risultati.length) % risultati.length;
+    $$('[role="option"]', lista).forEach(o => o.setAttribute('aria-selected', +o.dataset.i === attivo));
+    inp.setAttribute('aria-activedescendant', 'opt-' + attivo);
+    $('#opt-' + attivo).scrollIntoView({ block: 'nearest' });
+  }
+  function scegli(i) { const v = risultati[i]; if (!v) return; dlg.close(); toast('Apro «' + v.t + '»'); }
+  function apriPalette() { ultimoFocus = document.activeElement; inp.value = ''; attivo = 0; disegna(); dlg.showModal(); inp.focus(); }
+  inp.addEventListener('input', () => { attivo = 0; disegna(); });
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); muovi(1); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); muovi(-1); }
+    if (e.key === 'Enter') { e.preventDefault(); scegli(attivo); }
+  });
+  lista.addEventListener('click', e => { const o = e.target.closest('[role="option"]'); if (o) scegli(+o.dataset.i); });
+  dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener('close', () => ultimoFocus && ultimoFocus.focus());
+  $('#btn-ricerca').addEventListener('click', apriPalette);
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); dlg.open ? dlg.close() : apriPalette(); }
+  });
+  $('#btn-altro').addEventListener('click', e => { e.preventDefault(); apriPalette(); });
+})();
+</script>
+</body>
+</html>

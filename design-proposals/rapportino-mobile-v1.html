@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="it" data-tema="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Civil Beefy · Proposta rapportino del giorno sul telefono (v1)</title>
+<meta name="claude:search" content="Prototipo al telefono del rapportino giornaliero di cantiere: meteo, presenti con ore, lavorazioni, foto, dettatura che propone cosa compilare e chiusura con riepilogo. Funziona anche come bozza senza rete; pensato per capocantiere e capisquadra.">
+<!--
+  OBIETTIVO
+  Il rapportino si compila in cantiere, con il telefono, spesso con guanti, sole sullo schermo e rete scarsa.
+  Oggi (rapportino-giorno.page.ts) la pagina è una colonna di 880px pensata per il PC; senza rete mostra
+  «Rapportino non disponibile senza rete: apri questo giorno almeno una volta con la rete»: il caso più frequente
+  in cantiere (mattina, primo accesso del giorno, nessun segnale) è proprio quello bloccato.
+
+  SCELTE CHIAVE
+  1. Bozza locale sempre possibile: senza rete il rapportino parte dai dati dell'ultimo giorno scaricato
+     (squadra, lavorazioni in corso) e si salva sul telefono; un'etichetta dice chiaramente «bozza sul telefono».
+  2. Avanzamento visibile: 4 sezioni con stato (fatto / da fare), salto diretto alla sezione.
+  3. Dettatura in primo piano (già esiste «Detta o scrivi tutto»): il risultato diventa PROPOSTE da confermare
+     una per una, mai scritture automatiche nei campi.
+  4. Bersagli grandi: 48px minimo, ore con − / + invece di un campo numerico, «Tutti presenti 8 h» in un tocco.
+  5. Barra d'azione fissa in basso, raggiungibile col pollice; la chiusura mostra un riepilogo prima di confermare
+     (è l'unica azione non annullabile, quindi l'unica con conferma).
+  6. Contrasto alto per l'uso all'aperto: testo principale ≥ 7:1, nessuna informazione affidata al solo colore.
+
+  TOKEN: --mat-sys-* (Material 3) + --app-success-container / --app-warning-container.
+-->
+<style>
+/* ---- Design token (nomi identici a Angular Material 3: --mat-sys-*; i nuovi hanno prefisso --app-*) ---- */
+:root { color-scheme: light dark; }
+:root[data-tema="chiaro"] { color-scheme: light; }
+:root[data-tema="scuro"] { color-scheme: dark; }
+:root[data-theme="light"]:not([data-tema="scuro"]) { color-scheme: light; }
+:root[data-theme="dark"]:not([data-tema="chiaro"]) { color-scheme: dark; }
+:root {
+  --mat-sys-primary: light-dark(#0b5c8e, #96ccff);
+  --mat-sys-on-primary: light-dark(#ffffff, #003353);
+  --mat-sys-primary-container: light-dark(#cee5ff, #004a75);
+  --mat-sys-on-primary-container: light-dark(#001d32, #cee5ff);
+  --mat-sys-tertiary: #f2b300;
+  --mat-sys-on-tertiary: #1d1d1b;
+  --mat-sys-surface: light-dark(#f8f9fe, #111417);
+  --mat-sys-surface-container-lowest: light-dark(#ffffff, #0c0e12);
+  --mat-sys-surface-container-low: light-dark(#f2f3f8, #191c1f);
+  --mat-sys-surface-container: light-dark(#eceef2, #1d2023);
+  --mat-sys-surface-container-high: light-dark(#e7e8ed, #272a2e);
+  --mat-sys-surface-container-highest: light-dark(#e1e2e7, #323539);
+  --mat-sys-on-surface: light-dark(#191c1f, #e1e2e7);
+  --mat-sys-on-surface-variant: light-dark(#41474f, #c1c7d0);
+  --mat-sys-outline: light-dark(#717880, #8b919a);
+  --mat-sys-outline-variant: light-dark(#c1c7d0, #41474f);
+  --mat-sys-error: light-dark(#ba1a1a, #ffb4ab);
+  --mat-sys-error-container: light-dark(#ffdad6, #93000a);
+  --mat-sys-on-error-container: light-dark(#410002, #ffdad6);
+  --mat-sys-inverse-surface: light-dark(#2e3134, #e1e2e7);
+  --mat-sys-inverse-on-surface: light-dark(#eff0f5, #2e3134);
+  --mat-sys-inverse-primary: light-dark(#96ccff, #0b5c8e);
+  /* Semantici aggiunti (oggi esistono solo --app-success / --app-warning come colore singolo) */
+  --app-success: light-dark(#1b6b3a, #7fd99a);
+  --app-success-container: light-dark(#d7f5df, #0f3a1f);
+  --app-on-success-container: light-dark(#0f4d28, #b6f2c6);
+  --app-warning: light-dark(#8a5a00, #ffc94d);
+  --app-warning-container: light-dark(#fff1c7, #4d3800);
+  --app-on-warning-container: light-dark(#4d3800, #ffe08a);
+  /* Bordo dei controlli: ≥ 3:1 sul fondo (WCAG 1.4.11), al posto di outline-variant (1,7:1) */
+  --app-control-border: var(--mat-sys-outline);
+  /* Forme, spazi, ombre, movimento */
+  --mat-sys-corner-small: 6px; --mat-sys-corner-medium: 8px; --mat-sys-corner-large: 12px; --mat-sys-corner-full: 999px;
+  --app-space-1: 4px; --app-space-2: 8px; --app-space-3: 12px; --app-space-4: 16px; --app-space-5: 24px; --app-space-6: 32px;
+  --app-shadow-1: 0 1px 2px rgb(0 0 0 / .06), 0 1px 3px rgb(0 0 0 / .08);
+  --app-shadow-3: 0 8px 24px rgb(0 0 0 / .16), 0 2px 6px rgb(0 0 0 / .08);
+  --app-motion-fast: 120ms; --app-motion-medium: 220ms; --app-ease: cubic-bezier(.2, 0, 0, 1);
+  /* Tipografia: nel prodotto Inter Variable (testo) e Archivo Variable (titoli), inclusi nell'app */
+  --app-font-text: 'Inter Variable', Inter, 'Segoe UI', Roboto, system-ui, sans-serif;
+  --app-font-brand: 'Archivo Variable', Archivo, 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body { font: 400 14px/1.45 var(--app-font-text); background: var(--mat-sys-surface-container-low); color: var(--mat-sys-on-surface); -webkit-font-smoothing: antialiased; }
+.i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.i.s { width: 16px; height: 16px; } .i.l { width: 24px; height: 24px; }
+:focus-visible { outline: 2px solid var(--mat-sys-primary); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.skip-link { position: absolute; left: 8px; top: 8px; z-index: 1000; padding: 8px 16px; border-radius: var(--mat-sys-corner-small); background: var(--mat-sys-primary); color: var(--mat-sys-on-primary); font-weight: 600; text-decoration: none; transform: translateY(-150%); }
+.skip-link:focus { transform: none; }
+/* Pulsanti (equivalenti di mat-flat-button, mat-stroked-button, mat-button, mat-icon-button) */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: var(--mat-sys-corner-medium); border: 1px solid transparent; font: 600 14px/1 var(--app-font-text); cursor: pointer; background: none; color: var(--mat-sys-primary); transition: background var(--app-motion-fast), box-shadow var(--app-motion-fast); text-decoration: none; white-space: nowrap; }
+.btn:hover { background: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent); }
+.btn.flat { background: var(--mat-sys-primary); color: var(--mat-sys-on-primary); }
+.btn.flat:hover { background: color-mix(in srgb, var(--mat-sys-primary) 88%, var(--mat-sys-on-primary)); box-shadow: var(--app-shadow-1); }
+.btn.tonal { background: var(--mat-sys-primary-container); color: var(--mat-sys-on-primary-container); }
+.btn.stroked { border-color: var(--app-control-border); }
+.btn.icon { width: 40px; padding: 0; border-radius: var(--mat-sys-corner-full); color: var(--mat-sys-on-surface-variant); }
+.btn.icon:hover { background: color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+kbd { font: 600 11px/1 var(--app-font-text); padding: 3px 6px; border-radius: 4px; border: 1px solid var(--mat-sys-outline-variant); border-bottom-width: 2px; color: var(--mat-sys-on-surface-variant); background: var(--mat-sys-surface-container-lowest); }
+/* Stati con icona + parola, mai solo colore */
+.stato { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px 2px 6px; border-radius: var(--mat-sys-corner-full); font: 600 12px/20px var(--app-font-text); white-space: nowrap; }
+.stato .i { width: 14px; height: 14px; }
+.stato.ok { background: var(--app-success-container); color: var(--app-on-success-container); }
+.stato.attenzione { background: var(--app-warning-container); color: var(--app-on-warning-container); }
+.stato.critico { background: var(--mat-sys-error-container); color: var(--mat-sys-on-error-container); }
+.stato.info { background: var(--mat-sys-primary-container); color: var(--mat-sys-on-primary-container); }
+.stato.neutro { background: var(--mat-sys-surface-container-high); color: var(--mat-sys-on-surface-variant); }
+/* Scheletri di caricamento */
+.sk { position: relative; overflow: hidden; background: var(--mat-sys-surface-container-high); border-radius: 6px; }
+.sk::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--mat-sys-surface-container-lowest) 60%, transparent), transparent); animation: luccichio 1.4s infinite; }
+@keyframes luccichio { to { transform: translateX(100%); } }
+/* Toast (equivalente di MatSnackBar con azione «Annulla») */
+.toast-zona { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 900; display: grid; gap: 8px; pointer-events: none; }
+.toast { pointer-events: auto; display: flex; align-items: center; gap: 12px; min-width: 300px; max-width: min(560px, calc(100vw - 32px)); padding: 10px 10px 10px 16px; border-radius: var(--mat-sys-corner-medium); background: var(--mat-sys-inverse-surface); color: var(--mat-sys-inverse-on-surface); box-shadow: var(--app-shadow-3); animation: entra var(--app-motion-medium) var(--app-ease); }
+.toast span { flex: 1; }
+.toast .btn { color: var(--mat-sys-inverse-primary); min-height: 36px; }
+@keyframes entra { from { opacity: 0; transform: translateY(12px); } }
+/* Barra dei controlli del prototipo (non fa parte del design) */
+.proto { position: fixed; right: 12px; bottom: 12px; z-index: 950; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: calc(100vw - 24px); padding: 6px 8px; border-radius: 10px; border: 1px dashed var(--mat-sys-outline); background: var(--mat-sys-surface-container-lowest); box-shadow: var(--app-shadow-3); font-size: 12px; }
+.proto strong { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--mat-sys-on-surface-variant); padding: 0 4px; }
+.proto button { font: 600 12px var(--app-font-text); padding: 6px 10px; border-radius: 6px; border: 1px solid var(--mat-sys-outline-variant); background: none; color: var(--mat-sys-on-surface); cursor: pointer; }
+.proto button[aria-pressed="true"] { background: var(--mat-sys-primary); color: var(--mat-sys-on-primary); border-color: transparent; }
+
+
+body { background: var(--mat-sys-surface-container-high); }
+.telefono { max-width: 440px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; background: var(--mat-sys-surface); position: relative; display: flex; flex-direction: column; box-shadow: var(--app-shadow-3); }
+@media (max-width: 480px) { .telefono { box-shadow: none; } body { background: var(--mat-sys-surface); } }
+.appbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 4px; min-height: 60px; padding: env(safe-area-inset-top) 6px 0; background: var(--mat-sys-surface-container-lowest); border-bottom: 1px solid var(--mat-sys-outline-variant); }
+.appbar .btn.icon { width: 48px; min-height: 48px; }
+.appbar .titolo { flex: 1; min-width: 0; line-height: 1.2; }
+.appbar b { display: block; font: 650 17px var(--app-font-brand); font-stretch: 90%; }
+.appbar small { display: block; color: var(--mat-sys-on-surface-variant); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.giorno { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 0; }
+.giorno .data { text-align: center; }
+.giorno .data b { display: block; font: 650 16px var(--app-font-text); }
+.giorno .data span { font-size: 12px; color: var(--mat-sys-on-surface-variant); }
+.giorno .btn.icon { width: 48px; min-height: 48px; }
+
+.avviso { display: flex; gap: 10px; align-items: flex-start; margin: 12px 12px 0; padding: 12px; border-radius: var(--mat-sys-corner-large); background: var(--mat-sys-inverse-surface); color: var(--mat-sys-inverse-on-surface); font-size: 13px; }
+.avviso .i { margin-top: 1px; }
+.avviso b { display: block; font-size: 14px; }
+
+/* avanzamento */
+.passi { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 14px 12px 4px; list-style: none; margin: 0; }
+.passi a { display: grid; justify-items: center; gap: 4px; padding: 8px 2px; border-radius: var(--mat-sys-corner-medium); color: var(--mat-sys-on-surface-variant); text-decoration: none; font: 600 11px var(--app-font-text); }
+.passi a:hover { background: var(--mat-sys-surface-container); }
+.passi .tondo { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--mat-sys-outline); background: var(--mat-sys-surface-container-lowest); }
+.passi .tondo .i { width: 16px; height: 16px; }
+.passi [data-fatto="true"] { color: var(--mat-sys-on-surface); }
+.passi [data-fatto="true"] .tondo { background: var(--app-success); border-color: var(--app-success); color: var(--mat-sys-surface-container-lowest); }
+.barra-prog { height: 4px; margin: 0 16px 8px; border-radius: 2px; background: var(--mat-sys-surface-container-high); overflow: hidden; }
+.barra-prog i { display: block; height: 100%; background: var(--app-success); transition: width var(--app-motion-medium) var(--app-ease); }
+
+/* dettatura */
+.detta { margin: 8px 12px 0; padding: 14px; border-radius: 16px; background: var(--mat-sys-primary-container); color: var(--mat-sys-on-primary-container); }
+.detta .riga { display: flex; align-items: center; gap: 12px; }
+.detta p { margin: 0; font-size: 13px; }
+.detta b { display: block; font-size: 15px; }
+.mic { width: 64px; height: 64px; flex: none; border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--mat-sys-primary); color: var(--mat-sys-on-primary); cursor: pointer; box-shadow: var(--app-shadow-1); position: relative; }
+.mic .i { width: 28px; height: 28px; }
+.mic[aria-pressed="true"] { background: var(--mat-sys-error); color: var(--mat-sys-on-primary); }
+.mic[aria-pressed="true"]::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 3px solid var(--mat-sys-error); animation: pulsa 1.2s infinite; }
+@keyframes pulsa { from { transform: scale(.9); opacity: 1; } to { transform: scale(1.25); opacity: 0; } }
+.trascritto { margin-top: 12px; padding: 10px 12px; border-radius: var(--mat-sys-corner-medium); background: var(--mat-sys-surface-container-lowest); color: var(--mat-sys-on-surface); font-size: 14px; font-style: italic; }
+.proposte { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.proposta { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; border-radius: var(--mat-sys-corner-medium); background: var(--mat-sys-surface-container-lowest); color: var(--mat-sys-on-surface); }
+.proposta span { flex: 1; font-size: 14px; }
+.proposta small { display: block; font-size: 12px; color: var(--mat-sys-on-surface-variant); }
+.proposta .btn { min-height: 40px; }
+.proposta.applicata { opacity: .7; }
+
+/* sezioni */
+section.blocco { margin: 16px 12px 0; padding: 16px 14px; border-radius: 16px; background: var(--mat-sys-surface-container-lowest); border: 1px solid var(--mat-sys-outline-variant); scroll-margin-top: 72px; }
+section.blocco > header { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+section.blocco h2 { margin: 0; font: 650 17px var(--app-font-brand); font-stretch: 92%; }
+section.blocco > header .stato { margin-left: auto; }
+.meteo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.meteo button { display: grid; justify-items: center; gap: 6px; min-height: 76px; padding: 10px 4px; border-radius: var(--mat-sys-corner-large); border: 1px solid var(--app-control-border); background: var(--mat-sys-surface); color: var(--mat-sys-on-surface); font: 600 13px var(--app-font-text); cursor: pointer; }
+.meteo button .i { width: 26px; height: 26px; }
+.meteo button[aria-checked="true"] { background: var(--mat-sys-primary); color: var(--mat-sys-on-primary); border-color: transparent; }
+.interruttore { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; margin-top: 8px; padding: 0 2px; font-weight: 500; }
+.switch { position: relative; width: 52px; height: 32px; flex: none; }
+.switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
+.switch .pista { position: absolute; inset: 0; border-radius: 16px; background: var(--mat-sys-surface-container-highest); border: 2px solid var(--mat-sys-outline); transition: background var(--app-motion-fast); }
+.switch .pista::after { content: ''; position: absolute; top: 6px; left: 6px; width: 16px; height: 16px; border-radius: 50%; background: var(--mat-sys-outline); transition: transform var(--app-motion-medium) var(--app-ease), width var(--app-motion-fast); }
+.switch input:checked + .pista { background: var(--mat-sys-primary); border-color: var(--mat-sys-primary); }
+.switch input:checked + .pista::after { transform: translateX(18px) scale(1.5); background: var(--mat-sys-on-primary); }
+.switch input:focus-visible + .pista { outline: 2px solid var(--mat-sys-primary); outline-offset: 2px; }
+
+.tutti { display: flex; gap: 8px; margin-bottom: 8px; }
+.tutti .btn { flex: 1; min-height: 48px; }
+.persone { list-style: none; margin: 0; padding: 0; }
+.persona { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--mat-sys-outline-variant); }
+.persona:first-child { border-top: 0; }
+.persona .av { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font: 700 13px var(--app-font-text); background: var(--mat-sys-surface-container-high); color: var(--mat-sys-on-surface-variant); }
+.persona.assente .av { background: none; border: 2px dashed var(--mat-sys-outline); }
+.persona b { display: block; font-weight: 600; }
+.persona small { color: var(--mat-sys-on-surface-variant); font-size: 12px; }
+.persona.assente b { color: var(--mat-sys-on-surface-variant); text-decoration: line-through; text-decoration-thickness: 1px; }
+.ore { display: flex; align-items: center; border: 1px solid var(--app-control-border); border-radius: var(--mat-sys-corner-full); overflow: hidden; }
+.ore button { width: 44px; height: 44px; border: 0; background: none; color: var(--mat-sys-primary); display: grid; place-items: center; cursor: pointer; }
+.ore button:hover { background: var(--mat-sys-surface-container); }
+.ore button:disabled { color: var(--mat-sys-on-surface-variant); opacity: .5; }
+.ore output { min-width: 42px; text-align: center; font: 700 16px var(--app-font-text); font-variant-numeric: tabular-nums; }
+.persona .assenza { grid-column: 2 / 4; display: flex; gap: 6px; flex-wrap: wrap; }
+.persona .assenza button { min-height: 36px; padding: 0 12px; border-radius: var(--mat-sys-corner-full); border: 1px solid var(--app-control-border); background: none; color: var(--mat-sys-on-surface); font: 600 12px var(--app-font-text); cursor: pointer; }
+.persona .assenza button[aria-pressed="true"] { background: var(--mat-sys-primary-container); color: var(--mat-sys-on-primary-container); border-color: transparent; }
+.lavorazioni { display: flex; flex-wrap: wrap; gap: 8px; }
+.lavorazioni button { min-height: 40px; padding: 0 14px; border-radius: var(--mat-sys-corner-medium); border: 1px solid var(--app-control-border); background: none; color: var(--mat-sys-on-surface); font: 600 13px var(--app-font-text); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.lavorazioni button[aria-pressed="true"] { background: var(--mat-sys-primary-container); color: var(--mat-sys-on-primary-container); border-color: transparent; }
+textarea { width: 100%; min-height: 96px; margin-top: 12px; padding: 12px; border-radius: var(--mat-sys-corner-medium); border: 1px solid var(--app-control-border); background: var(--mat-sys-surface); color: var(--mat-sys-on-surface); font: 15px/1.45 var(--app-font-text); resize: vertical; }
+textarea:focus { outline: 2px solid var(--mat-sys-primary); outline-offset: -1px; }
+label.etichetta { display: block; margin-top: 12px; font-size: 13px; font-weight: 600; color: var(--mat-sys-on-surface-variant); }
+.foto { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.foto .ft { aspect-ratio: 1; border-radius: var(--mat-sys-corner-medium); background: linear-gradient(135deg, #8a7f6b, #5d6b74); position: relative; overflow: hidden; }
+.foto .ft:nth-child(2) { background: linear-gradient(135deg, #6e7d86, #a39a85); }
+.foto .ft span { position: absolute; left: 6px; bottom: 6px; padding: 2px 6px; border-radius: 4px; background: rgb(0 0 0 / .6); color: #fff; font-size: 11px; }
+.foto button.aggiungi { aspect-ratio: 1; border-radius: var(--mat-sys-corner-medium); border: 2px dashed var(--app-control-border); background: none; color: var(--mat-sys-primary); display: grid; place-content: center; justify-items: center; gap: 4px; font: 600 12px var(--app-font-text); cursor: pointer; }
+.spazio-fondo { height: 120px; }
+
+.azioni-fondo { position: sticky; bottom: 0; z-index: 10; display: flex; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--mat-sys-surface-container-lowest); border-top: 1px solid var(--mat-sys-outline-variant); margin-top: auto; }
+.azioni-fondo .salvato { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--mat-sys-on-surface-variant); margin-right: auto; }
+.azioni-fondo .btn { min-height: 52px; font-size: 15px; }
+.azioni-fondo .btn.flat { flex: 1; max-width: 220px; }
+
+/* foglio di conferma (bottom sheet) */
+dialog.foglio { position: fixed; inset: auto 0 0 0; width: 100%; max-width: 440px; margin: 0 auto; padding: 0; border: 0; border-radius: 20px 20px 0 0; background: var(--mat-sys-surface-container-lowest); color: var(--mat-sys-on-surface); box-shadow: var(--app-shadow-3); }
+dialog.foglio[open] { animation: sale var(--app-motion-medium) var(--app-ease); }
+@keyframes sale { from { transform: translateY(100%); } }
+dialog::backdrop { background: rgb(0 0 0 / .4); }
+.foglio .maniglia { width: 36px; height: 4px; margin: 10px auto 4px; border-radius: 2px; background: var(--mat-sys-outline-variant); }
+.foglio .contenuto { padding: 8px 20px 12px; }
+.foglio h2 { margin: 8px 0 4px; font: 650 20px var(--app-font-brand); }
+.foglio p { margin: 0 0 12px; color: var(--mat-sys-on-surface-variant); }
+.foglio dl { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin: 0; padding: 12px; border-radius: var(--mat-sys-corner-large); background: var(--mat-sys-surface-container-low); }
+.foglio dt { color: var(--mat-sys-on-surface-variant); }
+.foglio dd { margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.foglio .azioni { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; padding: 12px 20px calc(16px + env(safe-area-inset-bottom)); }
+.foglio .azioni .btn { min-height: 52px; }
+.toast-zona { bottom: 92px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="i-dashboard" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></symbol>
+    <symbol id="i-hardhat" viewBox="0 0 24 24"><path d="M2 18a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v2z"/><path d="M10 10V5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v5"/><path d="M4 15v-3a6 6 0 0 1 6-6"/><path d="M14 6a6 6 0 0 1 6 6v3"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></symbol>
+    <symbol id="i-clipboard" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4M12 16h4M8 11h.01M8 16h.01"/></symbol>
+    <symbol id="i-package" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></symbol>
+    <symbol id="i-truck" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></symbol>
+    <symbol id="i-gantt" viewBox="0 0 24 24"><path d="M10 6h8M12 16h6M8 11h7"/><path d="M3 3v16a2 2 0 0 0 2 2h16"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+    <symbol id="i-megaphone" viewBox="0 0 24 24"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+    <symbol id="i-cloud-off" viewBox="0 0 24 24"><path d="m2 2 20 20"/><path d="M5.78 5.78A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.31-.2"/><path d="M21.53 16.5A4.5 4.5 0 0 0 17.5 10h-1.79A7 7 0 0 0 10.2 5.27"/></symbol>
+    <symbol id="i-cloud-check" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/><path d="m9 13 2 2 4-4"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></symbol>
+    <symbol id="i-cloud-rain" viewBox="0 0 24 24"><path d="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2"/><path d="M16 14v6M8 14v6M12 16v6"/></symbol>
+    <symbol id="i-snow" viewBox="0 0 24 24"><path d="M2 12h20M12 2v20M4.9 4.9l14.2 14.2M19.1 4.9 4.9 19.1"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></symbol>
+    <symbol id="i-x-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+    <symbol id="i-sort" viewBox="0 0 24 24"><path d="m21 16-4 4-4-4M17 20V4M3 8l4-4 4 4M7 4v16"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/></symbol>
+    <symbol id="i-trending" viewBox="0 0 24 24"><path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+    <symbol id="i-move" viewBox="0 0 24 24"><path d="m16 3 4 4-4 4M20 7H4M8 21l-4-4 4-4M4 17h16"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+    <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></symbol>
+    <symbol id="i-euro" viewBox="0 0 24 24"><path d="M4 10h12M4 14h9M19 6a7.7 7.7 0 0 0-5.2-2A7.9 7.9 0 0 0 6 12c0 4.4 3.5 8 7.8 8 2 0 3.8-.8 5.2-2"/></symbol>
+    <symbol id="i-corner" viewBox="0 0 24 24"><path d="M9 10 4 15l5 5"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/></symbol>
+  </defs>
+</svg>
+
+<a class="skip-link" href="#contenuto">Vai al contenuto</a>
+<div class="telefono">
+  <header class="appbar">
+    <button class="btn icon" aria-label="Torna indietro"><svg class="i" aria-hidden="true"><use href="#i-arrow-left"/></svg></button>
+    <div class="titolo"><b>Rapportino</b><small>Residenza Le Querce · Bergamo</small></div>
+    <button class="btn icon" aria-label="Altre azioni"><svg class="i" aria-hidden="true"><use href="#i-more"/></svg></button>
+  </header>
+
+  <main id="contenuto" tabindex="-1">
+    <div class="giorno">
+      <button class="btn icon" aria-label="Giorno precedente"><svg class="i" aria-hidden="true"><use href="#i-chevron-left"/></svg></button>
+      <div class="data" aria-live="polite"><b>Venerdì 18 dicembre</b><span>oggi</span></div>
+      <button class="btn icon" aria-label="Giorno successivo" disabled><svg class="i" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>
+    </div>
+
+    <div class="avviso" role="status" id="avviso-offline">
+      <svg class="i" aria-hidden="true"><use href="#i-cloud-off"/></svg>
+      <div><b>Nessuna rete: bozza sul telefono</b>Squadra e lavorazioni vengono da ieri (17/12). Compila pure: il rapportino parte da solo appena c'è campo.</div>
+    </div>
+
+    <ol class="passi" aria-label="Sezioni del rapportino">
+      <li><a href="#s-meteo" data-passo="meteo" data-fatto="false"><span class="tondo"><svg class="i" aria-hidden="true"><use href="#i-sun"/></svg></span>Meteo<span class="sr-only stato-passo">, da fare</span></a></li>
+      <li><a href="#s-presenti" data-passo="presenti" data-fatto="false"><span class="tondo"><svg class="i" aria-hidden="true"><use href="#i-users"/></svg></span>Presenti<span class="sr-only stato-passo">, da fare</span></a></li>
+      <li><a href="#s-lavori" data-passo="lavori" data-fatto="false"><span class="tondo"><svg class="i" aria-hidden="true"><use href="#i-hardhat"/></svg></span>Lavori<span class="sr-only stato-passo">, da fare</span></a></li>
+      <li><a href="#s-foto" data-passo="foto" data-fatto="false"><span class="tondo"><svg class="i" aria-hidden="true"><use href="#i-camera"/></svg></span>Foto<span class="sr-only stato-passo">, da fare</span></a></li>
+    </ol>
+    <div class="barra-prog" aria-hidden="true"><i id="prog" style="width:0"></i></div>
+
+    <section class="detta" aria-labelledby="t-detta">
+      <div class="riga">
+        <button class="mic" id="mic" aria-pressed="false" aria-describedby="t-detta-d"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg><span class="sr-only">Detta il rapportino</span></button>
+        <div><b id="t-detta">Detta la giornata</b><p id="t-detta-d">Racconta chi c'era, cosa avete fatto e com'era il tempo: ti propongo cosa compilare.</p></div>
+      </div>
+      <div id="esito-detta" hidden>
+        <p class="trascritto" id="trascritto"></p>
+        <ul class="proposte" id="proposte" aria-label="Proposte da confermare"></ul>
+      </div>
+    </section>
+
+    <section class="blocco" id="s-meteo" aria-labelledby="h-meteo">
+      <header><h2 id="h-meteo">Meteo</h2><span class="stato neutro" id="st-meteo">Da fare</span></header>
+      <div class="meteo" role="radiogroup" aria-labelledby="h-meteo">
+        <button role="radio" aria-checked="false" data-m="Sereno"><svg class="i" aria-hidden="true"><use href="#i-sun"/></svg>Sereno</button>
+        <button role="radio" aria-checked="false" data-m="Nuvoloso" tabindex="-1"><svg class="i" aria-hidden="true"><use href="#i-cloud"/></svg>Nuvoloso</button>
+        <button role="radio" aria-checked="false" data-m="Pioggia" tabindex="-1"><svg class="i" aria-hidden="true"><use href="#i-cloud-rain"/></svg>Pioggia</button>
+        <button role="radio" aria-checked="false" data-m="Neve" tabindex="-1"><svg class="i" aria-hidden="true"><use href="#i-snow"/></svg>Neve</button>
+      </div>
+      <label class="interruttore"><span>Lavori sospesi per maltempo</span><span class="switch"><input type="checkbox" role="switch" id="sospesi"><span class="pista"></span></span></label>
+    </section>
+
+    <section class="blocco" id="s-presenti" aria-labelledby="h-presenti">
+      <header><h2 id="h-presenti">Presenti</h2><span class="stato neutro" id="st-presenti">0 di 6</span></header>
+      <div class="tutti"><button class="btn tonal" id="tutti"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Tutti presenti, 8 h</button></div>
+      <ul class="persone" id="persone"></ul>
+    </section>
+
+    <section class="blocco" id="s-lavori" aria-labelledby="h-lavori">
+      <header><h2 id="h-lavori">Lavorazioni</h2><span class="stato neutro" id="st-lavori">Da fare</span></header>
+      <div class="lavorazioni" role="group" aria-labelledby="h-lavori" id="lavorazioni">
+        <button aria-pressed="false">Getto solaio 3° piano</button>
+        <button aria-pressed="false">Armatura pilastri</button>
+        <button aria-pressed="false">Tamponamenti</button>
+        <button aria-pressed="false">Impianto elettrico</button>
+        <button aria-pressed="false"><svg class="i s" aria-hidden="true"><use href="#i-plus"/></svg>Altra</button>
+      </div>
+      <label class="etichetta" for="note">Note per l'ufficio (facoltative)</label>
+      <textarea id="note" placeholder="Es. consegna calcestruzzo in ritardo di 40 minuti"></textarea>
+    </section>
+
+    <section class="blocco" id="s-foto" aria-labelledby="h-foto">
+      <header><h2 id="h-foto">Foto</h2><span class="stato neutro" id="st-foto">Facoltative</span></header>
+      <div class="foto" id="foto">
+        <button class="aggiungi" id="aggiungi-foto"><svg class="i l" aria-hidden="true"><use href="#i-camera"/></svg>Scatta</button>
+      </div>
+    </section>
+    <div class="spazio-fondo"></div>
+  </main>
+
+  <div class="azioni-fondo">
+    <span class="salvato" aria-live="polite" id="salvato"><svg class="i s" aria-hidden="true"><use href="#i-check"/></svg>Bozza salvata</span>
+    <button class="btn flat" id="chiudi"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>Chiudi rapportino</button>
+  </div>
+</div>
+
+<dialog class="foglio" id="foglio" aria-labelledby="f-titolo" aria-describedby="f-desc">
+  <div class="maniglia" aria-hidden="true"></div>
+  <div class="contenuto">
+    <h2 id="f-titolo">Chiudere il rapportino di oggi?</h2>
+    <p id="f-desc">Dopo la chiusura presenti e ore non si modificano più dal cantiere: le correzioni passano dall'ufficio.</p>
+    <dl id="riepilogo"></dl>
+  </div>
+  <div class="azioni">
+    <button class="btn stroked" id="f-no">Continua a modificare</button>
+    <button class="btn flat" id="f-si"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>Chiudi</button>
+  </div>
+</dialog>
+
+<div class="toast-zona" aria-live="polite" id="toast-zona"></div>
+<div class="proto" role="toolbar" aria-label="Controlli del prototipo" style="left:12px;right:auto;bottom:96px">
+  <strong>Prototipo</strong>
+  <button id="proto-rete" aria-pressed="true">Senza rete</button>
+</div>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const SQ = [
+    ['Ahmed Rahimi', 'Capo squadra'], ['Giovanni Locatelli', 'Muratore'], ['Ionut Popescu', 'Carpentiere'],
+    ['Davide Rota', 'Manovale'], ['Marco Pesenti', 'Gruista'], ['Samuel Mensah', 'Manovale'],
+  ].map(([n, r]) => ({ n, r, ore: 0, presente: null, assenza: null }));
+  const st = { meteo: null, foto: 0 };
+  const iniziali = n => n.split(' ').map(x => x[0]).join('');
+
+  function toast(msg, annulla) {
+    const t = document.createElement('div'); t.className = 'toast';
+    t.innerHTML = '<span></span>' + (annulla ? '<button class="btn"><svg class="i s" aria-hidden="true"><use href="#i-undo"/></svg>Annulla</button>' : '');
+    t.querySelector('span').textContent = msg;
+    const via = () => t.remove();
+    if (annulla) t.querySelector('.btn').onclick = () => { via(); annulla(); };
+    $('#toast-zona').append(t); setTimeout(via, 6000);
+  }
+  let salvaT;
+  function salvato() {
+    const s = $('#salvato'); s.innerHTML = '<svg class="i s" aria-hidden="true"><use href="#i-refresh"/></svg>Salvo…';
+    clearTimeout(salvaT); salvaT = setTimeout(() => s.innerHTML = '<svg class="i s" aria-hidden="true"><use href="#i-check"/></svg>' + ($('#proto-rete').getAttribute('aria-pressed') === 'true' ? 'Bozza sul telefono' : 'Salvato sul server'), 500);
+  }
+  function passo(k, fatto, testo, tono) {
+    const a = $(`.passi [data-passo="${k}"]`); a.dataset.fatto = fatto;
+    a.querySelector('.tondo use').setAttribute('href', fatto ? '#i-check' : { meteo: '#i-sun', presenti: '#i-users', lavori: '#i-hardhat', foto: '#i-camera' }[k]);
+    a.querySelector('.stato-passo').textContent = fatto ? ', fatto' : ', da fare';
+    const s = $('#st-' + k); s.className = 'stato ' + (tono || (fatto ? 'ok' : 'neutro')); s.textContent = testo;
+    const n = $$('.passi [data-fatto="true"]').length; $('#prog').style.width = (n / 4 * 100) + '%';
+  }
+
+  /* presenti */
+  function disegnaPersone() {
+    $('#persone').innerHTML = SQ.map((p, i) => `
+      <li class="persona ${p.presente === false ? 'assente' : ''}">
+        <span class="av" aria-hidden="true">${iniziali(p.n)}</span>
+        <span><b>${p.n}</b><small>${p.r}${p.presente === false ? ' · ' + (p.assenza || 'assente') : ''}</small></span>
+        <span class="ore" role="group" aria-label="Ore di ${p.n}">
+          <button data-i="${i}" data-d="-1" aria-label="Togli mezz'ora a ${p.n}" ${p.ore <= 0 ? 'disabled' : ''}><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button>
+          <output aria-live="polite">${String(p.ore).replace('.', ',')} h</output>
+          <button data-i="${i}" data-d="1" aria-label="Aggiungi mezz'ora a ${p.n}" ${p.ore >= 12 ? 'disabled' : ''}><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button>
+        </span>
+        ${p.ore === 0 ? `<span class="assenza" role="group" aria-label="Motivo dell'assenza di ${p.n}">${['Ferie', 'Malattia', 'Permesso', 'Altro cantiere'].map(m => `<button data-i="${i}" data-a="${m}" aria-pressed="${p.assenza === m}">${m}</button>`).join('')}</span>` : ''}
+      </li>`).join('');
+    const pres = SQ.filter(p => p.ore > 0).length, decisi = SQ.filter(p => p.ore > 0 || p.assenza).length;
+    passo('presenti', decisi === SQ.length, pres + ' di ' + SQ.length + ' presenti', decisi === SQ.length ? 'ok' : pres ? 'attenzione' : 'neutro');
+  }
+  $('#persone').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return; const p = SQ[+b.dataset.i];
+    if (b.dataset.d) { p.ore = Math.max(0, Math.min(12, p.ore + +b.dataset.d * .5)); p.presente = p.ore > 0 ? true : null; if (p.ore > 0) p.assenza = null; }
+    if (b.dataset.a) { p.assenza = p.assenza === b.dataset.a ? null : b.dataset.a; p.presente = p.assenza ? false : null; }
+    const sel = b.dataset.d ? `[data-i="${b.dataset.i}"][data-d="${b.dataset.d}"]` : `[data-i="${b.dataset.i}"][data-a="${b.dataset.a}"]`;
+    disegnaPersone(); salvato(); const f = $(sel) || $(`[data-i="${b.dataset.i}"]`); f && f.focus();
+  });
+  $('#tutti').addEventListener('click', () => {
+    const prima = SQ.map(p => ({ ...p }));
+    SQ.forEach(p => { if (!p.assenza) { p.ore = 8; p.presente = true; } }); disegnaPersone(); salvato();
+    toast('Presenti a 8 h: ' + SQ.filter(p => p.ore).length + ' persone.', () => { prima.forEach((p, i) => Object.assign(SQ[i], p)); disegnaPersone(); });
+  });
+
+  /* meteo: radiogroup con frecce */
+  const radios = $$('.meteo [role="radio"]');
+  function sceglieMeteo(b) {
+    radios.forEach(r => { r.setAttribute('aria-checked', r === b); r.tabIndex = r === b ? 0 : -1; });
+    st.meteo = b.dataset.m; passo('meteo', true, b.dataset.m); salvato();
+  }
+  radios.forEach((r, i) => {
+    r.addEventListener('click', () => sceglieMeteo(r));
+    r.addEventListener('keydown', e => {
+      const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return;
+      e.preventDefault(); const n = radios[(i + d + radios.length) % radios.length]; n.focus(); sceglieMeteo(n);
+    });
+  });
+  $('#sospesi').addEventListener('change', salvato);
+
+  /* lavorazioni */
+  $('#lavorazioni').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || b.textContent.trim() === 'Altra') return;
+    b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true');
+    const n = $$('#lavorazioni [aria-pressed="true"]').length; passo('lavori', n > 0, n ? n + (n === 1 ? ' lavorazione' : ' lavorazioni') : 'Da fare'); salvato();
+  });
+  $('#note').addEventListener('input', salvato);
+
+  /* foto */
+  $('#aggiungi-foto').addEventListener('click', () => {
+    st.foto++; const d = document.createElement('div'); d.className = 'ft'; d.setAttribute('role', 'img');
+    d.setAttribute('aria-label', 'Foto ' + st.foto + ' delle 0' + (7 + st.foto) + ':1' + st.foto);
+    d.innerHTML = '<span>0' + (7 + st.foto) + ':1' + st.foto + '</span>'; $('#aggiungi-foto').before(d);
+    passo('foto', true, st.foto + (st.foto === 1 ? ' foto' : ' foto')); salvato();
+  });
+
+  /* dettatura → proposte da confermare */
+  $('#mic').addEventListener('click', e => {
+    const m = e.currentTarget, on = m.getAttribute('aria-pressed') !== 'true';
+    m.setAttribute('aria-pressed', on);
+    m.querySelector('.sr-only').textContent = on ? 'Ferma la dettatura' : 'Detta il rapportino';
+    if (on) return;
+    $('#esito-detta').hidden = false;
+    $('#trascritto').textContent = '«Oggi sereno, c\'erano tutti tranne Davide che è in ferie. Abbiamo fatto il getto del solaio al terzo piano, il calcestruzzo è arrivato con quaranta minuti di ritardo.»';
+    const P = [
+      { t: 'Meteo: Sereno', s: 'Meteo', f: () => sceglieMeteo(radios[0]) },
+      { t: '5 presenti a 8 h, Davide Rota in ferie', s: 'Presenti', f: () => { SQ.forEach(p => { if (p.n === 'Davide Rota') { p.ore = 0; p.assenza = 'Ferie'; p.presente = false; } else { p.ore = 8; p.presente = true; p.assenza = null; } }); disegnaPersone(); } },
+      { t: 'Getto solaio 3° piano', s: 'Lavorazioni', f: () => { const b = $$('#lavorazioni button')[0]; if (b.getAttribute('aria-pressed') !== 'true') b.click(); } },
+      { t: 'Calcestruzzo in ritardo di 40 minuti', s: 'Note', f: () => { $('#note').value = 'Consegna calcestruzzo in ritardo di 40 minuti.'; } },
+    ];
+    $('#proposte').innerHTML = P.map((p, i) => `<li class="proposta"><span>${p.t}<small>${p.s}</small></span><button class="btn tonal" data-p="${i}">Applica</button></li>`).join('') +
+      '<li><button class="btn flat" id="applica-tutte" style="width:100%;min-height:48px"><svg class="i" aria-hidden="true"><use href="#i-sparkles"/></svg>Applica tutte e 4</button></li>';
+    const applica = (i, b) => { P[i].f(); b.closest('.proposta').classList.add('applicata'); b.outerHTML = '<span class="stato ok"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Fatto</span>'; salvato(); };
+    $('#proposte').onclick = ev => {
+      const b = ev.target.closest('[data-p]'); if (b) return applica(+b.dataset.p, b);
+      if (ev.target.closest('#applica-tutte')) { $$('#proposte [data-p]').forEach(x => applica(+x.dataset.p, x)); ev.target.closest('li').remove(); toast('Compilato dalla dettatura: controlla e chiudi.'); }
+    };
+  });
+
+  /* chiusura con riepilogo */
+  const foglio = $('#foglio');
+  $('#chiudi').addEventListener('click', () => {
+    const ore = SQ.reduce((a, p) => a + p.ore, 0);
+    $('#riepilogo').innerHTML = `<dt>Meteo</dt><dd>${st.meteo || '<span style="color:var(--mat-sys-error)">manca</span>'}</dd><dt>Presenti</dt><dd>${SQ.filter(p => p.ore).length} di ${SQ.length}</dd><dt>Ore totali</dt><dd>${String(ore).replace('.', ',')} h</dd><dt>Lavorazioni</dt><dd>${$$('#lavorazioni [aria-pressed="true"]').length}</dd><dt>Foto</dt><dd>${st.foto}</dd>`;
+    foglio.showModal(); $('#f-no').focus();
+  });
+  $('#f-no').addEventListener('click', () => foglio.close());
+  foglio.addEventListener('click', e => { if (e.target === foglio) foglio.close(); });
+  $('#f-si').addEventListener('click', () => { foglio.close(); toast($('#proto-rete').getAttribute('aria-pressed') === 'true' ? 'Rapportino chiuso. Partirà appena c\'è rete.' : 'Rapportino chiuso e inviato.'); });
+
+  $('#proto-rete').addEventListener('click', e => {
+    const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
+    e.currentTarget.setAttribute('aria-pressed', on); $('#avviso-offline').hidden = !on; salvato();
+  });
+
+  disegnaPersone();
+})();
+</script>
+</body>
+</html>

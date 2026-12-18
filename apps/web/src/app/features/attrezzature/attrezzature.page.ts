@@ -204,7 +204,7 @@ const TITOLI: Record<Modo, string> = {
             <button mat-button (click)="filtro.set(''); ricerca.set('')">Azzera i filtri</button>
           </section>
         } @else {
-          <div class="elenco" role="list">
+          <div class="elenco">
             <div class="intestazione">
               <span>Attrezzatura</span>
               <span>{{
@@ -217,99 +217,101 @@ const TITOLI: Record<Modo, string> = {
               <span>Stato e scadenze</span>
               <span class="dx">{{ intestazioneUltima() }}</span>
             </div>
-            @for (a of visibili(); track a.id) {
-              <div class="riga" role="listitem" [class.spenta]="dismessa(a)">
-                <button type="button" class="col-nome" (click)="apri(a)">
-                  <span
-                    class="icona"
-                    [class.rented]="a.origin === 'rented'"
-                    [class.purchased]="a.origin === 'purchased'"
-                    aria-hidden="true"
-                  >
-                    <mat-icon>{{ icona(a) }}</mat-icon>
+            <div class="righe" role="list">
+              @for (a of visibili(); track a.id) {
+                <div class="riga" role="listitem" [class.spenta]="dismessa(a)">
+                  <button type="button" class="col-nome" (click)="apri(a)">
+                    <span
+                      class="icona"
+                      [class.rented]="a.origin === 'rented'"
+                      [class.purchased]="a.origin === 'purchased'"
+                      aria-hidden="true"
+                    >
+                      <mat-icon>{{ icona(a) }}</mat-icon>
+                    </span>
+                    <span class="testi">
+                      <span class="titolo">{{ a.name }}</span>
+                      <span class="sotto">{{ dettaglio(a) }}</span>
+                    </span>
+                  </button>
+                  <span class="col-dove">
+                    @switch (modo) {
+                      @case ('parco') {
+                        @if (a.soldOn) {
+                          Venduta il {{ data(a.soldOn) }}
+                        } @else {
+                          @for (c of suQuestoCantiere(a); track c.id) {
+                            <span
+                              >{{ a.detailed ? '' : c.quantity + ' · '
+                              }}{{ nomeCantiere(c.siteId) }}</span
+                            >
+                          }
+                          @if (libere(a) > 0) {
+                            <span class="libero">
+                              <mat-icon aria-hidden="true">event_available</mat-icon>
+                              {{ a.detailed ? 'Disponibile' : libere(a) + ' disponibili' }}
+                            </span>
+                          }
+                        }
+                      }
+                      @case ('inventario') {
+                        <span>{{ origini[a.origin] }}</span>
+                        @if (a.supplier) {
+                          <span class="sotto">{{ a.supplier }}</span>
+                        }
+                      }
+                      @default {
+                        <span>{{ nomeCantiere(a.siteId) }}</span>
+                        <span class="sotto">{{ periodo(a) }}</span>
+                      }
+                    }
                   </span>
-                  <span class="testi">
-                    <span class="titolo">{{ a.name }}</span>
-                    <span class="sotto">{{ dettaglio(a) }}</span>
+                  <span class="col-stato">
+                    @if (a.condition !== 'ok') {
+                      <span class="chip errore"
+                        ><mat-icon aria-hidden="true">build_circle</mat-icon
+                        >{{ stati[a.condition] }}</span
+                      >
+                    }
+                    @for (s of scadenzeDi(a).slice(0, 2); track s.cosa) {
+                      <span class="chip" [class.errore]="s.livello === 'scaduta'"
+                        ><mat-icon aria-hidden="true">event</mat-icon>{{ testoScadenza(s) }}</span
+                      >
+                    }
+                    @if (a.returnedOn) {
+                      <span class="sotto">Restituita il {{ data(a.returnedOn) }}</span>
+                    } @else if (a.condition === 'ok' && scadenzeDi(a).length === 0) {
+                      <span class="ok"
+                        ><mat-icon aria-hidden="true">check_circle</mat-icon>In ordine</span
+                      >
+                    }
                   </span>
-                </button>
-                <span class="col-dove">
-                  @switch (modo) {
-                    @case ('parco') {
-                      @if (a.soldOn) {
-                        Venduta il {{ data(a.soldOn) }}
-                      } @else {
-                        @for (c of suQuestoCantiere(a); track c.id) {
-                          <span
-                            >{{ a.detailed ? '' : c.quantity + ' · '
-                            }}{{ nomeCantiere(c.siteId) }}</span
+                  <span class="col-ultima">
+                    @if (modo === 'inventario') {
+                      @if (a.origin === 'owned') {
+                        <span class="num grande">{{ sulCantiere(a, cantiere()) }}</span>
+                        @if (puo('attrezzature-inventario:edit')) {
+                          <button
+                            mat-button
+                            (click)="carica(a)"
+                            [attr.aria-label]="'Cambia quantità o rilascia ' + a.name"
                           >
+                            {{ a.detailed ? 'Rilascia' : 'Cambia' }}
+                          </button>
                         }
-                        @if (libere(a) > 0) {
-                          <span class="libero">
-                            <mat-icon aria-hidden="true">event_available</mat-icon>
-                            {{ a.detailed ? 'Disponibile' : libere(a) + ' disponibili' }}
-                          </span>
-                        }
-                      }
-                    }
-                    @case ('inventario') {
-                      <span>{{ origini[a.origin] }}</span>
-                      @if (a.supplier) {
-                        <span class="sotto">{{ a.supplier }}</span>
-                      }
-                    }
-                    @default {
-                      <span>{{ nomeCantiere(a.siteId) }}</span>
-                      <span class="sotto">{{ periodo(a) }}</span>
-                    }
-                  }
-                </span>
-                <span class="col-stato">
-                  @if (a.condition !== 'ok') {
-                    <span class="chip errore"
-                      ><mat-icon aria-hidden="true">build_circle</mat-icon
-                      >{{ stati[a.condition] }}</span
-                    >
-                  }
-                  @for (s of scadenzeDi(a).slice(0, 2); track s.cosa) {
-                    <span class="chip" [class.errore]="s.livello === 'scaduta'"
-                      ><mat-icon aria-hidden="true">event</mat-icon>{{ testoScadenza(s) }}</span
-                    >
-                  }
-                  @if (a.returnedOn) {
-                    <span class="sotto">Restituita il {{ data(a.returnedOn) }}</span>
-                  } @else if (a.condition === 'ok' && scadenzeDi(a).length === 0) {
-                    <span class="ok"
-                      ><mat-icon aria-hidden="true">check_circle</mat-icon>In ordine</span
-                    >
-                  }
-                </span>
-                <span class="col-ultima">
-                  @if (modo === 'inventario') {
-                    @if (a.origin === 'owned') {
-                      <span class="num grande">{{ sulCantiere(a, cantiere()) }}</span>
-                      @if (puo('attrezzature-inventario:edit')) {
-                        <button
-                          mat-button
-                          (click)="carica(a)"
-                          [attr.aria-label]="'Cambia quantità o rilascia ' + a.name"
-                        >
-                          {{ a.detailed ? 'Rilascia' : 'Cambia' }}
-                        </button>
+                      } @else {
+                        <span class="num grande">{{ a.quantity }}</span>
                       }
                     } @else {
-                      <span class="num grande">{{ a.quantity }}</span>
+                      <span class="num">{{ importo(a) }}</span>
+                      @if (modo === 'noleggi' && maturatoDi(a) !== null) {
+                        <span class="sotto">maturato {{ euro(maturatoDi(a)!) }}</span>
+                      }
                     }
-                  } @else {
-                    <span class="num">{{ importo(a) }}</span>
-                    @if (modo === 'noleggi' && maturatoDi(a) !== null) {
-                      <span class="sotto">maturato {{ euro(maturatoDi(a)!) }}</span>
-                    }
-                  }
-                </span>
-              </div>
-            }
+                  </span>
+                </div>
+              }
+            </div>
           </div>
         }
       }
@@ -351,6 +353,10 @@ const TITOLI: Record<Modo, string> = {
       width: 100%;
       max-width: 520px;
       margin-bottom: 20px;
+    }
+    /* Le righe sono la lista; l'intestazione (ordinamento, selezione) resta fuori. */
+    .righe {
+      display: contents;
     }
     .elenco {
       display: flex;

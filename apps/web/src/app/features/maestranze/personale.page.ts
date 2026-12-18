@@ -196,7 +196,7 @@ function dimensioneSalvata(): number {
           <button mat-button (click)="azzera()">Azzera i filtri</button>
         </section>
       } @else {
-        <div class="elenco" role="list">
+        <div class="elenco">
           <div class="intestazione" [class.con-selezione]="puoModificare()">
             @if (puoModificare()) {
               <mat-checkbox
@@ -208,58 +208,60 @@ function dimensioneSalvata(): number {
             }
             <span>Persona</span><span>Cantiere</span><span class="dx">Costo orario</span>
           </div>
-          @for (p of pagina(); track p.id) {
-            <div
-              class="riga"
-              role="listitem"
-              [class.con-selezione]="puoModificare()"
-              [class.spenta]="!p.active"
-            >
-              @if (puoModificare()) {
-                <mat-checkbox
-                  class="col-sel"
-                  [checked]="selezione().includes(p.id)"
-                  (change)="seleziona(p.id, $event.checked)"
-                  [attr.aria-label]="'Seleziona ' + nome(p)"
-                />
-              }
-              <button type="button" class="col-nome" (click)="apri(p)">
-                <span class="titolo">
-                  {{ nome(p) }}
-                  @if (p.teamLeader) {
-                    <span class="etichetta"
-                      ><mat-icon aria-hidden="true">star</mat-icon>Caposquadra</span
-                    >
+          <div class="righe" role="list">
+            @for (p of pagina(); track p.id) {
+              <div
+                class="riga"
+                role="listitem"
+                [class.con-selezione]="puoModificare()"
+                [class.spenta]="!p.active"
+              >
+                @if (puoModificare()) {
+                  <mat-checkbox
+                    class="col-sel"
+                    [checked]="selezione().includes(p.id)"
+                    (change)="seleziona(p.id, $event.checked)"
+                    [attr.aria-label]="'Seleziona ' + nome(p)"
+                  />
+                }
+                <button type="button" class="col-nome" (click)="apri(p)">
+                  <span class="titolo">
+                    {{ nome(p) }}
+                    @if (p.teamLeader) {
+                      <span class="etichetta"
+                        ><mat-icon aria-hidden="true">star</mat-icon>Caposquadra</span
+                      >
+                    }
+                  </span>
+                  <span class="sotto"
+                    >{{ p.qualification || 'Qualifica non indicata'
+                    }}{{ p.companyName ? ' · ' + p.companyName : '' }}</span
+                  >
+                </button>
+                <span class="col-cantiere" [class.libero]="p.active && !p.siteId">
+                  @if (!p.active) {
+                    Non attiva
+                  } @else if (p.siteId) {
+                    {{ nomeCantiere(p.siteId) }}
+                    <span class="sotto" [class.scaduto]="stato(p) === 'scaduto'">{{
+                      impegno(p)
+                    }}</span>
+                  } @else {
+                    <mat-icon aria-hidden="true">event_available</mat-icon>Disponibile
+                  }
+                  @if (p.active && p.kind === 'company') {
+                    <span class="sotto squadra" [class.senza]="!p.squadId">
+                      <mat-icon aria-hidden="true">{{
+                        p.squadId ? 'groups' : 'person_off'
+                      }}</mat-icon>
+                      {{ squadra(p) }}
+                    </span>
                   }
                 </span>
-                <span class="sotto"
-                  >{{ p.qualification || 'Qualifica non indicata'
-                  }}{{ p.companyName ? ' · ' + p.companyName : '' }}</span
-                >
-              </button>
-              <span class="col-cantiere" [class.libero]="p.active && !p.siteId">
-                @if (!p.active) {
-                  Non attiva
-                } @else if (p.siteId) {
-                  {{ nomeCantiere(p.siteId) }}
-                  <span class="sotto" [class.scaduto]="stato(p) === 'scaduto'">{{
-                    impegno(p)
-                  }}</span>
-                } @else {
-                  <mat-icon aria-hidden="true">event_available</mat-icon>Disponibile
-                }
-                @if (p.active && p.kind === 'company') {
-                  <span class="sotto squadra" [class.senza]="!p.squadId">
-                    <mat-icon aria-hidden="true">{{
-                      p.squadId ? 'groups' : 'person_off'
-                    }}</mat-icon>
-                    {{ squadra(p) }}
-                  </span>
-                }
-              </span>
-              <span class="col-costo num">{{ euro(p.hourlyCost) }}/h</span>
-            </div>
-          }
+                <span class="col-costo num">{{ euro(p.hourlyCost) }}/h</span>
+              </div>
+            }
+          </div>
         </div>
         <mat-paginator
           [length]="visibili().length"
@@ -315,6 +317,10 @@ function dimensioneSalvata(): number {
       flex: 1;
     }
 
+    /* Le righe sono la lista; l'intestazione (ordinamento, selezione) resta fuori. */
+    .righe {
+      display: contents;
+    }
     .elenco {
       display: flex;
       flex-direction: column;

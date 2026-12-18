@@ -32,8 +32,13 @@ import {
 } from './gasolio.model';
 import { DatiCisterna, DatiMovimento, GasolioService } from './gasolio.service';
 import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
+import { MIGLIAIA_SEMPRE } from '../../shared/euro';
 
-const EURO = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' });
+const EURO = new Intl.NumberFormat('it-IT', {
+  style: 'currency',
+  currency: 'EUR',
+  ...MIGLIAIA_SEMPRE,
+});
 
 /**
  * Registro gasolio (voce 1.16d): le cisterne del cantiere con la giacenza (avviso sotto il 20%), i carichi e i

@@ -148,90 +148,76 @@ import { calcolaSemaforo } from './semaforo';
           <button mat-button (click)="azzera()">Azzera i filtri</button>
         </section>
       } @else {
-        <div class="elenco" role="list">
-          <div class="intestazione">
-            <button
-              type="button"
-              class="ordina"
-              [attr.aria-sort]="ariaSort('gravita')"
-              (click)="ordina('gravita')"
-            >
-              Semaforo<mat-icon aria-hidden="true">{{ freccia('gravita') }}</mat-icon>
+        <div class="elenco">
+          <div class="intestazione" role="group" aria-label="Ordina l'elenco dei cantieri">
+            <button type="button" class="ordina" (click)="ordina('gravita')">
+              Semaforo<mat-icon aria-hidden="true">{{ freccia('gravita') }}</mat-icon
+              ><span class="solo-lettori">{{ verso('gravita') }}</span>
             </button>
-            <button
-              type="button"
-              class="ordina"
-              [attr.aria-sort]="ariaSort('nome')"
-              (click)="ordina('nome')"
-            >
-              Cantiere<mat-icon aria-hidden="true">{{ freccia('nome') }}</mat-icon>
+            <button type="button" class="ordina" (click)="ordina('nome')">
+              Cantiere<mat-icon aria-hidden="true">{{ freccia('nome') }}</mat-icon
+              ><span class="solo-lettori">{{ verso('nome') }}</span>
             </button>
-            <button
-              type="button"
-              class="ordina"
-              [attr.aria-sort]="ariaSort('avanzamento')"
-              (click)="ordina('avanzamento')"
-            >
-              Avanzamento<mat-icon aria-hidden="true">{{ freccia('avanzamento') }}</mat-icon>
+            <button type="button" class="ordina" (click)="ordina('avanzamento')">
+              Avanzamento<mat-icon aria-hidden="true">{{ freccia('avanzamento') }}</mat-icon
+              ><span class="solo-lettori">{{ verso('avanzamento') }}</span>
             </button>
             <span>Costi</span>
-            <button
-              type="button"
-              class="ordina dx"
-              [attr.aria-sort]="ariaSort('importo')"
-              (click)="ordina('importo')"
-            >
-              Importo<mat-icon aria-hidden="true">{{ freccia('importo') }}</mat-icon>
+            <button type="button" class="ordina dx" (click)="ordina('importo')">
+              Importo<mat-icon aria-hidden="true">{{ freccia('importo') }}</mat-icon
+              ><span class="solo-lettori">{{ verso('importo') }}</span>
             </button>
           </div>
-          @for (r of pagina(); track r.c.id) {
-            <a class="riga" role="listitem" [routerLink]="['/cantieri', r.c.id]">
-              <span class="col-semaforo"
-                ><app-semaforo-badge [livello]="r.esito.complessivo"
-              /></span>
-              <span class="col-nome">
-                <span class="titolo">
-                  @if (r.c.code) {
-                    <span class="codice">{{ r.c.code }}</span>
-                  }
-                  {{ r.c.name }}</span
-                >
-                <span class="sotto riga-sotto">
-                  <span class="cliente">{{ r.c.client || 'Committente non indicato' }}</span>
-                  @if (daCompletare(r.c)) {
-                    <span class="tag"
-                      ><mat-icon aria-hidden="true">edit_note</mat-icon>Da completare</span
-                    >
-                  }
-                  @if (r.c.status === 'suspended') {
-                    <span class="tag"
-                      ><mat-icon aria-hidden="true">pause_circle</mat-icon>Sospeso</span
-                    >
+          <div class="righe" role="list">
+            @for (r of pagina(); track r.c.id) {
+              <a class="riga" role="listitem" [routerLink]="['/cantieri', r.c.id]">
+                <span class="col-semaforo"
+                  ><app-semaforo-badge [livello]="r.esito.complessivo"
+                /></span>
+                <span class="col-nome">
+                  <span class="titolo">
+                    @if (r.c.code) {
+                      <span class="codice">{{ r.c.code }}</span>
+                    }
+                    {{ r.c.name }}</span
+                  >
+                  <span class="sotto riga-sotto">
+                    <span class="cliente">{{ r.c.client || 'Committente non indicato' }}</span>
+                    @if (daCompletare(r.c)) {
+                      <span class="tag"
+                        ><mat-icon aria-hidden="true">edit_note</mat-icon>Da completare</span
+                      >
+                    }
+                    @if (r.c.status === 'suspended') {
+                      <span class="tag"
+                        ><mat-icon aria-hidden="true">pause_circle</mat-icon>Sospeso</span
+                      >
+                    }
+                  </span>
+                </span>
+                <span class="col-avanz">
+                  <span class="percentuale">
+                    <mat-progress-bar
+                      mode="determinate"
+                      [value]="r.c.progress"
+                      [attr.aria-label]="'Avanzamento ' + r.c.progress + '%'"
+                    />
+                    <span class="num">{{ r.c.progress }}%</span>
+                  </span>
+                  <span class="sotto" [class.alert]="r.esito.tempi !== 'ok'">{{ tempi(r) }}</span>
+                </span>
+                <span class="col-costi">
+                  @if (scostamento(r); as s) {
+                    <span class="num" [class.alert]="r.esito.costi !== 'ok'">{{ s }}</span>
+                    <span class="sotto">sul previsto</span>
+                  } @else {
+                    <span class="sotto">Non ancora valutabile</span>
                   }
                 </span>
-              </span>
-              <span class="col-avanz">
-                <span class="percentuale">
-                  <mat-progress-bar
-                    mode="determinate"
-                    [value]="r.c.progress"
-                    [attr.aria-label]="'Avanzamento ' + r.c.progress + '%'"
-                  />
-                  <span class="num">{{ r.c.progress }}%</span>
-                </span>
-                <span class="sotto" [class.alert]="r.esito.tempi !== 'ok'">{{ tempi(r) }}</span>
-              </span>
-              <span class="col-costi">
-                @if (scostamento(r); as s) {
-                  <span class="num" [class.alert]="r.esito.costi !== 'ok'">{{ s }}</span>
-                  <span class="sotto">sul previsto</span>
-                } @else {
-                  <span class="sotto">Non ancora valutabile</span>
-                }
-              </span>
-              <span class="col-importo num">{{ euro(r.c.amount) }}</span>
-            </a>
-          }
+                <span class="col-importo num">{{ euro(r.c.amount) }}</span>
+              </a>
+            }
+          </div>
         </div>
         <mat-paginator
           [length]="visibili().length"
@@ -275,6 +261,10 @@ import { calcolaSemaforo } from './semaforo';
       gap: 4px;
     }
 
+    /* Le righe sono la lista; l'intestazione (ordinamento, selezione) resta fuori. */
+    .righe {
+      display: contents;
+    }
     .elenco {
       display: flex;
       flex-direction: column;
@@ -638,9 +628,12 @@ export class CantieriPage implements OnInit {
     this.indicePagina.set(0);
   }
 
-  ariaSort(chiave: ChiaveOrdine): 'ascending' | 'descending' | null {
-    if (this.ordine() !== chiave) return null;
-    return this.direzione() === 'asc' ? 'ascending' : 'descending';
+  /** Per i lettori di schermo: `aria-sort` vale solo sulle intestazioni di tabella, non sui pulsanti. */
+  verso(chiave: ChiaveOrdine): string {
+    if (this.ordine() !== chiave) return '';
+    return this.direzione() === 'asc'
+      ? ', ordinato in modo crescente'
+      : ', ordinato in modo decrescente';
   }
 
   freccia(chiave: ChiaveOrdine): string {

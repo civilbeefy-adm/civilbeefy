@@ -56,7 +56,7 @@ import {
               <mat-card-content>
                 <span class="kpi">{{ s.emailsSent }}</span>Email inviate
                 @if (s.emailsFailed) {
-                  <span class="status todo">{{ s.emailsFailed }} non consegnate</span>
+                  <span class="status error">{{ s.emailsFailed }} non consegnate</span>
                 }
               </mat-card-content>
             </mat-card>
