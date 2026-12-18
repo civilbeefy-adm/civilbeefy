@@ -83,48 +83,6 @@ export interface DatiChiusura {
         </p>
       }
       @if (d.bozza) {
-              al ritorno della rete
-            } @else {
-              {{ d.presenti }} di {{ d.persone }}
-            }
-          </dd>
-        </div>
-        <div>
-          <dt>Ore totali</dt>
-          <dd>{{ d.bozza ? '–' : formato(d.ore) + ' h' }}</dd>
-        </div>
-        <div>
-          <dt>Foto</dt>
-          <dd>{{ d.foto === 0 ? 'Nessuna' : d.foto === 1 ? '1 foto' : d.foto + ' foto' }}</dd>
-        </div>
-        <div>
-          <dt>Lavorazioni</dt>
-          <dd [class.manca]="!d.lavorazioni">
-            @if (d.lavorazioni) {
-              {{ d.lavorazioni === 1 ? '1 scritta' : d.lavorazioni + ' scritte' }}
-            } @else {
-              <mat-icon aria-hidden="true">error_outline</mat-icon>Nessuna
-            }
-          </dd>
-        </div>
-      </dl>
-      @if (d.assenti && !d.bozza) {
-        <p class="nota">
-          <mat-icon aria-hidden="true">event_busy</mat-icon>
-          {{ d.assenti === 1 ? '1 assente' : d.assenti + ' assenti' }}
-          @if (d.assentiSenzaMotivo) {
-            ,
-            {{
-              d.assentiSenzaMotivo === 1
-                ? '1 senza motivo'
-                : d.assentiSenzaMotivo + ' senza motivo'
-            }}.
-          } @else {
-            , tutti con il motivo.
-          }
-        </p>
-      }
-      @if (d.bozza) {
         <p class="nota">
           <mat-icon aria-hidden="true">edit_note</mat-icon>
           Bozza sul telefono: le ore si fotografano quando il rapportino arriva al server. Se le ore
