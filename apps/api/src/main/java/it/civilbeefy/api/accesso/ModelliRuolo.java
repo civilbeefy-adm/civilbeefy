@@ -98,12 +98,15 @@ public final class ModelliRuolo {
             // Versione 8 (amministrativo): gestisce l'elenco personale con i costi orari e vede il costo delle ore
             // della settimana (maestranze-elenco:view/edit); consulta l'elenco dei cantieri per scegliere il cantiere
             // e impegnarvi le persone (decisione di Alex del 12/12/2026, punto 5, voce 1.12h).
-            new ModelloRuolo("amministrativo", 8, "Amministrativo", unisci(VociMenu.modifica(Area.DIREZIONE),
+            // Versione 9 (amministrativo): Indagine di mercato, elenco delle aziende in modifica (fornitori-indagine,
+            // docs/moduli/fornitori.md, voce 1.18a).
+            new ModelloRuolo("amministrativo", 9, "Amministrativo", unisci(VociMenu.modifica(Area.DIREZIONE),
                     Set.of("materiali-ddt:view", "materiali-elenco:view", Permesso.ATTACHMENTS_READ.code(),
                             Permesso.ATTACHMENTS_WRITE.code(), "attrezzature-parco:view",
                             "attrezzature-inventario:view", "attrezzature-noleggi:view", APPROVA_CONTABILITA,
                             "attrezzature-gasolio:view", PREZZO_GASOLIO, "maestranze-elenco:view",
-                            "maestranze-elenco:edit", "cantieri-elenco:view")),
+                            "maestranze-elenco:edit", "cantieri-elenco:view", "fornitori-indagine:view",
+                            "fornitori-indagine:edit")),
                     "all"),
             // Versione 4 (capocantiere): il parco di proprietà lo modificano solo Manager e Proprietà; il capocantiere
             // lo consulta e carica o rilascia i mezzi sui suoi cantieri dall'inventario (decisione di Alex, voce 1.16a).
