@@ -77,6 +77,7 @@ export type DatiAzienda = Pick<
   | 'active'
 >;
 
+/** Solo forme societarie, «F.lli» e «& C.»: le parole vere del nome («Di Marco», «Impresa», «Coop») restano. */
 const FORME = new Set([
   'srl',
   'srls',
@@ -88,24 +89,13 @@ const FORME = new Set([
   'scarl',
   'scrl',
   'scpa',
-  'soc',
-  'societa',
-  'coop',
-  'cooperativa',
-  'ditta',
-  'impresa',
-  'di',
-  'e',
-  'c',
-  'f',
-  'lli',
   'flli',
+  'c',
 ]);
 
-/** Nome normalizzato: minuscole, senza accenti, punteggiatura e forma societaria («Rossi S.r.l.» = «ROSSI SRL»). */
-export function chiave(nome: string | null | undefined): string {
-  if (!nome) return '';
-  const parole = nome
+/** Parole del testo in minuscolo, senza accenti né punteggiatura (i punti si tolgono: «S.r.l.» → «srl»). */
+function parole(testo: string): string[] {
+  return testo
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
     .toLowerCase()
@@ -115,8 +105,14 @@ export function chiave(nome: string | null | undefined): string {
     .trim()
     .split(' ')
     .filter((p) => p.length > 0);
-  const senzaForme = parole.filter((p) => !FORME.has(p));
-  return (senzaForme.length > 0 ? senzaForme : parole).join(' ');
+}
+
+/** Nome normalizzato: minuscole, senza accenti, punteggiatura e forma societaria («Rossi S.r.l.» = «ROSSI SRL»). */
+export function chiave(nome: string | null | undefined): string {
+  if (!nome) return '';
+  const tutte = parole(nome);
+  const senzaForme = tutte.filter((p) => !FORME.has(p));
+  return (senzaForme.length > 0 ? senzaForme : tutte).join(' ');
 }
 
 /** Partita IVA ripulita da spazi, punti e prefisso «IT»; null se vuota. */
@@ -156,28 +152,44 @@ export function controlloPartitaIva(piva: string | null | undefined): {
   return { tipo: 'ok', testo: 'Partita IVA corretta' };
 }
 
-/** Testo in cui cerca la ricerca: nome, attività, città, categoria, «già usata per». */
+/** Testo in cui cerca la ricerca: nome, attività, città, categoria, «già usata per» (forme societarie comprese). */
 function testoRicerca(a: Azienda): string {
-  return chiave(
-    [a.name, a.keywords, a.city, etichettaCategoria(a.category), ...a.usedFor, a.contactName].join(
-      ' ',
-    ),
-  );
+  const campi = [a.name, a.keywords, a.city, etichettaCategoria(a.category), a.contactName];
+  return parole([...campi, ...a.usedFor].join(' ')).join(' ');
 }
 
 /** Ricerca per parole chiave: devono esserci tutte (come nella Beta), in qualunque ordine. */
 export function cerca(aziende: readonly Azienda[], q: string): Azienda[] {
-  const parole = q
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter((p) => p.length > 0);
-  if (parole.length === 0) return [...aziende];
+  const cercate = parole(q);
+  if (cercate.length === 0) return [...aziende];
   return aziende.filter((a) => {
     const t = testoRicerca(a);
-    return parole.every((p) => t.includes(p));
+    return cercate.every((p) => t.includes(p));
   });
+}
+
+/** Un'azienda (diversa da `propria`) che ha già lo stesso nome normalizzato o la stessa partita IVA. */
+export function doppione(
+  aziende: readonly Azienda[],
+  dati: Pick<DatiAzienda, 'name' | 'vatNumber'>,
+  propria: Azienda | null,
+): string | null {
+  const altre = aziende.filter((x) => x.id && x.id !== propria?.id);
+  const k = chiave(dati.name);
+  const stessoNome = altre.find((x) => x.key === k);
+  if (stessoNome) return `Esiste già un'azienda «${stessoNome.name}»`;
+  const piva = pulisciPartitaIva(dati.vatNumber);
+  const stessaPiva = piva ? altre.find((x) => x.vatNumber === piva) : undefined;
+  return stessaPiva ? `La partita IVA è già di «${stessaPiva.name}»` : null;
+}
+
+/**
+ * Una sola riga per azienda: una riga «da completare» sparisce se c'è già una scheda con lo stesso nome normalizzato
+ * (appena completata e non ancora arrivata al server, o aggiunta a mano con quel nome).
+ */
+export function senzaDoppioni(aziende: readonly Azienda[]): Azienda[] {
+  const conScheda = new Set(aziende.filter((a) => !a.toComplete).map((a) => a.key));
+  return aziende.filter((a) => !a.toComplete || !conScheda.has(a.key));
 }
 
 /** Quante aziende per categoria (per i filtri). */

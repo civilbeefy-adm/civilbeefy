@@ -72,7 +72,7 @@ class FornitoreControllerTest extends TestIntegrazioneBase {
 
     private JwtRequestPostProcessor ufficio(UUID tenant) {
         return JwtDiTest.person(tenant, "u-uff", "Ufficio", "u@example.com", "fornitori-indagine:view",
-                "fornitori-indagine:edit");
+                "fornitori-indagine:edit", "materiali-elenco:view", "maestranze-elenco:view");
     }
 
     private ResultActions scrivi(JwtRequestPostProcessor chi, UUID id, String corpo) throws Exception {
@@ -128,6 +128,19 @@ class FornitoreControllerTest extends TestIntegrazioneBase {
         mvc.perform(get("/api/suppliers").with(lettore)).andExpect(status().isOk());
         scrivi(lettore, UUID.randomUUID(), "{\"name\":\"Gialli\"}").andExpect(status().isForbidden());
         mvc.perform(get("/api/suppliers").with(nessuno)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void companiesFromOtherModulesOnlyForWhoSeesThoseModules() throws Exception {
+        // Solo l'Indagine di mercato e l'elenco materiali: le ditte di Maestranze restano nascoste.
+        JwtRequestPostProcessor soloMateriali = JwtDiTest.person(tenantA, "u-cc", "Capo", "c@example.com",
+                "fornitori-indagine:view", "materiali-elenco:view");
+        mvc.perform(get("/api/suppliers").with(soloMateriali))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].name").value("Rossi S.r.l."));
+        JwtRequestPostProcessor soloIndagine = JwtDiTest.person(tenantA, "u-cc", "Capo", "c@example.com",
+                "fornitori-indagine:view");
+        mvc.perform(get("/api/suppliers").with(soloIndagine)).andExpect(jsonPath("$.length()").value(0));
     }
 
     @Test

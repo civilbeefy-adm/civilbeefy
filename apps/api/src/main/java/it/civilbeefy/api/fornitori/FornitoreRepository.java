@@ -22,9 +22,12 @@ public interface FornitoreRepository extends JpaRepository<Fornitore, UUID> {
     /**
      * Nomi delle aziende scritti negli altri moduli, con il modulo ({@code source}) e cosa vi si è preso
      * ({@code usedFor}: il materiale, il mezzo, la qualifica). Gli altri moduli salvano il nome come testo: l'abbinamento
-     * per nome normalizzato lo fa il servizio. Tutte tabelle con RLS.
+     * per nome normalizzato lo fa il servizio, che tiene solo i moduli che l'utente può vedere. Ordine fisso (modulo,
+     * nome, voce): il nome e la categoria proposti per un'azienda «da completare» non cambiano da un caricamento
+     * all'altro. Tutte tabelle con RLS.
      */
     @Query(value = """
+            select source, company, usedFor from (
             select distinct 'materials' as source, supplier_name as company, name as usedFor
               from materials where tenant_id = :tenantId and deleted_at is null and supplier_name is not null
             union
@@ -44,6 +47,10 @@ public interface FornitoreRepository extends JpaRepository<Fornitore, UUID> {
             union
             select distinct 'sals', company_name, null
               from subcontract_sals where tenant_id = :tenantId and deleted_at is null
+            ) nomi
+            order by case source when 'materials' then 1 when 'delivery_notes' then 2 when 'equipment' then 3
+                                 when 'fuel' then 4 when 'subcontract' then 5 when 'piecework' then 6 else 7 end,
+                     company, usedFor
             """, nativeQuery = true)
     List<NomeAltroModulo> nomiAltriModuli(UUID tenantId);
 

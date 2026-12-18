@@ -8,7 +8,6 @@ import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ProfiloService } from '../../core/profilo/profilo.service';
-import { AvvisiService } from '../../shared/avvisi';
 import { openConfirm } from '../../shared/dialogo-conferma';
 import { AziendaDialog, DatiDialogoAzienda } from './azienda.dialog';
 import { esportaExcel } from './fornitori.esporta';
@@ -19,12 +18,10 @@ import {
   DatiAzienda,
   MODULI,
   cerca,
-  chiave,
   conteggi,
   etichettaCategoria,
   linkSito,
   perIniziale,
-  pulisciPartitaIva,
 } from './fornitori.regole';
 import { FornitoriService } from './fornitori.service';
 
@@ -555,7 +552,6 @@ export class IndagineMercatoPage implements OnInit {
   private readonly service = inject(FornitoriService);
   private readonly profilo = inject(ProfiloService);
   private readonly dialog = inject(MatDialog);
-  private readonly avvisi = inject(AvvisiService);
 
   protected readonly categorie = CATEGORIE;
   protected readonly aziende = signal<Azienda[]>([]);
@@ -621,7 +617,11 @@ export class IndagineMercatoPage implements OnInit {
   }
 
   protected async apri(a: Azienda | null): Promise<void> {
-    const data: DatiDialogoAzienda = { azienda: a, modifica: this.modifica() };
+    const data: DatiDialogoAzienda = {
+      azienda: a,
+      modifica: this.modifica(),
+      aziende: this.aziende(),
+    };
     const dati = await new Promise<DatiAzienda | undefined>((ok) =>
       this.dialog
         .open(AziendaDialog, { data, width: '640px', maxWidth: '95vw', autoFocus: 'dialog' })
@@ -629,19 +629,6 @@ export class IndagineMercatoPage implements OnInit {
         .subscribe(ok),
     );
     if (!dati) return;
-    const proprio = (x: Azienda) => (a?.id ? x.id === a.id : false);
-    const k = chiave(dati.name);
-    const stessoNome = this.aziende().find((x) => x.id && !proprio(x) && x.key === k);
-    if (stessoNome) {
-      this.avvisi.avvisa(`Esiste già un'azienda «${stessoNome.name}»`);
-      return;
-    }
-    const piva = pulisciPartitaIva(dati.vatNumber);
-    const stessaPiva = piva && this.aziende().find((x) => !proprio(x) && x.vatNumber === piva);
-    if (stessaPiva) {
-      this.avvisi.avvisa(`La partita IVA è già di «${stessaPiva.name}»`);
-      return;
-    }
     if (a?.id) {
       await this.service.save(a, dati);
     } else {

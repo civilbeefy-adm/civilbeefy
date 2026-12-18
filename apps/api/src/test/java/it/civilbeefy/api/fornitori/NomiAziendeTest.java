@@ -19,6 +19,14 @@ class NomiAziendeTest {
     }
 
     @Test
+    void leParoleVereDelNomeRestano() {
+        assertThat(NomiAziende.chiave("Di Marco Costruzioni srl"))
+                .isNotEqualTo(NomiAziende.chiave("Marco Costruzioni srl"));
+        assertThat(NomiAziende.chiave("Impresa Rossi")).isEqualTo("impresa rossi");
+        assertThat(NomiAziende.chiave("Coop Edile Sud")).isEqualTo("coop edile sud");
+    }
+
+    @Test
     void unNomeFattoSoloDiFormeSocietarieNonRestaVuoto() {
         assertThat(NomiAziende.chiave("S.r.l.")).isEqualTo("srl");
         assertThat(NomiAziende.chiave(null)).isEmpty();

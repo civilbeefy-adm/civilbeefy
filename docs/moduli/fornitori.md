@@ -132,6 +132,9 @@ Nome normalizzato (1.18a): minuscole, senza accenti né punteggiatura e senza fo
 (frontend), da tenere uguali. Gli altri moduli letti oggi: Elenco materiali, DDT, Attrezzature (noleggi e acquisti),
 Gasolio, Maestranze (subappalto e cottimo), SAL dei subappaltatori; le fatture di manutenzione e gli ordini si
 aggiungono con 1.16e e 1.18b.
+Un'azienda di un altro modulo entra nell'elenco solo per chi in quel modulo vede già il nome del fornitore (es. il
+fornitore del gasolio a chi vede i prezzi del gasolio o i costi delle attrezzature; le ditte dei SAL a chi vede la
+contabilità passiva): l'Indagine di mercato non scavalca le regole degli altri moduli.
 
 Dipende da Cantieri, Allegati e IA (come Materiali 1.14), Attrezzature (scheda del mezzo, 1.16e), Notifiche. Legge i
 nomi delle aziende da Materiali, Attrezzature, Maestranze e Contabilità. Dati riservati: importi delle offerte e delle

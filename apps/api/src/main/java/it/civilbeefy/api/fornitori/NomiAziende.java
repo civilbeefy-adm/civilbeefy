@@ -13,9 +13,12 @@ import java.util.stream.Collectors;
  */
 public final class NomiAziende {
 
-    /** Forme societarie e parole che non distinguono un'azienda da un'altra («Rossi S.r.l.» = «Rossi»). */
+    /**
+     * Solo le forme societarie («Rossi S.r.l.» = «Rossi»), più «F.lli» e «& C.»: le parole vere del nome («Di Marco»,
+     * «Impresa», «Coop») restano, altrimenti aziende diverse si confonderebbero.
+     */
     private static final Set<String> FORME = Set.of("srl", "srls", "spa", "snc", "sas", "sapa", "sc", "scarl", "scrl",
-            "scpa", "soc", "societa", "coop", "cooperativa", "ditta", "impresa", "di", "e", "c", "f", "lli", "flli");
+            "scpa", "flli", "c");
 
     private NomiAziende() {
     }

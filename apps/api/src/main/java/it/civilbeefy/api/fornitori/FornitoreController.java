@@ -2,10 +2,13 @@ package it.civilbeefy.api.fornitori;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -30,8 +33,9 @@ public class FornitoreController {
 
     @GetMapping
     @PreAuthorize("hasAuthority('fornitori-indagine:view')")
-    public List<FornitoreDto> list() {
-        return service.elenco();
+    public List<FornitoreDto> list(Authentication auth) {
+        return service.elenco(auth.getAuthorities().stream().map(GrantedAuthority::getAuthority)
+                .collect(Collectors.toSet()));
     }
 
     @PutMapping("/{id}")

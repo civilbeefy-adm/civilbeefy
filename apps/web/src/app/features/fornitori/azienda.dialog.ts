@@ -7,12 +7,21 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { Azienda, CATEGORIE, DatiAzienda, MODULI, controlloPartitaIva } from './fornitori.regole';
+import {
+  Azienda,
+  CATEGORIE,
+  DatiAzienda,
+  MODULI,
+  controlloPartitaIva,
+  doppione,
+} from './fornitori.regole';
 
 export interface DatiDialogoAzienda {
   azienda: Azienda | null;
   /** Si può modificare (`fornitori-indagine:edit`); altrimenti la scheda è in sola lettura. */
   modifica: boolean;
+  /** L'elenco, per fermare un nome o una partita IVA già usati senza perdere quanto scritto. */
+  aziende: readonly Azienda[];
 }
 
 /**
@@ -155,6 +164,11 @@ export interface DatiDialogoAzienda {
           >
         </fieldset>
       </form>
+      @if (errore(); as e) {
+        <p class="errore" role="alert">
+          <mat-icon aria-hidden="true">error_outline</mat-icon>{{ e }}
+        </p>
+      }
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       @if (data.modifica) {
@@ -194,6 +208,14 @@ export interface DatiDialogoAzienda {
       border-radius: var(--mat-sys-corner-medium);
       background: var(--mat-sys-tertiary-container);
       color: var(--mat-sys-on-tertiary-container);
+      font: var(--mat-sys-body-medium);
+    }
+    .errore {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 8px 0 0;
+      color: var(--mat-sys-error);
       font: var(--mat-sys-body-medium);
     }
     .avviso-piva {
@@ -253,6 +275,7 @@ export class AziendaDialog {
   };
   protected readonly piva = signal(this.a?.vatNumber ?? '');
   protected readonly esitoPiva = computed(() => controlloPartitaIva(this.piva()));
+  protected readonly errore = signal<string | null>(null);
 
   protected moduli(codici: readonly string[]): string {
     return codici.map((c) => MODULI[c] ?? c).join(', ');
@@ -260,6 +283,13 @@ export class AziendaDialog {
 
   protected salva(): void {
     const testo = (v: string | null | undefined) => (v?.trim() ? v.trim() : null);
+    const esistente = doppione(
+      this.data.aziende,
+      { name: this.dati.name, vatNumber: this.piva() },
+      this.data.azienda,
+    );
+    this.errore.set(esistente);
+    if (esistente) return;
     this.ref.close({
       ...this.dati,
       name: this.dati.name.trim(),

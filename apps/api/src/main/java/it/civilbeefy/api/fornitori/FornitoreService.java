@@ -37,12 +37,19 @@ public class FornitoreService {
         this.clock = clock;
     }
 
-    /** L'elenco unico, per nome. */
+    /**
+     * L'elenco unico, per nome. Le aziende degli altri moduli entrano solo da quelli in cui l'utente vede già il nome
+     * del fornitore (es. il fornitore del gasolio solo a chi vede i prezzi del gasolio): l'Indagine di mercato non
+     * scavalca le regole dei moduli.
+     */
     @Transactional(readOnly = true)
-    public List<FornitoreDto> elenco() {
+    public List<FornitoreDto> elenco(Set<String> autorita) {
         UUID tenantId = ContestoTenant.require();
         Map<String, Raccolta> perChiave = new LinkedHashMap<>();
         for (FornitoreRepository.NomeAltroModulo n : repository.nomiAltriModuli(tenantId)) {
+            if (!puoVedere(n.getSource(), autorita)) {
+                continue;
+            }
             String chiave = NomiAziende.chiave(n.getCompany());
             if (chiave.isEmpty()) {
                 continue;
@@ -109,6 +116,29 @@ public class FornitoreService {
         if (!f.isDeleted()) {
             f.cancella(utente, clock.instant());
         }
+    }
+
+    /** Chi vede il nome del fornitore nel modulo di origine (stesse regole delle pagine di quei moduli). */
+    static boolean puoVedere(String fonte, Set<String> autorita) {
+        return switch (fonte) {
+            case "materials" -> almenoUno(autorita, "materiali-elenco");
+            case "delivery_notes" -> almenoUno(autorita, "materiali-ddt");
+            case "equipment" -> almenoUno(autorita, "attrezzature-parco", "attrezzature-noleggi");
+            case "fuel" -> autorita.contains("fuel:price")
+                    || almenoUno(autorita, "attrezzature-parco", "attrezzature-noleggi");
+            case "subcontract", "piecework" -> almenoUno(autorita, "maestranze-elenco", "maestranze-subappalto");
+            case "sals" -> almenoUno(autorita, "contabilita-passiva");
+            default -> false;
+        };
+    }
+
+    private static boolean almenoUno(Set<String> autorita, String... voci) {
+        for (String v : voci) {
+            if (autorita.contains(v + ":view") || autorita.contains(v + ":edit")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Il modulo come lo vede il client: subappalto e cottimo stanno entrambi in Maestranze. */

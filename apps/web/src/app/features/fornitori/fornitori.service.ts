@@ -12,6 +12,7 @@ import {
   chiave,
   partitaIvaValida,
   pulisciPartitaIva,
+  senzaDoppioni,
 } from './fornitori.regole';
 
 const FORNITORI = 'suppliers';
@@ -61,6 +62,7 @@ export class FornitoriService {
     const piva = pulisciPartitaIva(dati.vatNumber);
     await this.db.transaction('rw', this.db.suppliers, async () => {
       if (daCompletare) await this.db.suppliers.delete(ID_DA_COMPLETARE + daCompletare.key);
+      await this.db.suppliers.delete(ID_DA_COMPLETARE + chiave(dati.name));
       await this.db.suppliers.put({
         ...dati,
         vatNumber: piva,
@@ -100,8 +102,8 @@ export class FornitoriService {
 
   private async fromLocal(): Promise<Azienda[]> {
     const righe = (await this.db.suppliers.toArray()) as unknown as Azienda[];
-    return righe
-      .map((a) => (a.id?.startsWith(ID_DA_COMPLETARE) ? { ...a, id: null } : a))
-      .sort((a, b) => a.name.localeCompare(b.name, 'it'));
+    return senzaDoppioni(
+      righe.map((a) => (a.id?.startsWith(ID_DA_COMPLETARE) ? { ...a, id: null } : a)),
+    ).sort((a, b) => a.name.localeCompare(b.name, 'it'));
   }
 }

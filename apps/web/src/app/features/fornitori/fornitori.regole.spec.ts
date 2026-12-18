@@ -5,10 +5,12 @@ import {
   cerca,
   controlloPartitaIva,
   conteggi,
+  doppione,
   linkSito,
   partitaIvaValida,
   perIniziale,
   pulisciPartitaIva,
+  senzaDoppioni,
 } from './fornitori.regole';
 import { righeExcel } from './fornitori.esporta';
 
@@ -48,6 +50,8 @@ describe('nome normalizzato (uguale al backend, NomiAziendeTest)', () => {
     expect(chiave('F.lli Bianchi')).toBe('bianchi');
     expect(chiave('Nolo-Gru Sud')).toBe('nolo gru sud');
     expect(chiave('S.r.l.')).toBe('srl');
+    expect(chiave('Di Marco Costruzioni srl')).not.toBe(chiave('Marco Costruzioni srl'));
+    expect(chiave('Impresa Rossi')).toBe('impresa rossi');
     expect(chiave(null)).toBe('');
   });
 });
@@ -78,6 +82,7 @@ describe('ricerca per parole chiave', () => {
     expect(cerca(elenco, 'carpentière').map((a) => a.name)).toEqual(['Edil Bianchi']);
     expect(cerca(elenco, 'noleggi').map((a) => a.name)).toEqual(['Gru Sud']);
     expect(cerca(elenco, '  ')).toHaveLength(3);
+    expect(cerca([azienda({ name: 'Coop Edile Sud srl' })], 'coop srl')).toHaveLength(1);
   });
 
   it('conta per categoria e raggruppa per iniziale', () => {
@@ -91,6 +96,26 @@ describe('ricerca per parole chiave', () => {
       ['#', 1],
       ['E', 2],
     ]);
+  });
+});
+
+describe('doppioni', () => {
+  const rossi = azienda({ id: 'r', name: 'Rossi srl', vatNumber: '07643520567' });
+  const daCompletare = azienda({ id: null, name: 'ROSSI S.r.l.', toComplete: true });
+
+  it('ferma nome o partita IVA già usati da un’altra azienda', () => {
+    expect(doppione([rossi], { name: 'Rossi S.p.A.', vatNumber: null }, null)).toContain(
+      'Rossi srl',
+    );
+    expect(doppione([rossi], { name: 'Gialli', vatNumber: 'IT07643520567' }, null)).toContain(
+      'partita IVA',
+    );
+    expect(doppione([rossi], { name: 'Rossi', vatNumber: '07643520567' }, rossi)).toBeNull();
+    expect(doppione([daCompletare], { name: 'Rossi', vatNumber: null }, daCompletare)).toBeNull();
+  });
+
+  it('una riga sola quando la scheda è appena stata completata', () => {
+    expect(senzaDoppioni([rossi, daCompletare])).toEqual([rossi]);
   });
 });
 
