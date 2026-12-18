@@ -176,6 +176,12 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'fornitori/indagine',
+        canActivate: [permissionGuard('fornitori-indagine:view')],
+        loadComponent: () =>
+          import('./features/fornitori/indagine.page').then((m) => m.IndagineMercatoPage),
+      },
+      {
         path: 'materiali/elenco',
         canActivate: [permissionGuard('materiali-elenco:view')],
         loadComponent: () =>

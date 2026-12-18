@@ -132,6 +132,7 @@ export class DbLocale extends Dexie {
   fuel_tanks!: Table<CisternaLocale, string>;
   fuel_movements!: Table<MovimentoGasolioLocale, string>;
   material_movements!: Table<MovimentoLocale, string>;
+  suppliers!: Table<AziendaLocale, string>;
   todo_tasks!: Table<CompitoLocale, string>;
   todo_task_outcomes!: Table<EsitoCompitoLocale, string>;
   todo_task_views!: Table<VistaCompitiLocale, string>;
@@ -260,6 +261,11 @@ export class DbLocale extends Dexie {
       .upgrade((tx) =>
         tx.table('outbox').where('entity').anyOf('squads', 'squad-members').delete(),
       );
+    // Fornitori, Indagine di mercato (voce 1.18a): l'elenco unico delle aziende, comprese quelle trovate negli altri
+    // moduli (id `da-completare:<nome normalizzato>`, finché non si completa la scheda).
+    this.version(19).stores({
+      suppliers: 'id, tenantId, name',
+    });
   }
 }
 
@@ -367,6 +373,14 @@ export const LOCAL_DB = new InjectionToken<DbLocale>('LOCAL_DB', {
 /** Ultima risposta di una pagina dei rapportini (presenti del giorno o archivio), per aprirla senza rete. */
 export interface VistaRapportiniLocale {
   key: string;
+  [campo: string]: unknown;
+}
+
+/** Azienda dell'Indagine di mercato nella copia locale: stessi campi di `GET /api/suppliers` (`features/fornitori`). */
+export interface AziendaLocale {
+  id: string;
+  tenantId?: string;
+  name: string;
   [campo: string]: unknown;
 }
 

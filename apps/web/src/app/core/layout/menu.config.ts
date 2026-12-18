@@ -182,7 +182,11 @@ export const MENU: VoceMenu[] = [
     etichetta: 'Fornitori',
     icona: 'local_shipping',
     figli: [
-      voce('Indagine di mercato', '/fornitori/indagine', 'fornitori-indagine'),
+      {
+        etichetta: 'Indagine di mercato',
+        rotta: '/fornitori/indagine',
+        permesso: 'fornitori-indagine:view',
+      },
       voce('Richieste di offerta', '/fornitori/offerte', 'fornitori-offerte'),
       voce('Fatture manutenzioni', '/fornitori/fatture', 'fornitori-fatture'),
     ],
