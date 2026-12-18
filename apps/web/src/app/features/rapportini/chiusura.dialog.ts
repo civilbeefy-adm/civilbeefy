@@ -16,6 +16,10 @@ export interface DatiChiusura {
   lavorazioni: number;
   unconfirmed: number;
   bozza: boolean;
+  /** Persone segnate assenti (0 h) e, tra loro, quelle senza motivo (voce 4.5b). */
+  assenti: number;
+  assentiSenzaMotivo: number;
+  foto: number;
 }
 
 /**
@@ -58,6 +62,10 @@ export interface DatiChiusura {
           <dd>{{ d.bozza ? '–' : formato(d.ore) + ' h' }}</dd>
         </div>
         <div>
+          <dt>Foto</dt>
+          <dd>{{ d.foto === 0 ? 'Nessuna' : d.foto === 1 ? '1 foto' : d.foto + ' foto' }}</dd>
+        </div>
+        <div>
           <dt>Lavorazioni</dt>
           <dd [class.manca]="!d.lavorazioni">
             @if (d.lavorazioni) {
@@ -68,6 +76,54 @@ export interface DatiChiusura {
           </dd>
         </div>
       </dl>
+      @if (d.assenti && !d.bozza) {
+        <p class="nota" data-testid="close-absent">
+          <mat-icon aria-hidden="true">event_busy</mat-icon>
+          {{ testoAssenti() }}
+        </p>
+      }
+      @if (d.bozza) {
+              al ritorno della rete
+            } @else {
+              {{ d.presenti }} di {{ d.persone }}
+            }
+          </dd>
+        </div>
+        <div>
+          <dt>Ore totali</dt>
+          <dd>{{ d.bozza ? '–' : formato(d.ore) + ' h' }}</dd>
+        </div>
+        <div>
+          <dt>Foto</dt>
+          <dd>{{ d.foto === 0 ? 'Nessuna' : d.foto === 1 ? '1 foto' : d.foto + ' foto' }}</dd>
+        </div>
+        <div>
+          <dt>Lavorazioni</dt>
+          <dd [class.manca]="!d.lavorazioni">
+            @if (d.lavorazioni) {
+              {{ d.lavorazioni === 1 ? '1 scritta' : d.lavorazioni + ' scritte' }}
+            } @else {
+              <mat-icon aria-hidden="true">error_outline</mat-icon>Nessuna
+            }
+          </dd>
+        </div>
+      </dl>
+      @if (d.assenti && !d.bozza) {
+        <p class="nota">
+          <mat-icon aria-hidden="true">event_busy</mat-icon>
+          {{ d.assenti === 1 ? '1 assente' : d.assenti + ' assenti' }}
+          @if (d.assentiSenzaMotivo) {
+            ,
+            {{
+              d.assentiSenzaMotivo === 1
+                ? '1 senza motivo'
+                : d.assentiSenzaMotivo + ' senza motivo'
+            }}.
+          } @else {
+            , tutti con il motivo.
+          }
+        </p>
+      }
       @if (d.bozza) {
         <p class="nota">
           <mat-icon aria-hidden="true">edit_note</mat-icon>
@@ -109,6 +165,9 @@ export interface DatiChiusura {
       border-radius: var(--mat-sys-corner-medium);
       overflow: hidden;
       background: var(--mat-sys-outline-variant);
+    }
+    .riepilogo div:last-child:nth-child(odd) {
+      grid-column: 1 / -1;
     }
     .riepilogo div {
       padding: 10px 14px;
@@ -161,4 +220,14 @@ export interface DatiChiusura {
 export class ChiusuraDialog {
   protected readonly d = inject<DatiChiusura>(MAT_DIALOG_DATA);
   protected readonly formato = formatoOre;
+
+  protected testoAssenti(): string {
+    const n = this.d.assenti;
+    const assenti = n === 1 ? '1 assente' : `${n} assenti`;
+    const s = this.d.assentiSenzaMotivo;
+    if (!s) {
+      return `${assenti}, tutti con il motivo.`;
+    }
+    return `${assenti}, ${s === 1 ? '1 senza motivo' : `${s} senza motivo`}.`;
+  }
 }

@@ -10,10 +10,18 @@ import {
   untracked,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatChipsModule } from '@angular/material/chips';
 import { MatIconModule } from '@angular/material/icon';
 import { AvvisiService, RITARDO_INVIO_ANNULLABILE } from '../../shared/avvisi';
 import { formatoOre } from '../maestranze/ore-comandi';
-import { OreService, PersonaOre, RigaOre, nomePersona } from '../maestranze/ore.service';
+import {
+  MOTIVI_ASSENZA,
+  MotivoAssenza,
+  OreService,
+  PersonaOre,
+  RigaOre,
+  nomePersona,
+} from '../maestranze/ore.service';
 import { Gruppo } from './rapportini.service';
 
 /** Ore di una giornata intera, usate da «Tutti presenti» e dal primo «+» su chi non ha ancora ore. */
@@ -30,6 +38,9 @@ export interface RiepilogoPresenti {
   /** Persone con le ore decise: presenti o segnate assenti (0 h). */
   decisi: number;
   ore: number;
+  /** Persone segnate assenti (0 h) e, tra loro, quelle senza motivo. */
+  assenti: number;
+  assentiSenzaMotivo: number;
 }
 
 interface Riga {
@@ -39,6 +50,7 @@ interface Riga {
   iniziali: string;
   ore: number | null;
   daConfermare: boolean;
+  assenza: MotivoAssenza | null;
 }
 
 /**
@@ -49,7 +61,7 @@ interface Riga {
  */
 @Component({
   selector: 'app-presenti-giorno',
-  imports: [MatButtonModule, MatIconModule],
+  imports: [MatButtonModule, MatChipsModule, MatIconModule],
   template: `
     @if (modificabileDavvero()) {
       <div class="tutti">
@@ -84,6 +96,9 @@ interface Riga {
               <span class="sotto">
                 @if (p.ore === 0) {
                   <strong>Assente</strong>
+                  @if (p.assenza) {
+                    · {{ etichettaMotivo(p.assenza) }}
+                  }
                   @if (p.sotto) {
                     ·
                   }
@@ -131,6 +146,21 @@ interface Riga {
             } @else {
               <span class="ore-lette">{{ testoOre(p) }}</span>
             }
+            @if (p.ore === 0 && modificabileDavvero()) {
+              <mat-chip-listbox
+                class="motivi"
+                [attr.aria-label]="'Motivo dell’assenza di ' + p.nome"
+                [value]="p.assenza"
+                (change)="motivo(p, $event.value)"
+              >
+                @for (m of motivi; track m.valore) {
+                  <mat-chip-option [value]="m.valore" [attr.data-testid]="'motivo-' + m.valore">
+                    <mat-icon matChipAvatar aria-hidden="true">{{ m.icona }}</mat-icon>
+                    {{ m.etichetta }}
+                  </mat-chip-option>
+                }
+              </mat-chip-listbox>
+            }
           </li>
         }
       </ul>
@@ -167,11 +197,22 @@ interface Riga {
     }
     .persona {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 12px;
       min-height: 64px;
       padding: 8px 0;
       border-bottom: 1px solid var(--mat-sys-outline-variant);
+    }
+    /* Motivi sotto la persona a 0 h: una riga sola, allineata al nome, bersagli da 44 px. */
+    .motivi {
+      flex: 1 0 100%;
+      padding: 0 0 4px 52px;
+      --mat-chip-container-height: 44px;
+      touch-action: manipulation;
+    }
+    .motivi ::ng-deep .mdc-evolution-chip-set__chips {
+      gap: 8px;
     }
     .av {
       flex: none;
@@ -287,6 +328,7 @@ export class PresentiGiornoComponent {
 
   protected readonly giornata = ORE_GIORNATA;
   protected readonly massimo = MASSIMO;
+  protected readonly motivi = MOTIVI_ASSENZA;
   protected readonly formato = formatoOre;
 
   protected readonly caricamento = signal(false);
@@ -330,6 +372,7 @@ export class PresentiGiornoComponent {
           iniziali: iniziali(nome),
           ore: p.id in locali ? locali[p.id] : (r?.effectiveHours ?? null),
           daConfermare: !!r && r.effectiveHours !== null && !r.confirmedAt,
+          assenza: r?.absenceReason ?? null,
         };
       });
   });
@@ -352,6 +395,8 @@ export class PresentiGiornoComponent {
         presenti: presenti.length,
         decisi: righe.filter((r) => r.ore !== null).length,
         ore: presenti.reduce((t, r) => t + (r.ore ?? 0), 0),
+        assenti: righe.filter((r) => r.ore === 0).length,
+        assentiSenzaMotivo: righe.filter((r) => r.ore === 0 && !r.assenza).length,
       });
     });
     // Uscendo dalla pagina le ore toccate e non ancora scritte si scrivono subito.
@@ -423,6 +468,29 @@ export class PresentiGiornoComponent {
     } finally {
       this.occupato.set(false);
     }
+  }
+
+  protected etichettaMotivo(m: MotivoAssenza): string {
+    return MOTIVI_ASSENZA.find((x) => x.valore === m)?.etichetta ?? m;
+  }
+
+  /** Un tocco sul motivo lo segna (sulle ore del giorno, con la stessa outbox); un secondo tocco lo toglie. */
+  protected async motivo(p: Riga, valore: MotivoAssenza | undefined): Promise<void> {
+    const siteId = this.siteId();
+    const giorno = this.giorno();
+    const r = this.righeOre()[p.id];
+    const riga = await this.ore.salvaCapocantiere(p.id, siteId, giorno, {
+      managerHours: 0,
+      managerActivity: r?.managerActivity ?? null,
+      cigHours: r?.cigHours ?? null,
+      cigReason: r?.cigReason ?? null,
+      confirmed: true,
+      absenceReason: valore ?? null,
+    });
+    if (this.siteId() === siteId && this.giorno() === giorno) {
+      this.sostituisci([riga]);
+    }
+    this.scritto.emit(0);
   }
 
   protected testoOre(p: Riga): string {
@@ -511,6 +579,7 @@ export class PresentiGiornoComponent {
         iniziali: iniziali(p.name),
         ore: this.bozza() ? null : p.hours,
         daConfermare: !this.bozza() && !p.confirmed,
+        assenza: null,
       })),
     );
   }

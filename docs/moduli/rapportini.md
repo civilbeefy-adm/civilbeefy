@@ -76,7 +76,7 @@ su una copia vecchia diventano un conflitto da risolvere, non una sovrascrittura
   - «Chiudi il rapportino» / «Riapri per modificare»; «Esporta in Excel» (CSV, come le ore).
   - Su telefono la dettatura usa per ora il microfono della tastiera del telefono (vedi domanda 3).
   - **Al telefono (voce 4.5, prototipo `design-proposals/rapportino-mobile-v1.html`)**: in alto i passi Meteo,
-    Presenti e Lavori con lo stato («Sereno», «4 di 6», «2 scritte») e una barra di avanzamento; restano visibili
+    Presenti, Lavori e Foto (facoltativa) con lo stato («Sereno», «4 di 6», «2 scritte») e una barra di avanzamento; restano visibili
     mentre si scorre e un tocco porta alla sezione. **Presenti**: una riga per persona (assegnate al cantiere, con
     ore quel giorno o dalla bozza) con − / + da 44 px a mezz'ora; il primo + su chi non ha ore mette 8 h, il primo −
     lo segna assente (0 h). «Tutti presenti, 8 h» mette 8 h a chi non ha ancora ore, con «Annulla» per 10 s (le
@@ -91,7 +91,17 @@ su una copia vecchia diventano un conflitto da risolvere, non una sovrascrittura
     corregge e si applica con il suo «Applica», oppure tutte con «Applica tutte»; niente entra nel rapportino senza un
     tocco. Il racconto passa a smistato quando tutte le parti sono applicate; una parte già presente nel testo non si
     aggiunge due volte.
-  - Motivo dell'assenza e foto del giorno: voce 4.5b (servono una colonna sulle ore e un nuovo tipo di allegato).
+  - **Motivo dell'assenza e foto del giorno (voce 4.5b)**: sotto ogni persona a 0 h dei presenti il motivo in un
+    tocco (ferie `holiday`, malattia `sick`, permesso `leave`, altro cantiere `other_site`), scritto dal capocantiere
+    in `work_hours.absence_reason` (V45; azzerato dal server se le ore sono > 0; campo `absenceReason` di
+    `OraLavoroDto` e `OraLavoroDto.Input`, valori validati). Il quarto passo **«Foto»** (facoltativo, funziona offline con
+    la coda degli allegati) raccoglie le foto del giorno come allegati con `entity_type = 'daily_reports'` e id del
+    rapportino, registrati in `AllegatiRapportiniConfig`. Controllo di riga `RapportinoService.puoAccedere`: legge
+    chi vede il rapportino (`rapportini-giorno:view` o `rapportini-archivio:view`) di un cantiere del proprio
+    ambito; scrive chi ha `rapportini-giorno:edit`, anche a rapportino chiuso (una foto scattata senza rete può partire dopo
+    la chiusura; la pagina la mostra in sola lettura) e prima che il rapportino esista (senza riga vale il solo
+    permesso di scrittura). Il riepilogo di chiusura mostra foto, assenti
+    e quanti senza motivo.
 - **Archivio rapportini** (`/rapportini/archivio`): settimana corrente in vista, con un giorno per riga (meteo,
   presenti, ore totali, stato; «da chiudere» in evidenza) e «Apri»; sotto, «Mostra lo storico» con tutti i rapportini
   raggruppati per mese («Novembre 2026 · 21 rapportini · 2 da chiudere»). Filtro per cantiere.

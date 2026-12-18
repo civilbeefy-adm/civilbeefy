@@ -24,6 +24,7 @@ function riga(campi: Partial<RigaOre> = {}): RigaOre {
     managerActivity: null,
     cigHours: null,
     cigReason: null,
+    absenceReason: null,
     confirmedBy: null,
     confirmedAt: null,
     enteredBy: null,

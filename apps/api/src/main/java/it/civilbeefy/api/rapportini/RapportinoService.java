@@ -36,6 +36,9 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class RapportinoService {
 
+    static final String VIEW_GIORNO = "rapportini-giorno:view";
+    static final String VIEW_ARCHIVIO = "rapportini-archivio:view";
+    static final String EDIT_GIORNO = "rapportini-giorno:edit";
     static final String GRUPPO_SQUADRA = "team";
     static final String GRUPPO_PERSONA = "person";
     static final String GRUPPO_DITTA = "company";
@@ -231,6 +234,28 @@ public class RapportinoService {
         }
         r.tocca(utente, at);
         return repository.saveAndFlush(r);
+    }
+
+    /**
+     * Controllo di riga delle foto del giorno ({@code daily_reports}, 4.5b): leggono chi vede il rapportino di un
+     * cantiere del proprio ambito; scrive chi ha il permesso di modifica. Anche a rapportino chiuso: la foto scattata
+     * senza rete può partire dopo la chiusura (le foto non fanno parte della fotografia di chiusura); la pagina le
+     * mostra in sola lettura. La foto può arrivare prima del rapportino (offline): senza riga vale solo il permesso
+     * di scrittura.
+     */
+    public boolean puoAccedere(UUID id, String utente, Set<String> autorita, boolean scrittura) {
+        if (utente == null) {
+            return false;
+        }
+        UUID tenantId = ContestoTenant.require();
+        Optional<Rapportino> r = repository.findByIdAndTenantId(id, tenantId);
+        if (r.isEmpty()) {
+            return scrittura;
+        }
+        if (r.get().isDeleted() || !ambiti.risorseVisibili(tenantId, utente, TIPO_CANTIERE).consente(r.get().getSiteId())) {
+            return false;
+        }
+        return true;
     }
 
     /** Il rapportino (attivo) con questo id, se è nell'ambito dell'utente. */

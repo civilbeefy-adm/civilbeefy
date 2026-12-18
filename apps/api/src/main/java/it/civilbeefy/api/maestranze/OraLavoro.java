@@ -55,6 +55,9 @@ public class OraLavoro {
     @Column(name = "cig_reason")
     private String cigReason;
 
+    @Column(name = "absence_reason")
+    private String absenceReason;
+
     @Column(name = "worker_cig_hours")
     private BigDecimal workerCigHours;
 
@@ -129,8 +132,10 @@ public class OraLavoro {
      * cassa integrazione sono per ora solo conteggiate, senza costo.
      */
     void scriviCapocantiere(BigDecimal ore, String attivita, BigDecimal cig, String motivoCig, boolean conferma,
-                            String utente, Instant at) {
+                            String motivoAssenza, String utente, Instant at) {
         this.managerHours = ore;
+        // Il motivo vale solo per chi è assente (0 ore): con ore segnate si perde.
+        this.absenceReason = ore != null && ore.signum() == 0 ? motivoAssenza : null;
         this.managerActivity = vuotoANull(attivita);
         this.cigHours = cig;
         this.cigReason = positive(cig) ? motivoCig : null;
@@ -204,6 +209,7 @@ public class OraLavoro {
     public String getManagerActivity() { return managerActivity; }
     public BigDecimal getCigHours() { return cigHours; }
     public String getCigReason() { return cigReason; }
+    public String getAbsenceReason() { return absenceReason; }
     public BigDecimal getWorkerCigHours() { return workerCigHours; }
     public String getWorkerCigReason() { return workerCigReason; }
     public String getWorkerWeather() { return workerWeather; }

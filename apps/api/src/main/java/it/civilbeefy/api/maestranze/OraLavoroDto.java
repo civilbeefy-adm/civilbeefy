@@ -23,13 +23,16 @@ import jakarta.validation.constraints.Size;
 public record OraLavoroDto(UUID id, UUID workerId, UUID siteId, LocalDate workDate, BigDecimal workerHours,
                            String workerActivity, BigDecimal workerCigHours, String workerCigReason,
                            String workerWeather, Instant workerSentAt, BigDecimal managerHours, String managerActivity,
-                           BigDecimal cigHours, String cigReason, String confirmedBy, Instant confirmedAt,
+                           BigDecimal cigHours, String cigReason, String absenceReason, String confirmedBy, Instant confirmedAt,
                            String enteredBy, BigDecimal effectiveHours, boolean differs,
                            BigDecimal effectiveCigHours, String effectiveCigReason, boolean cigDiffers,
                            long version) {
 
     /** Motivi della cassa integrazione: pioggia, neve o gelo, vento forte, caldo eccessivo, altro. */
     static final String MOTIVI_CIG = "rain|snow_frost|wind|heat|other";
+
+    /** Motivi dell'assenza (voce 4.5b): ferie, malattia, permesso, altro cantiere. */
+    static final String MOTIVI_ASSENZA = "holiday|sick|leave|other_site";
 
     /** Meteo della giornata (voce 1.12u): gli stessi valori del meteo del rapportino. */
     static final String METEO = "sunny|cloudy|rain|snow|wind|fog";
@@ -55,7 +58,8 @@ public record OraLavoroDto(UUID id, UUID workerId, UUID siteId, LocalDate workDa
             @Size(max = 2000) String managerActivity,
             @DecimalMin("0") @DecimalMax("24") BigDecimal cigHours,
             @Pattern(regexp = MOTIVI_CIG) String cigReason,
-            boolean confirmed) {
+            boolean confirmed,
+            @Pattern(regexp = MOTIVI_ASSENZA) String absenceReason) {
 
         @AssertTrue(message = "Indica il motivo della cassa integrazione")
         public boolean isMotivoCigIndicato() {
@@ -119,7 +123,7 @@ public record OraLavoroDto(UUID id, UUID workerId, UUID siteId, LocalDate workDa
         return new OraLavoroDto(o.getId(), o.getWorkerId(), o.getSiteId(), o.getWorkDate(), o.getWorkerHours(),
                 o.getWorkerActivity(), o.getWorkerCigHours(), o.getWorkerCigReason(), o.getWorkerWeather(),
                 o.getWorkerSentAt(),
-                o.getManagerHours(), o.getManagerActivity(), o.getCigHours(), o.getCigReason(), o.getConfirmedBy(),
+                o.getManagerHours(), o.getManagerActivity(), o.getCigHours(), o.getCigReason(), o.getAbsenceReason(), o.getConfirmedBy(),
                 o.getConfirmedAt(), o.getEnteredBy(), effettive, diverse, o.cigEffettiva(), o.motivoCigEffettivo(),
                 cigDiversa, o.getVersion());
     }

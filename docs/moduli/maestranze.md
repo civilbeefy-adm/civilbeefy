@@ -50,6 +50,8 @@ non si sovrascrivono mai a vicenda:
   la proposta). Motivi: `rain` pioggia, `snow_frost` neve o gelo, `wind` vento forte, `heat` caldo eccessivo,
   `other` altro; con ore di cassa integrazione il motivo è obbligatorio e ore lavorate + cassa integrazione non
   superano 24;
+- `absence_reason` (motivo dell'assenza scritto dal capocantiere, voce 4.5b, **V45**: `holiday`, `sick`, `leave`,
+  `other_site`; vale solo con 0 ore, altrimenti il server lo azzera);
 - `confirmed_by`, `confirmed_at`; `entered_by` (chi ha inserito per ultimo).
 
 **Ore effettive** = `manager_hours` se presenti, altrimenti `worker_hours`. Se le due sono diverse, quelle
