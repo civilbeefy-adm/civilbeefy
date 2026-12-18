@@ -7,6 +7,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { RouterLink } from '@angular/router';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { AvvisiService } from '../../shared/avvisi';
 import { AziendaDialog, DatiDialogoAzienda } from './azienda.dialog';
@@ -40,6 +41,7 @@ import { FornitoriService } from './fornitori.service';
     MatInputModule,
     MatMenuModule,
     MatTooltipModule,
+    RouterLink,
   ],
   template: `
     <div class="page">
@@ -256,6 +258,15 @@ import { FornitoriService } from './fornitori.service';
                         </button>
                       } @else {
                         <button mat-button type="button" (click)="apri(a)">Apri</button>
+                      }
+                      @if (chiedeOfferte()) {
+                        <a
+                          mat-button
+                          routerLink="/fornitori/offerte"
+                          [queryParams]="{ fornitore: a.name }"
+                          [attr.aria-label]="'Chiedi un’offerta a ' + a.name"
+                          ><mat-icon>request_quote</mat-icon>Chiedi un'offerta</a
+                        >
                       }
                       @if (modifica() && a.id) {
                         <button
@@ -564,6 +575,10 @@ export class IndagineMercatoPage implements OnInit {
 
   protected readonly modifica = computed(() =>
     this.profilo.permissions().has('fornitori-indagine:edit'),
+  );
+  /** «Chiedi un'offerta» apre una richiesta con l'azienda suggerita (voce 1.18b): solo per chi chiede. */
+  protected readonly chiedeOfferte = computed(() =>
+    this.profilo.permissions().has('fornitori-offerte:edit'),
   );
   /** Aziende che rispondono alla ricerca: i conteggi delle categorie si fanno su queste. */
   protected readonly cercate = computed(() => cerca(this.aziende(), this.q()));

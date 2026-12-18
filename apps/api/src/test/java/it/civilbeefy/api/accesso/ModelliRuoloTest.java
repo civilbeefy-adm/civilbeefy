@@ -93,6 +93,22 @@ class ModelliRuoloTest {
     }
 
     @Test
+    void richiesteDiOffertaComeDecisoDaAlex() {
+        // Voce 1.18b, decisioni 1 e 2: chiede solo il capocantiere, lavora l'ufficio (Manager, Amministrativo,
+        // Proprietà); caposquadra e operaio non vedono la voce.
+        assertThat(permessi("capocantiere")).contains("fornitori-offerte:view", "fornitori-offerte:edit")
+                .doesNotContain("quote-requests:manage");
+        for (String r : new String[] { "proprieta", "manager", "amministrativo" }) {
+            assertThat(permessi(r)).as(r).contains("fornitori-offerte:view", "quote-requests:manage")
+                    .doesNotContain("fornitori-offerte:edit");
+        }
+        for (String r : new String[] { "caposquadra", "operaio", "subappaltatore" }) {
+            assertThat(permessi(r)).as(r).doesNotContain("fornitori-offerte:view", "fornitori-offerte:edit",
+                    "quote-requests:manage");
+        }
+    }
+
+    @Test
     void attrezzatureComeDecisoDaAlex() {
         // Il parco lo modificano solo Manager e Proprietà; il capocantiere lo consulta e carica sui cantieri.
         assertThat(permessi("capocantiere")).contains("attrezzature-parco:view", "attrezzature-inventario:edit",
@@ -110,7 +126,10 @@ class ModelliRuoloTest {
 
     @Test
     void laProprietaHaTutteLeVociInModificaMaNonGestisceIRuoli() {
-        assertThat(permessi("proprieta")).containsAll(VociMenu.tutti()).contains("users:manage", "company:manage")
+        // Tranne «chiedere un'offerta», che fa solo il capocantiere (voce 1.18b, decisione 2).
+        Set<String> voci = new java.util.HashSet<>(VociMenu.tutti());
+        voci.remove("fornitori-offerte:edit");
+        assertThat(permessi("proprieta")).containsAll(voci).contains("users:manage", "company:manage")
                 .doesNotContain("roles:manage");
     }
 
@@ -130,7 +149,7 @@ class ModelliRuoloTest {
     void soloIlRuoloDiSistemaHaRolesManagePerImpostazione() {
         assertThat(ModelliRuolo.STANDARD).noneMatch(m -> m.permessi().contains("roles:manage"));
         assertThat(ModelliRuolo.STANDARD.stream().filter(m -> m.codice().equals("manager")).findFirst().orElseThrow()
-                .versione()).isEqualTo(8);
+                .versione()).isEqualTo(9);
     }
 
     @Test

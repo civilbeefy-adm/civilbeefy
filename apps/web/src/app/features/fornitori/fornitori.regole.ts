@@ -31,6 +31,7 @@ export const MODULI: Record<string, string> = {
   workers: 'Maestranze',
   sals: 'SAL subappalti',
   maintenance: 'Fatture manutenzioni',
+  orders: 'Richieste di offerta',
 };
 
 /** Azienda dell'elenco unico come la restituisce `GET /api/suppliers`. */

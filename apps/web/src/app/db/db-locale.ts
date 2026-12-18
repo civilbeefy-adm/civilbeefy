@@ -134,6 +134,8 @@ export class DbLocale extends Dexie {
   material_movements!: Table<MovimentoLocale, string>;
   suppliers!: Table<AziendaLocale, string>;
   equipment_maintenance_invoices!: Table<FatturaManutenzioneLocale, string>;
+  quote_requests!: Table<RichiestaOffertaLocale, string>;
+  quote_request_events!: Table<EventoRichiestaLocale, string>;
   todo_tasks!: Table<CompitoLocale, string>;
   todo_task_outcomes!: Table<EsitoCompitoLocale, string>;
   todo_task_views!: Table<VistaCompitiLocale, string>;
@@ -272,6 +274,12 @@ export class DbLocale extends Dexie {
     this.version(20).stores({
       equipment_maintenance_invoices: 'id, tenantId, invoiceDate',
     });
+    // Richieste di offerta (voce 1.18b): righe, aziende e offerte dentro la richiesta, come sul server; la storia
+    // (messaggi e passaggi di stato) a parte, perché il capocantiere scrive messaggi anche senza rete.
+    this.version(21).stores({
+      quote_requests: 'id, tenantId, siteId, status',
+      quote_request_events: 'id, tenantId, requestId, createdAt',
+    });
   }
 }
 
@@ -379,6 +387,24 @@ export const LOCAL_DB = new InjectionToken<DbLocale>('LOCAL_DB', {
 /** Ultima risposta di una pagina dei rapportini (presenti del giorno o archivio), per aprirla senza rete. */
 export interface VistaRapportiniLocale {
   key: string;
+  [campo: string]: unknown;
+}
+
+/** Richiesta di offerta nella copia locale: stessi campi di `GET /api/quote-requests` (`features/fornitori`). */
+export interface RichiestaOffertaLocale {
+  id: string;
+  tenantId?: string;
+  siteId: string;
+  status: string;
+  [campo: string]: unknown;
+}
+
+/** Messaggio o passaggio di stato di una richiesta: stessi campi di `GET /api/quote-request-events`. */
+export interface EventoRichiestaLocale {
+  id: string;
+  tenantId?: string;
+  requestId: string;
+  createdAt: string;
   [campo: string]: unknown;
 }
 

@@ -3,7 +3,10 @@
 > Stato: **scelte confermate da Alex il 18/12/2026** (decisioni in fondo); dettagli tecnici da rivedere con Jorge.
 > **1.18a costruita** (elenco unico, ricerca, scheda a mano, controllo P.IVA, export); **1.18a2 costruita** (riquadro
 > «Compila in automatico» con `POST /api/suppliers/read`, che risponde con i dati letti senza salvarli; documenti della
-> scheda come allegati con `entityType = suppliers`, permessi dell'Indagine di mercato, solo per schede già salvate).
+> scheda come allegati con `entityType = suppliers`, permessi dell'Indagine di mercato, solo per schede già salvate);
+> **1.16e costruita**; **1.18b costruita** (richieste di offerta, offerte con prezzo per riga, ordine, messaggi,
+> documenti e notifiche, V47). Resta **1.18c**: prezzo dell'ordine usato alla conferma dei DDT e «Segna come arrivato»
+> proposto dal DDT.
 > Voce **1.18** di [roadmap.md](../roadmap.md), con la **1.16e** (fatture di manutenzione dei mezzi). Parti, in
 > quest'ordine (decisione 8): **1.18a** elenco unico delle aziende (Indagine di mercato) con lettura dei documenti;
 > **1.16e** fatture di manutenzione; **1.18b** richieste di offerta con ordine per materiale. Fonte: Beta di
@@ -66,6 +69,24 @@ annullata si può riaprire: torna al passo in cui era. **In ritardo**: `needed_b
   autore, ora): è la storia della richiesta.
 - Documenti della richiesta (computo, disegni, schede tecniche, foto; 10 MB a file) come allegati.
 
+**Come è costruita la 1.18b (V47).** Righe, aziende interpellate e offerte (con i prezzi per riga) stanno in tre
+colonne JSONB di `quote_requests` (`lines`, `suppliers`, `offers`), validate dall'API e scritte sempre insieme alla
+richiesta, come le righe dei DDT e delle fatture di manutenzione: un solo `PUT /api/quote-requests/{id}` idempotente
+porta la richiesta dalla coda offline, senza tabelle figlie. La storia è la tabella `quote_request_events` (messaggi con
+`PUT /api/quote-request-events/{id}`, idempotente; i passaggi di stato li scrive solo l'API). Colonne in più rispetto
+all'elenco sopra: `previous_status` (il passo a cui torna una richiesta riaperta), `chosen_supplier` (nome
+dell'azienda ordinata, abbinata a `suppliers` per nome normalizzato in `chosen_supplier_id`) e `expected_delivery`
+(consegna prevista, dall'offerta scelta; l'ufficio la può cambiare). Chi passa a quale stato
+(`RichiestaOffertaService.ammesso`, ripetuto in `offerte.model.ts` per mostrare i pulsanti): il richiedente annulla
+finché è `sent`, riapre la richiesta annullata, segna l'arrivo; l'ufficio si muove liberamente tra i passi prima
+dell'ordine, ordina (serve l'offerta scelta), respinge (serve il motivo), riapre la respinta, annulla un ordine
+(torna a `received`) o un arrivo segnato per sbaglio. Un passaggio non più ammesso risponde 422 e resta nella coda
+dell'autore con l'errore. Il richiedente corregge la richiesta solo finché è `sent`; l'ufficio sempre, tranne se
+annullata. Solo l'ufficio cancella (`DELETE`); il capocantiere annulla. La pagina parte dal cantiere corrente per il
+capocantiere e da tutti i cantieri per l'ufficio, con la scelta tra i due. L'azienda ordinata entra nell'elenco unico
+dell'Indagine di mercato con «Trovata in: Richieste di offerta»; dall'Indagine, «Chiedi un'offerta» apre una richiesta
+con l'azienda suggerita.
+
 **1.16e — `equipment_maintenance_invoices`** (V46, costruita): `supplier_name`, `invoice_number`, `invoice_date`,
 `notes` e le **righe** (`lines`, JSONB): una per mezzo, con `equipment_id`, `kind` (`ordinary` tagliando / `repair`
 riparazione / `inspection` revisione o verifica / `tyres` pneumatici o cingoli / `other`), `description`,
@@ -91,7 +112,10 @@ Decisioni 1–3. Voci di menu già presenti in `VociMenu`:
 | Fatture manutenzioni (`fornitori-fatture`) | Direzione | Manager, Amministrativo, Proprietà |
 
 Permesso nuovo **`quote-requests:manage`** («ufficio approvvigionamenti»): prende in carico, sceglie le aziende,
-registra le offerte, ordina, respinge. Lo hanno **Manager, Amministrativo e Proprietà** (decisione 1). Solo il
+registra le offerte, ordina, respinge. Lo hanno **Manager, Amministrativo e Proprietà** (decisione 1). Creare una
+richiesta è `fornitori-offerte:edit`, che nei modelli di ruolo ha solo il capocantiere (decisione 2: Manager e
+Proprietà hanno la voce in consultazione, più `quote-requests:manage`). Gli importi delle offerte li vede chi ha
+`fornitori-offerte:edit` o `quote-requests:manage`; un ruolo personalizzato con la sola consultazione li vede vuoti. Solo il
 **capocantiere** crea richieste, per i suoi cantieri (decisione 2), e ne vede tutto, **importi delle offerte
 compresi** (decisione 3). «Arrivato in cantiere» lo segnano il capocantiere o l'ufficio. Gli importi delle fatture di manutenzione li vede solo chi vede la
 voce Fatture manutenzioni.

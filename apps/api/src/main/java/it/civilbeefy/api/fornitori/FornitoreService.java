@@ -129,6 +129,7 @@ public class FornitoreService {
             case "subcontract", "piecework" -> almenoUno(autorita, "maestranze-elenco", "maestranze-subappalto");
             case "sals" -> almenoUno(autorita, "contabilita-passiva");
             case "maintenance" -> almenoUno(autorita, "fornitori-fatture");
+            case "orders" -> almenoUno(autorita, "fornitori-offerte") || autorita.contains("quote-requests:manage");
             default -> false;
         };
     }
