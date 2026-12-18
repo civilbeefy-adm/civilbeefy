@@ -8,12 +8,14 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
+import { MatPaginatorIntl, MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { firstValueFrom } from 'rxjs';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { openConfirm } from '../../shared/dialogo-conferma';
 import { euro } from '../../shared/euro';
+import { paginatoreItaliano } from '../../shared/paginator-it';
 import { UtentiService } from '../utenti/utenti.service';
 import { CantieriService } from '../cantieri/cantieri.service';
 import { ImportaPersonaleDialog } from './importa-personale.dialog';
@@ -39,11 +41,21 @@ const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
   { chiave: 'inattivi', etichetta: 'Non attivi' },
 ];
 
+/** Persone per pagina proposte (come in Utenti); la scelta si ricorda nel browser. */
+const DIMENSIONI_PAGINA = [20, 50, 100];
+const CHIAVE_DIMENSIONE = 'civil-beefy.personale.pagina';
+
+function dimensioneSalvata(): number {
+  const n = Number(globalThis.localStorage?.getItem(CHIAVE_DIMENSIONE));
+  return DIMENSIONI_PAGINA.includes(n) ? n : DIMENSIONI_PAGINA[0];
+}
+
 /**
  * Elenco personale (voce 1.12a): ricerca e filtri, scheda in sola lettura con «Modifica», «Aggiungi persona»,
  * «Impegna sul cantiere» e «Rilascia» anche su più persone selezionate. Dalla voce 1.12i: export e import in Excel.
  * Dalla voce 1.12x l'elenco è tutto il personale dell'azienda, qualunque sia il cantiere corrente: questo serve solo
- * a «Impegna su questo cantiere».
+ * a «Impegna su questo cantiere». Dalla voce 1.12y: paginazione come in Utenti e «Rilascia» attivo solo se tra le
+ * selezionate c'è chi ha un cantiere.
  */
 @Component({
   selector: 'app-personale',
@@ -56,8 +68,10 @@ const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
     MatIconModule,
     MatInputModule,
     MatMenuModule,
+    MatPaginatorModule,
     MatSelectModule,
   ],
+  providers: [{ provide: MatPaginatorIntl, useFactory: paginatoreItaliano }],
   template: `
     <div class="page">
       <div class="page-header">
@@ -94,7 +108,7 @@ const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
           aria-label="Filtra per gruppo"
           hideSingleSelectionIndicator
           [value]="gruppo()"
-          (change)="gruppo.set($event.value ?? ''); selezione.set([])"
+          (change)="filtraGruppo($event.value ?? '')"
         >
           <mat-button-toggle value=""
             ><span class="conta">{{ conta().tutti }}</span> Tutti</mat-button-toggle
@@ -112,7 +126,7 @@ const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
             <input
               matInput
               [ngModel]="ricerca()"
-              (ngModelChange)="ricerca.set($event)"
+              (ngModelChange)="cerca($event)"
               data-testid="worker-search"
             />
             <mat-icon matSuffix aria-hidden="true">search</mat-icon>
@@ -133,7 +147,11 @@ const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
           >
             <mat-icon>construction</mat-icon>Impegna su questo cantiere
           </button>
-          <button mat-stroked-button (click)="impegna(null)">
+          <button
+            mat-stroked-button
+            [disabled]="rilasciabili().length === 0"
+            (click)="impegna(null)"
+          >
             <mat-icon>logout</mat-icon>Rilascia
           </button>
           <button mat-icon-button (click)="selezione.set([])" aria-label="Annulla la selezione">
@@ -185,7 +203,7 @@ const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
             }
             <span>Persona</span><span>Cantiere</span><span class="dx">Costo orario</span>
           </div>
-          @for (p of visibili(); track p.id) {
+          @for (p of pagina(); track p.id) {
             <div
               class="riga"
               role="listitem"
@@ -238,6 +256,14 @@ const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
             </div>
           }
         </div>
+        <mat-paginator
+          [length]="visibili().length"
+          [pageIndex]="indicePagina()"
+          [pageSize]="dimensionePagina()"
+          [pageSizeOptions]="dimensioni"
+          (page)="cambiaPagina($event)"
+          showFirstLastButtons
+        />
       }
     </div>
   `,
@@ -324,6 +350,9 @@ const GRUPPI: readonly { chiave: Exclude<Gruppo, ''>; etichetta: string }[] = [
     }
     .riga:last-child {
       border-bottom: 0;
+    }
+    mat-paginator {
+      background: transparent;
     }
     .riga:hover {
       background: var(--mat-sys-surface-container-low);
@@ -541,12 +570,19 @@ export class PersonalePage implements OnInit {
   readonly persone = signal<Persona[]>([]);
   readonly cantieri = signal<Opzione[]>([]);
   readonly selezione = signal<string[]>([]);
+  readonly dimensioni = DIMENSIONI_PAGINA;
+  readonly indicePagina = signal(0);
+  readonly dimensionePagina = signal(dimensioneSalvata());
 
   /** Tutto il personale dell'azienda, qualunque sia il cantiere corrente (voce 1.12x). */
   readonly conta = computed(() => conteggi(this.persone()));
   readonly visibili = computed(() =>
     filtra(this.persone(), { gruppo: this.gruppo(), ricerca: this.ricerca() }),
   );
+  readonly pagina = computed(() => {
+    const da = this.indicePagina() * this.dimensionePagina();
+    return this.visibili().slice(da, da + this.dimensionePagina());
+  });
   readonly selezionate = computed(() => {
     const ids = new Set(this.selezione());
     return this.visibili().filter((p) => ids.has(p.id));
@@ -588,6 +624,31 @@ export class PersonalePage implements OnInit {
   azzera(): void {
     this.ricerca.set('');
     this.gruppo.set('');
+    this.indicePagina.set(0);
+  }
+
+  filtraGruppo(g: Gruppo): void {
+    this.gruppo.set(g);
+    this.selezione.set([]);
+    this.indicePagina.set(0);
+  }
+
+  cerca(testo: string): void {
+    this.ricerca.set(testo);
+    this.indicePagina.set(0);
+  }
+
+  cambiaPagina(evento: PageEvent): void {
+    this.indicePagina.set(evento.pageIndex);
+    this.dimensionePagina.set(evento.pageSize);
+    globalThis.localStorage?.setItem(CHIAVE_DIMENSIONE, String(evento.pageSize));
+  }
+
+  /** Rilegge l'elenco; una pagina oltre la fine (persone eliminate o rilasciate) torna all'ultima utile. */
+  private async ricarica(): Promise<void> {
+    this.persone.set(await this.service.load());
+    const ultima = Math.max(0, Math.ceil(this.visibili().length / this.dimensionePagina()) - 1);
+    this.indicePagina.update((i) => Math.min(i, ultima));
   }
 
   /** Le persone mostrate (con i filtri) in un file .xlsx. */
@@ -616,7 +677,7 @@ export class PersonalePage implements OnInit {
       return;
     }
     await this.service.importa(righe.map((r) => ({ esistente: r.esistente, dati: r.dati! })));
-    this.persone.set(await this.service.load());
+    await this.ricarica();
     const nuove = righe.filter((r) => r.esito === 'nuova').length;
     const aggiornate = righe.length - nuove;
     this.snack.open(
@@ -720,7 +781,7 @@ export class PersonalePage implements OnInit {
       }
       this.snack.open('Salvato', undefined, { duration: 3000 });
     }
-    this.persone.set(await this.service.load());
+    await this.ricarica();
   }
 
   /**
@@ -731,18 +792,23 @@ export class PersonalePage implements OnInit {
     this.selezionate().filter((p) => p.active && !p.siteId && (!p.squadId || p.squadId === p.id)),
   );
 
+  /** Chi della selezione si può rilasciare: attivo, con un cantiere e non nella squadra di un altro. */
+  readonly rilasciabili = computed(() =>
+    this.selezionate().filter((p) => p.active && p.siteId && (!p.squadId || p.squadId === p.id)),
+  );
+
   async impegna(siteId: string | null): Promise<void> {
     // Chi è nella squadra di un caposquadra ha il suo cantiere: si sposta dalla pagina Gestione squadre. Il
     // caposquadra invece si rilascia da qui, e la sua squadra si scioglie (voce 1.12w).
     const attive = this.selezionate().filter((p) => p.active);
     const fuoriSquadra = attive.filter((p) => !p.squadId || p.squadId === p.id);
     const inSquadra = attive.length - fuoriSquadra.length;
-    const scelte = siteId ? fuoriSquadra.filter((p) => !p.siteId) : fuoriSquadra;
-    const giaImpegnate = fuoriSquadra.length - scelte.length;
+    const scelte = fuoriSquadra.filter((p) => (siteId ? !p.siteId : !!p.siteId));
+    const giaImpegnate = siteId ? fuoriSquadra.length - scelte.length : 0;
     const fine = this.cantieri().find((c) => c.id === siteId)?.fine ?? null;
     await this.service.assegnaCantiere(scelte, siteId, fine);
     this.selezione.set([]);
-    this.persone.set(await this.service.load());
+    await this.ricarica();
     const note = [
       inSquadra > 0 ? `${inSquadra} in squadra: si cambiano da Gestione squadre` : '',
       giaImpegnate > 0 ? `${giaImpegnate} già su un cantiere: prima vanno rilasciate` : '',

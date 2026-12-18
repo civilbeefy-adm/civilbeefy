@@ -281,7 +281,7 @@ public class UtentiAziendaService {
     private static final Logger LOG = LoggerFactory.getLogger(UtentiAziendaService.class);
 
     /**
-     * Gli utenti operaio e caposquadra compaiono nell'elenco personale di Maestranze (voce 1.12a). Un errore qui non
+     * Gli utenti operaio, caposquadra e subappaltatore compaiono nell'elenco personale di Maestranze (voce 1.12a). Un errore qui non
      * deve mai impedire di creare o modificare l'utente: si registra e basta (la riga si recupera con l'allineamento).
      * Solo all'invito (email appena scritta dall'amministratore) una scheda esistente con la stessa email viene
      * collegata invece di crearne una nuova (voce 1.12f).
@@ -295,7 +295,7 @@ public class UtentiAziendaService {
         }
     }
 
-    /** Crea le schede mancanti per gli utenti operaio e caposquadra già presenti (idempotente). Ritorna quante. */
+    /** Crea le schede mancanti per gli utenti operaio, caposquadra e subappaltatore già presenti (idempotente). Ritorna quante. */
     public int allineaPersone(String attoreId) {
         UUID tenantId = ContestoTenant.require();
         Map<String, List<String>> perUtente = ruoli.ruoliPerUtente();
