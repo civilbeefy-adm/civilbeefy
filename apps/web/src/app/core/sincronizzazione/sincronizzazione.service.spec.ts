@@ -84,6 +84,10 @@ describe('SyncService', () => {
   const stato = () => db.syncState.toArray();
 
   it('online segue gli eventi della rete del browser (indicatore 4.7a)', () => {
+    // Il ritorno della rete fa partire invio e scaricamento: qui interessa solo il signal, e un invio
+    // reale continuerebbe dopo la chiusura del database di prova.
+    vi.spyOn(service, 'flush').mockResolvedValue(0);
+    vi.spyOn(service, 'pullChanges').mockResolvedValue(0);
     window.dispatchEvent(new Event('offline'));
     expect(service.online()).toBe(false);
     window.dispatchEvent(new Event('online'));
