@@ -4,7 +4,8 @@ import { firstValueFrom } from 'rxjs';
 import { API_URL } from '../../core/api/api-url';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { SincronizzazioneService } from '../../core/sincronizzazione/sincronizzazione.service';
-import { LOCAL_DB } from '../../db/db-locale';
+import { AttrezzaturaLocale, LOCAL_DB, OutboxEntry } from '../../db/db-locale';
+import { RITARDO_INVIO_ANNULLABILE } from '../../shared/avvisi';
 import { uuidv7 } from '../../shared/uuid';
 import {
   Attrezzatura,
@@ -17,6 +18,12 @@ import {
 const ATTREZZATURE = 'equipment';
 const CARICHI = 'equipment-assignments';
 const SEGNALAZIONI = 'equipment-reports';
+
+/** Rimozione ancora annullabile: la voce della outbox e la copia locale da rimettere. */
+export interface Rimozione {
+  voce: OutboxEntry;
+  riga: AttrezzaturaLocale | undefined;
+}
 
 /** Tipo di allegato delle foto delle segnalazioni (lo stesso nome della tabella sul server). */
 export const ENTITA_FOTO_SEGNALAZIONI = 'equipment_reports';
@@ -78,10 +85,31 @@ export class AttrezzatureService {
     await this.save(a, { ...datiDi(a), ...campi });
   }
 
-  async remove(a: Attrezzatura): Promise<void> {
+  /**
+   * Toglie l'attrezzatura dall'inventario. La cancellazione parte dopo `RITARDO_INVIO_ANNULLABILE`:
+   * fino ad allora `annullaRimozione()` la ritira e rimette la copia locale.
+   */
+  async remove(a: Attrezzatura): Promise<Rimozione> {
+    const riga = await this.db.equipment.get(a.id);
     await this.db.equipment.delete(a.id);
-    await this.sync.enqueue(ATTREZZATURE, 'delete', { id: a.id });
-    void this.sync.flush();
+    const voce = await this.sync.enqueue(
+      ATTREZZATURE,
+      'delete',
+      { id: a.id },
+      { ritardoMs: RITARDO_INVIO_ANNULLABILE },
+    );
+    return { voce, riga };
+  }
+
+  /** Annulla una rimozione non ancora inviata. `false` se la cancellazione è già partita. */
+  async annullaRimozione({ voce, riga }: Rimozione): Promise<boolean> {
+    if (!(await this.sync.ritira(voce.id))) {
+      return false;
+    }
+    if (riga) {
+      await this.db.equipment.put(riga);
+    }
+    return true;
   }
 
   /**

@@ -6,7 +6,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { AvvisiService } from '../../shared/avvisi';
 import { firstValueFrom } from 'rxjs';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { openConfirm } from '../../shared/dialogo-conferma';
@@ -352,7 +352,7 @@ export class SegnalazioniPage implements OnInit {
   private readonly cantieriService = inject(CantieriService);
   private readonly profile = inject(ProfiloService);
   private readonly dialog = inject(MatDialog);
-  private readonly snack = inject(MatSnackBar);
+  private readonly avvisi = inject(AvvisiService);
   private readonly contatori = inject(DaGestireAttrezzatureService);
 
   readonly data = dataIt;
@@ -462,7 +462,7 @@ export class SegnalazioniPage implements OnInit {
       cost: s.cost,
       conditionAfter: s.conditionAfter,
     });
-    this.snack.open('Presa in carico', undefined, { duration: 3000 });
+    this.avvisi.avvisa('Presa in carico');
     await this.ricarica();
   }
 
@@ -488,16 +488,10 @@ export class SegnalazioniPage implements OnInit {
         id: me?.userId ?? '',
         nome: me?.name ?? null,
       });
-      this.snack.open('Segnalazione inviata al capocantiere', undefined, { duration: 4000 });
+      this.avvisi.avvisa('Segnalazione inviata al capocantiere');
     } else if (esito.azione === 'aggiorna' && s) {
       await this.service.aggiornaSegnalazione(s, esito.dati);
-      this.snack.open(
-        esito.dati.status === 'closed' ? 'Intervento registrato' : 'Salvato',
-        undefined,
-        {
-          duration: 3000,
-        },
-      );
+      this.avvisi.avvisa(esito.dati.status === 'closed' ? 'Intervento registrato' : 'Salvato');
     } else if (esito.azione === 'elimina' && s) {
       const ok = await openConfirm(this.dialog, {
         title: 'Eliminare la segnalazione?',

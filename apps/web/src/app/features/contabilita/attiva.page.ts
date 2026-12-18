@@ -6,7 +6,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { AvvisiService } from '../../shared/avvisi';
 import { firstValueFrom } from 'rxjs';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { openConfirm } from '../../shared/dialogo-conferma';
@@ -589,7 +589,7 @@ export class AttivaPage implements OnInit {
   private readonly service = inject(ContabilitaService);
   private readonly profile = inject(ProfiloService);
   private readonly dialog = inject(MatDialog);
-  private readonly snack = inject(MatSnackBar);
+  private readonly avvisi = inject(AvvisiService);
 
   protected readonly euro = euro;
   protected readonly dataIt = dataIt;
@@ -738,18 +738,16 @@ export class AttivaPage implements OnInit {
       });
       if (!ok) return;
       await this.service.eliminaDocumento(documento);
-      this.snack.open('Documento eliminato', undefined, { duration: 3000 });
+      this.avvisi.avvisa('Documento eliminato');
     } else if (esito.azione === 'salva') {
       await this.service.salvaDocumento(documento ?? null, esito.dati, id);
       const incasso = !!documento && !!documento.collectedOn !== !!esito.dati.collectedOn;
-      this.snack.open(
+      this.avvisi.avvisa(
         incasso
           ? esito.dati.collectedOn
             ? 'Segnato incassato'
             : 'Incasso annullato'
           : `${ETICHETTE_TIPO[esito.dati.kind]} salvato`,
-        undefined,
-        { duration: 3000 },
       );
     }
     await new Promise((r) => setTimeout(r, 300));

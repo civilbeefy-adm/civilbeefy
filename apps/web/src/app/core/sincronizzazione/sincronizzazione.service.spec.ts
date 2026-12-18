@@ -126,6 +126,61 @@ describe('SyncService', () => {
     expect(service.pending()).toBe(0);
   });
 
+  describe('voci annullabili (ritardoMs, voce 4.2)', () => {
+    const attendi = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    it('non partono prima del tempo, trattengono le voci dello stesso record e poi partono da sole', async () => {
+      await service.enqueue('prove', 'delete', { id: 'c1' }, { ritardoMs: 150 });
+      await service.enqueue('prove', 'update', { id: 'c2', name: 'Bianchi' });
+      await service.enqueue('prove', 'create', { id: 'c1', name: 'Rossi' });
+
+      const done = service.flush();
+      (await ottieni('/api/prove/c2')).flush({});
+      expect(await done).toBe(1);
+      expect((await outbox()).map((e) => e.payload)).toEqual([
+        { id: 'c1' },
+        { id: 'c1', name: 'Rossi' },
+      ]);
+
+      const cancellazione = await ottieni(
+        (r) => r.method === 'DELETE' && r.url === '/api/prove/c1',
+      );
+      cancellazione.flush(null);
+      (await ottieni((r) => r.method === 'PUT' && r.url === '/api/prove/c1')).flush({});
+      await attendi(20);
+      expect(await outbox()).toEqual([]);
+    });
+
+    it('ritira toglie la voce prima che parta', async () => {
+      const voce = await service.enqueue('prove', 'delete', { id: 'c1' }, { ritardoMs: 60 });
+
+      expect(await service.ritira(voce.id)).toBe(true);
+      expect(await outbox()).toEqual([]);
+      expect(service.pending()).toBe(0);
+      await attendi(100);
+      http.expectNone('/api/prove/c1');
+    });
+
+    it('ritira non può più nulla dopo la scadenza o per una voce normale', async () => {
+      const normale = await service.enqueue('prove', 'update', { id: 'c2', name: 'Bianchi' });
+      const voce = await service.enqueue('prove', 'delete', { id: 'c1' }, { ritardoMs: 60 });
+      const adesso = Date.now();
+      vi.spyOn(Date, 'now').mockReturnValue(adesso + 61);
+      try {
+        expect(await service.ritira(voce.id)).toBe(false);
+      } finally {
+        vi.restoreAllMocks();
+      }
+      expect(await service.ritira(normale.id)).toBe(false);
+      expect(await outbox()).toHaveLength(2);
+
+      // Allo scadere parte tutto: prima la voce normale, poi la cancellazione.
+      (await ottieni('/api/prove/c2')).flush({});
+      (await ottieni('/api/prove/c1')).flush(null);
+      await attendi(20);
+    });
+  });
+
   it('si ferma sugli errori di rete e conserva la voce', async () => {
     await service.enqueue('prove', 'create', { id: 'c1', name: 'Rossi' });
     await service.enqueue('prove', 'create', { id: 'c2', name: 'Bianchi' });

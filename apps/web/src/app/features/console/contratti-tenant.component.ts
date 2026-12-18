@@ -5,7 +5,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { AvvisiService } from '../../shared/avvisi';
 import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { firstValueFrom } from 'rxjs';
@@ -159,7 +159,7 @@ export class ContrattiTenantComponent {
 
   private readonly api = inject(ConsoleApiService);
   private readonly dialog = inject(MatDialog);
-  private readonly snack = inject(MatSnackBar);
+  private readonly avvisi = inject(AvvisiService);
 
   readonly columns = ['title', 'signedOn', 'startsOn', 'endsOn', 'file', 'actions'];
   readonly contracts = signal<Contratto[]>([]);
@@ -213,7 +213,7 @@ export class ContrattiTenantComponent {
       }
     } catch (e) {
       this.busy.set(false);
-      this.snack.open((e as Error).message, 'OK');
+      this.avvisi.avvisa((e as Error).message, 'OK');
     }
   }
 
@@ -229,7 +229,7 @@ export class ContrattiTenantComponent {
       link.click();
       link.remove();
     } catch (e) {
-      this.snack.open((e as Error).message, 'OK');
+      this.avvisi.avvisa((e as Error).message, 'OK');
     } finally {
       this.busy.set(false);
     }
@@ -239,7 +239,7 @@ export class ContrattiTenantComponent {
     try {
       this.contracts.set(await this.api.contracts(tenantId));
     } catch (e) {
-      this.snack.open((e as Error).message, 'OK');
+      this.avvisi.avvisa((e as Error).message, 'OK');
     } finally {
       this.loaded.set(true);
     }
@@ -249,10 +249,10 @@ export class ContrattiTenantComponent {
     this.busy.set(true);
     try {
       await action();
-      this.snack.open(done, undefined, { duration: 2500 });
+      this.avvisi.avvisa(done);
       await this.reload(this.tenantId());
     } catch (e) {
-      this.snack.open((e as Error).message, 'OK');
+      this.avvisi.avvisa((e as Error).message, 'OK');
     } finally {
       this.busy.set(false);
     }

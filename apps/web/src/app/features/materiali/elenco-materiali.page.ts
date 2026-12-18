@@ -12,7 +12,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { AvvisiService } from '../../shared/avvisi';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { openConfirm } from '../../shared/dialogo-conferma';
 import { euro } from '../../shared/euro';
@@ -439,7 +439,7 @@ export class ElencoMaterialiPage implements OnInit {
   private readonly cantieriService = inject(CantieriService);
   private readonly profilo = inject(ProfiloService);
   private readonly dialog = inject(MatDialog);
-  private readonly snack = inject(MatSnackBar);
+  private readonly avvisi = inject(AvvisiService);
 
   protected readonly euro = euro;
   protected readonly materiali = signal<Materiale[]>([]);
@@ -511,7 +511,7 @@ export class ElencoMaterialiPage implements OnInit {
       (x) => x.id !== m?.id && x.name.trim().toLowerCase() === dati.name.toLowerCase(),
     );
     if (doppione) {
-      this.snack.open(`Esiste già un materiale «${doppione.name}»`, undefined, { duration: 4000 });
+      this.avvisi.avvisa(`Esiste già un materiale «${doppione.name}»`);
       return;
     }
     if (m) {

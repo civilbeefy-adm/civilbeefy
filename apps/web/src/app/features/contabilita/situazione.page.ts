@@ -7,7 +7,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { AvvisiService } from '../../shared/avvisi';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { firstValueFrom } from 'rxjs';
 import { ProfiloService } from '../../core/profilo/profilo.service';
@@ -1098,7 +1098,7 @@ export class SituazionePage implements OnInit {
   private readonly service = inject(ContabilitaService);
   private readonly profile = inject(ProfiloService);
   private readonly dialog = inject(MatDialog);
-  private readonly snack = inject(MatSnackBar);
+  private readonly avvisi = inject(AvvisiService);
 
   protected readonly euro = euro;
   protected readonly dataIt = dataIt;
@@ -1252,7 +1252,7 @@ export class SituazionePage implements OnInit {
       [...tutte.filter((x) => x.id !== s.id), s].sort((a, b) => b.asOf.localeCompare(a.asOf)),
     );
     this.sceltaId.set(s.id);
-    this.snack.open(messaggio, undefined, { duration: 3000 });
+    this.avvisi.avvisa(messaggio);
     // Il server risponde con la nuova versione (e, alla conferma, con la fotografia dei numeri).
     await new Promise((r) => setTimeout(r, 300));
     await this.ricarica();
@@ -1396,7 +1396,7 @@ export class SituazionePage implements OnInit {
     await this.service.eliminaSituazione(s);
     this.situazioni.update((t) => t.filter((x) => x.id !== s.id));
     this.sceltaId.set('');
-    this.snack.open('Situazione eliminata', undefined, { duration: 3000 });
+    this.avvisi.avvisa('Situazione eliminata');
     await this.caricaFigure();
   }
 

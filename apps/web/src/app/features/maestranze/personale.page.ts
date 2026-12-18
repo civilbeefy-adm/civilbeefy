@@ -10,7 +10,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatPaginatorIntl, MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { AvvisiService } from '../../shared/avvisi';
 import { firstValueFrom } from 'rxjs';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { openConfirm } from '../../shared/dialogo-conferma';
@@ -562,7 +562,7 @@ export class PersonalePage implements OnInit {
   private utenti: Opzione[] = [];
   private readonly profile = inject(ProfiloService);
   private readonly dialog = inject(MatDialog);
-  private readonly snack = inject(MatSnackBar);
+  private readonly avvisi = inject(AvvisiService);
 
   readonly euro = euro;
   readonly gruppi = GRUPPI;
@@ -686,7 +686,7 @@ export class PersonalePage implements OnInit {
     await this.ricarica();
     const nuove = righe.filter((r) => r.esito === 'nuova').length;
     const aggiornate = righe.length - nuove;
-    this.snack.open(
+    this.avvisi.avvisa(
       [
         nuove ? `${nuove} ${nuove === 1 ? 'persona aggiunta' : 'persone aggiunte'}` : '',
         aggiornate
@@ -695,8 +695,6 @@ export class PersonalePage implements OnInit {
       ]
         .filter(Boolean)
         .join(' · '),
-      undefined,
-      { duration: 4000 },
     );
   }
 
@@ -777,7 +775,7 @@ export class PersonalePage implements OnInit {
       });
       if (ok) {
         await this.service.remove(persona);
-        this.snack.open('Persona eliminata', undefined, { duration: 3000 });
+        this.avvisi.avvisa('Persona eliminata');
       }
     } else if (esito.azione === 'salva') {
       if (persona) {
@@ -785,7 +783,7 @@ export class PersonalePage implements OnInit {
       } else {
         await this.service.create(esito.dati);
       }
-      this.snack.open('Salvato', undefined, { duration: 3000 });
+      this.avvisi.avvisa('Salvato');
     }
     await this.ricarica();
   }
@@ -820,9 +818,7 @@ export class PersonalePage implements OnInit {
       giaImpegnate > 0 ? `${giaImpegnate} già su un cantiere: prima vanno rilasciate` : '',
     ].filter(Boolean);
     if (scelte.length === 0) {
-      this.snack.open(note.join('; ') || 'Nessuna persona da impegnare', undefined, {
-        duration: 5000,
-      });
+      this.avvisi.avvisa(note.join('; ') || 'Nessuna persona da impegnare');
       return;
     }
     const una = scelte.length === 1;
@@ -837,10 +833,6 @@ export class PersonalePage implements OnInit {
     const sciolte = siteId ? 0 : scelte.filter((p) => p.teamLeader).length;
     const squadre =
       sciolte === 1 ? '; la squadra è sciolta' : sciolte > 1 ? '; le squadre sono sciolte' : '';
-    this.snack.open(
-      `${chi} ${cosa}${squadre}${note.length ? ` (${note.join('; ')})` : ''}`,
-      undefined,
-      { duration: note.length || sciolte ? 5000 : 3000 },
-    );
+    this.avvisi.avvisa(`${chi} ${cosa}${squadre}${note.length ? ` (${note.join('; ')})` : ''}`);
   }
 }

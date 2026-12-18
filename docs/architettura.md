@@ -188,6 +188,11 @@ Dettagli: [ADR 0004](decisioni/0004-app-desktop.md) e `apps/desktop/README.md`.
   resta in coda con `lastError` e l'invio prosegue. Le API di scrittura sono **idempotenti**
   (stesso id = stessa operazione), così un reinvio non crea duplicati: anche il `DELETE` risponde
   `204` se il record non esiste o era già cancellato, così una voce non resta bloccata in coda.
+- **Azioni annullabili** (roadmap 4.2): `enqueue(…, { ritardoMs })` accoda una voce con `nonPrimaDi`;
+  `flush` la salta, insieme alle voci successive dello stesso record, finché il tempo non è passato,
+  e allo scadere invia da solo. Fino ad allora `ritira(id)` toglie la voce e il servizio dell'entità
+  rimette la copia locale: è l'«Annulla» del messaggio (`AvvisiService.conAnnulla`, 10 s; la voce parte
+  dopo 12 s). Se l'app si chiude prima, la voce resta in coda e parte al giro successivo.
 - **Cancellazione logica** ([ADR 0018](decisioni/0018-cancellazione-logica.md)): `DELETE` valorizza
   `deleted_at` e lascia la riga in tabella come **tombstone**; le letture escludono i record
   cancellati. È l'unico modo di dire a un dispositivo rimasto offline che un record non esiste più:
