@@ -82,6 +82,11 @@ Nessun permesso nuovo: le voci esistono già in `VociMenu` (`attrezzature-parco`
 - **Parco di proprietà** (PC): filtri Tutte / Disponibili / In questo cantiere / In altri cantieri / Con scadenze /
   Guaste, ricerca, categorie; scheda del mezzo con scadenze, dove si trova, storia degli interventi; «Aggiungi»,
   «Carica su un cantiere» con quantità, «Rilascia», «Segna come venduta», «Togli dall'inventario».
+  **Dalla voce 4.6a (ADR 0068)** l'elenco è il componente condiviso `app-elenco`: colonne ordinabili, filtri a chip
+  con i conteggi, ricerca con «/», densità comoda o compatta, selezione con «Esporta in Excel» delle righe scelte,
+  larghezza fino a 1600 px. La scheda del mezzo si apre nel **pannello laterale** con l'indirizzo
+  `/attrezzature/parco/:id` (si copia e si riapre); ↑ ↓ fanno seguire il pannello alla riga, Esc lo chiude.
+  «Aggiungi al parco» apre ancora la finestra; Inventario e Noleggi usano lo stesso elenco ma aprono la finestra.
 - **Inventario di cantiere** (PC e telefono): cosa c'è sul cantiere scelto, di proprietà, a noleggio e acquistato.
 - **Noleggi e acquisti**: date, fornitore, scadenza con etichetta «Scade tra N giorni» / «Scaduto», «Prolunga»,
   «Segna come restituita».
