@@ -242,6 +242,8 @@ export const routes: Routes = [
         data: { modo: 'parco' },
         loadComponent: () =>
           import('./features/attrezzature/attrezzature.page').then((m) => m.AttrezzaturePage),
+        // Dettaglio nel pannello laterale (voce 4.6a): la pagina legge l'id, nessun componente figlio.
+        children: [{ path: ':id', children: [] }],
       },
       {
         path: 'attrezzature/inventario',

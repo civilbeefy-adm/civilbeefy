@@ -192,6 +192,12 @@ table.mat-mdc-table {
   box-sizing: border-box;
 }
 
+// Pagine-elenco (voce 4.6a, M4 della revisione UI): tabelle a più colonne, larghezza fluida fino a 1600 px.
+// Le pagine di lettura e i moduli restano a 1200 px.
+.page.largo {
+  max-width: 1600px;
+}
+
 .page-header {
   display: flex;
   align-items: center;

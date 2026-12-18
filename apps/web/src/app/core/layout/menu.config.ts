@@ -117,6 +117,8 @@ export const MENU: VoceMenu[] = [
       {
         etichetta: 'Parco di proprietà',
         rotta: '/attrezzature/parco',
+        // Resta evidenziata con il dettaglio aperto (/attrezzature/parco/:id, voce 4.6a).
+        prefisso: true,
         permesso: 'attrezzature-parco:view',
       },
       voce('Registro gasolio', '/attrezzature/gasolio', 'attrezzature-gasolio'),

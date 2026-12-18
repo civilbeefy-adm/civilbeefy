@@ -107,6 +107,9 @@ Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md), con un file
   (`MessaggioIa.attachments`) e risposte solo JSON (`RichiestaIa.jsonOutput`).
   Il materiale usato (1.14c, ADR 0046) sta in `materiale-usato.page.ts` e scrive movimenti `out` con
   `MaterialeUsatoService`; la giacenza è calcolata nella query dell'elenco.
+- **Elenco unico** (voce 4.6a, ADR 0068): `shared/elenco/elenco.component.ts` (`app-elenco`) è il modello delle
+  pagine-elenco (tabella ordinabile, filtri, ricerca, selezione, tastiera); il dettaglio va in un `mat-drawer` con
+  rotta figlia senza componente. Prima pagina: Parco attrezzature.
 - **Attrezzature** (voce 1.16, [modulo](moduli/attrezzature.md), ADR 0046): `attrezzature.page.ts` serve parco,
   inventario e noleggi (modo dalla rotta), `segnalazioni.page.ts` le segnalazioni; tabelle Dexie `equipment`,
   `equipment_reports`, `material_movements`. Nel backend il pacchetto `attrezzature/` tiene le quantità caricate

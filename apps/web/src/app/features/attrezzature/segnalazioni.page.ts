@@ -11,7 +11,7 @@ import { firstValueFrom } from 'rxjs';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { openConfirm } from '../../shared/dialogo-conferma';
 import { CantieriService } from '../cantieri/cantieri.service';
-import { Opzione } from './attrezzatura.dialog';
+import { Opzione } from './attrezzatura-scheda.component';
 import {
   Attrezzatura,
   ETICHETTE_STATO_SEGNALAZIONE,

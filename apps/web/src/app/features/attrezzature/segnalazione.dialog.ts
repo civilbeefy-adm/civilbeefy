@@ -10,7 +10,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { euro } from '../../shared/euro';
 import { uuidv7 } from '../../shared/uuid';
 import { AllegatiComponent } from '../allegati/allegati.component';
-import { Opzione } from './attrezzatura.dialog';
+import { Opzione } from './attrezzatura-scheda.component';
 import {
   Attrezzatura,
   DatiSegnalazione,
