@@ -41,7 +41,7 @@ pagina «WBS» mostra con il codice 1, 1.1, 1.2…). Ordine di scelta, come nell
 ultima WBS usata per quel materiale nello stesso cantiere (sostituisce la «WBS della scheda materiale», perché
 l'elenco è unico per azienda e le WBS sono di ogni cantiere, vedi decisione 1).
 
-**Costo** di una riga = quantità × prezzo unitario: prezzo dell'ordine APV (quando ci sarà il modulo Fornitori) →
+**Costo** di una riga = quantità × prezzo unitario: prezzo unitario dell'ordine dell'ufficio (Fornitori 1.18b: ordine più recente dello stesso cantiere, materiale e fornitore, vedi [fornitori.md](fornitori.md)) →
 prezzo sulla bolla → costo della scheda materiale (decisioni 5-6). I costi si vedono solo con i ruoli che vedono i costi, come per il personale.
 
 ## Ruoli e permessi
