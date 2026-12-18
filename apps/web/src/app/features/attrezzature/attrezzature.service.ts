@@ -48,6 +48,30 @@ export class AttrezzatureService {
   }
 
   async create(dati: DatiAttrezzatura): Promise<Attrezzatura> {
+    const a = await this.accodaNuova(dati);
+    void this.sync.flush();
+    return a;
+  }
+
+  async save(a: Attrezzatura, dati: DatiAttrezzatura): Promise<void> {
+    await this.accodaModifica(a, dati);
+    void this.sync.flush();
+  }
+
+  /**
+   * Applica le righe di un import da Excel (voce 1.16h): crea le attrezzature nuove del parco e aggiorna quelle già
+   * presenti, tutte in outbox, con un solo invio alla fine.
+   */
+  async importa(
+    righe: readonly { esistente?: Attrezzatura; dati: DatiAttrezzatura }[],
+  ): Promise<void> {
+    for (const { esistente, dati } of righe) {
+      await (esistente ? this.accodaModifica(esistente, dati) : this.accodaNuova(dati));
+    }
+    void this.sync.flush();
+  }
+
+  private async accodaNuova(dati: DatiAttrezzatura): Promise<Attrezzatura> {
     const a: Attrezzatura = {
       ...dati,
       id: uuidv7(),
@@ -57,11 +81,10 @@ export class AttrezzatureService {
     };
     await this.db.equipment.put({ ...a });
     await this.sync.enqueue(ATTREZZATURE, 'create', { id: a.id, ...dati });
-    void this.sync.flush();
     return a;
   }
 
-  async save(a: Attrezzatura, dati: DatiAttrezzatura): Promise<void> {
+  private async accodaModifica(a: Attrezzatura, dati: DatiAttrezzatura): Promise<void> {
     // Chi non vede i costi non li rimanda: il server tiene quelli salvati.
     await this.db.equipment.update(a.id, { ...dati });
     await this.sync.enqueue(
@@ -70,7 +93,6 @@ export class AttrezzatureService {
       { id: a.id, ...dati },
       { baseVersion: a.version },
     );
-    void this.sync.flush();
   }
 
   /** Modifica rapida di pochi campi (prolunga, restituita, venduta) partendo dai dati attuali. */
