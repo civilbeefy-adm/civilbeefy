@@ -188,10 +188,9 @@ Decisioni di Alex del 16/12/2026 (da costruire; dove cambiano una regola già fa
     rivedere» (oggi viene solo rifiutato e compare tra i conflitti).
 24. **Notifiche**: segnalazioni aperte e ore da approvare si vedono con il numero in cerchio rosso.
     **Fatta (voce 1.16g)**: numero rosso sulla voce «Ore attrezzature» (ore in attesa di conferma sui cantieri del
-    proprio ambito, per chi le conferma) e sulla voce «Segnalazioni» (segnalazioni non chiuse, le stesse «da gestire»
-    della pagina, per chi le gestisce con `attrezzature-segnalazioni:edit`); si aggiorna ogni minuto e dopo una
-    conferma o una presa in carico. **Scelta provvisoria**: anche le segnalazioni già prese in carico contano finché
-    non sono chiuse (come «Da gestire» nella pagina).
+    proprio ambito, per chi le conferma) e sulla voce «Segnalazioni» (segnalazioni **nuove**, non ancora prese in
+    carico, per chi le gestisce con `attrezzature-segnalazioni:edit`: risposta di Alex del 18/12/2026, «solo quelle
+    nuove»); si aggiorna ogni minuto e dopo una conferma o una presa in carico.
 25. **Costi e capocantiere**: il capocantiere vede i costi delle attrezzature **nei rapportini**, ma **non i costi
     industriali** del cantiere (Contabilità). Manager, Amministrativo e Proprietà vedono tutto.
     **Fatta (voce 1.16f)**: nel rapportino, sezione «Mezzi presenti», chi vede i costi delle attrezzature vede il costo

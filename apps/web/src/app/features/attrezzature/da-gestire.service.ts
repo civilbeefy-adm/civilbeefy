@@ -12,8 +12,8 @@ const GESTISCE_SEGNALAZIONI = 'attrezzature-segnalazioni:edit';
 
 /**
  * Numeri in cerchio rosso sulle voci di menu delle Attrezzature (voce 1.16g, decisione 24 di Alex): ore dei mezzi in
- * attesa di conferma («Ore attrezzature», per chi le conferma) e segnalazioni da prendere in carico («Segnalazioni»,
- * per chi le gestisce). Solo due numeri dal server, sui cantieri del proprio ambito; senza permesso restano a zero e
+ * attesa di conferma («Ore attrezzature», per chi le conferma) e segnalazioni nuove, non ancora prese in carico
+ * («Segnalazioni», per chi le gestisce). Solo due numeri dal server, sui cantieri del proprio ambito; senza permesso restano a zero e
  * non chiamano il server.
  */
 @Injectable({ providedIn: 'root' })
