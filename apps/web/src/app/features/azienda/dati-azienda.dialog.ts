@@ -6,7 +6,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { AvvisiService } from '../../shared/avvisi';
 import {
   AnagraficaAzienda,
   DIMENSIONE_MASSIMA_LOGO,
@@ -311,7 +311,7 @@ const VUOTO: AnagraficaAzienda = {
 export class DatiAziendaDialog {
   private readonly service = inject(ProfiloAziendaService);
   private readonly ref = inject(MatDialogRef<DatiAziendaDialog>);
-  private readonly snack = inject(MatSnackBar);
+  private readonly avvisi = inject(AvvisiService);
 
   readonly nome = signal('');
   readonly caricamento = signal(true);
@@ -383,9 +383,7 @@ export class DatiAziendaDialog {
         pec: this.pecValue.trim() || null,
         notes: this.notes.trim() || null,
       });
-      this.snack.open("Dati dell'azienda salvati. L'assistenza è stata avvisata.", undefined, {
-        duration: 4000,
-      });
+      this.avvisi.avvisa("Dati dell'azienda salvati. L'assistenza è stata avvisata.");
       this.ref.close(true);
     } catch (e) {
       this.errore.set((e as Error).message);
@@ -425,7 +423,7 @@ export class DatiAziendaDialog {
     try {
       const dati = await azione();
       this.loghi.set(dati.logos ?? { vertical: null, horizontal: null });
-      this.snack.open(`${messaggio} L'assistenza è stata avvisata.`, undefined, { duration: 4000 });
+      this.avvisi.avvisa(`${messaggio} L'assistenza è stata avvisata.`);
     } catch (e) {
       this.errore.set((e as Error).message);
     } finally {

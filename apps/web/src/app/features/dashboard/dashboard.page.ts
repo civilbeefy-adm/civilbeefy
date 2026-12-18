@@ -12,7 +12,7 @@ import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { AvvisiService } from '../../shared/avvisi';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { AbilitazioniService } from '../../core/abilitazioni/abilitazioni.service';
 import { MENU } from '../../core/layout/menu.config';
@@ -444,7 +444,7 @@ export class DashboardPage {
   });
 
   private readonly preferenze = inject(PreferenzeDashboardService);
-  private readonly snackBar = inject(MatSnackBar);
+  private readonly avvisi = inject(AvvisiService);
 
   protected readonly dimensioni = DIMENSIONI;
   protected readonly nomiDimensione = NOMI_DIMENSIONE;
@@ -514,7 +514,7 @@ export class DashboardPage {
     this.bozza.set(null);
     await this.preferenze.ripristina();
     if (prima) {
-      const avviso = this.snackBar.open('Disposizione predefinita ripristinata', 'Annulla', {
+      const avviso = this.avvisi.avvisa('Disposizione predefinita ripristinata', 'Annulla', {
         duration: 8000,
       });
       avviso.onAction().subscribe(() => void this.preferenze.salva(prima));

@@ -18,7 +18,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { AvvisiService } from '../../shared/avvisi';
 import { MatTableModule } from '@angular/material/table';
 import {
   GanttBarClickEvent,
@@ -605,7 +605,7 @@ export class GanttPage implements OnInit {
   private readonly cantieriService = inject(CantieriService);
   private readonly profile = inject(ProfiloService);
   private readonly dialog = inject(MatDialog);
-  private readonly snack = inject(MatSnackBar);
+  private readonly avvisi = inject(AvvisiService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
@@ -836,7 +836,7 @@ export class GanttPage implements OnInit {
     const creata = await this.baselineService.create(id, nome, fotografia(this.attivita()));
     this.baselines.update((l) => [...l, creata]);
     this.baselineId.set(creata.id);
-    this.snack.open('Baseline salvata', undefined, { duration: 3000 });
+    this.avvisi.avvisa('Baseline salvata');
   }
 
   protected async eliminaBaseline(): Promise<void> {
@@ -856,7 +856,7 @@ export class GanttPage implements OnInit {
     const resto = this.baselines().filter((x) => x.id !== b.id);
     this.baselines.set(resto);
     this.baselineId.set(resto.length ? resto[resto.length - 1].id : null);
-    this.snack.open('Baseline eliminata', undefined, { duration: 3000 });
+    this.avvisi.avvisa('Baseline eliminata');
   }
 
   /** Esporta il Gantt come immagine o PDF (catturato dalla pagina, nessun invio al server) o lo stampa. */
@@ -887,9 +887,7 @@ export class GanttPage implements OnInit {
         stampaHtml(htmlImmagine(titolo, canvas.toDataURL('image/png')));
       }
     } catch {
-      this.snack.open("Non sono riuscito a preparare l'esportazione", undefined, {
-        duration: 4000,
-      });
+      this.avvisi.avvisa("Non sono riuscito a preparare l'esportazione");
     } finally {
       this.inEsportazione.set(false);
     }
@@ -994,7 +992,7 @@ export class GanttPage implements OnInit {
       return;
     }
     if (destinazione.links.some((l) => l.id === sorgente)) {
-      this.snack.open('Le due attività sono già collegate', undefined, { duration: 4000 });
+      this.avvisi.avvisa('Le due attività sono già collegate');
       return;
     }
     const nuovo: Collegamento = {
@@ -1003,9 +1001,7 @@ export class GanttPage implements OnInit {
       lag: 0,
     };
     if (chiudeUnCiclo(this.attivita(), destinazione.id, [...destinazione.links, nuovo])) {
-      this.snack.open('Il collegamento creerebbe un giro chiuso tra le attività', undefined, {
-        duration: 5000,
-      });
+      this.avvisi.avvisa('Il collegamento creerebbe un giro chiuso tra le attività');
       return;
     }
     await this.registra(
@@ -1078,7 +1074,7 @@ export class GanttPage implements OnInit {
     } else {
       const creata = await this.service.create(id, esito);
       this.attivita.update((l) => this.ordina([...l, creata]));
-      this.snack.open('Attività aggiunta', undefined, { duration: 3000 });
+      this.avvisi.avvisa('Attività aggiunta');
     }
   }
 
@@ -1090,11 +1086,7 @@ export class GanttPage implements OnInit {
     await this.service.save(a, dati);
     this.attivita.update((l) => this.ordina(l.map((x) => (x.id === a.id ? { ...x, ...dati } : x))));
     const spostate = this.autoRicalcolo() ? await this.applicaRicalcolo() : 0;
-    this.snack.open(
-      spostate ? `${messaggio} · ${spostate} successive spostate` : messaggio,
-      undefined,
-      { duration: 3000 },
-    );
+    this.avvisi.avvisa(spostate ? `${messaggio} · ${spostate} successive spostate` : messaggio);
   }
 
   /** Sposta le successive che iniziano troppo presto rispetto alle precedenti e salva ogni modifica; restituisce quante. */
@@ -1121,12 +1113,10 @@ export class GanttPage implements OnInit {
 
   protected async ricalcola(): Promise<void> {
     const n = await this.applicaRicalcolo();
-    this.snack.open(
+    this.avvisi.avvisa(
       n
         ? `${n} attività spostate secondo i collegamenti`
         : 'Le attività rispettano già i collegamenti',
-      undefined,
-      { duration: 3000 },
     );
   }
 
@@ -1152,7 +1142,7 @@ export class GanttPage implements OnInit {
     const versione = this.calendario().version;
     await this.service.saveCalendario(id, esito, versione);
     this.calendario.set({ ...esito, version: versione });
-    this.snack.open('Calendario salvato', undefined, { duration: 3000 });
+    this.avvisi.avvisa('Calendario salvato');
   }
 
   /** Riordino per trascinamento delle righe della tabella: salva le attività che cambiano posizione o padre. */
@@ -1169,10 +1159,8 @@ export class GanttPage implements OnInit {
     }
     const cambi = spostaRiga(this.attivita(), sorgente, destinazione, evento.dropPosition);
     if (cambi === null) {
-      this.snack.open(
+      this.avvisi.avvisa(
         'Spostamento non consentito: controlla milestone, profondità e collegamenti',
-        undefined,
-        { duration: 4000 },
       );
       return;
     }
@@ -1227,7 +1215,7 @@ export class GanttPage implements OnInit {
         .filter((x) => !via.has(x.id))
         .map((x) => ({ ...x, links: x.links.filter((c) => !via.has(c.id)) })),
     );
-    this.snack.open('Attività eliminata', undefined, { duration: 3000 });
+    this.avvisi.avvisa('Attività eliminata');
   }
 
   private ordina(l: Attivita[]): Attivita[] {

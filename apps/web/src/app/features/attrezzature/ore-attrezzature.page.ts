@@ -4,7 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { AvvisiService } from '../../shared/avvisi';
 import { RouterLink } from '@angular/router';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { CantieriService } from '../cantieri/cantieri.service';
@@ -403,7 +403,7 @@ export class OreAttrezzaturePage implements OnInit {
   private readonly attrezzature = inject(AttrezzatureService);
   private readonly service = inject(OreMacchineService);
   private readonly profilo = inject(ProfiloService);
-  private readonly snack = inject(MatSnackBar);
+  private readonly avvisi = inject(AvvisiService);
   private readonly daGestire = inject(DaGestireAttrezzatureService);
 
   protected readonly oggi = oggiIso();
@@ -552,9 +552,7 @@ export class OreAttrezzaturePage implements OnInit {
     if (testo === '' || Number(testo) === 0) {
       if (prima && oreConfermate(prima) != null && !this.puoConfermare()) {
         campo.value = String(prima.hours);
-        this.snack.open('Le ore già confermate le toglie il capocantiere', undefined, {
-          duration: 4000,
-        });
+        this.avvisi.avvisa('Le ore già confermate le toglie il capocantiere');
         return;
       }
       if (prima) {
@@ -567,7 +565,7 @@ export class OreAttrezzaturePage implements OnInit {
     const ore = oreValide(testo);
     if (!ore) {
       campo.value = prima ? String(prima.hours) : '';
-      this.snack.open('Le ore vanno da 0,25 a 24', undefined, { duration: 3000 });
+      this.avvisi.avvisa('Le ore vanno da 0,25 a 24');
       return;
     }
     if (

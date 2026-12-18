@@ -6,7 +6,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { AvvisiService } from '../../shared/avvisi';
 import { firstValueFrom } from 'rxjs';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { openConfirm } from '../../shared/dialogo-conferma';
@@ -539,7 +539,7 @@ export class PassivaPage implements OnInit {
   private readonly personale = inject(PersonaleService);
   private readonly profile = inject(ProfiloService);
   private readonly dialog = inject(MatDialog);
-  private readonly snack = inject(MatSnackBar);
+  private readonly avvisi = inject(AvvisiService);
 
   protected readonly euro = euro;
   protected readonly dataIt = dataIt;
@@ -718,12 +718,10 @@ export class PassivaPage implements OnInit {
       });
       if (!ok) return;
       await this.service.eliminaSal(sal);
-      this.snack.open('SAL eliminato', undefined, { duration: 3000 });
+      this.avvisi.avvisa('SAL eliminato');
     } else if (esito.azione === 'salva') {
       await this.service.salvaSal(sal ?? null, esito.dati, id);
-      this.snack.open(messaggio(sal, esito.dati.status, esito.dati.paidOn), undefined, {
-        duration: 3000,
-      });
+      this.avvisi.avvisa(messaggio(sal, esito.dati.status, esito.dati.paidOn));
     }
     await new Promise((r) => setTimeout(r, 300));
     await this.ricarica();

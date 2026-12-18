@@ -13,7 +13,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { AvvisiService } from '../../shared/avvisi';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
 import { ProfiloService } from '../../core/profilo/profilo.service';
@@ -832,7 +832,7 @@ export class GestioneSquadrePage implements OnInit {
   private readonly ore = inject(OreService);
   private readonly profile = inject(ProfiloService);
   private readonly dialog = inject(MatDialog);
-  private readonly snack = inject(MatSnackBar);
+  private readonly avvisi = inject(AvvisiService);
 
   readonly nomeCompleto = nomeCompleto;
   readonly nome = nomeSquadra;
@@ -1154,7 +1154,7 @@ export class GestioneSquadrePage implements OnInit {
     );
     this.sostituisci([riga]);
     if (cambio.confirmed) {
-      this.snack.open(`Ore di ${nomeCompleto(p)} confermate`, undefined, { duration: 2500 });
+      this.avvisi.avvisa(`Ore di ${nomeCompleto(p)} confermate`);
     }
   }
 
@@ -1174,10 +1174,8 @@ export class GestioneSquadrePage implements OnInit {
         );
       }
       this.sostituisci(nuove);
-      this.snack.open(
+      this.avvisi.avvisa(
         `Confermate le ore di ${nuove.length} ${nuove.length === 1 ? 'persona' : 'persone'}`,
-        undefined,
-        { duration: 3000 },
       );
     } finally {
       this.salvataggio.set(false);
@@ -1188,12 +1186,12 @@ export class GestioneSquadrePage implements OnInit {
   async invia(p: PersonaOre, dati: DatiOperaio): Promise<void> {
     const siteId = this.rigaDi(p.id)?.siteId ?? p.siteId;
     if (!siteId) {
-      this.snack.open(`${p.firstName} non è impegnato su un cantiere`, 'OK');
+      this.avvisi.avvisa(`${p.firstName} non è impegnato su un cantiere`, 'OK');
       return;
     }
     const riga = await this.ore.salvaOperaio(p.id, siteId, this.giorno(), dati);
     this.sostituisci([riga]);
-    this.snack.open('Ore inviate al capocantiere', undefined, { duration: 2500 });
+    this.avvisi.avvisa('Ore inviate al capocantiere');
   }
 
   esporta(): void {
@@ -1250,6 +1248,6 @@ export class GestioneSquadrePage implements OnInit {
     this.appena.set(
       new Set(spostate == null ? [] : typeof spostate === 'string' ? [spostate] : spostate),
     );
-    this.snack.open(messaggio, 'OK', { duration: 3000 });
+    this.avvisi.avvisa(messaggio, 'OK');
   }
 }

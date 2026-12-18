@@ -8,7 +8,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { AvvisiService } from '../../shared/avvisi';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
@@ -857,7 +857,7 @@ export class DdtSchedaPage implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly dialog = inject(MatDialog);
-  private readonly snack = inject(MatSnackBar);
+  private readonly avvisi = inject(AvvisiService);
 
   protected readonly unita = UNITA;
   protected readonly accetta = TIPI_AMMESSI.join(',');
@@ -1087,7 +1087,7 @@ export class DdtSchedaPage implements OnInit, OnDestroy {
     }
     const v = valutaQuantita(testo);
     if (v == null || v < 0) {
-      this.snack.open(`«${testo}» non è una quantità valida`, undefined, { duration: 4000 });
+      this.avvisi.avvisa(`«${testo}» non è una quantità valida`);
       return;
     }
     this.aggiorna(r, { quantity: v, uncertain: false });
@@ -1152,14 +1152,12 @@ export class DdtSchedaPage implements OnInit, OnDestroy {
       this.ddt.set(salvato);
       this.nuovo = false;
       this.nuovoDdt.set(false);
-      this.snack.open(
+      this.avvisi.avvisa(
         status === 'confirmed'
           ? d.status === 'confirmed'
             ? 'Modifiche salvate: i movimenti del DDT sono stati sostituiti'
             : 'DDT confermato: il materiale è entrato in cantiere'
           : 'DDT salvato',
-        undefined,
-        { duration: 4000 },
       );
       await this.router.navigateByUrl(this.indietro());
     } catch {
@@ -1211,7 +1209,7 @@ export class DdtSchedaPage implements OnInit, OnDestroy {
       return;
     }
     await this.service.scarta(d);
-    this.snack.open('DDT scartato', undefined, { duration: 3000 });
+    this.avvisi.avvisa('DDT scartato');
     await this.router.navigateByUrl(this.indietro());
   }
 

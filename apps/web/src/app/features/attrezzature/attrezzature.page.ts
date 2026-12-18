@@ -9,10 +9,9 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { firstValueFrom } from 'rxjs';
 import { ProfiloService } from '../../core/profilo/profilo.service';
-import { openConfirm } from '../../shared/dialogo-conferma';
+import { AvvisiService } from '../../shared/avvisi';
 import { DatiImportExcel, ImportaExcelDialog } from '../../shared/importa-excel.dialog';
 import { euro } from '../../shared/euro';
 import { CantieriService } from '../cantieri/cantieri.service';
@@ -606,7 +605,7 @@ export class AttrezzaturePage implements OnInit {
   private readonly gantt = inject(GanttService);
   private readonly profile = inject(ProfiloService);
   private readonly dialog = inject(MatDialog);
-  private readonly snack = inject(MatSnackBar);
+  private readonly avvisi = inject(AvvisiService);
 
   readonly modo: Modo = (inject(ActivatedRoute).snapshot.data['modo'] as Modo) ?? 'parco';
   readonly titolo = TITOLI[this.modo];
@@ -890,7 +889,7 @@ export class AttrezzaturePage implements OnInit {
     await this.service.importa(righe.map((r) => ({ esistente: r.esistente, dati: r.dati! })));
     const nuove = righe.filter((r) => r.esito === 'nuova').length;
     const aggiornate = righe.length - nuove;
-    this.snack.open(
+    this.avvisi.avvisa(
       [
         nuove ? `${nuove} ${nuove === 1 ? 'attrezzatura aggiunta' : 'attrezzature aggiunte'}` : '',
         aggiornate
@@ -899,8 +898,6 @@ export class AttrezzaturePage implements OnInit {
       ]
         .filter(Boolean)
         .join(' · '),
-      undefined,
-      { duration: 4000 },
     );
     await this.ricarica();
   }
@@ -936,21 +933,23 @@ export class AttrezzaturePage implements OnInit {
     const esito = await firstValueFrom(ref.afterClosed());
     if (!esito) return;
     if (esito.azione === 'elimina' && a) {
-      const ok = await openConfirm(this.dialog, {
-        title: "Togliere dall'inventario?",
-        message: `«${a.name}» non comparirà più negli elenchi e verrà rilasciata dai cantieri.`,
-        confirm: 'Togli',
-      });
-      if (!ok) return;
-      await this.service.remove(a);
-      this.snack.open("Tolta dall'inventario", undefined, { duration: 3000 });
+      // Niente conferma preventiva: la rimozione si annulla dal messaggio (voce 4.2 della roadmap).
+      const rimozione = await this.service.remove(a);
+      await this.ricarica();
+      if (!(await this.avvisi.conAnnulla(`«${a.name}» tolta dall'inventario`))) return;
+      const rimessa = await this.service.annullaRimozione(rimozione);
+      this.avvisi.avvisa(
+        rimessa
+          ? "Rimessa nell'inventario"
+          : 'Non più annullabile: la rimozione è già stata inviata',
+      );
     } else if (esito.azione === 'salva') {
       if (a) {
         await this.service.save(a, esito.dati);
       } else {
         await this.service.create(esito.dati);
       }
-      this.snack.open('Salvato', undefined, { duration: 3000 });
+      this.avvisi.avvisa('Salvato');
     }
     await this.ricarica();
   }
@@ -975,13 +974,7 @@ export class AttrezzaturePage implements OnInit {
     const esito = await firstValueFrom(ref.afterClosed());
     if (!esito) return;
     await this.service.carica(esito.attrezzatura, sito, esito.quantita);
-    this.snack.open(
-      esito.quantita > 0 ? 'Caricata sul cantiere' : 'Rilasciata dal cantiere',
-      undefined,
-      {
-        duration: 3000,
-      },
-    );
+    this.avvisi.avvisa(esito.quantita > 0 ? 'Caricata sul cantiere' : 'Rilasciata dal cantiere');
     // La copia locale è già aggiornata; il server conferma (o rifiuta, tra i conflitti) quando c'è rete.
     this.tutte.set((await this.service.load()).attrezzature);
   }

@@ -15,7 +15,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatPaginatorIntl, MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { AvvisiService } from '../../shared/avvisi';
 import { MatTableModule } from '@angular/material/table';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -497,7 +497,7 @@ export class UtentiPage implements OnInit {
   private readonly service = inject(UtentiService);
   private readonly profile = inject(ProfiloService);
   private readonly dialog = inject(MatDialog);
-  private readonly snack = inject(MatSnackBar);
+  private readonly avvisi = inject(AvvisiService);
 
   readonly columns = ['select', 'name', 'roles', 'status', 'invite', 'actions'];
   readonly dimensioni = DIMENSIONI_PAGINA;
@@ -617,7 +617,7 @@ export class UtentiPage implements OnInit {
     if (falliti.length > 0) {
       this.error.set(`Inviti non inviati (${falliti.length}): ${falliti.join('; ')}`);
     }
-    this.snack.open(
+    this.avvisi.avvisa(
       `Inviti inviati: ${inviati}` + (falliti.length ? `, non inviati: ${falliti.length}` : ''),
       'Chiudi',
       { duration: 6000 },
@@ -639,7 +639,7 @@ export class UtentiPage implements OnInit {
         : created.errore
           ? `Utente creato ma invito non inviato (${created.errore}): usa «Invia invito»`
           : `Utente creato: manda l'invito dall'elenco quando vuoi`;
-      this.snack.open(message, 'Chiudi', { duration: created.errore ? 12000 : 5000 });
+      this.avvisi.avvisa(message, 'Chiudi', { duration: created.errore ? 12000 : 6000 });
       await this.reload();
     }
   }
@@ -661,7 +661,7 @@ export class UtentiPage implements OnInit {
     if (avviata) {
       // Gli utenti si creano in background: si apre lo storico, che si aggiorna da solo fino alla fine.
       this.scheda = 1;
-      this.snack.open(
+      this.avvisi.avvisa(
         `Importazione avviata: ${avviata.total} utenti, senza email d'invito. Segui l'esito in «Importazioni».`,
         'Chiudi',
         { duration: 6000 },
@@ -685,7 +685,7 @@ export class UtentiPage implements OnInit {
   async reinvite(user: UtenteAzienda): Promise<void> {
     await this.run(async () => {
       await this.service.reinvite(user.id);
-      this.snack.open(`Invito inviato a ${user.email}`, 'Chiudi', { duration: 5000 });
+      this.avvisi.avvisa(`Invito inviato a ${user.email}`, 'Chiudi');
       await this.reload();
     });
   }

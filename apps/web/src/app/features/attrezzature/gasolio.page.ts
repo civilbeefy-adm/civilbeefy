@@ -7,7 +7,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { AvvisiService } from '../../shared/avvisi';
 import { firstValueFrom } from 'rxjs';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { CantieriService } from '../cantieri/cantieri.service';
@@ -495,7 +495,7 @@ export class GasolioPage implements OnInit {
   private readonly service = inject(GasolioService);
   private readonly profilo = inject(ProfiloService);
   private readonly dialog = inject(MatDialog);
-  private readonly snack = inject(MatSnackBar);
+  private readonly avvisi = inject(AvvisiService);
 
   protected readonly soglia = SOGLIA_RISERVA;
   protected readonly litri = litri;
@@ -601,7 +601,7 @@ export class GasolioPage implements OnInit {
     );
     if (!dati) return;
     if (c && dati.capacityLiters < c.stockLiters) {
-      this.snack.open(
+      this.avvisi.avvisa(
         `In cisterna ci sono ${litri(c.stockLiters)}: la capacità non può essere minore`,
         'OK',
       );
@@ -615,7 +615,7 @@ export class GasolioPage implements OnInit {
     const siteId = this.siteId();
     if (!siteId) return;
     if (this.movimenti().some((m) => m.tankId === c.id)) {
-      this.snack.open('La cisterna ha dei movimenti: cancellali prima di toglierla', 'OK');
+      this.avvisi.avvisa('La cisterna ha dei movimenti: cancellali prima di toglierla', 'OK');
       return;
     }
     await this.service.cancellaCisterna(c);
@@ -663,7 +663,7 @@ export class GasolioPage implements OnInit {
     if (m.kind === 'load') {
       const c = this.cisterne().find((x) => x.id === m.tankId);
       if (c && c.stockLiters < m.liters) {
-        this.snack.open(
+        this.avvisi.avvisa(
           'Questo gasolio è già stato dato ai mezzi: cancella prima i rifornimenti',
           'OK',
         );
@@ -690,7 +690,7 @@ export class GasolioPage implements OnInit {
   }
 
   private async dopo(siteId: string, messaggio: string): Promise<void> {
-    this.snack.open(messaggio, undefined, { duration: 2500 });
+    this.avvisi.avvisa(messaggio);
     await this.carica(siteId);
   }
 
@@ -705,7 +705,7 @@ export class GasolioPage implements OnInit {
       }
     } catch (e) {
       if (e instanceof HttpErrorResponse) {
-        this.snack.open('Registro gasolio non disponibile', 'OK');
+        this.avvisi.avvisa('Registro gasolio non disponibile', 'OK');
       }
     } finally {
       this.caricamento.set(false);
