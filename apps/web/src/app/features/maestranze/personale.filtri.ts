@@ -29,50 +29,22 @@ export function nelGruppo(p: Persona, gruppo: Gruppo): boolean {
   return !gruppo || p.kind === gruppo;
 }
 
-export function filtra(persone: readonly Persona[], f: Filtri): Persona[] {
-  const q = f.ricerca.trim().toLowerCase();
-  return persone.filter(
-    (p) =>
-      nelGruppo(p, f.gruppo) &&
-      (!q ||
-        [
-          nomeCompleto(p),
-          `${p.firstName} ${p.lastName}`,
-          p.qualification ?? '',
-          p.companyName ?? '',
-        ].some((v) => v.toLowerCase().includes(q))),
+/** Vero se nome, qualifica o ditta contengono il testo (senza distinguere maiuscole). */
+export function corrisponde(p: Persona, testo: string): boolean {
+  const q = testo.trim().toLowerCase();
+  return (
+    !q ||
+    [
+      nomeCompleto(p),
+      `${p.firstName} ${p.lastName}`,
+      p.qualification ?? '',
+      p.companyName ?? '',
+    ].some((v) => v.toLowerCase().includes(q))
   );
 }
 
-/** Quante persone per ogni gruppo, per le etichette dei filtri. */
-export function conteggi(
-  persone: readonly Persona[],
-): Record<Exclude<Gruppo, ''>, number> & { tutti: number } {
-  const n = {
-    tutti: 0,
-    company: 0,
-    subcontract: 0,
-    piecework: 0,
-    disponibili: 0,
-    impegnati: 0,
-    inattivi: 0,
-  };
-  for (const p of persone) {
-    for (const g of [
-      '',
-      'company',
-      'subcontract',
-      'piecework',
-      'disponibili',
-      'impegnati',
-      'inattivi',
-    ] as const) {
-      if (nelGruppo(p, g)) {
-        n[g || 'tutti']++;
-      }
-    }
-  }
-  return n;
+export function filtra(persone: readonly Persona[], f: Filtri): Persona[] {
+  return persone.filter((p) => nelGruppo(p, f.gruppo) && corrisponde(p, f.ricerca));
 }
 
 /** Stato dell'impegno: libero, in corso, in corso senza data di fine, oppure scaduto (la data è passata). */

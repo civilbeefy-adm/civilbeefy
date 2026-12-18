@@ -73,7 +73,7 @@ Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md), con un file
   (`site_calendars`, V13), ricalcolo delle successive e percorso critico come funzioni pure nel client. Controllo (1.10d): baseline (`site_baselines`, V14),
   vista WBS ed esportazione (PNG, PDF e stampa) generate nel browser.
 - **Maestranze** (voce 1.12, [modulo](moduli/maestranze.md)): elenco personale (1.12a) in `features/maestranze/`
-  (filtri come funzioni pure in `personale.filtri.ts`, scheda in `persona.dialog.ts`), tabella Dexie `workers`, scritture
+  (filtri come funzioni pure in `personale.filtri.ts`, scheda `persona-scheda.component.ts` nel pannello laterale, voce 4.6b), tabella Dexie `workers`, scritture
   dalla outbox verso `PUT /api/workers/{id}`; nel backend il pacchetto `maestranze/` verifica cantiere e caposquadra sulla
   stessa azienda con query proprie, senza dipendere dal pacchetto `cantieri/`. Ore del giorno (1.12b-d, ADR 0042):
   dalla 1.12r (ADR 0067) dentro `gestione-squadre.page.ts` con una riga per persona (`riga-ore.component.ts`) per

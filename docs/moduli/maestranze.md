@@ -105,9 +105,16 @@ Nessun permesso nuovo: le voci di menu esistono già in `VociMenu` (`maestranze-
   **Dalla 1.12x** l'elenco è **tutto il personale dell'azienda**, lo stesso qualunque sia il cantiere scelto
   nell'intestazione: ogni persona con il suo cantiere o «Disponibile». Il cantiere corrente serve solo a «Impegna su
   questo cantiere» (prima si vedevano solo le persone del cantiere corrente e quelle disponibili, ADR 0064).
-  **Dalla 1.12y** l'elenco è **paginato** come Utenti (20, 50 o 100 per pagina, scelta ricordata nel browser; filtri
-  e ricerca tornano alla prima pagina) e **«Rilascia»** è attivo solo se tra le selezionate c'è chi ha un cantiere
-  (non nella squadra di un altro): per chi è già disponibile non ha senso.
+  **Dalla 1.12y** **«Rilascia»** è attivo solo se tra le selezionate c'è chi ha un cantiere (non nella squadra di un
+  altro): per chi è già disponibile non ha senso. La paginazione introdotta dalla 1.12y è tolta dalla 4.6b.
+  **Dalla 4.6b** l'elenco usa l'**elenco unico** (`app-elenco`, ADR 0068): filtri a chip con i conteggi, ricerca con
+  «/», ordinamento per persona, cantiere (disponibili prima, non attive in fondo) e costo, densità comoda o compatta,
+  selezione con le azioni di gruppo «Impegna su questo cantiere», «Rilascia» ed «Esporta in Excel»; l'elenco scorre
+  senza pagine. La **scheda della persona si apre nel pannello laterale** con l'indirizzo `/maestranze/elenco/:id`
+  (si copia e si riapre; ↑ ↓ la fanno seguire alla riga; Esc o ✕ la chiudono e riportano il focus sulla riga; con la
+  scheda in modifica non si cambia riga). Il contenuto è `PersonaScheda` (`persona-scheda.component.ts`); la finestra
+  `persona.dialog.ts` resta solo per «Aggiungi persona». «Elimina» chiede ancora conferma (l'annullamento dal messaggio
+  è della voce 4.2b).
   Menu **«Excel»**: «Esporta in Excel» scarica un vero file .xlsx delle persone mostrate (con i filtri) con le colonne
   Cognome, Nome, Tipo, Ditta, Qualifica, Costo orario, Telefono, Email, Attiva, Cantiere («Disponibile» se libera),
   In cantiere dal, Fino al, Caposquadra, Note; «Importa da Excel» (solo `maestranze-elenco:edit`) legge un .xlsx o
