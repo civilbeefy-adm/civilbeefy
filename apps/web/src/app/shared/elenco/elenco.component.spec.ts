@@ -1,5 +1,6 @@
 import { Component, signal, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { CellaElenco, ColonnaElenco, ElencoComponent, FiltroElenco } from './elenco.component';
 
 interface Mezzo {
@@ -137,5 +138,26 @@ describe('ElencoComponent (voce 4.6a)', () => {
     expect(document.activeElement).toBe(altro);
     expect(evento.defaultPrevented).toBe(false);
     altro.remove();
+  });
+
+  it("parte dal filtro dell'indirizzo se è uno dei chip, altrimenti da «tutti» (voce 4.8)", () => {
+    const conFiltro = (filtro: string) => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          {
+            provide: ActivatedRoute,
+            useValue: { snapshot: { queryParamMap: convertToParamMap({ filtro }) } },
+          },
+        ],
+      });
+      const f = TestBed.createComponent(Host);
+      f.detectChanges();
+      return f.componentInstance.elenco();
+    };
+    const guasti = conFiltro('guasti');
+    expect(guasti.filtro()).toBe('guasti');
+    expect(guasti.visibili().map((m) => m.id)).toEqual(['b']);
+    expect(conFiltro('inesistente').filtro()).toBe('');
   });
 });

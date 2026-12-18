@@ -10,6 +10,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { ActivatedRoute } from '@angular/router';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { openConfirm } from '../../shared/dialogo-conferma';
 import { CantieriService } from '../cantieri/cantieri.service';
@@ -37,6 +38,7 @@ import { OreDaVerificareService } from './ore-da-verificare.service';
 import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
 
 type Filtro = '' | 'daVerificare' | 'daConfermare' | 'diverse';
+const FILTRI: readonly Filtro[] = ['', 'daVerificare', 'daConfermare', 'diverse'];
 
 interface Riga {
   persona: PersonaOre;
@@ -745,6 +747,7 @@ export class OreCantierePage implements OnInit {
   });
 
   constructor() {
+    this.daIndirizzo();
     // Nuovo cantiere, giorno (o settimana) o periodo: si ricarica. Le persone aggiunte valgono per un giorno.
     effect(() => {
       const siteId = this.siteId();
@@ -757,6 +760,26 @@ export class OreCantierePage implements OnInit {
         }
       });
     });
+  }
+
+  /**
+   * Filtro, giorno e cantiere dall'indirizzo (`?filtro=daVerificare&giorno=…&cantiere=…`): la dashboard apre la
+   * pagina già sulle ore da verificare (voce 4.8). Valori non validi o giorni futuri si ignorano.
+   */
+  private daIndirizzo(): void {
+    const q = inject(ActivatedRoute).snapshot.queryParamMap;
+    const filtro = q.get('filtro') as Filtro | null;
+    if (filtro && FILTRI.includes(filtro)) {
+      this.filtro.set(filtro);
+    }
+    const giorno = q.get('giorno');
+    if (giorno && /^\d{4}-\d{2}-\d{2}$/.test(giorno) && giorno <= this.oggi) {
+      this.giorno.set(giorno);
+    }
+    const cantiere = q.get('cantiere');
+    if (cantiere) {
+      this.corrente.scegli(cantiere);
+    }
   }
 
   async ngOnInit(): Promise<void> {

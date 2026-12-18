@@ -70,7 +70,7 @@ public class OraLavoroController {
     @GetMapping("/to-verify/count")
     @PreAuthorize("hasAuthority('maestranze-subappalto:view')")
     public ConteggioDaVerificare toVerifyCount(@AuthenticationPrincipal Jwt jwt) {
-        return new ConteggioDaVerificare(service.daVerificare(jwt.getSubject()));
+        return service.daVerificare(jwt.getSubject());
     }
 
     /**
@@ -85,7 +85,8 @@ public class OraLavoroController {
         return service.costi(siteId, from, to, jwt.getSubject());
     }
 
-    public record ConteggioDaVerificare(long count) {
+    /** Righe da verificare e, se ce ne sono, giorno e cantiere della più vecchia (link della dashboard, voce 4.8). */
+    public record ConteggioDaVerificare(long count, LocalDate firstDate, UUID firstSiteId) {
     }
 
     /** Upsert idempotente, compatibile con il reinvio dalla outbox. */

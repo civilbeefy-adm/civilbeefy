@@ -21,13 +21,26 @@ export class CruscottoService {
   private readonly apiUrl = `${inject(API_URL)}/dashboard`;
   private readonly db = inject(LOCAL_DB);
 
+  /** Letture in corso: due blocchi che chiedono lo stesso endpoint insieme (la coda e un blocco) fanno una chiamata. */
+  private readonly inCorso = new Map<string, Promise<Lettura<unknown> | null>>();
+
   /** `null` se il server non risponde e non c'è una copia locale; un 403 o un 400 si propagano. */
-  async leggi<T>(
-    percorso: string,
-    params: Record<string, string> = {},
-  ): Promise<Lettura<T> | null> {
+  leggi<T>(percorso: string, params: Record<string, string> = {}): Promise<Lettura<T> | null> {
     const query = new URLSearchParams(params).toString();
     const key = query ? `${percorso}?${query}` : percorso;
+    let lettura = this.inCorso.get(key);
+    if (!lettura) {
+      lettura = this.scarica(percorso, params, key).finally(() => this.inCorso.delete(key));
+      this.inCorso.set(key, lettura);
+    }
+    return lettura as Promise<Lettura<T> | null>;
+  }
+
+  private async scarica<T>(
+    percorso: string,
+    params: Record<string, string>,
+    key: string,
+  ): Promise<Lettura<T> | null> {
     try {
       const dati = await firstValueFrom(this.http.get<T>(`${this.apiUrl}/${percorso}`, { params }));
       const savedAt = new Date().toISOString();

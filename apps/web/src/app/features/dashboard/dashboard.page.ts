@@ -28,6 +28,7 @@ import {
   disponi,
   layoutDa,
 } from './blocchi.registro';
+import { DaFareAdessoComponent } from './da-fare-adesso.component';
 import { PreferenzeDashboardService } from './dati/preferenze-dashboard.service';
 
 const NOMI_DIMENSIONE: Record<DimensioneBlocco, string> = {
@@ -37,8 +38,9 @@ const NOMI_DIMENSIONE: Record<DimensioneBlocco, string> = {
 };
 
 /**
- * Dashboard: pagina iniziale. I blocchi mostrati dipendono dai permessi e dal piano (voce 1.8a), con i numeri veri
- * dei moduli (1.8d); quelli di moduli non ancora esistenti stanno in una sezione a parte, come segnaposto.
+ * Dashboard: pagina iniziale. In testa la coda «Da fare adesso» (voce 4.8), fuori dalla personalizzazione. I blocchi
+ * mostrati dipendono dai permessi e dal piano (voce 1.8a), con i numeri veri dei moduli (1.8d); quelli di moduli non
+ * ancora esistenti stanno in una sezione a parte, come segnaposto.
  * «Personalizza» (1.8b): sposta (trascinando o con i pulsanti), nascondi e allarga i blocchi; la disposizione si
  * salva per utente sul server, dalla outbox, ed è la stessa su PC, telefono e app.
  */
@@ -48,6 +50,7 @@ const NOMI_DIMENSIONE: Record<DimensioneBlocco, string> = {
     CdkDrag,
     CdkDragHandle,
     CdkDropList,
+    DaFareAdessoComponent,
     MatButtonModule,
     MatButtonToggleModule,
     MatIconModule,
@@ -102,6 +105,10 @@ const NOMI_DIMENSIONE: Record<DimensioneBlocco, string> = {
             </button>
           </span>
         </div>
+      }
+
+      @if (!personalizza()) {
+        <app-da-fare-adesso />
       }
 
       <section

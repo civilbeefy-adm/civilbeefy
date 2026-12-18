@@ -186,11 +186,17 @@ public class OraLavoroService {
      * 1.12f, pallino sulla voce di menu «Subappalto e cottimo»). Solo un numero: nessun dato delle persone.
      */
     @Transactional(readOnly = true)
-    public long daVerificare(String utente) {
+    public OraLavoroController.ConteggioDaVerificare daVerificare(String utente) {
         UUID tenantId = ContestoTenant.require();
         var visibili = ambiti.risorseVisibili(tenantId, utente, TIPO_CANTIERE);
-        return repository.daVerificare(tenantId).stream().filter(c -> visibili.consente(c.getSiteId()))
-                .mapToLong(OraLavoroRepository.DaVerificare::getRighe).sum();
+        var cantieri = repository.daVerificare(tenantId).stream().filter(c -> visibili.consente(c.getSiteId()))
+                .toList();
+        long righe = cantieri.stream().mapToLong(OraLavoroRepository.DaVerificare::getRighe).sum();
+        // Il cantiere con la riga più vecchia: la dashboard apre la pagina su quel cantiere e quel giorno (voce 4.8).
+        var primo = cantieri.stream().min(Comparator.comparing(OraLavoroRepository.DaVerificare::getPrimoGiorno));
+        return new OraLavoroController.ConteggioDaVerificare(righe,
+                primo.map(c -> LocalDate.parse(c.getPrimoGiorno())).orElse(null),
+                primo.map(OraLavoroRepository.DaVerificare::getSiteId).orElse(null));
     }
 
     /** Upsert idempotente (anche dalla outbox): scrive solo i campi del ruolo dichiarato in {@code input.role()}. */

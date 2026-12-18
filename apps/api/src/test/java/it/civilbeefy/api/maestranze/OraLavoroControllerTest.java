@@ -331,9 +331,12 @@ class OraLavoroControllerTest extends TestIntegrazioneBase {
         ore(operaio("u-neri"), UUID.randomUUID(), operaioScrive(luca, sito, "8", true)).andExpect(status().isForbidden());
         // Il pallino del menu: una riga da verificare, solo per chi gestisce il subappalto e solo nella sua azienda.
         mvc.perform(get("/api/work-hours/to-verify/count").with(capocantiere(tenantA)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.count").value(1));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.count").value(1))
+                .andExpect(jsonPath("$.firstDate").value(oggi))
+                .andExpect(jsonPath("$.firstSiteId").value(sito.toString()));
         mvc.perform(get("/api/work-hours/to-verify/count").with(capocantiere(tenantB)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.count").value(0));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.count").value(0))
+                .andExpect(jsonPath("$.firstSiteId").doesNotExist());
         mvc.perform(get("/api/work-hours/to-verify/count").with(operaio("u-neri"))).andExpect(status().isForbidden());
         // Un capocantiere con i soli cantieri assegnati non conta le righe di un cantiere che non è suo.
         ContestoTenant.runAs(tenantA, () -> jdbc.update("INSERT INTO user_roles (tenant_id, user_id, role_id) "

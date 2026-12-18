@@ -1,6 +1,6 @@
 # Modulo Dashboard
 
-> Stato: confermato; passi **1.8a**, **1.8b** e **1.8d** implementati ([ADR 0040](../decisioni/0040-dashboard-a-blocchi-per-permessi.md), [ADR 0048](../decisioni/0048-numeri-della-dashboard.md)). Voce **1.8** di [roadmap.md](../roadmap.md).
+> Stato: confermato; passi **1.8a**, **1.8b** e **1.8d** implementati, più la coda «Da fare adesso» (voce **4.8**) ([ADR 0040](../decisioni/0040-dashboard-a-blocchi-per-permessi.md), [ADR 0048](../decisioni/0048-numeri-della-dashboard.md)). Voce **1.8** di [roadmap.md](../roadmap.md).
 > Da non confondere con [Dashboard clienti](dashboard-clienti.md), che è della console di piattaforma.
 
 **Scopo.** La pagina che si vede all'accesso: mostra a ciascun utente, in base ai suoi permessi, ciò che gli serve
@@ -111,3 +111,30 @@ Ogni blocco tiene l'ultima risposta (Dexie `dashboard_views`, `version(12)`, svu
 ### Fuori scopo
 Barra «Chiedi» con l'assistente IA (1.8c), procedura guidata di primo accesso della Beta, avvisi cisterne gasolio,
 piano pagamenti e piano finanziario (dopo 1.17b-c).
+
+## Coda «Da fare adesso» (voce 4.8)
+
+In testa alla dashboard, sopra i blocchi e fuori dalla personalizzazione (in «Personalizza» si nasconde), la coda
+delle cose che aspettano l'utente, dal prototipo `design-proposals/shell-dashboard-v1.html`. Componente
+`features/dashboard/da-fare-adesso.component.ts`; la logica sta nella funzione pura `codaDaFare` (test nello spec).
+
+| Elemento | Compare con | Numero da | Porta a |
+|---|---|---|---|
+| Scadenze dei mezzi (critico se ce n'è una superata, altrimenti attenzione) | `attrezzature-inventario:view` | `GET /api/dashboard/deadlines` (entro 30 giorni) | `/attrezzature/inventario?filtro=scadenze` |
+| Giornate di ore da verificare (subappalto e cottimo) | `maestranze-subappalto:view` | `OreDaVerificareService` (`/api/work-hours/to-verify/count`) | `/maestranze/subappalto?filtro=daVerificare&giorno=…&cantiere=…`, sulla riga più vecchia |
+| Righe di ore dei mezzi da confermare | `equipment-hours:approve` e `attrezzature-ore:view` | `DaGestireAttrezzatureService` | `/attrezzature/ore` (in testa il riquadro «in attesa di conferma») |
+| Segnalazioni aperte sui mezzi, da prendere in carico | `attrezzature-segnalazioni:edit` | `DaGestireAttrezzatureService` | `/attrezzature/segnalazioni` (si apre su «Aperte») |
+| Rapportini da chiudere dei giorni scorsi | `rapportini-giorno:view` | `GET /api/dashboard/today` (`reportsNotClosed`) | `/rapportini/archivio`, o il rapportino del giorno senza `rapportini-archivio:view` |
+
+- Ogni numero arriva da un endpoint che controlla già permessi e ambito dei cantieri; il frontend nasconde solo gli
+  elementi della cui pagina di arrivo l'utente non ha il permesso. Senza nessuno di questi permessi la sezione non c'è.
+- Ordine per gravità (critico, attenzione, informazione); la gravità si legge anche nel testo («superata», «da
+  verificare»), non solo nel colore dell'icona.
+- Coda vuota: «Niente in sospeso», con «Apri il rapportino di oggi» per chi ha il rapportino. Durante il primo
+  caricamento tre segnaposto; se una lettura fallisce «Alcuni numeri non sono arrivati dal server» con «Riprova»;
+  senza rete i numeri dell'ultimo aggiornamento.
+- «Operativa di oggi» non ripete più segnalazioni e rapportini da chiudere, che stanno nella coda.
+- `CruscottoService` unisce le letture uguali in corso: coda e blocchi che chiedono lo stesso endpoint fanno una
+  chiamata sola.
+- Limite noto: l'archivio dei rapportini (voce 4.5, altra sessione) non ha ancora un filtro da indirizzo per i soli
+  rapportini aperti; il link apre la settimana, dove gli aperti sono segnati «Da chiudere».

@@ -326,9 +326,12 @@ collegato, oppure le scrive il capocantiere. Nessuna migrazione: si usano i camp
   confermate restano «Da confermare»), con filtro e conteggio; **«Conferma»** per la singola riga oltre a «Conferma le
   ore del giorno». Per chi non ha utente le ore le scrive lui («Le scrive il capocantiere»).
 - **Pallino nel menu**: sulla voce «Subappalto e cottimo» un pallino con il numero delle righe da verificare sui
-  cantieri del suo ambito (`GET /api/work-hours/to-verify/count`, `maestranze-subappalto:view`, solo il numero),
+  cantieri del suo ambito (`GET /api/work-hours/to-verify/count`, `maestranze-subappalto:view`: il numero e, dalla voce 4.8,
+  giorno e cantiere della riga più vecchia, `firstDate` e `firstSiteId`, per il link della dashboard),
   aggiornato ogni minuto con la pagina visibile, al ritorno della rete e dopo ogni conferma o correzione
   (`OreDaVerificareService`; i menu ricevono i pallini per rotta in `badgeVoci`). Nessuna notifica per ogni invio.
+  La pagina legge dall'indirizzo `?filtro=daVerificare&giorno=aaaa-mm-gg&cantiere=<id>` (voce 4.8): la coda «Da fare
+  adesso» della dashboard la apre già sul giorno, sul cantiere e sul filtro giusti.
 - **Risposte di Alex del 16/12/2026** (issue #171): 1) pallino con il numero sulla voce di menu, niente notifica per
   ogni invio; 2) la persona del subappalto entra con il ruolo **Operaio**, nessun ruolo dedicato; 3) il titolare della
   ditta **non** invia le ore dei suoi operai: ognuno invia le sue oppure le scrive il capocantiere.
