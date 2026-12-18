@@ -1,0 +1,617 @@
+<!doctype html>
+<html lang="it" data-tema="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Civil Beefy · Proposta elenco con dettaglio laterale: Parco attrezzature (v1)</title>
+<!--
+  OBIETTIVO
+  Un modello unico per le pagine-elenco del gestionale (attrezzature, personale, materiali, cantieri, DDT…).
+  Oggi convivono due modelli: 17 pagine con mat-table e 9 con elenchi a griglia «role=list» con un'intestazione
+  di colonna che i lettori di schermo non associano alle celle. Il dettaglio si apre in finestre modali grandi
+  (attrezzatura.dialog.ts: 783 righe) che coprono l'elenco: per confrontare due mezzi si apre e chiude di continuo.
+
+  SCELTE CHIAVE
+  1. Tabella semantica vera (<table>, <th scope>, aria-sort) con intestazione fissa: su telefono diventa schede
+     (come già fa TabelleResponsiveService), su PC resta tabella.
+  2. Dettaglio in un pannello laterale (master-detail): l'elenco resta visibile e si scorre con ↑/↓ mentre il pannello
+     segue la riga attiva. Su schermi stretti il pannello diventa a tutta pagina.
+  3. Filtri a chip con conteggi (già presenti nell'app: si mantengono) + ricerca con scorciatoia «/» + viste salvate.
+  4. Selezione multipla con barra delle azioni di gruppo (sposta su cantiere, esporta, dismetti) e annuncio vocale.
+  5. Azioni reversibili senza finestra di conferma: si eseguono subito con «Annulla» nel toast (6 s).
+     La conferma modale resta solo per ciò che non si può annullare.
+  6. Densità regolabile (comoda 52px / compatta 40px), salvata per utente.
+  7. Larghezza fluida fino a 1600px: oggi .page si ferma a 1200px anche su monitor da 1920px.
+
+  TOKEN: --mat-sys-* (Material 3) + --app-success-container / --app-warning-container / --app-control-border.
+-->
+<style>
+/* ---- Design token (nomi identici a Angular Material 3: --mat-sys-*; i nuovi hanno prefisso --app-*) ---- */
+:root { color-scheme: light dark; }
+:root[data-tema="chiaro"] { color-scheme: light; }
+:root[data-tema="scuro"] { color-scheme: dark; }
+:root {
+  --mat-sys-primary: light-dark(#0b5c8e, #96ccff);
+  --mat-sys-on-primary: light-dark(#ffffff, #003353);
+  --mat-sys-primary-container: light-dark(#cee5ff, #004a75);
+  --mat-sys-on-primary-container: light-dark(#001d32, #cee5ff);
+  --mat-sys-tertiary: #f2b300;
+  --mat-sys-on-tertiary: #1d1d1b;
+  --mat-sys-surface: light-dark(#f8f9fe, #111417);
+  --mat-sys-surface-container-lowest: light-dark(#ffffff, #0c0e12);
+  --mat-sys-surface-container-low: light-dark(#f2f3f8, #191c1f);
+  --mat-sys-surface-container: light-dark(#eceef2, #1d2023);
+  --mat-sys-surface-container-high: light-dark(#e7e8ed, #272a2e);
+  --mat-sys-surface-container-highest: light-dark(#e1e2e7, #323539);
+  --mat-sys-on-surface: light-dark(#191c1f, #e1e2e7);
+  --mat-sys-on-surface-variant: light-dark(#41474f, #c1c7d0);
+  --mat-sys-outline: light-dark(#717880, #8b919a);
+  --mat-sys-outline-variant: light-dark(#c1c7d0, #41474f);
+  --mat-sys-error: light-dark(#ba1a1a, #ffb4ab);
+  --mat-sys-error-container: light-dark(#ffdad6, #93000a);
+  --mat-sys-on-error-container: light-dark(#410002, #ffdad6);
+  --mat-sys-inverse-surface: light-dark(#2e3134, #e1e2e7);
+  --mat-sys-inverse-on-surface: light-dark(#eff0f5, #2e3134);
+  --mat-sys-inverse-primary: light-dark(#96ccff, #0b5c8e);
+  /* Semantici aggiunti (oggi esistono solo --app-success / --app-warning come colore singolo) */
+  --app-success: light-dark(#1b6b3a, #7fd99a);
+  --app-success-container: light-dark(#d7f5df, #0f3a1f);
+  --app-on-success-container: light-dark(#0f4d28, #b6f2c6);
+  --app-warning: light-dark(#8a5a00, #ffc94d);
+  --app-warning-container: light-dark(#fff1c7, #4d3800);
+  --app-on-warning-container: light-dark(#4d3800, #ffe08a);
+  /* Bordo dei controlli: ≥ 3:1 sul fondo (WCAG 1.4.11), al posto di outline-variant (1,7:1) */
+  --app-control-border: var(--mat-sys-outline);
+  /* Forme, spazi, ombre, movimento */
+  --mat-sys-corner-small: 6px; --mat-sys-corner-medium: 8px; --mat-sys-corner-large: 12px; --mat-sys-corner-full: 999px;
+  --app-space-1: 4px; --app-space-2: 8px; --app-space-3: 12px; --app-space-4: 16px; --app-space-5: 24px; --app-space-6: 32px;
+  --app-shadow-1: 0 1px 2px rgb(0 0 0 / .06), 0 1px 3px rgb(0 0 0 / .08);
+  --app-shadow-3: 0 8px 24px rgb(0 0 0 / .16), 0 2px 6px rgb(0 0 0 / .08);
+  --app-motion-fast: 120ms; --app-motion-medium: 220ms; --app-ease: cubic-bezier(.2, 0, 0, 1);
+  /* Tipografia: nel prodotto Inter Variable (testo) e Archivo Variable (titoli), inclusi nell'app */
+  --app-font-text: 'Inter Variable', Inter, 'Segoe UI', Roboto, system-ui, sans-serif;
+  --app-font-brand: 'Archivo Variable', Archivo, 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body { font: 400 14px/1.45 var(--app-font-text); background: var(--mat-sys-surface-container-low); color: var(--mat-sys-on-surface); -webkit-font-smoothing: antialiased; }
+.i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.i.s { width: 16px; height: 16px; } .i.l { width: 24px; height: 24px; }
+:focus-visible { outline: 2px solid var(--mat-sys-primary); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.skip-link { position: absolute; left: 8px; top: 8px; z-index: 1000; padding: 8px 16px; border-radius: var(--mat-sys-corner-small); background: var(--mat-sys-primary); color: var(--mat-sys-on-primary); font-weight: 600; text-decoration: none; transform: translateY(-150%); }
+.skip-link:focus { transform: none; }
+/* Pulsanti (equivalenti di mat-flat-button, mat-stroked-button, mat-button, mat-icon-button) */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: var(--mat-sys-corner-medium); border: 1px solid transparent; font: 600 14px/1 var(--app-font-text); cursor: pointer; background: none; color: var(--mat-sys-primary); transition: background var(--app-motion-fast), box-shadow var(--app-motion-fast); text-decoration: none; white-space: nowrap; }
+.btn:hover { background: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent); }
+.btn.flat { background: var(--mat-sys-primary); color: var(--mat-sys-on-primary); }
+.btn.flat:hover { background: color-mix(in srgb, var(--mat-sys-primary) 88%, var(--mat-sys-on-primary)); box-shadow: var(--app-shadow-1); }
+.btn.tonal { background: var(--mat-sys-primary-container); color: var(--mat-sys-on-primary-container); }
+.btn.stroked { border-color: var(--app-control-border); }
+.btn.icon { width: 40px; padding: 0; border-radius: var(--mat-sys-corner-full); color: var(--mat-sys-on-surface-variant); }
+.btn.icon:hover { background: color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+kbd { font: 600 11px/1 var(--app-font-text); padding: 3px 6px; border-radius: 4px; border: 1px solid var(--mat-sys-outline-variant); border-bottom-width: 2px; color: var(--mat-sys-on-surface-variant); background: var(--mat-sys-surface-container-lowest); }
+/* Stati con icona + parola, mai solo colore */
+.stato { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px 2px 6px; border-radius: var(--mat-sys-corner-full); font: 600 12px/20px var(--app-font-text); white-space: nowrap; }
+.stato .i { width: 14px; height: 14px; }
+.stato.ok { background: var(--app-success-container); color: var(--app-on-success-container); }
+.stato.attenzione { background: var(--app-warning-container); color: var(--app-on-warning-container); }
+.stato.critico { background: var(--mat-sys-error-container); color: var(--mat-sys-on-error-container); }
+.stato.info { background: var(--mat-sys-primary-container); color: var(--mat-sys-on-primary-container); }
+.stato.neutro { background: var(--mat-sys-surface-container-high); color: var(--mat-sys-on-surface-variant); }
+/* Scheletri di caricamento */
+.sk { position: relative; overflow: hidden; background: var(--mat-sys-surface-container-high); border-radius: 6px; }
+.sk::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--mat-sys-surface-container-lowest) 60%, transparent), transparent); animation: luccichio 1.4s infinite; }
+@keyframes luccichio { to { transform: translateX(100%); } }
+/* Toast (equivalente di MatSnackBar con azione «Annulla») */
+.toast-zona { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 900; display: grid; gap: 8px; pointer-events: none; }
+.toast { pointer-events: auto; display: flex; align-items: center; gap: 12px; min-width: 300px; max-width: min(560px, calc(100vw - 32px)); padding: 10px 10px 10px 16px; border-radius: var(--mat-sys-corner-medium); background: var(--mat-sys-inverse-surface); color: var(--mat-sys-inverse-on-surface); box-shadow: var(--app-shadow-3); animation: entra var(--app-motion-medium) var(--app-ease); }
+.toast span { flex: 1; }
+.toast .btn { color: var(--mat-sys-inverse-primary); min-height: 36px; }
+@keyframes entra { from { opacity: 0; transform: translateY(12px); } }
+/* Barra dei controlli del prototipo (non fa parte del design) */
+.proto { position: fixed; right: 12px; bottom: 12px; z-index: 950; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: calc(100vw - 24px); padding: 6px 8px; border-radius: 10px; border: 1px dashed var(--mat-sys-outline); background: var(--mat-sys-surface-container-lowest); box-shadow: var(--app-shadow-3); font-size: 12px; }
+.proto strong { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--mat-sys-on-surface-variant); padding: 0 4px; }
+.proto button { font: 600 12px var(--app-font-text); padding: 6px 10px; border-radius: 6px; border: 1px solid var(--mat-sys-outline-variant); background: none; color: var(--mat-sys-on-surface); cursor: pointer; }
+.proto button[aria-pressed="true"] { background: var(--mat-sys-primary); color: var(--mat-sys-on-primary); border-color: transparent; }
+
+
+.cornice { min-height: 100vh; display: grid; grid-template-rows: auto 1fr; }
+.barra { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 20px; background: var(--mat-sys-surface-container-lowest); border-bottom: 1px solid var(--mat-sys-outline-variant); position: relative; }
+.barra::after { content: ''; position: absolute; left: 0; bottom: -1px; width: 72px; height: 3px; background: var(--mat-sys-tertiary); }
+.barra b { font: 700 16px var(--app-font-brand); font-stretch: 88%; }
+.briciole { display: flex; gap: 6px; align-items: center; color: var(--mat-sys-on-surface-variant); font-size: 13px; }
+.briciole a { color: inherit; }
+.area { display: grid; grid-template-columns: minmax(0, 1fr) 0; transition: grid-template-columns var(--app-motion-medium) var(--app-ease); min-height: 0; }
+.area.con-dettaglio { grid-template-columns: minmax(0, 1fr) min(440px, 40vw); }
+main { min-width: 0; padding: 20px 24px 80px; }
+main:focus { outline: none; }
+.pagina { max-width: 1600px; margin: 0 auto; }
+.testata { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 20px; margin-bottom: 16px; }
+.testata h1 { margin: 0; font: 650 26px/1.15 var(--app-font-brand); font-stretch: 88%; letter-spacing: -.015em; }
+.testata p { margin: 2px 0 0; color: var(--mat-sys-on-surface-variant); }
+.testata .azioni { margin-left: auto; display: flex; gap: 8px; }
+.schede { display: flex; gap: 4px; border-bottom: 1px solid var(--mat-sys-outline-variant); margin-bottom: 16px; }
+.schede a { padding: 10px 14px; color: var(--mat-sys-on-surface-variant); text-decoration: none; font-weight: 600; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+.schede a[aria-current="page"] { color: var(--mat-sys-primary); border-color: var(--mat-sys-primary); }
+.schede a:hover { color: var(--mat-sys-on-surface); }
+
+/* strumenti */
+.strumenti { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: var(--mat-sys-corner-medium); border: 1px solid var(--app-control-border); background: var(--mat-sys-surface-container-lowest); color: var(--mat-sys-on-surface); font: 600 13px var(--app-font-text); cursor: pointer; }
+.chip .n { min-width: 20px; padding: 0 5px; border-radius: 10px; background: var(--mat-sys-surface-container-high); font-size: 12px; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; }
+.chip[aria-pressed="true"] { background: var(--mat-sys-primary-container); color: var(--mat-sys-on-primary-container); border-color: transparent; }
+.chip[aria-pressed="true"] .n { background: var(--mat-sys-primary); color: var(--mat-sys-on-primary); }
+.chip:disabled { opacity: .5; cursor: default; }
+.cerca { position: relative; flex: 1 1 260px; max-width: 420px; margin-left: auto; }
+.cerca input { width: 100%; height: 40px; padding: 0 40px 0 38px; border-radius: var(--mat-sys-corner-medium); border: 1px solid var(--app-control-border); background: var(--mat-sys-surface-container-lowest); color: var(--mat-sys-on-surface); font: inherit; }
+.cerca input:focus { outline: 2px solid var(--mat-sys-primary); outline-offset: -1px; border-color: transparent; }
+.cerca > .i { position: absolute; left: 11px; top: 10px; color: var(--mat-sys-on-surface-variant); pointer-events: none; }
+.cerca kbd { position: absolute; right: 10px; top: 10px; }
+.densita { display: inline-flex; padding: 3px; border-radius: var(--mat-sys-corner-medium); background: var(--mat-sys-surface-container); }
+.densita button { height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: var(--mat-sys-on-surface-variant); font: 600 12px var(--app-font-text); cursor: pointer; }
+.densita button[aria-pressed="true"] { background: var(--mat-sys-surface-container-lowest); color: var(--mat-sys-on-surface); box-shadow: var(--app-shadow-1); }
+
+/* barra azioni di gruppo */
+.gruppo { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 4px 8px 4px 14px; margin-bottom: 12px; border-radius: var(--mat-sys-corner-medium); background: var(--mat-sys-inverse-surface); color: var(--mat-sys-inverse-on-surface); animation: entra var(--app-motion-medium) var(--app-ease); }
+.gruppo b { margin-right: auto; }
+.gruppo .btn { color: var(--mat-sys-inverse-primary); }
+.gruppo .btn:hover { background: color-mix(in srgb, var(--mat-sys-inverse-on-surface) 10%, transparent); }
+
+/* tabella */
+.contenitore { border: 1px solid var(--mat-sys-outline-variant); border-radius: var(--mat-sys-corner-large); background: var(--mat-sys-surface-container-lowest); overflow: auto; max-height: calc(100vh - 290px); min-height: 280px; }
+table { width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
+caption { text-align: left; }
+thead th { position: sticky; top: 0; z-index: 1; height: 40px; padding: 0 12px; background: var(--mat-sys-surface-container-low); border-bottom: 1px solid var(--mat-sys-outline-variant); text-align: left; font: 600 12px var(--app-font-text); color: var(--mat-sys-on-surface-variant); white-space: nowrap; }
+thead th.num, td.num { text-align: right; }
+th button.ordina { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 6px; margin-left: -6px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; }
+th button.ordina:hover { background: var(--mat-sys-surface-container-high); color: var(--mat-sys-on-surface); }
+th button.ordina .i { width: 14px; height: 14px; opacity: .45; }
+th[aria-sort] button.ordina { color: var(--mat-sys-on-surface); }
+th[aria-sort] button.ordina .i { opacity: 1; }
+th[aria-sort="descending"] button.ordina .i { transform: scaleY(-1); }
+tbody td { height: var(--riga, 52px); padding: 4px 12px; border-bottom: 1px solid var(--mat-sys-outline-variant); vertical-align: middle; }
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr { cursor: pointer; transition: background var(--app-motion-fast); }
+tbody tr:hover { background: var(--mat-sys-surface-container-low); }
+tbody tr[aria-selected="true"] { background: color-mix(in srgb, var(--mat-sys-primary-container) 55%, transparent); }
+tbody tr.attiva { background: var(--mat-sys-primary-container); box-shadow: inset 4px 0 0 var(--mat-sys-primary); }
+tbody tr:focus-visible { outline: 2px solid var(--mat-sys-primary); outline-offset: -2px; }
+tbody tr.spenta td:not(.sel) { color: var(--mat-sys-on-surface-variant); }
+.compatta { --riga: 40px; }
+.compatta .sotto { display: none; }
+.sel { width: 44px; padding-right: 0 !important; }
+.sel input { width: 18px; height: 18px; accent-color: var(--mat-sys-primary); cursor: pointer; }
+.nome { display: flex; align-items: center; gap: 12px; min-width: 240px; }
+.nome .ico { width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; background: var(--mat-sys-surface-container-high); color: var(--mat-sys-on-surface-variant); flex: none; }
+.compatta .nome .ico { width: 26px; height: 26px; }
+.nome b { display: block; font-weight: 600; }
+.sotto { display: block; font-size: 12px; color: var(--mat-sys-on-surface-variant); }
+.dove { display: inline-flex; align-items: center; gap: 6px; }
+.dove .i { width: 14px; height: 14px; color: var(--mat-sys-on-surface-variant); }
+.disponibile { color: var(--app-success); font-weight: 600; display: inline-flex; gap: 4px; align-items: center; }
+.disponibile .i { width: 14px; height: 14px; }
+td .stati { display: flex; flex-wrap: wrap; gap: 4px; }
+.altro { width: 44px; }
+
+.vuoto { display: grid; justify-items: center; gap: 8px; padding: 56px 24px; text-align: center; }
+.vuoto .grande { width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; background: var(--mat-sys-surface-container-high); color: var(--mat-sys-on-surface-variant); }
+.vuoto h2 { margin: 8px 0 0; font: 650 18px var(--app-font-brand); }
+.vuoto p { margin: 0; color: var(--mat-sys-on-surface-variant); max-width: 44ch; }
+.piede { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 2px; color: var(--mat-sys-on-surface-variant); font-size: 13px; }
+
+/* pannello di dettaglio */
+.dettaglio { position: sticky; top: 0; height: calc(100vh - 56px); overflow: hidden; border-left: 1px solid var(--mat-sys-outline-variant); background: var(--mat-sys-surface-container-lowest); display: flex; flex-direction: column; min-width: 0; }
+.dettaglio[hidden] { display: none; }
+.dettaglio header { display: flex; align-items: flex-start; gap: 12px; padding: 16px 12px 12px 20px; border-bottom: 1px solid var(--mat-sys-outline-variant); }
+.dettaglio header .ico { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--mat-sys-primary-container); color: var(--mat-sys-on-primary-container); flex: none; }
+.dettaglio h2 { margin: 0; font: 650 19px/1.2 var(--app-font-brand); font-stretch: 90%; }
+.dettaglio header p { margin: 2px 0 0; color: var(--mat-sys-on-surface-variant); font-size: 13px; }
+.dettaglio header .chiudi { margin-left: auto; }
+.dettaglio .tabs { display: flex; gap: 2px; padding: 0 12px; border-bottom: 1px solid var(--mat-sys-outline-variant); }
+.dettaglio .tabs button { padding: 10px 12px; border: 0; background: none; color: var(--mat-sys-on-surface-variant); font: 600 13px var(--app-font-text); border-bottom: 3px solid transparent; cursor: pointer; }
+.dettaglio .tabs button[aria-selected="true"] { color: var(--mat-sys-primary); border-color: var(--mat-sys-primary); }
+.dettaglio .corpo { flex: 1; overflow-y: auto; padding: 16px 20px 24px; }
+.dettaglio dl { display: grid; grid-template-columns: 130px 1fr; gap: 10px 12px; margin: 0; }
+.dettaglio dt, .dettaglio dd { min-height: 32px; display: flex; align-items: center; }
+.dettaglio dt { color: var(--mat-sys-on-surface-variant); font-size: 13px; }
+.dettaglio dd { margin: 0; font-weight: 500; }
+.campo-inline { display: flex; align-items: center; gap: 6px; }
+.campo-inline input { flex: 1; min-width: 0; height: 32px; padding: 0 8px; margin-left: -9px; border: 1px solid transparent; border-radius: 6px; background: none; color: inherit; font: inherit; font-weight: 500; }
+.campo-inline input:hover { border-color: var(--mat-sys-outline-variant); }
+.campo-inline input:focus { border-color: var(--mat-sys-primary); outline: 1px solid var(--mat-sys-primary); background: var(--mat-sys-surface); }
+.dettaglio h3 { margin: 22px 0 10px; font: 700 11px/1 var(--app-font-text); text-transform: uppercase; letter-spacing: .07em; color: var(--mat-sys-on-surface-variant); }
+.linea-tempo { list-style: none; margin: 0; padding: 0 0 0 18px; border-left: 2px solid var(--mat-sys-outline-variant); display: grid; gap: 14px; }
+.linea-tempo li { position: relative; }
+.linea-tempo li::before { content: ''; position: absolute; left: -24px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--mat-sys-surface-container-lowest); border: 2px solid var(--mat-sys-primary); }
+.linea-tempo small { display: block; color: var(--mat-sys-on-surface-variant); }
+.dettaglio footer { display: flex; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--mat-sys-outline-variant); }
+.dettaglio footer .btn.flat { margin-left: auto; }
+.proto { left: 12px; right: auto; }
+.scorri { display: flex; gap: 4px; align-items: center; padding: 6px 20px; font-size: 12px; color: var(--mat-sys-on-surface-variant); background: var(--mat-sys-surface-container-low); }
+
+/* telefono e tablet */
+@media (max-width: 1000px) {
+  .area.con-dettaglio { grid-template-columns: minmax(0, 1fr) 0; }
+  .dettaglio { position: fixed; inset: 0; z-index: 30; height: 100dvh; border: 0; animation: entra var(--app-motion-medium) var(--app-ease); }
+  .scorri { display: none; }
+}
+@media (max-width: 760px) {
+  main { padding: 14px 12px 96px; }
+  .briciole { display: none; }
+  .testata .azioni { margin-left: 0; width: 100%; }
+  .testata .azioni .btn { flex: 1; min-height: 44px; }
+  .cerca { max-width: none; order: -1; flex-basis: 100%; }
+  .cerca kbd, .densita, .col-dove, .col-importo { display: none; }
+  .chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+  .chip { height: 40px; flex: none; }
+  .contenitore { max-height: none; border: 0; background: none; overflow: visible; }
+  table, tbody { display: block; }
+  thead { display: none; }
+  tbody tr { display: grid; grid-template-columns: 36px 1fr auto; align-items: center; gap: 4px 8px; padding: 12px; margin-bottom: 8px; border: 1px solid var(--mat-sys-outline-variant); border-radius: var(--mat-sys-corner-large); background: var(--mat-sys-surface-container-lowest); }
+  tbody td { display: block; height: auto; padding: 0; border: 0; }
+  tbody td.sel { grid-area: 1 / 1; } tbody td:nth-child(2) { grid-area: 1 / 2; } tbody td.altro { grid-area: 1 / 3; width: auto; }
+  tbody td.col-stato { grid-area: 2 / 2 / 3 / 4; }
+  .schede { overflow-x: auto; scrollbar-width: none; } .schede a { white-space: nowrap; }
+  td.sel { width: auto; }
+  .nome { min-width: 0; }
+  .gruppo { position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 20; margin: 0; flex-wrap: wrap; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="i-dashboard" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></symbol>
+    <symbol id="i-hardhat" viewBox="0 0 24 24"><path d="M2 18a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v2z"/><path d="M10 10V5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v5"/><path d="M4 15v-3a6 6 0 0 1 6-6"/><path d="M14 6a6 6 0 0 1 6 6v3"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></symbol>
+    <symbol id="i-clipboard" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4M12 16h4M8 11h.01M8 16h.01"/></symbol>
+    <symbol id="i-package" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></symbol>
+    <symbol id="i-truck" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></symbol>
+    <symbol id="i-gantt" viewBox="0 0 24 24"><path d="M10 6h8M12 16h6M8 11h7"/><path d="M3 3v16a2 2 0 0 0 2 2h16"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+    <symbol id="i-megaphone" viewBox="0 0 24 24"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+    <symbol id="i-cloud-off" viewBox="0 0 24 24"><path d="m2 2 20 20"/><path d="M5.78 5.78A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.31-.2"/><path d="M21.53 16.5A4.5 4.5 0 0 0 17.5 10h-1.79A7 7 0 0 0 10.2 5.27"/></symbol>
+    <symbol id="i-cloud-check" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/><path d="m9 13 2 2 4-4"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></symbol>
+    <symbol id="i-cloud-rain" viewBox="0 0 24 24"><path d="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2"/><path d="M16 14v6M8 14v6M12 16v6"/></symbol>
+    <symbol id="i-snow" viewBox="0 0 24 24"><path d="M2 12h20M12 2v20M4.9 4.9l14.2 14.2M19.1 4.9 4.9 19.1"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></symbol>
+    <symbol id="i-x-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+    <symbol id="i-sort" viewBox="0 0 24 24"><path d="m21 16-4 4-4-4M17 20V4M3 8l4-4 4 4M7 4v16"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/></symbol>
+    <symbol id="i-trending" viewBox="0 0 24 24"><path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+    <symbol id="i-move" viewBox="0 0 24 24"><path d="m16 3 4 4-4 4M20 7H4M8 21l-4-4 4-4M4 17h16"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+    <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></symbol>
+    <symbol id="i-euro" viewBox="0 0 24 24"><path d="M4 10h12M4 14h9M19 6a7.7 7.7 0 0 0-5.2-2A7.9 7.9 0 0 0 6 12c0 4.4 3.5 8 7.8 8 2 0 3.8-.8 5.2-2"/></symbol>
+    <symbol id="i-corner" viewBox="0 0 24 24"><path d="M9 10 4 15l5 5"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/></symbol>
+  </defs>
+</svg>
+
+<a class="skip-link" href="#contenuto">Vai al contenuto</a>
+<div class="cornice">
+  <header class="barra">
+    <b>Civil Beefy</b>
+    <nav class="briciole" aria-label="Percorso"><a href="#">Attrezzature</a><svg class="i s" aria-hidden="true"><use href="#i-chevron-right"/></svg><span aria-current="page">Parco di proprietà</span></nav>
+  </header>
+
+  <div class="area" id="area">
+    <main id="contenuto" tabindex="-1">
+      <div class="pagina">
+        <div class="testata">
+          <div>
+            <h1>Parco di proprietà</h1>
+            <p id="sottotitolo">Mezzi e attrezzature dell'impresa, dove sono e cosa scade</p>
+          </div>
+          <div class="azioni">
+            <button class="btn stroked"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>Esporta Excel</button>
+            <button class="btn flat"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Aggiungi al parco</button>
+          </div>
+        </div>
+
+        <nav class="schede" aria-label="Viste delle attrezzature">
+          <a href="#" aria-current="page">Parco</a><a href="#">Inventario di cantiere</a><a href="#">Noleggi e acquisti</a><a href="#">Ore</a>
+        </nav>
+
+        <div class="strumenti">
+          <div class="chips" role="group" aria-label="Filtra per stato" id="chips"></div>
+          <div class="cerca">
+            <svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
+            <label class="sr-only" for="q">Cerca per nome, targa o cantiere</label>
+            <input id="q" type="search" placeholder="Cerca per nome, targa o cantiere" autocomplete="off">
+            <kbd aria-hidden="true">/</kbd>
+          </div>
+          <div class="densita" role="group" aria-label="Densità delle righe">
+            <button aria-pressed="true" data-d="comoda">Comoda</button><button aria-pressed="false" data-d="compatta">Compatta</button>
+          </div>
+        </div>
+
+        <div class="gruppo" id="gruppo" role="region" aria-label="Azioni sulle righe selezionate" hidden>
+          <b id="gruppo-n">2 selezionate</b>
+          <button class="btn" data-gruppo="sposta"><svg class="i" aria-hidden="true"><use href="#i-move"/></svg>Sposta su cantiere</button>
+          <button class="btn" data-gruppo="esporta"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>Esporta</button>
+          <button class="btn" data-gruppo="dismetti"><svg class="i" aria-hidden="true"><use href="#i-archive"/></svg>Dismetti</button>
+          <button class="btn icon" data-gruppo="annulla" aria-label="Deseleziona tutto"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
+        </div>
+
+        <div class="contenitore" id="contenitore">
+          <table id="tabella" aria-describedby="sottotitolo">
+            <caption class="sr-only">Parco di proprietà: una riga per attrezzatura. Invio apre il dettaglio, Spazio seleziona.</caption>
+            <thead>
+              <tr>
+                <th class="sel" scope="col"><input type="checkbox" id="tutte" aria-label="Seleziona tutte le righe visibili"></th>
+                <th scope="col" data-ord="nome" aria-sort="ascending"><button class="ordina">Attrezzatura<svg class="i" aria-hidden="true"><use href="#i-sort"/></svg></button></th>
+                <th scope="col" class="col-dove" data-ord="dove"><button class="ordina">Dove si trova<svg class="i" aria-hidden="true"><use href="#i-sort"/></svg></button></th>
+                <th scope="col" class="col-stato" data-ord="gravita"><button class="ordina">Stato e scadenze<svg class="i" aria-hidden="true"><use href="#i-sort"/></svg></button></th>
+                <th scope="col" class="num col-importo" data-ord="valore"><button class="ordina">Valore<svg class="i" aria-hidden="true"><use href="#i-sort"/></svg></button></th>
+                <th scope="col" class="altro"><span class="sr-only">Azioni</span></th>
+              </tr>
+            </thead>
+            <tbody id="righe"></tbody>
+          </table>
+          <div class="vuoto" id="vuoto" hidden>
+            <span class="grande" aria-hidden="true"><svg class="i l"><use href="#i-search"/></svg></span>
+            <h2>Nessuna attrezzatura corrisponde</h2>
+            <p id="vuoto-testo">Prova a togliere un filtro o a cercare con un'altra parola.</p>
+            <button class="btn tonal" id="azzera">Azzera filtri e ricerca</button>
+          </div>
+        </div>
+        <div class="piede"><span id="conteggio" aria-live="polite"></span><span><kbd>↑</kbd> <kbd>↓</kbd> scorri · <kbd>Invio</kbd> dettaglio · <kbd>Spazio</kbd> seleziona</span></div>
+      </div>
+    </main>
+
+    <aside class="dettaglio" id="dettaglio" aria-labelledby="d-titolo" hidden>
+      <header>
+        <span class="ico" aria-hidden="true"><svg class="i l" id="d-ico"><use href="#i-truck"/></svg></span>
+        <div><h2 id="d-titolo" tabindex="-1">—</h2><p id="d-sotto">—</p></div>
+        <button class="btn icon chiudi" id="d-chiudi" aria-label="Chiudi il dettaglio (Esc)"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
+      </header>
+      <div class="scorri"><svg class="i s" aria-hidden="true"><use href="#i-sort"/></svg>Con <kbd>↑</kbd> <kbd>↓</kbd> nell'elenco il pannello segue la riga</div>
+      <div class="tabs" role="tablist" aria-label="Sezioni del dettaglio">
+        <button role="tab" aria-selected="true" id="tab-dati" aria-controls="pan-dati">Dati</button>
+        <button role="tab" aria-selected="false" id="tab-storico" aria-controls="pan-storico" tabindex="-1">Spostamenti</button>
+      </div>
+      <div class="corpo">
+        <div role="tabpanel" id="pan-dati" aria-labelledby="tab-dati">
+          <div id="d-stati" class="stati" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px"></div>
+          <dl>
+            <dt><label for="d-nome">Nome</label></dt><dd class="campo-inline"><input id="d-nome"></dd>
+            <dt>Categoria</dt><dd id="d-cat"></dd>
+            <dt><label for="d-targa">Targa / matricola</label></dt><dd class="campo-inline"><input id="d-targa"></dd>
+            <dt>Dove si trova</dt><dd id="d-dove"></dd>
+            <dt>Valore</dt><dd id="d-valore"></dd>
+          </dl>
+          <h3>Scadenze</h3>
+          <div id="d-scadenze" style="display:grid;gap:8px"></div>
+        </div>
+        <div role="tabpanel" id="pan-storico" aria-labelledby="tab-storico" hidden>
+          <ol class="linea-tempo">
+            <li><b>Caricata su Residenza Le Querce</b><small>02/11/2026 · da Marco Ferrari</small></li>
+            <li><b>Rientrata in deposito</b><small>28/10/2026 · da Luca Bonfanti</small></li>
+            <li><b>Caricata su Capannone Logistica Orio</b><small>05/06/2026 · da Luca Bonfanti</small></li>
+            <li><b>Aggiunta al parco</b><small>12/03/2024 · acquisto, fattura 118/2024</small></li>
+          </ol>
+        </div>
+      </div>
+      <footer>
+        <button class="btn stroked" id="d-segnala"><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg>Segnala guasto</button>
+        <button class="btn flat"><svg class="i" aria-hidden="true"><use href="#i-move"/></svg>Sposta</button>
+      </footer>
+    </aside>
+  </div>
+</div>
+
+<div class="toast-zona" aria-live="polite" id="toast-zona"></div>
+<div class="sr-only" aria-live="polite" id="annuncio"></div>
+
+<div class="proto" role="toolbar" aria-label="Controlli del prototipo">
+  <strong>Prototipo</strong>
+  <button id="proto-carica">Simula caricamento</button>
+</div>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const oggi = new Date('2026-12-18');
+  const g = d => Math.round((new Date(d) - oggi) / 864e5);
+  const D = [
+    { id: 1, nome: 'Escavatore Kubota KX057-5', cat: 'Movimento terra', targa: 'KBT-57-2291', ico: 'i-truck', dove: 'Scuola G. Pascoli', valore: 68500, condizione: 'ok', scad: [{ cosa: 'Tagliando 500 h', tra: 'tra 40 ore', liv: 'attenzione' }] },
+    { id: 2, nome: 'Gru a torre Potain MDT 219', cat: 'Sollevamento', targa: 'POT-219-0412', ico: 'i-hardhat', dove: 'Residenza Le Querce', valore: 142000, condizione: 'ok', scad: [{ cosa: 'Verifica INAIL', data: '2026-12-30' }] },
+    { id: 3, nome: 'Autocarro Iveco Eurocargo', cat: 'Trasporto', targa: 'FG 482 TR', ico: 'i-truck', dove: 'Deposito Treviolo', valore: 54000, condizione: 'ok', scad: [{ cosa: 'Revisione', data: '2026-12-15' }, { cosa: 'Assicurazione', data: '2027-04-02' }] },
+    { id: 4, nome: 'Fiat Ducato furgone', cat: 'Trasporto', targa: 'GH 117 KL', ico: 'i-truck', dove: 'Residenza Le Querce', valore: 21500, condizione: 'ok', scad: [{ cosa: 'Assicurazione', data: '2027-02-20' }] },
+    { id: 5, nome: 'Betoniera Imer Syntesi 350', cat: 'Calcestruzzo', targa: 'IMR-350-118', ico: 'i-wrench', dove: 'Capannone Logistica Orio', valore: 3200, condizione: 'guasta', scad: [] },
+    { id: 6, nome: 'Martello demolitore Hilti TE 1000', cat: 'Utensili', targa: 'HLT-TE1000-77', ico: 'i-wrench', dove: null, valore: 2400, condizione: 'ok', scad: [] },
+    { id: 7, nome: 'Puntelli telescopici 3,5 m', cat: 'Opere provvisionali', targa: '', ico: 'i-package', dove: 'Residenza Le Querce', qta: '120 su 200', liberi: 80, valore: 4800, condizione: 'ok', scad: [] },
+    { id: 8, nome: 'Ponteggio a telaio Marcegaglia', cat: 'Opere provvisionali', targa: '', ico: 'i-package', dove: 'Scuola G. Pascoli', qta: '450 m²', valore: 18900, condizione: 'ok', scad: [{ cosa: 'PiMUS da aggiornare', tra: 'da fare', liv: 'attenzione' }] },
+    { id: 9, nome: 'Compattatore Bomag BW 55', cat: 'Movimento terra', targa: 'BMG-55-0091', ico: 'i-truck', dove: null, valore: 5600, condizione: 'ok', scad: [] },
+    { id: 10, nome: 'Generatore Pramac GBW 22', cat: 'Energia', targa: 'PRM-22-3310', ico: 'i-wrench', dove: 'Capannone Logistica Orio', valore: 7900, condizione: 'ok', scad: [{ cosa: 'Manutenzione', data: '2027-01-09' }] },
+    { id: 11, nome: 'Livella laser Leica Rugby 680', cat: 'Misura', targa: 'LCA-680-221', ico: 'i-wrench', dove: 'Residenza Le Querce', valore: 1850, condizione: 'da_riparare', scad: [{ cosa: 'Taratura', data: '2026-11-30' }] },
+    { id: 12, nome: 'Pala gommata Volvo L30G', cat: 'Movimento terra', targa: 'VLV-L30-1182', ico: 'i-truck', dove: 'Scuola G. Pascoli', valore: 61000, condizione: 'ok', scad: [{ cosa: 'Tagliando', data: '2027-03-01' }] },
+    { id: 13, nome: 'Casseri metallici Doka Framax', cat: 'Opere provvisionali', targa: '', ico: 'i-package', dove: null, qta: '64 pannelli', valore: 12800, condizione: 'ok', scad: [] },
+    { id: 14, nome: 'Miniescavatore Takeuchi TB216', cat: 'Movimento terra', targa: 'TKC-216-0442', ico: 'i-truck', dove: null, valore: 29000, condizione: 'dismessa', scad: [] },
+  ];
+  // stato di ogni scadenza
+  D.forEach(a => a.scad.forEach(s => {
+    if (s.data) { const n = g(s.data); s.liv = n < 0 ? 'critico' : n <= 30 ? 'attenzione' : 'ok'; s.tra = n < 0 ? 'scaduta da ' + -n + ' gg' : n === 0 ? 'oggi' : n <= 60 ? 'tra ' + n + ' gg' : 'il ' + new Date(s.data).toLocaleDateString('it-IT'); }
+  }));
+  const gravita = a => a.condizione === 'dismessa' ? -1 : a.condizione !== 'ok' || a.scad.some(s => s.liv === 'critico') ? 3 : a.scad.some(s => s.liv === 'attenzione') ? 2 : 1;
+  const FILTRI = [
+    { k: '', t: 'Tutte', f: a => a.condizione !== 'dismessa' },
+    { k: 'uso', t: 'Su un cantiere', f: a => a.dove && a.condizione !== 'dismessa' },
+    { k: 'libere', t: 'Disponibili', f: a => (!a.dove || a.liberi) && a.condizione !== 'dismessa' },
+    { k: 'problemi', t: 'Da sistemare', f: a => gravita(a) === 3 },
+    { k: 'scadenze', t: 'Scadenze entro 30 gg', f: a => a.scad.some(s => s.liv !== 'ok') },
+    { k: 'dismesse', t: 'Dismesse', f: a => a.condizione === 'dismessa' },
+  ];
+  const st = { filtro: '', q: '', ord: 'nome', verso: 1, sel: new Set(), attiva: null };
+  const euro = n => n.toLocaleString('it-IT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0, useGrouping: 'always' });
+  const norm = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const STATO_COND = { guasta: ['critico', 'i-alert', 'Guasta'], da_riparare: ['critico', 'i-wrench', 'Da riparare'], dismessa: ['neutro', 'i-archive', 'Dismessa'] };
+  const ICO_LIV = { critico: 'i-x-circle', attenzione: 'i-clock', ok: 'i-check-circle' };
+  const pill = (liv, ico, txt) => `<span class="stato ${liv}"><svg class="i" aria-hidden="true"><use href="#${ico}"/></svg>${txt}</span>`;
+  function stati(a, max = 2) {
+    const out = [];
+    if (STATO_COND[a.condizione]) out.push(pill(...STATO_COND[a.condizione]));
+    a.scad.filter(s => s.liv !== 'ok').slice(0, max).forEach(s => out.push(pill(s.liv, ICO_LIV[s.liv], s.cosa + ' ' + s.tra)));
+    if (!out.length) out.push(pill('ok', 'i-check-circle', 'In ordine'));
+    return out.join('');
+  }
+  function visibili() {
+    const f = FILTRI.find(x => x.k === st.filtro).f, w = norm(st.q).split(/\s+/).filter(Boolean);
+    return D.filter(f).filter(a => w.every(x => norm([a.nome, a.cat, a.targa, a.dove].join(' ')).includes(x)))
+      .sort((a, b) => {
+        const v = { nome: x => x.nome, dove: x => x.dove || 'zzz', gravita: x => -gravita(x), valore: x => x.valore }[st.ord];
+        return (v(a) > v(b) ? 1 : v(a) < v(b) ? -1 : 0) * st.verso;
+      });
+  }
+  function disegnaChips() {
+    $('#chips').innerHTML = FILTRI.map(x => {
+      const n = D.filter(x.f).length;
+      return `<button class="chip" aria-pressed="${st.filtro === x.k}" data-k="${x.k}" ${n ? '' : 'disabled'}>${x.t}<span class="n">${n}</span></button>`;
+    }).join('');
+  }
+  function disegna() {
+    const v = visibili();
+    $('#righe').innerHTML = v.map(a => `
+      <tr tabindex="-1" data-id="${a.id}" aria-selected="${st.sel.has(a.id)}" class="${a.condizione === 'dismessa' ? 'spenta' : ''} ${st.attiva === a.id ? 'attiva' : ''}">
+        <td class="sel"><input type="checkbox" ${st.sel.has(a.id) ? 'checked' : ''} aria-label="Seleziona ${a.nome}"></td>
+        <td><span class="nome"><span class="ico" aria-hidden="true"><svg class="i"><use href="#${a.ico}"/></svg></span><span><b>${a.nome}</b><span class="sotto">${a.cat}${a.targa ? ' · ' + a.targa : ''}${a.qta ? ' · ' + a.qta : ''}</span></span></span></td>
+        <td class="col-dove">${a.dove ? `<span class="dove"><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg>${a.dove}</span>` : ''}${a.liberi ? `<span class="sotto">${a.liberi} disponibili in deposito</span>` : ''}${!a.dove && a.condizione !== 'dismessa' ? '<span class="disponibile"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Disponibile · in deposito</span>' : ''}</td>
+        <td class="col-stato"><span class="stati">${stati(a)}</span></td>
+        <td class="num col-importo">${euro(a.valore)}</td>
+        <td class="altro"><button class="btn icon" aria-label="Altre azioni per ${a.nome}" tabindex="-1"><svg class="i" aria-hidden="true"><use href="#i-more"/></svg></button></td>
+      </tr>`).join('');
+    $('#vuoto').hidden = v.length > 0; $('#tabella').hidden = v.length === 0;
+    $('#conteggio').textContent = v.length + (v.length === 1 ? ' attrezzatura' : ' attrezzature') + (st.filtro || st.q ? ' (filtrate su ' + D.filter(FILTRI[0].f).length + ')' : '');
+    const tutte = $('#tutte'), nsel = v.filter(a => st.sel.has(a.id)).length;
+    tutte.checked = nsel > 0 && nsel === v.length; tutte.indeterminate = nsel > 0 && nsel < v.length;
+    $('#gruppo').hidden = st.sel.size === 0;
+    $('#gruppo-n').textContent = st.sel.size + (st.sel.size === 1 ? ' selezionata' : ' selezionate');
+    const primo = $('#righe tr.attiva') || $('#righe tr'); if (primo) primo.tabIndex = 0;
+    $$('th[data-ord]').forEach(th => th.dataset.ord === st.ord ? th.setAttribute('aria-sort', st.verso > 0 ? 'ascending' : 'descending') : th.removeAttribute('aria-sort'));
+  }
+  function annuncia(t) { $('#annuncio').textContent = ''; setTimeout(() => $('#annuncio').textContent = t, 30); }
+  function toast(msg, annulla) {
+    const t = document.createElement('div'); t.className = 'toast';
+    t.innerHTML = '<span></span>' + (annulla ? '<button class="btn"><svg class="i s" aria-hidden="true"><use href="#i-undo"/></svg>Annulla</button>' : '') + '<button class="btn icon" aria-label="Chiudi"><svg class="i s" aria-hidden="true"><use href="#i-x"/></svg></button>';
+    t.querySelector('span').textContent = msg;
+    const via = () => t.remove();
+    t.querySelector('.btn.icon').onclick = via;
+    if (annulla) t.querySelector('.btn:not(.icon)').onclick = () => { via(); annulla(); };
+    $('#toast-zona').append(t); setTimeout(via, 6000);
+  }
+
+  /* dettaglio */
+  function apri(id, focusPannello) {
+    const a = D.find(x => x.id === id); if (!a) return;
+    st.attiva = id; $('#area').classList.add('con-dettaglio'); $('#dettaglio').hidden = false;
+    $('#d-titolo').textContent = a.nome; $('#d-sotto').textContent = a.cat + (a.targa ? ' · ' + a.targa : '');
+    $('#d-ico use').setAttribute('href', '#' + a.ico);
+    $('#d-nome').value = a.nome; $('#d-targa').value = a.targa || '';
+    $('#d-cat').textContent = a.cat; $('#d-dove').textContent = a.dove || 'In deposito, disponibile'; $('#d-valore').textContent = euro(a.valore);
+    $('#d-stati').innerHTML = stati(a, 9);
+    $('#d-scadenze').innerHTML = a.scad.length ? a.scad.map(s => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>${s.cosa}</span>${pill(s.liv, ICO_LIV[s.liv], s.tra)}</div>`).join('') : '<p class="sotto" style="margin:0">Nessuna scadenza registrata.</p>';
+    $$('#righe tr').forEach(r => r.classList.toggle('attiva', +r.dataset.id === id));
+    if (focusPannello) $('#d-titolo').focus();
+  }
+  function chiudi() {
+    const id = st.attiva; st.attiva = null;
+    $('#area').classList.remove('con-dettaglio'); $('#dettaglio').hidden = true;
+    $$('#righe tr').forEach(r => r.classList.remove('attiva'));
+    const r = $(`#righe tr[data-id="${id}"]`); if (r) r.focus();
+  }
+  $('#d-chiudi').addEventListener('click', chiudi);
+  $('#d-nome').addEventListener('change', e => { const a = D.find(x => x.id === st.attiva), prima = a.nome; a.nome = e.target.value; disegna(); apri(a.id); toast('Nome salvato.', () => { a.nome = prima; disegna(); apri(a.id); }); });
+  $('#d-segnala').addEventListener('click', () => { const a = D.find(x => x.id === st.attiva), prima = a.condizione; a.condizione = 'guasta'; disegnaChips(); disegna(); apri(a.id); toast('Guasto segnalato: ' + a.nome + '.', () => { a.condizione = prima; disegnaChips(); disegna(); apri(a.id); }); });
+  $$('[role="tab"]').forEach(t => t.addEventListener('click', () => {
+    $$('[role="tab"]').forEach(x => { x.setAttribute('aria-selected', x === t); x.tabIndex = x === t ? 0 : -1; $('#' + x.getAttribute('aria-controls')).hidden = x !== t; });
+  }));
+
+  /* interazioni elenco */
+  $('#chips').addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; st.filtro = c.dataset.k; disegnaChips(); disegna(); annuncia($('#conteggio').textContent); });
+  $('#q').addEventListener('input', e => { st.q = e.target.value; disegna(); });
+  $('#azzera').addEventListener('click', () => { st.filtro = ''; st.q = ''; $('#q').value = ''; disegnaChips(); disegna(); $('#q').focus(); });
+  $$('th[data-ord] button').forEach(b => b.addEventListener('click', () => { const k = b.parentElement.dataset.ord; st.verso = st.ord === k ? -st.verso : 1; st.ord = k; disegna(); }));
+  $$('.densita button').forEach(b => b.addEventListener('click', () => { $$('.densita button').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#tabella').classList.toggle('compatta', b.dataset.d === 'compatta'); }));
+  function selez(id, on) { on ? st.sel.add(id) : st.sel.delete(id); disegna(); annuncia(st.sel.size + ' selezionate'); }
+  $('#tutte').addEventListener('change', e => { visibili().forEach(a => e.target.checked ? st.sel.add(a.id) : st.sel.delete(a.id)); disegna(); annuncia(st.sel.size + ' selezionate'); });
+  $('#righe').addEventListener('click', e => {
+    const tr = e.target.closest('tr'); if (!tr) return; const id = +tr.dataset.id;
+    if (e.target.matches('input[type="checkbox"]')) return selez(id, e.target.checked);
+    if (e.target.closest('.altro')) return toast('Menu azioni (Sposta, Duplica, Dismetti) per la riga.');
+    tr.focus(); apri(id);
+  });
+  $('#righe').addEventListener('keydown', e => {
+    const tr = e.target.closest('tr'); if (!tr || e.target.matches('input')) return;
+    const righe = $$('#righe tr'), i = righe.indexOf(tr);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault(); const n = righe[i + (e.key === 'ArrowDown' ? 1 : -1)]; if (!n) return;
+      righe.forEach(r => r.tabIndex = -1); n.tabIndex = 0; n.focus();
+      if (st.attiva) apri(+n.dataset.id);
+    }
+    if (e.key === 'Enter') { e.preventDefault(); apri(+tr.dataset.id, true); }
+    if (e.key === ' ') { e.preventDefault(); const id = +tr.dataset.id; selez(id, !st.sel.has(id)); $(`#righe tr[data-id="${id}"]`).focus(); }
+  });
+  $('#gruppo').addEventListener('click', e => {
+    const b = e.target.closest('[data-gruppo]'); if (!b) return;
+    const ids = [...st.sel], azione = b.dataset.gruppo;
+    if (azione === 'annulla') { st.sel.clear(); disegna(); return; }
+    if (azione === 'dismetti') {
+      const prima = ids.map(id => [id, D.find(x => x.id === id).condizione]);
+      ids.forEach(id => D.find(x => x.id === id).condizione = 'dismessa'); st.sel.clear(); disegnaChips(); disegna();
+      toast(ids.length + (ids.length === 1 ? ' attrezzatura dismessa.' : ' attrezzature dismesse.'), () => { prima.forEach(([id, c]) => D.find(x => x.id === id).condizione = c); disegnaChips(); disegna(); });
+    } else toast(azione === 'sposta' ? 'Scegli il cantiere di destinazione per ' + ids.length + ' attrezzature.' : 'Esportate ' + ids.length + ' righe in Excel.');
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === '/' && !e.target.matches('input, textarea')) { e.preventDefault(); $('#q').focus(); }
+    if (e.key === 'Escape' && st.attiva && !e.target.matches('#q')) chiudi();
+  });
+  $('#proto-carica').addEventListener('click', () => {
+    $('#righe').innerHTML = Array.from({ length: 8 }, () => '<tr aria-hidden="true"><td class="sel"></td><td><span class="nome"><span class="sk" style="width:34px;height:34px;border-radius:8px"></span><span style="display:grid;gap:6px;flex:1"><span class="sk" style="width:60%;height:12px"></span><span class="sk" style="width:35%;height:10px"></span></span></span></td><td class="col-dove"><span class="sk" style="display:block;width:70%;height:12px"></span></td><td class="col-stato"><span class="sk" style="display:block;width:110px;height:20px;border-radius:10px"></span></td><td class="col-importo"><span class="sk" style="display:block;width:60px;height:12px;margin-left:auto"></span></td><td></td></tr>').join('');
+    $('#tabella').setAttribute('aria-busy', 'true'); $('#conteggio').textContent = 'Caricamento…';
+    setTimeout(() => { $('#tabella').removeAttribute('aria-busy'); disegna(); }, 1600);
+  });
+
+  disegnaChips(); disegna();
+})();
+</script>
+</body>
+</html>
