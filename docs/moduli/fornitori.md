@@ -1,8 +1,9 @@
 # Modulo Fornitori
 
 > Stato: **scelte confermate da Alex il 18/12/2026** (decisioni in fondo); dettagli tecnici da rivedere con Jorge.
-> **1.18a costruita** (elenco unico, ricerca, scheda a mano, controllo P.IVA, export); la lettura con IA e i documenti
-> della scheda sono la voce **1.18a2**, separata per stare in una sessione.
+> **1.18a costruita** (elenco unico, ricerca, scheda a mano, controllo P.IVA, export); **1.18a2 costruita** (riquadro
+> «Compila in automatico» con `POST /api/suppliers/read`, che risponde con i dati letti senza salvarli; documenti della
+> scheda come allegati con `entityType = suppliers`, permessi dell'Indagine di mercato, solo per schede già salvate).
 > Voce **1.18** di [roadmap.md](../roadmap.md), con la **1.16e** (fatture di manutenzione dei mezzi). Parti, in
 > quest'ordine (decisione 8): **1.18a** elenco unico delle aziende (Indagine di mercato) con lettura dei documenti;
 > **1.16e** fatture di manutenzione; **1.18b** richieste di offerta con ordine per materiale. Fonte: Beta di

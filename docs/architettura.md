@@ -112,7 +112,11 @@ Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md), con un file
   `features/fornitori/`, regole pure in `fornitori.regole.ts`, export xlsx in `fornitori.esporta.ts`; tabella Dexie
   `suppliers`, che conserva anche le aziende trovate negli altri moduli (id `da-completare:<nome normalizzato>`).
   Nel backend il pacchetto `fornitori/` calcola l'elenco unico unendo `suppliers` ai nomi scritti come testo negli
-  altri moduli (una query SQL, nessuna dipendenza dai loro pacchetti).
+  altri moduli (una query SQL, nessuna dipendenza dai loro pacchetti). «Compila in automatico» (voce 1.18a2):
+  `LetturaAziendaService` manda all'IA solo il documento scelto (foto o PDF come allegato, fattura XML e testo
+  incollato come testo, massimo 10 MB) e risponde con i campi letti, senza salvare; il confronto con la scheda
+  (campi vuoti riempiti, valori diversi da scegliere) è in `confrontaLettura` di `fornitori.regole.ts`. I documenti
+  della scheda sono allegati con `entityType = suppliers` (`DocumentiFornitoreConfig`).
 - **Elenco unico** (voce 4.6a, ADR 0068): `shared/elenco/elenco.component.ts` (`app-elenco`) è il modello delle
   pagine-elenco (tabella ordinabile, filtri, ricerca, selezione, tastiera); il dettaglio va in un `mat-drawer` con
   rotta figlia senza componente. Prima pagina: Parco attrezzature.
