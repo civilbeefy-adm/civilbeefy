@@ -564,3 +564,31 @@ tr.clickable {
     outline-offset: -2px;
   }
 }
+
+// Transizioni di navigazione (voce 4.10, ADR 0068): la cornice fissa ha un nome proprio, così resta
+// ferma e solo il contenuto della pagina sfuma. Con «riduci movimento» la transizione è già saltata
+// da app.config.ts; la regola qui sotto copre le pseudo-classi che `*` non raggiunge.
+mat-toolbar.topbar {
+  view-transition-name: cornice-barra;
+}
+app-menu-barra {
+  view-transition-name: cornice-menu;
+}
+mat-sidenav.sidenav {
+  view-transition-name: cornice-laterale;
+}
+app-navigazione-basso nav {
+  view-transition-name: cornice-basso;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.18s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

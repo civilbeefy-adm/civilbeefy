@@ -42,4 +42,8 @@ Il prototipo `design-proposals/elenco-attrezzature-v1.html` mostra la forma volu
   dichiarare nella pagina della privacy. Si deciderà se serve.
 - Il contenitore del pannello ha l'altezza della finestra meno la barra superiore (64 + 3 px, 56 + 3 sotto i 600 px):
   se la barra cambia altezza, vanno aggiornati anche `attrezzature.page.ts` e `personale.page.ts` (4.6b).
+- Transizioni di navigazione (voce 4.10): il router usa `withViewTransitions()` (`app.config.ts`); barra superiore,
+  menu laterale/orizzontale e barra in basso hanno un `view-transition-name` in `styles.scss`, così restano ferme e sfuma
+  solo il contenuto. Con `prefers-reduced-motion` la transizione si salta (`skipTransition`); dove il browser non le
+  supporta si naviga come prima.
 - Nessun cambiamento all'API né al database.
