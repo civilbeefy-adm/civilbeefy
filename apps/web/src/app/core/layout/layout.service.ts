@@ -10,6 +10,33 @@ export type DisposizioneMenu = 'laterale' | 'superiore' | 'pannello';
 export type StatoPannello = 'aperto' | 'ridotto' | 'chiuso';
 
 /** Chiave (localStorage) della preferenza: archivio tecnico, elencato in /privacy. */
+/** Le tre disposizioni del menu (ADR 0039, ADR 0061), scelte dal menu del profilo. */
+export const DISPOSIZIONI: readonly {
+  valore: DisposizioneMenu;
+  etichetta: string;
+  icona: string;
+  aiuto: string;
+}[] = [
+  {
+    valore: 'laterale',
+    etichetta: 'Laterale',
+    icona: 'view_sidebar',
+    aiuto: 'Barra a sinistra, riducibile alle icone',
+  },
+  {
+    valore: 'superiore',
+    etichetta: 'Superiore',
+    icona: 'web_asset',
+    aiuto: 'Barra orizzontale sotto la testata',
+  },
+  {
+    valore: 'pannello',
+    etichetta: 'Pannello',
+    icona: 'left_panel_open',
+    aiuto: 'Pannello a colori, apribile o ridotto',
+  },
+];
+
 export const LAYOUT_STORAGE_KEY = 'civil-beefy.layout';
 
 interface Preferenza {

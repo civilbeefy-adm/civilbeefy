@@ -3,13 +3,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { Tema, TemaService } from './tema.service';
-
-const VOCI: { tema: Tema; label: string; icon: string }[] = [
-  { tema: 'chiaro', label: 'Chiaro', icon: 'light_mode' },
-  { tema: 'scuro', label: 'Scuro', icon: 'dark_mode' },
-  { tema: 'sistema', label: 'Come il dispositivo', icon: 'brightness_auto' },
-];
+import { TEMI, TemaService } from './tema.service';
 
 /** Pulsante con menu per scegliere tra modalità chiara, scura e automatica. */
 @Component({
@@ -49,8 +43,8 @@ const VOCI: { tema: Tema; label: string; icon: string }[] = [
 })
 export class SelettoreTemaComponent {
   readonly tema = inject(TemaService);
-  readonly voci = VOCI;
+  readonly voci = TEMI;
   readonly icona = computed(
-    () => VOCI.find((v) => v.tema === this.tema.tema())?.icon ?? 'brightness_auto',
+    () => TEMI.find((v) => v.tema === this.tema.tema())?.icon ?? 'brightness_auto',
   );
 }

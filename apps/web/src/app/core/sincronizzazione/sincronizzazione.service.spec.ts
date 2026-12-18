@@ -83,6 +83,13 @@ describe('SyncService', () => {
   const righe = () => db.table('prove').toArray();
   const stato = () => db.syncState.toArray();
 
+  it('online segue gli eventi della rete del browser (indicatore 4.7a)', () => {
+    window.dispatchEvent(new Event('offline'));
+    expect(service.online()).toBe(false);
+    window.dispatchEvent(new Event('online'));
+    expect(service.online()).toBe(navigator.onLine);
+  });
+
   it('enqueue registra la modifica nella outbox', async () => {
     const entry = await service.enqueue('prove', 'create', { id: 'c1', name: 'Rossi' });
 
