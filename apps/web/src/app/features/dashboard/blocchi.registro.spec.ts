@@ -47,6 +47,12 @@ describe('registro dei blocchi della dashboard', () => {
     expect(ids(['users:manage'])).toContain('utenti-piano');
   });
 
+  it('il caposquadra con Oggi e rapportino (barra in basso) non vede il semaforo', () => {
+    expect(ids(['home-oggi:view', 'rapportini-giorno:view', 'cantieri-elenco:view'])).not.toContain(
+      'semaforo-cantieri',
+    );
+  });
+
   it('gli id sono unici', () => {
     expect(new Set(BLOCCHI.map((b) => b.id)).size).toBe(BLOCCHI.length);
   });
