@@ -4,7 +4,12 @@ import { firstValueFrom } from 'rxjs';
 import { API_URL } from '../../core/api/api-url';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { SincronizzazioneService } from '../../core/sincronizzazione/sincronizzazione.service';
-import { LOCAL_DB } from '../../db/db-locale';
+import { BaselineLocale, LOCAL_DB } from '../../db/db-locale';
+import {
+  Rimozione,
+  annullaRimozione,
+  rimuoviAnnullabile,
+} from '../../shared/rimozione-annullabile';
 import { uuidv7 } from '../../shared/uuid';
 import { Baseline, RigaBaseline } from './gantt.controllo';
 
@@ -65,9 +70,12 @@ export class BaselineService {
     return baseline;
   }
 
-  async remove(b: Baseline): Promise<void> {
-    await this.db.site_baselines.delete(b.id);
-    await this.sync.enqueue('site-baselines', 'delete', { id: b.id });
-    void this.sync.flush();
+  /** Toglie la baseline (copia locale subito, invio dopo il tempo per annullare). */
+  async remove(b: Baseline): Promise<Rimozione<BaselineLocale>> {
+    return rimuoviAnnullabile(this.sync, this.db.site_baselines, 'site-baselines', b.id);
+  }
+
+  async annullaRimozione(rimozione: Rimozione<BaselineLocale>): Promise<boolean> {
+    return annullaRimozione(this.sync, this.db.site_baselines, rimozione);
   }
 }
