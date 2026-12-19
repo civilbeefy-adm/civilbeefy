@@ -387,3 +387,50 @@ export function oreConfermate(o: Pick<OraMacchina, 'hours' | 'approvedHours'>): 
 export function totaleOre(righe: readonly Pick<OraMacchina, 'hours'>[]): number {
   return Math.round(righe.reduce((s, r) => s + r.hours, 0) * 100) / 100;
 }
+
+/** Come si segnano le ore dei mezzi su un cantiere (voce 1.16l): ogni giorno, a settimana o al mese. */
+export type ModoOre = 'daily' | 'weekly' | 'monthly';
+
+/** Tutti i giorni (`yyyy-MM-dd`) del mese che contiene il giorno dato. */
+export function meseDi(iso: string): string[] {
+  const [a, m] = iso.split('-').map(Number);
+  const giorni = new Date(a, m, 0).getDate();
+  return Array.from(
+    { length: giorni },
+    (_, i) => `${iso.slice(0, 8)}${String(i + 1).padStart(2, '0')}`,
+  );
+}
+
+/**
+ * Divide un totale di ore in parti uguali sui giorni lavorativi dati (voce 1.16l), a quarti d'ora come nel resto del
+ * registro: i quarti che avanzano vanno ai primi giorni (decisione di Alex del 19/12/2026), così la somma torna sempre
+ * il totale. 31 ore su 5 giorni → 6,25 · 6,25 · 6,25 · 6,25 · 6. Restituisce `null` se il totale non ci sta (più di 24
+ * ore al giorno o nessun giorno lavorativo); con totale 0 nessun giorno ha ore.
+ */
+export function dividiOre(totale: number, giorni: readonly string[]): Map<string, number> | null {
+  const quarti = Math.round(totale * 4);
+  const esito = new Map<string, number>();
+  if (quarti <= 0) {
+    return esito;
+  }
+  if (giorni.length === 0 || quarti > giorni.length * 24 * 4) {
+    return null;
+  }
+  const base = Math.floor(quarti / giorni.length);
+  const resto = quarti % giorni.length;
+  giorni.forEach((g, i) => {
+    const q = base + (i < resto ? 1 : 0);
+    if (q > 0) {
+      esito.set(g, q / 4);
+    }
+  });
+  return esito;
+}
+
+/** I giorni lavorativi del cantiere tra quelli dati (calendario della voce 1.10c, predefinito se non c'è). */
+export function lavorativiDi(
+  giorni: readonly string[],
+  cal: Calendario = CALENDARIO_PREDEFINITO,
+): string[] {
+  return giorni.filter((g) => eLavorativo(cal, g));
+}
