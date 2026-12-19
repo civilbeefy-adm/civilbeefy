@@ -4,7 +4,13 @@ import { firstValueFrom } from 'rxjs';
 import { API_URL } from '../../core/api/api-url';
 import { ProfiloService } from '../../core/profilo/profilo.service';
 import { SincronizzazioneService } from '../../core/sincronizzazione/sincronizzazione.service';
-import { LOCAL_DB } from '../../db/db-locale';
+import { AttivitaLocale, LOCAL_DB, OutboxEntry } from '../../db/db-locale';
+import { RITARDO_INVIO_ANNULLABILE } from '../../shared/avvisi';
+import {
+  Rimozione,
+  annullaRimozione,
+  rimuoviAnnullabile,
+} from '../../shared/rimozione-annullabile';
 import { uuidv7 } from '../../shared/uuid';
 import { CALENDARIO_PREDEFINITO, Calendario } from './gantt.calendario';
 
@@ -108,10 +114,42 @@ export class GanttService {
     void this.sync.flush();
   }
 
-  async remove(a: Attivita): Promise<void> {
-    await this.db.site_tasks.delete(a.id);
-    await this.sync.enqueue('site-tasks', 'delete', { id: a.id });
-    void this.sync.flush();
+  /** Toglie l'attività (copia locale subito, invio dopo il tempo per annullare): vedi `annullaRimozione`. */
+  async remove(a: Attivita): Promise<Rimozione<AttivitaLocale>> {
+    return rimuoviAnnullabile(this.sync, this.db.site_tasks, 'site-tasks', a.id);
+  }
+
+  /** Rimette le attività tolte con `remove`; `false` se anche una sola era già partita. */
+  async annullaRimozioni(rimozioni: Rimozione<AttivitaLocale>[]): Promise<boolean> {
+    let tutte = true;
+    for (const r of rimozioni) {
+      tutte = (await annullaRimozione(this.sync, this.db.site_tasks, r)) && tutte;
+    }
+    return tutte;
+  }
+
+  /**
+   * Come `save`, ma con il ritardo per annullare (es. togliere un collegamento): restituisce la voce in coda
+   * da ritirare con `annullaSalvataggio`.
+   */
+  async saveAnnullabile(a: Attivita, dati: DatiAttivita): Promise<OutboxEntry> {
+    await this.db.site_tasks.update(a.id, { ...dati });
+    return this.sync.enqueue(
+      'site-tasks',
+      'update',
+      { id: a.id, siteId: a.siteId, ...dati },
+      { baseVersion: a.version, ritardoMs: RITARDO_INVIO_ANNULLABILE },
+    );
+  }
+
+  /** Ritira il salvataggio non ancora inviato e rimette i dati di prima; `false` se era già partito. */
+  async annullaSalvataggio(voce: OutboxEntry, prima: Attivita): Promise<boolean> {
+    if (!(await this.sync.ritira(voce.id))) {
+      return false;
+    }
+    const { id: _id, siteId: _siteId, version: _version, ...vecchi } = prima;
+    await this.db.site_tasks.update(prima.id, { ...vecchi });
+    return true;
   }
 
   /** Calendario lavorativo del cantiere: dal server, altrimenti dalla copia locale, altrimenti quello predefinito. */

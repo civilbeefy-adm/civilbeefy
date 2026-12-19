@@ -35,7 +35,6 @@ import {
   NgxGanttModule,
 } from '@worktile/gantt';
 import { ProfiloService } from '../../core/profilo/profilo.service';
-import { openConfirm } from '../../shared/dialogo-conferma';
 import { CantieriService } from '../cantieri/cantieri.service';
 import { BaselineNomeDialog } from './baseline-nome.dialog';
 import { BaselineService } from './baseline.service';
@@ -844,19 +843,22 @@ export class GanttPage implements OnInit {
     if (!b) {
       return;
     }
-    const ok = await openConfirm(this.dialog, {
-      title: 'Eliminare la baseline?',
-      message: `«${b.name}» sparirà: le attività restano come sono.`,
-      confirm: 'Elimina',
-    });
-    if (!ok) {
-      return;
-    }
-    await this.baselineService.remove(b);
+    // Niente conferma preventiva: si annulla dal messaggio (voce 4.2b).
     const resto = this.baselines().filter((x) => x.id !== b.id);
+    const rimozione = await this.baselineService.remove(b);
     this.baselines.set(resto);
     this.baselineId.set(resto.length ? resto[resto.length - 1].id : null);
-    this.avvisi.avvisa('Baseline eliminata');
+    const annullata = await this.avvisi.annullabile(
+      'Baseline eliminata',
+      () => this.baselineService.annullaRimozione(rimozione),
+      'Baseline rimessa',
+    );
+    if (annullata) {
+      this.baselines.update((l) =>
+        [...l, b].sort((x, y) => x.createdAt.localeCompare(y.createdAt)),
+      );
+      this.baselineId.set(b.id);
+    }
   }
 
   /** Esporta il Gantt come immagine o PDF (catturato dalla pagina, nessun invio al server) o lo stampa. */
@@ -1021,20 +1023,23 @@ export class GanttPage implements OnInit {
     if (!destinazione || !collegamento) {
       return;
     }
-    const conferma = await openConfirm(this.dialog, {
-      title: 'Rimuovere il collegamento?',
-      message: `«${destinazione.name}» non dipenderà più da «${evento.source.title}».`,
-      confirm: 'Rimuovi',
-    });
-    if (conferma) {
-      await this.registra(
-        destinazione,
-        {
-          ...this.dati(destinazione),
-          links: destinazione.links.filter((l) => l.id !== evento.source.id),
-        },
-        'Collegamento rimosso',
-      );
+    // Niente conferma preventiva: si annulla dal messaggio (voce 4.2b).
+    const prima = destinazione;
+    const dati = {
+      ...this.dati(destinazione),
+      links: destinazione.links.filter((l) => l.id !== evento.source.id),
+    };
+    const voce = await this.service.saveAnnullabile(destinazione, dati);
+    this.attivita.update((l) =>
+      this.ordina(l.map((x) => (x.id === prima.id ? { ...x, ...dati } : x))),
+    );
+    const annullato = await this.avvisi.annullabile(
+      'Collegamento rimosso',
+      () => this.service.annullaSalvataggio(voce, prima),
+      'Collegamento rimesso',
+    );
+    if (annullato) {
+      this.attivita.update((l) => this.ordina(l.map((x) => (x.id === prima.id ? prima : x))));
     }
   }
 
@@ -1181,18 +1186,7 @@ export class GanttPage implements OnInit {
   }
 
   private async elimina(a: Attivita): Promise<void> {
-    const sotto = this.attivita().filter((x) => x.parentId === a.id).length;
-    const conferma = await openConfirm(this.dialog, {
-      title: "Eliminare l'attività?",
-      message: sotto
-        ? `«${a.name}» e le sue ${sotto} sottoattività sparirebbero dal Gantt.`
-        : `«${a.name}» sparirà dal Gantt. I collegamenti che la citavano vengono tolti.`,
-      confirm: 'Elimina',
-    });
-    if (!conferma) {
-      return;
-    }
-    await this.service.remove(a);
+    // Niente conferma preventiva: si annulla dal messaggio (voce 4.2b).
     // Come farebbe il server: spariscono anche i discendenti e i collegamenti che citavano le attività eliminate.
     const via = new Set<string>([a.id]);
     let cresciuto = true;
@@ -1205,9 +1199,11 @@ export class GanttPage implements OnInit {
         }
       }
     }
+    const prima = this.attivita();
+    const rimozioni = [await this.service.remove(a)];
     for (const id of via) {
       if (id !== a.id) {
-        await this.service.remove(this.attivita().find((x) => x.id === id)!);
+        rimozioni.push(await this.service.remove(prima.find((x) => x.id === id)!));
       }
     }
     this.attivita.update((l) =>
@@ -1215,7 +1211,15 @@ export class GanttPage implements OnInit {
         .filter((x) => !via.has(x.id))
         .map((x) => ({ ...x, links: x.links.filter((c) => !via.has(c.id)) })),
     );
-    this.avvisi.avvisa('Attività eliminata');
+    const sotto = via.size - 1;
+    const annullata = await this.avvisi.annullabile(
+      sotto ? `Attività e ${sotto} sottoattività eliminate` : 'Attività eliminata',
+      () => this.service.annullaRimozioni(rimozioni),
+      sotto ? 'Attività e sottoattività rimesse' : 'Attività rimessa',
+    );
+    if (annullata) {
+      this.attivita.set(prima);
+    }
   }
 
   private ordina(l: Attivita[]): Attivita[] {

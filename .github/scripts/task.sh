@@ -310,7 +310,7 @@ cmd_semina() {
   done < <(awk -F'|' '
     NF >= 5 {
       id = $2; gsub(/^[ \t]+|[ \t]+$/, "", id)
-      if (id !~ /^[0-9]+\.[0-9]+[a-z]?$/) next
+      if (id !~ /^[0-9]+\.[0-9]+[a-z]?(-[0-9]+[a-z]?)?$/) next
       stato = ""
       for (i = NF; i >= 4 && stato == ""; i--) { stato = $i; gsub(/^[ \t]+|[ \t]+$/, "", stato) }
       if (stato !~ /^(⬜|🟨)/) next
