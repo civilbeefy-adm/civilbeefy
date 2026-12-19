@@ -281,17 +281,19 @@ export class DbLocale extends Dexie {
     this.version(20).stores({
       equipment_maintenance_invoices: 'id, tenantId, invoiceDate',
     });
-    // Richieste di offerta (voce 1.18b): righe, aziende e offerte dentro la richiesta, come sul server; la storia
-    // (messaggi e passaggi di stato) a parte, perché il capocantiere scrive messaggi anche senza rete.
-    this.version(21).stores({
-      quote_requests: 'id, tenantId, siteId, status',
-      quote_request_events: 'id, tenantId, requestId, createdAt',
-    });
     // Come si segnano le ore dei mezzi sul cantiere (voce 1.16l), con il calendario lavorativo del cantiere per dividere
-    // i totali anche senza rete. Una riga per cantiere, l'id è quello del cantiere. Versione 22 e non 21: la 21 è
-    // delle richieste di offerta (voce 1.18b, in un'altra PR); Dexie accetta i numeri saltati.
+    // i totali anche senza rete. Una riga per cantiere, l'id è quello del cantiere. La 21 non è usata: Dexie accetta
+    // i numeri saltati.
     this.version(22).stores({
       equipment_hours_settings: 'id, tenantId, siteId',
+    });
+    // Richieste di offerta (voce 1.18b): righe, aziende e offerte dentro la richiesta, come sul server; la storia
+    // (messaggi e passaggi di stato) a parte, perché il capocantiere scrive messaggi anche senza rete.
+    // Versione 23 e non 21: la 22 (voce 1.16l) è arrivata prima in produzione, e un database già alla 22 non
+    // riceverebbe più una tabella dichiarata in una versione più bassa.
+    this.version(23).stores({
+      quote_requests: 'id, tenantId, siteId, status',
+      quote_request_events: 'id, tenantId, requestId, createdAt',
     });
   }
 }
