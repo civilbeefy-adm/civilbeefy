@@ -5,7 +5,7 @@
 > «Compila in automatico» con `POST /api/suppliers/read`, che risponde con i dati letti senza salvarli; documenti della
 > scheda come allegati con `entityType = suppliers`, permessi dell'Indagine di mercato, solo per schede già salvate);
 > **1.16e costruita**; **1.18b costruita** (richieste di offerta, offerte con prezzo per riga, ordine, messaggi,
-> documenti e notifiche, V47). Resta **1.18c**: prezzo dell'ordine usato alla conferma dei DDT e «Segna come arrivato»
+> documenti e notifiche, V49). Resta **1.18c**: prezzo dell'ordine usato alla conferma dei DDT e «Segna come arrivato»
 > proposto dal DDT.
 > Voce **1.18** di [roadmap.md](../roadmap.md), con la **1.16e** (fatture di manutenzione dei mezzi). Parti, in
 > quest'ordine (decisione 8): **1.18a** elenco unico delle aziende (Indagine di mercato) con lettura dei documenti;
@@ -69,7 +69,7 @@ annullata si può riaprire: torna al passo in cui era. **In ritardo**: `needed_b
   autore, ora): è la storia della richiesta.
 - Documenti della richiesta (computo, disegni, schede tecniche, foto; 10 MB a file) come allegati.
 
-**Come è costruita la 1.18b (V47).** Righe, aziende interpellate e offerte (con i prezzi per riga) stanno in tre
+**Come è costruita la 1.18b (V49).** Righe, aziende interpellate e offerte (con i prezzi per riga) stanno in tre
 colonne JSONB di `quote_requests` (`lines`, `suppliers`, `offers`), validate dall'API e scritte sempre insieme alla
 richiesta, come le righe dei DDT e delle fatture di manutenzione: un solo `PUT /api/quote-requests/{id}` idempotente
 porta la richiesta dalla coda offline, senza tabelle figlie. La storia è la tabella `quote_request_events` (messaggi con
