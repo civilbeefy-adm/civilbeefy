@@ -3,7 +3,7 @@
 > Stato: **confermata da Alex** ([ADR 0046](../decisioni/0046-attrezzature-e-materiale-usato.md)); da rivedere con Jorge (scritta da Alex con Claude). Voce **1.16** di
 > [roadmap.md](../roadmap.md), divisa in parti: **1.16a** parco di proprietà, inventario di cantiere, noleggi e
 > acquisti; **1.16b** segnalazioni, manutenzioni e interventi con notifiche; **1.16c** ore delle macchine (registro e rapportino);
-> **1.16d** registro gasolio; **1.16f–1.16m** decisioni del 16/12/2026 (punti 19–26, import da Excel compreso); poi 1.16e fatture di manutenzione (con Fornitori). Fonte: Beta di Alex (modulo
+> **1.16d** registro gasolio; **1.16f–1.16m** decisioni del 16/12/2026 (punti 19–26, import da Excel compreso; tutte fatte); poi 1.16e fatture di manutenzione (con Fornitori). Fonte: Beta di Alex (modulo
 > `att`) e il suo documento di specifica (`Jorge.md`, §5.5, §8, regole 3 e 4).
 
 **Scopo.** L'impresa tiene in un solo elenco tutte le attrezzature e i mezzi: quelli di proprietà (il «parco»),
@@ -179,6 +179,15 @@ Decisioni di Alex del 16/12/2026 (da costruire; dove cambiano una regola già fa
     Con «a settimana» o «al mese» si scrive il totale e l'app lo divide in parti uguali sui giorni lavorativi del
     periodo, salvando le ore giorno per giorno (una riga per mezzo e giorno, come oggi): ogni rapportino mostra le ore
     di quel giorno.
+    **Fatto (voce 1.16l, 19/12/2026)**: in cima a «Ore attrezzature» la scelta «Ogni giorno», «A settimana», «Al
+    mese», salvata per cantiere (`equipment_hours_settings`, V50). Scelte di Alex del 19/12/2026: la cambia **chi
+    conferma le ore** (Capocantiere, Manager, Proprietà; gli altri la vedono scritta); il totale si divide **a quarti
+    d'ora con i quarti in più sui primi giorni** (31 ore su 5 giorni → 6,25 · 6,25 · 6,25 · 6,25 · 6); il totale
+    **riscrive tutto il periodo**: la casella parte dalla somma delle ore già segnate (anche dal rapportino) e il nuovo
+    totale le sostituisce tutte, togliendo quelle dei giorni non lavorativi. I giorni lavorativi sono quelli del
+    calendario del cantiere (Gantt, voce 1.10c), che arriva con l'impostazione e resta sul dispositivo per l'uso senza
+    rete. Le ore del caposquadra restano una proposta da confermare (punto 20); il caposquadra non può togliere con un
+    totale nuovo ore già confermate. Al mese la pagina va avanti e indietro di un mese.
 20. **Ore del caposquadra sempre da approvare**: le ore scritte dal caposquadra sono una **proposta** («In attesa di
     conferma») e contano, anche nei costi, solo dopo l'approvazione del capocantiere. Sostituisce P4 per la parte
     «il caposquadra segna le ore dal registro» e P2 per le ore del caposquadra.
