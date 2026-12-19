@@ -187,7 +187,11 @@ export const MENU: VoceMenu[] = [
         rotta: '/fornitori/indagine',
         permesso: 'fornitori-indagine:view',
       },
-      voce('Richieste di offerta', '/fornitori/offerte', 'fornitori-offerte'),
+      {
+        etichetta: 'Richieste di offerta',
+        rotta: '/fornitori/offerte',
+        permesso: 'fornitori-offerte:view',
+      },
       voce('Fatture manutenzioni', '/fornitori/fatture', 'fornitori-fatture'),
     ],
   },

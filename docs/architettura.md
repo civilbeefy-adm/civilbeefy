@@ -132,6 +132,13 @@ Il lavoro da fare, diviso in pull request: [roadmap.md](roadmap.md), con un file
   allegati con `entityType = equipment_maintenance_invoices`; il salvataggio aggiorna la prossima manutenzione e chiude
   la segnalazione collegata, la scheda del mezzo mostra la sezione «Manutenzioni» (importi solo con
   `fornitori-fatture`).
+- **Fornitori, richieste di offerta** (voce 1.18b, [modulo](moduli/fornitori.md)): `offerte.page.ts` (schede con i
+  numeri-filtro e la barra dei sei passi di `passi-richiesta.component.ts`), `richiesta.dialog.ts` (nuova richiesta con
+  righe dall'Elenco materiali o libere), `dettaglio-richiesta.dialog.ts` (azioni per ruolo e stato, aziende «Adatte»,
+  offerte con prezzo per riga, ordine, messaggi, documenti); regole pure in `offerte.model.ts`, tabelle Dexie
+  `quote_requests` e `quote_request_events`. Nel backend `RichiestaOffertaService` controlla ogni passaggio di stato
+  (422 se non più ammesso quando arriva dalla coda) e manda le notifiche all'ufficio (chi ha `quote-requests:manage`),
+  al richiedente e, all'ordine, al responsabile del cantiere.
 - **Contabilità** (voci 1.17a-b, [modulo](moduli/contabilita.md), ADR 0049): `costi-industriali.page.ts` mostra il
   calcolo del server per cantiere e periodo (mese o «dal…») con riepilogo SG %, utile % e totale generale, costi a
   mano, esportazione e modello Excel; `passiva.page.ts` e `sal.dialog.ts` i SAL dei subappaltatori per ditta, con

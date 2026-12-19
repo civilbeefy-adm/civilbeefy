@@ -216,7 +216,8 @@ class GestioneRuoliApiTest extends TestIntegrazioneBase {
         assertThat(admin.get("permissions").size())
                 .isEqualTo(new CatalogoPermessi(List.of(new PermessiNucleo(), new PermessiMenu(),
             new it.civilbeefy.api.contabilita.PermessiContabilita(),
-            new it.civilbeefy.api.attrezzature.PermessiAttrezzature())).tutti().size());
+            new it.civilbeefy.api.attrezzature.PermessiAttrezzature(),
+            new it.civilbeefy.api.fornitori.PermessiFornitori())).tutti().size());
         // Né un'azienda può toccare i ruoli di un'altra: il codice non esiste nella sua.
         mvc.perform(put("/api/roles/solo-beta").with(ada(acme)).contentType(JSON)
                 .content("{\"label\":\"X\",\"permissions\":[]}")).andExpect(status().isNotFound());

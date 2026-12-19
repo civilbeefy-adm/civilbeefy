@@ -27,7 +27,7 @@ public final class JwtDiTest {
 
     /** Permessi dichiarati dai moduli con un proprio {@code ContributoCatalogo} (oltre a {@code Permesso} e menu). */
     private static final Set<String> PERMESSI_DEI_MODULI = Set.of("accounting:approve", "fuel:price", "fuel:correct",
-            "equipment-hours:approve");
+            "equipment-hours:approve", "quote-requests:manage");
 
     private static final Converter<Jwt, Collection<GrantedAuthority>> CONVERTER = jwt -> {
         Set<GrantedAuthority> autorita = new LinkedHashSet<>();

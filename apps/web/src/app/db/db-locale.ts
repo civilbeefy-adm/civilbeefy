@@ -140,6 +140,8 @@ export class DbLocale extends Dexie {
   material_movements!: Table<MovimentoLocale, string>;
   suppliers!: Table<AziendaLocale, string>;
   equipment_maintenance_invoices!: Table<FatturaManutenzioneLocale, string>;
+  quote_requests!: Table<RichiestaOffertaLocale, string>;
+  quote_request_events!: Table<EventoRichiestaLocale, string>;
   equipment_hours_settings!: Table<CalendarioLocale, string>;
   todo_tasks!: Table<CompitoLocale, string>;
   todo_task_outcomes!: Table<EsitoCompitoLocale, string>;
@@ -280,10 +282,18 @@ export class DbLocale extends Dexie {
       equipment_maintenance_invoices: 'id, tenantId, invoiceDate',
     });
     // Come si segnano le ore dei mezzi sul cantiere (voce 1.16l), con il calendario lavorativo del cantiere per dividere
-    // i totali anche senza rete. Una riga per cantiere, l'id è quello del cantiere. Versione 22 e non 21: la 21 è
-    // delle richieste di offerta (voce 1.18b, in un'altra PR); Dexie accetta i numeri saltati.
+    // i totali anche senza rete. Una riga per cantiere, l'id è quello del cantiere. La 21 non è usata: Dexie accetta
+    // i numeri saltati.
     this.version(22).stores({
       equipment_hours_settings: 'id, tenantId, siteId',
+    });
+    // Richieste di offerta (voce 1.18b): righe, aziende e offerte dentro la richiesta, come sul server; la storia
+    // (messaggi e passaggi di stato) a parte, perché il capocantiere scrive messaggi anche senza rete.
+    // Versione 23 e non 21: la 22 (voce 1.16l) è arrivata prima in produzione, e un database già alla 22 non
+    // riceverebbe più una tabella dichiarata in una versione più bassa.
+    this.version(23).stores({
+      quote_requests: 'id, tenantId, siteId, status',
+      quote_request_events: 'id, tenantId, requestId, createdAt',
     });
   }
 }
@@ -392,6 +402,24 @@ export const LOCAL_DB = new InjectionToken<DbLocale>('LOCAL_DB', {
 /** Ultima risposta di una pagina dei rapportini (presenti del giorno o archivio), per aprirla senza rete. */
 export interface VistaRapportiniLocale {
   key: string;
+  [campo: string]: unknown;
+}
+
+/** Richiesta di offerta nella copia locale: stessi campi di `GET /api/quote-requests` (`features/fornitori`). */
+export interface RichiestaOffertaLocale {
+  id: string;
+  tenantId?: string;
+  siteId: string;
+  status: string;
+  [campo: string]: unknown;
+}
+
+/** Messaggio o passaggio di stato di una richiesta: stessi campi di `GET /api/quote-request-events`. */
+export interface EventoRichiestaLocale {
+  id: string;
+  tenantId?: string;
+  requestId: string;
+  createdAt: string;
   [campo: string]: unknown;
 }
 
