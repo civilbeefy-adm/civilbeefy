@@ -78,6 +78,14 @@ public class GestoreErroriApi {
         return problem;
     }
 
+    /** Risorsa già presa da un altro (voce 1.16m): {@code type} dice al client di tenere la modifica «da rivedere». */
+    @ExceptionHandler(it.civilbeefy.api.condiviso.GiaImpegnatoException.class)
+    ProblemDetail alreadyTaken(it.civilbeefy.api.condiviso.GiaImpegnatoException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+        problem.setType(java.net.URI.create("urn:civil-beefy:gia-impegnato"));
+        return problem;
+    }
+
     @ExceptionHandler(DestinatarioSconosciutoException.class)
     ProblemDetail unknownRecipient(DestinatarioSconosciutoException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());

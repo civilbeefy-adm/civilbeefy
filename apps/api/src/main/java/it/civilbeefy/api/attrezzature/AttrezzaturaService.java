@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 
 import it.civilbeefy.api.accesso.AmbitiDati;
 import it.civilbeefy.api.accesso.AmbitoRisorse;
+import it.civilbeefy.api.condiviso.GiaImpegnatoException;
 import it.civilbeefy.api.tenant.ContestoTenant;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -158,7 +159,8 @@ public class AttrezzaturaService {
                 .filter(c -> !c.getId().equals(questa)).mapToInt(Assegnazione::getQuantity).sum();
         int libere = a.getQuantity() - altrove;
         if (input.quantity() > libere) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, libere <= 0
+            // Vale il primo arrivato (voce 1.16m): il client tiene il carico «da rivedere» invece di riprovarlo.
+            throw new GiaImpegnatoException(libere <= 0
                     ? "«" + a.getName() + "» è già tutta su altri cantieri"
                     : "Di «" + a.getName() + "» ne sono disponibili solo " + libere);
         }

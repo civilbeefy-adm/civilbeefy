@@ -217,6 +217,13 @@ Dettagli: [ADR 0004](decisioni/0004-app-desktop.md) e `apps/desktop/README.md`.
   resta in coda con `lastError` e l'invio prosegue. Le API di scrittura sono **idempotenti**
   (stesso id = stessa operazione), così un reinvio non crea duplicati: anche il `DELETE` risponde
   `204` se il record non esiste o era già cancellato, così una voce non resta bloccata in coda.
+- **Da rivedere** (voce 1.16m): quando una risorsa si contende tra dispositivi offline (es. lo stesso mezzo
+  caricato su due cantieri) vale il primo arrivato. Il secondo riceve un `409` con `type`
+  `urn:civil-beefy:gia-impegnato` (`GiaImpegnatoException`) e `detail` leggibile: la voce resta in coda con
+  `daRivedere.motivo`, non riparte da sola, blocca le modifiche successive dello stesso record e conta tra quelle
+  che aspettano una scelta (`conflicts`). Chi l'ha fatta riceve un avviso sul suo dispositivo e sceglie «Riprova» o
+  «Rinuncia» (`rivedi()`) nella finestra «Modifiche da rivedere» o nella pagina del modulo. Resta solo sul
+  dispositivo (scelta di Alex del 19/12/2026): niente tabelle né notifiche sul server.
 - **Azioni annullabili** (roadmap 4.2): `enqueue(…, { ritardoMs })` accoda una voce con `nonPrimaDi`;
   `flush` la salta, insieme alle voci successive dello stesso record, finché il tempo non è passato,
   e allo scadere invia da solo. Fino ad allora `ritira(id)` toglie la voce e il servizio dell'entità

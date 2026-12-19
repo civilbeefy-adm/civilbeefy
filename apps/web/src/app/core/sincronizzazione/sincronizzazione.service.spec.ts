@@ -11,6 +11,7 @@ import { API_URL } from '../api/api-url';
 import { AutenticazioneService } from '../autenticazione/autenticazione.service';
 import { ProfiloService } from '../profilo/profilo.service';
 import { LOCAL_DB, DbLocale } from '../../db/db-locale';
+import { AvvisiService } from '../../shared/avvisi';
 import { SincronizzazioneService } from './sincronizzazione.service';
 
 const TENANT = 'tenant-1';
@@ -458,6 +459,54 @@ describe('SyncService', () => {
 
     expect(await done).toBe(0);
     expect(await righe()).toHaveLength(1);
+  });
+
+  describe('modifiche da rivedere (409 «già impegnato», voce 1.16m)', () => {
+    const PRESO = {
+      type: 'urn:civil-beefy:gia-impegnato',
+      status: 409,
+      detail: '«Escavatore» è già tutta su altri cantieri',
+    };
+
+    async function respinta(): Promise<void> {
+      await service.enqueue('prove', 'create', { id: 'c1', name: 'Escavatore' });
+      const done = service.flush();
+      (await ottieni('/api/prove/c1')).flush(PRESO, { status: 409, statusText: 'Conflict' });
+      await done;
+    }
+
+    it('resta in coda da rivedere, con il motivo e un avviso, e non riparte da sola', async () => {
+      const avvisa = vi
+        .spyOn(TestBed.inject(AvvisiService), 'avvisa')
+        .mockReturnValue(undefined as never);
+      await respinta();
+
+      const [entry] = await outbox();
+      expect(entry.daRivedere?.motivo).toBe(PRESO.detail);
+      expect(service.conflicts()).toBe(1);
+      expect(avvisa).toHaveBeenCalledWith(`${PRESO.detail}: la tua modifica è da rivedere`, 'OK');
+      expect(await service.daRivedere('prove')).toHaveLength(1);
+
+      await service.flush();
+      http.expectNone('/api/prove/c1');
+    });
+
+    it('«Rinuncia» la toglie, «Riprova» la rimanda', async () => {
+      vi.spyOn(TestBed.inject(AvvisiService), 'avvisa').mockReturnValue(undefined as never);
+      await respinta();
+      const [entry] = await outbox();
+
+      const done = service.rivedi(entry.id, 'riprova');
+      (await ottieni('/api/prove/c1')).flush({ version: 1 });
+      await done;
+      expect(await outbox()).toHaveLength(0);
+
+      await respinta();
+      const [seconda] = await outbox();
+      await service.rivedi(seconda.id, 'rinuncia');
+      expect(await outbox()).toHaveLength(0);
+      expect(service.conflicts()).toBe(0);
+    });
   });
 
   describe('conflitti di versione (If-Match, ADR 0029)', () => {
