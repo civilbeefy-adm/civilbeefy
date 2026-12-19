@@ -160,4 +160,29 @@ describe('ElencoComponent (voce 4.6a)', () => {
     expect(guasti.visibili().map((m) => m.id)).toEqual(['b']);
     expect(conFiltro('inesistente').filtro()).toBe('');
   });
+
+  it('mostra una pagina alla volta, torna alla prima con un filtro e ricorda la dimensione', () => {
+    const elenco = host.elenco();
+    elenco.dimensionePagina.set(2);
+    fixture.detectChanges();
+    expect(elenco.paginaRighe().map((m) => m.id)).toEqual(['a', 'b']);
+    expect(elenco.visibili().length).toBe(3);
+    expect(righe().length).toBe(2);
+    expect(elenco.testoConteggio()).toBe('3 mezzi');
+
+    elenco.cambiaPagina({ pageIndex: 1, pageSize: 2, length: 3 });
+    fixture.detectChanges();
+    expect(elenco.paginaRighe().map((m) => m.id)).toEqual(['c']);
+    expect(righe().map((r) => r.dataset['id'])).toEqual(['c']);
+
+    elenco.filtro.set('guasti');
+    expect(elenco.indicePagina()).toBe(0);
+    expect(elenco.paginaRighe().map((m) => m.id)).toEqual(['b']);
+
+    elenco.filtro.set('');
+    elenco.cambiaPagina({ pageIndex: 0, pageSize: 50, length: 3 });
+    expect(elenco.dimensionePagina()).toBe(50);
+    expect(localStorage.getItem('civil-beefy.elenco.pagina')).toBe('50');
+    localStorage.removeItem('civil-beefy.elenco.pagina');
+  });
 });
