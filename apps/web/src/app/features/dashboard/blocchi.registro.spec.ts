@@ -48,9 +48,9 @@ describe('registro dei blocchi della dashboard', () => {
   });
 
   it('il caposquadra con Oggi e rapportino (barra in basso) non vede il semaforo', () => {
-    expect(
-      ids(['home-oggi:view', 'rapportini-giorno:view', 'cantieri-elenco:view']),
-    ).not.toContain('semaforo-cantieri');
+    expect(ids(['home-oggi:view', 'rapportini-giorno:view', 'cantieri-elenco:view'])).not.toContain(
+      'semaforo-cantieri',
+    );
   });
 
   it('gli id sono unici', () => {
