@@ -75,8 +75,10 @@ const LIVELLI: Record<Livello, { testo: string; icona: string; peso: number }> =
         <p class="fonte">
           {{
             d.costSource === 'manual'
-              ? 'Costi: quelli scritti a mano nella scheda cantiere, finché non arriva la Contabilità.'
-              : 'Costi: dai costi industriali della Contabilità.'
+              ? 'Costi: quelli scritti a mano nella scheda cantiere, finché nella Contabilità non ci sono costi del cantiere.'
+              : d.costSource === 'mixed'
+                ? 'Costi: dai costi industriali della Contabilità; i cantieri senza costi registrati usano quelli scritti a mano nella scheda.'
+                : 'Costi: dai costi industriali della Contabilità.'
           }}
         </p>
       }

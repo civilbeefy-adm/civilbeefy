@@ -53,30 +53,41 @@ public final class CruscottoDto {
 
     /**
      * Semaforo di un cantiere. Livelli {@code ok | attenzione | critico}, complessivo anche {@code chiuso}.
-     * {@code costDeviation}, {@code bidCost} e {@code costs} solo a chi vede i costi operativi.
+     * {@code costDeviation}, {@code bidCost}, {@code costs} e {@code costSource} solo a chi vede i costi operativi;
+     * {@code costSource}: {@code industrial} (costi industriali della Contabilità) o {@code manual} (costo a mano
+     * della scheda, finché il cantiere non ha costi registrati).
      */
     public record StatoCantiere(UUID id, String code, String name, String status, int progress, LocalDate endDate,
                                 long delayDays, String costLevel, String timeLevel, String level,
-                                BigDecimal costDeviation, BigDecimal bidCost, BigDecimal costs) {
+                                BigDecimal costDeviation, BigDecimal bidCost, BigDecimal costs, String costSource) {
     }
 
-    /** Elenco del semaforo con la fonte dei costi ({@code manual}: costo a mano della scheda cantiere). */
+    /**
+     * Elenco del semaforo con la fonte dei costi: {@code industrial} per tutti i cantieri, {@code manual} per nessuno
+     * (costo a mano della scheda cantiere), {@code mixed} se alcuni cantieri hanno costi registrati e altri no.
+     */
     public record StatoCantieri(String costSource, List<StatoCantiere> sites) {
     }
 
-    /** Numeri di un cantiere. */
+    /**
+     * Numeri di un cantiere. {@code collected} (incassato) e {@code overdue} (fatture scadute non incassate) solo se il
+     * fatturato viene dalle fatture della Contabilità attiva ({@code invoicedSource = accounting}), altrimenti null.
+     */
     public record NumeriCantiere(UUID id, String code, String name, BigDecimal amount, BigDecimal invoiced,
-                                 BigDecimal portfolio, int progress) {
+                                 BigDecimal portfolio, int progress, BigDecimal collected, BigDecimal overdue,
+                                 String invoicedSource) {
     }
 
     /**
      * «Numeri»: importo dei lavori, fatturato ad oggi, portafoglio (importo meno fatturato), avanzamento pesato
-     * sugli importi, personale impegnato oggi e per settimana. {@code invoicedSource}: {@code manual} finché non
-     * c'è la contabilità attiva.
+     * sugli importi, personale impegnato oggi e per settimana. {@code invoicedSource}: {@code accounting} (fatture
+     * della Contabilità attiva, voce 1.8e), {@code manual} (fatturato a mano delle schede) o {@code mixed}.
+     * {@code collected}, {@code toCollect} e {@code overdue}: incassato, da incassare e scaduto sulle sole fatture
+     * registrate; null se nessun cantiere ne ha.
      */
     public record Numeri(BigDecimal amount, BigDecimal invoiced, BigDecimal portfolio, int progress,
                          int peopleToday, List<Settimana> weeks, String invoicedSource,
-                         List<NumeriCantiere> sites) {
+                         List<NumeriCantiere> sites, BigDecimal collected, BigDecimal toCollect, BigDecimal overdue) {
     }
 
     /**

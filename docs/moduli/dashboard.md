@@ -67,7 +67,16 @@ preset modificabili dall'amministratore azienda.
   e segnaposto, indicatori animati e semaforo (componenti pronti, in stato segnaposto), barra di ricerca.
 - **1.8b** Personalizzazione sul server (V9, RLS, offline, test di isolamento tra tenant e `DELETE` ripetuto). Backend nel pacchetto `preferenzedashboard/` (`GET /api/dashboard/preferences`, `PUT`/`DELETE …/{id}`); frontend ✅: «Personalizza» con trascinamento e frecce (alternativa da tastiera), «Stretto / Medio / Largo», «Mostrato / Nascosto», «Ripristina» con «Annulla»; tabella Dexie `dashboard_preferences`, scritture solo dalla outbox.
 - **1.8c** Barra «Chiedi» con l'assistente (🔐).
-- **1.8d** Numeri veri dai moduli fatti (sezione «Numeri veri» sotto) ✅. Poi, nella PR del modulo: fatturato e incassi dalla Contabilità attiva (1.17c), costi industriali nel semaforo e nei costi operativi (1.17a), gasolio e ore dei mezzi (1.16c-d).
+- **1.8d** Numeri veri dai moduli fatti (sezione «Numeri veri» sotto) ✅.
+- **1.8e** Numeri e semaforo dalla Contabilità ✅ (scelte di Alex del 19/12/2026): nel blocco **Numeri** il fatturato
+  è la somma delle **fatture emesse** della Contabilità attiva (`active_documents`, `kind = invoice`, senza IVA; i SAL
+  non contano), con **Incassato** e **Da incassare** («di cui scaduto»: fatture non incassate con scadenza passata),
+  totali e per cantiere; un cantiere senza fatture registrate usa il fatturato a mano della scheda (segnato «a
+  mano», `invoicedSource: mixed`) e non ha incassi. Nel **semaforo** i costi sono i **costi industriali** della
+  Contabilità (lo stesso totale della pagina Costi industriali, senza spese generali né utile); un cantiere senza
+  costi registrati usa il costo a mano della scheda (`costSource` per cantiere e `mixed` per l'elenco).
+- **1.8f** Costi operativi completi: mezzi di proprietà (ore × costo orario), gasolio, SAL dei subappaltatori e
+  costi vari della Contabilità al posto di «in arrivo» ⬜.
 
 ## Fatto quando
 Per 1.8a: pagina e blocchi con test, segnaposto verificati, menu e permessi aggiornati, README e
@@ -85,10 +94,10 @@ Dexie, `DatiLocaliService.clear()`, pagina `/privacy` se serve un nuovo archivio
 | **Operativa di oggi** (al posto di «Da fare») | tutti, ogni riga solo con il permesso della sua pagina | conteggi con link: ore inviate da confermare (ultimi 7 giorni), DDT da controllare, segnalazioni aperte, compiti aperti di oggi o in ritardo, rapportini dei giorni scorsi non chiusi, comunicazioni da confermare, notifiche non lette; per chi lavora: i suoi compiti e «le ore di oggi non sono ancora inviate» (giorni feriali) | ore, DDT, segnalazioni, compiti, rapportini, notifiche |
 | **Rapportino di oggi** | `rapportini-giorno:view` | per ogni cantiere in corso: presenti, ore, stato (da scrivere, aperto, chiuso), «Apri» | rapportini, ore |
 | **Ore e presenze** | `maestranze-personale:view` | presenti e ore di oggi, ore delle ultime 8 settimane | ore |
-| **Semaforo cantieri** | `cantieri-elenco:view` e `home-oggi:view` | ogni cantiere con livello (parola e icona), avanzamento, ritardo; scostamento dei costi solo con `home-costi:view` | cantieri; costo a mano della scheda finché non c'è 1.17a |
+| **Semaforo cantieri** | `cantieri-elenco:view` e `home-oggi:view` | ogni cantiere con livello (parola e icona), avanzamento, ritardo; scostamento dei costi solo con `home-costi:view` | costi industriali della Contabilità (1.8e); costo a mano della scheda per i cantieri senza costi registrati |
 | **Scadenze dei mezzi** | `attrezzature-inventario:view` (il blocco web; l'endpoint accetta anche `attrezzature-parco:view` o `attrezzature-noleggi:view`) | revisioni, assicurazioni, manutenzioni e fine noleggio entro 30 giorni, scadute in evidenza; contratti e documenti «in arrivo con l'Archivio» | attrezzature |
 | **Segnalazioni aperte** | `attrezzature-segnalazioni:edit` | quante aperte e quanti guasti, le ultime cinque | attrezzature |
-| **Numeri** | `home-numeri:view` | importo lavori, fatturato ad oggi, portafoglio, avanzamento pesato sugli importi, personale impegnato oggi e per settimana, tabella per cantiere | cantieri; fatturato a mano finché non c'è 1.17c |
+| **Numeri** | `home-numeri:view` | importo lavori, fatturato ad oggi, portafoglio, avanzamento pesato sugli importi, personale impegnato oggi e per settimana, tabella per cantiere | fatture emesse della Contabilità attiva con incassato, da incassare e scaduto (1.8e); fatturato a mano per i cantieri senza fatture |
 | **Costi operativi** | `home-costi:view` | anno in corso o mese scelto: personale, subappalto e cottimo (da ore), materiali dai DDT, noleggi e acquisti; mezzi di proprietà e costi vari «in arrivo»; ultimi 12 mesi; cantieri che costano di più | ore × costo orario, carichi dei DDT, noleggi maturati, acquisti |
 
 Composizione per ruolo (D5), con i modelli standard: Proprietà e Manager vedono tutti i blocchi; capocantiere

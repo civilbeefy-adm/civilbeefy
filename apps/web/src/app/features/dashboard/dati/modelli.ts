@@ -58,7 +58,8 @@ export interface Segnalazioni {
 export type Livello = 'ok' | 'attenzione' | 'critico' | 'chiuso';
 
 export interface StatoCantieri {
-  costSource: 'manual' | 'industrial';
+  /** `mixed`: alcuni cantieri hanno costi nella Contabilità, altri usano ancora il costo a mano (voce 1.8e). */
+  costSource: 'manual' | 'industrial' | 'mixed';
   sites: {
     id: string;
     code: string;
@@ -73,6 +74,7 @@ export interface StatoCantieri {
     costDeviation: number | null;
     bidCost: number | null;
     costs: number | null;
+    costSource: 'manual' | 'industrial' | null;
   }[];
 }
 
@@ -83,7 +85,11 @@ export interface Numeri {
   progress: number;
   peopleToday: number;
   weeks: Settimana[];
-  invoicedSource: 'manual' | 'accounting';
+  invoicedSource: 'manual' | 'accounting' | 'mixed';
+  /** Incassato, da incassare e scaduto sulle sole fatture della Contabilità attiva: null se nessun cantiere ne ha. */
+  collected: number | null;
+  toCollect: number | null;
+  overdue: number | null;
   sites: {
     id: string;
     code: string;
@@ -92,6 +98,9 @@ export interface Numeri {
     invoiced: number;
     portfolio: number;
     progress: number;
+    collected: number | null;
+    overdue: number | null;
+    invoicedSource: 'manual' | 'accounting';
   }[];
 }
 

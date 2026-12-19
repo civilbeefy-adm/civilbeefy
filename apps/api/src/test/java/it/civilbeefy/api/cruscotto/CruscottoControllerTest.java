@@ -11,6 +11,7 @@ import java.time.ZoneId;
 import java.util.Set;
 import java.util.UUID;
 
+import com.jayway.jsonpath.JsonPath;
 import it.civilbeefy.api.DatiDiTest;
 import it.civilbeefy.api.JwtDiTest;
 import it.civilbeefy.api.TestIntegrazioneBase;
@@ -185,12 +186,14 @@ class CruscottoControllerTest extends TestIntegrazioneBase {
         mvc.perform(get("/api/dashboard/equipment-reports").with(admin(tenantA)))
                 .andExpect(jsonPath("$.open").value(1)).andExpect(jsonPath("$.faults").value(1))
                 .andExpect(jsonPath("$.latest[0].equipmentName").value("Escavatore"));
+        // Semaforo (voce 1.8e): i costi sono quelli industriali della Contabilità, non i 500.000 € a mano della scheda,
+        // quindi il Ponte (costo di gara 800.000 €, al 50%) è ben sotto l'atteso.
         mvc.perform(get("/api/dashboard/sites-status").with(admin(tenantA)))
-                .andExpect(jsonPath("$.costSource").value("manual"))
+                .andExpect(jsonPath("$.costSource").value("industrial"))
                 .andExpect(jsonPath("$.sites[0].name").value("Ponte sul fiume"))
-                .andExpect(jsonPath("$.sites[0].level").value("critico"))
-                .andExpect(jsonPath("$.sites[0].costDeviation").value(25.0))
-                .andExpect(jsonPath("$.sites[0].costs").value(500000.0));
+                .andExpect(jsonPath("$.sites[0].costSource").value("industrial"))
+                .andExpect(jsonPath("$.sites[0].costLevel").value("ok"))
+                .andExpect(jsonPath("$.sites[0].costs").value(costiIndustriali(s1)));
         mvc.perform(get("/api/dashboard/numbers").with(admin(tenantA)))
                 .andExpect(jsonPath("$.amount").value(1500000.0))
                 .andExpect(jsonPath("$.invoiced").value(200000.0))
@@ -219,6 +222,64 @@ class CruscottoControllerTest extends TestIntegrazioneBase {
                 .andExpect(jsonPath("$.sites[0].name").value("Ponte sul fiume"))
                 .andExpect(jsonPath("$.sites[0].total").value(
                         BigDecimal.valueOf(290).add(gru).setScale(2, RoundingMode.HALF_UP).doubleValue()));
+    }
+
+    /** Il totale della pagina Costi industriali della Contabilità per il cantiere: lo stesso che usa il semaforo. */
+    private double costiIndustriali(UUID cantiere) throws Exception {
+        String corpo = mvc.perform(get("/api/accounting/industrial-costs?siteId=" + cantiere).with(admin(tenantA)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        double totale = ((Number) JsonPath.read(corpo, "$.total")).doubleValue();
+        org.junit.jupiter.api.Assertions.assertTrue(totale > 0, "il cantiere ha costi registrati");
+        return totale;
+    }
+
+    @Test
+    void aSiteWithoutRecordedCostsKeepsTheManualCostInTheTrafficLight() throws Exception {
+        UUID s3 = UUID.randomUUID();
+        ContestoTenant.runAs(tenantA, () -> jdbc.update("""
+                INSERT INTO sites (id, tenant_id, code, name, amount, bid_cost, costs_manual, progress, status)
+                VALUES (?, ?, 'C3', 'Viadotto', 100000, 80000, 60000, 50, 'running')
+                """, s3, tenantA));
+        // Atteso 40.000 € al 50%: 60.000 € a mano sono il 50% in più, quindi critico.
+        mvc.perform(get("/api/dashboard/sites-status").with(admin(tenantA)))
+                .andExpect(jsonPath("$.costSource").value("mixed"))
+                .andExpect(jsonPath("$.sites[2].name").value("Viadotto"))
+                .andExpect(jsonPath("$.sites[2].costSource").value("manual"))
+                .andExpect(jsonPath("$.sites[2].costs").value(60000.0))
+                .andExpect(jsonPath("$.sites[2].costDeviation").value(50.0))
+                .andExpect(jsonPath("$.sites[2].costLevel").value("critico"));
+    }
+
+    @Test
+    void invoicedAndCollectedComeFromTheIssuedInvoices() throws Exception {
+        // Sul Ponte due fatture (una incassata, una scaduta e non incassata), un SAL che non conta come fatturato e
+        // una fattura cancellata; la Scuola non ha fatture e resta con il fatturato a mano (0).
+        ContestoTenant.runAs(tenantA, () -> jdbc.update("""
+                INSERT INTO active_documents (id, tenant_id, site_id, kind, number, doc_date, amount, due_date,
+                                              collected, collected_on, deleted_at)
+                VALUES (?, ?, ?, 'invoice', 'F1', ?, 300000, ?, true, ?, NULL),
+                       (?, ?, ?, 'invoice', 'F2', ?, 100000, ?, false, NULL, NULL),
+                       (?, ?, ?, 'sal', 'SAL 1', ?, 450000, NULL, false, NULL, NULL),
+                       (?, ?, ?, 'invoice', 'F3', ?, 999999, NULL, false, NULL, now())
+                """, UUID.randomUUID(), tenantA, s1, oggi.minusDays(60), oggi.minusDays(30), oggi.minusDays(20),
+                UUID.randomUUID(), tenantA, s1, oggi.minusDays(40), oggi.minusDays(1),
+                UUID.randomUUID(), tenantA, s1, oggi.minusDays(70),
+                UUID.randomUUID(), tenantA, s1, oggi.minusDays(10)));
+        mvc.perform(get("/api/dashboard/numbers").with(admin(tenantA)))
+                .andExpect(jsonPath("$.invoicedSource").value("mixed"))
+                .andExpect(jsonPath("$.invoiced").value(400000.0))
+                .andExpect(jsonPath("$.portfolio").value(1100000.0))
+                .andExpect(jsonPath("$.collected").value(300000.0))
+                .andExpect(jsonPath("$.toCollect").value(100000.0))
+                .andExpect(jsonPath("$.overdue").value(100000.0))
+                .andExpect(jsonPath("$.sites[0].invoicedSource").value("accounting"))
+                .andExpect(jsonPath("$.sites[0].invoiced").value(400000.0))
+                .andExpect(jsonPath("$.sites[0].collected").value(300000.0))
+                .andExpect(jsonPath("$.sites[1].invoicedSource").value("manual"))
+                .andExpect(jsonPath("$.sites[1].collected").isEmpty());
+        // Un'altra azienda non vede le fatture.
+        mvc.perform(get("/api/dashboard/numbers").with(admin(tenantB)))
+                .andExpect(jsonPath("$.invoiced").value(0.0)).andExpect(jsonPath("$.collected").isEmpty());
     }
 
     @Test
