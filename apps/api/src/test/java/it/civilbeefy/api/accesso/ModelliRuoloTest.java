@@ -86,6 +86,14 @@ class ModelliRuoloTest {
     }
 
     @Test
+    void ilCaposquadraRaggiungeOggiERapportinoDallaBarraInBasso() {
+        // Voce 4.7c: la barra in basso sul telefono mostra Oggi e Rapportino, in sola lettura per il caposquadra.
+        assertThat(permessi("caposquadra")).contains("home-oggi:view", "rapportini-giorno:view")
+                .doesNotContain("home-oggi:edit", "rapportini-giorno:edit", "home-numeri:view");
+        assertThat(ModelliRuolo.trova("caposquadra").orElseThrow().versione()).isEqualTo(9);
+    }
+
+    @Test
     void indagineDiMercatoComeDecisoDaAlex() {
         // Voce 1.18a, docs/moduli/fornitori.md: Capocantiere, Manager, Amministrativo e Proprietà.
         for (String r : new String[] { "proprieta", "manager", "amministrativo", "capocantiere" }) {

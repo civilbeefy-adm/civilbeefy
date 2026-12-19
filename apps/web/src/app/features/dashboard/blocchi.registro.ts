@@ -108,7 +108,7 @@ export const BLOCCHI: BloccoDashboard[] = [
     titolo: 'Semaforo cantieri',
     icona: 'traffic',
     permesso: 'cantieri-elenco:view',
-    permessiAnche: ['home-oggi:view'],
+    permessiAnche: ['home-numeri:view'],
     dimensione: 'medio',
     componente: SemaforoCantieriBlocco,
   },

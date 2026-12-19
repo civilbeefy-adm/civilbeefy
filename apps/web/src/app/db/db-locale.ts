@@ -142,6 +142,7 @@ export class DbLocale extends Dexie {
   equipment_maintenance_invoices!: Table<FatturaManutenzioneLocale, string>;
   quote_requests!: Table<RichiestaOffertaLocale, string>;
   quote_request_events!: Table<EventoRichiestaLocale, string>;
+  equipment_hours_settings!: Table<CalendarioLocale, string>;
   todo_tasks!: Table<CompitoLocale, string>;
   todo_task_outcomes!: Table<EsitoCompitoLocale, string>;
   todo_task_views!: Table<VistaCompitiLocale, string>;
@@ -285,6 +286,12 @@ export class DbLocale extends Dexie {
     this.version(21).stores({
       quote_requests: 'id, tenantId, siteId, status',
       quote_request_events: 'id, tenantId, requestId, createdAt',
+    });
+    // Come si segnano le ore dei mezzi sul cantiere (voce 1.16l), con il calendario lavorativo del cantiere per dividere
+    // i totali anche senza rete. Una riga per cantiere, l'id è quello del cantiere. Versione 22 e non 21: la 21 è
+    // delle richieste di offerta (voce 1.18b, in un'altra PR); Dexie accetta i numeri saltati.
+    this.version(22).stores({
+      equipment_hours_settings: 'id, tenantId, siteId',
     });
   }
 }

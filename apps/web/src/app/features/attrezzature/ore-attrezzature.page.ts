@@ -1,6 +1,7 @@
 import { Component, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
@@ -10,7 +11,10 @@ import { ProfiloService } from '../../core/profilo/profilo.service';
 import { CantieriService } from '../cantieri/cantieri.service';
 import {
   Attrezzatura,
+  ModoOre,
   OraMacchina,
+  lavorativiDi,
+  meseDi,
   mezziConOre,
   oggiIso,
   oreConfermate,
@@ -21,9 +25,16 @@ import { AttrezzatureService } from './attrezzature.service';
 import { oreValide } from './mezzi-giorno.component';
 import { OreMacchineService } from './ore-macchine.service';
 import { DaGestireAttrezzatureService } from './da-gestire.service';
+import { CALENDARIO_PREDEFINITO, Calendario } from '../gantt/gantt.calendario';
 import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
 
 const GIORNO = new Intl.DateTimeFormat('it-IT', { weekday: 'short', day: 'numeric' });
+const MESE = new Intl.DateTimeFormat('it-IT', { month: 'long', year: 'numeric' });
+const MODI: { valore: ModoOre; etichetta: string }[] = [
+  { valore: 'daily', etichetta: 'Ogni giorno' },
+  { valore: 'weekly', etichetta: 'A settimana' },
+  { valore: 'monthly', etichetta: 'Al mese' },
+];
 const PERIODO = new Intl.DateTimeFormat('it-IT', {
   day: 'numeric',
   month: 'long',
@@ -45,7 +56,9 @@ function spostaGiorni(iso: string, giorni: number): string {
  * Registro delle ore delle macchine (voce 1.16c): per cantiere e settimana, una griglia mezzi × giorni. Le ore sono
  * le stesse del rapportino del giorno (una riga per mezzo e giorno). Il costo lo calcola la Contabilità, solo per i
  * mezzi di proprietà (ore × costo orario); i noleggi restano a canone. Le ore del caposquadra sono una proposta in
- * attesa di conferma: il capocantiere le conferma o le corregge, e solo allora contano (voce 1.16g).
+ * attesa di conferma: il capocantiere le conferma o le corregge, e solo allora contano (voce 1.16g). Per ogni cantiere
+ * si sceglie se segnarle ogni giorno, a settimana o al mese (voce 1.16l): con settimana o mese si scrive il totale e
+ * l'app lo divide sui giorni lavorativi del calendario del cantiere, salvando comunque una riga per mezzo e giorno.
  */
 @Component({
   selector: 'app-ore-attrezzature',
@@ -53,6 +66,7 @@ function spostaGiorni(iso: string, giorni: number): string {
     FormsModule,
     RouterLink,
     MatButtonModule,
+    MatButtonToggleModule,
     MatFormFieldModule,
     MatIconModule,
     MatSelectModule,
@@ -68,12 +82,31 @@ function spostaGiorni(iso: string, giorni: number): string {
       </div>
 
       <div class="comandi">
-        <div class="settimana" role="group" aria-label="Settimana">
+        @if (siteId()) {
+          <div class="modo">
+            <span class="modo-etichetta" id="t-modo">Come segni le ore</span>
+            @if (puoConfermare()) {
+              <mat-button-toggle-group
+                aria-labelledby="t-modo"
+                hideSingleSelectionIndicator
+                [value]="modo()"
+                (change)="cambiaModo($event.value)"
+              >
+                @for (m of modi; track m.valore) {
+                  <mat-button-toggle [value]="m.valore">{{ m.etichetta }}</mat-button-toggle>
+                }
+              </mat-button-toggle-group>
+            } @else {
+              <strong>{{ etichettaModo() }}</strong>
+            }
+          </div>
+        }
+        <div class="settimana" role="group" [attr.aria-label]="alMese() ? 'Mese' : 'Settimana'">
           <button
             mat-icon-button
             type="button"
-            (click)="sposta(-7)"
-            aria-label="Settimana precedente"
+            (click)="sposta(-1)"
+            [attr.aria-label]="alMese() ? 'Mese precedente' : 'Settimana precedente'"
           >
             <mat-icon>chevron_left</mat-icon>
           </button>
@@ -81,14 +114,14 @@ function spostaGiorni(iso: string, giorni: number): string {
           <button
             mat-icon-button
             type="button"
-            (click)="sposta(7)"
-            aria-label="Settimana successiva"
+            (click)="sposta(1)"
+            [attr.aria-label]="alMese() ? 'Mese successivo' : 'Settimana successiva'"
           >
             <mat-icon>chevron_right</mat-icon>
           </button>
           @if (!questaSettimana()) {
-            <button mat-button type="button" (click)="lunedi.set(settimanaDi(oggi)[0])">
-              Questa settimana
+            <button mat-button type="button" (click)="inizio.set(oggi)">
+              {{ alMese() ? 'Questo mese' : 'Questa settimana' }}
             </button>
           }
         </div>
@@ -161,6 +194,69 @@ function spostaGiorni(iso: string, giorni: number): string {
           <p>Su questo cantiere non ci sono mezzi con scheda.</p>
           <a mat-button routerLink="/attrezzature/inventario">Vai all'inventario di cantiere</a>
         </div>
+      } @else if (perPeriodo()) {
+        <div class="griglia-contenitore">
+          <table class="griglia periodo-tabella">
+            <thead>
+              <tr>
+                <th scope="col" class="mezzo">Mezzo</th>
+                <th scope="col" class="totale-periodo">
+                  Ore {{ alMese() ? 'del mese' : 'della settimana' }}
+                </th>
+                <th scope="col" class="divise">Divise sui giorni lavorativi</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of righe(); track r.id) {
+                <tr>
+                  <th scope="row" class="mezzo">
+                    <span>{{ r.nome }}</span>
+                    <span class="origine">{{ r.origine }}</span>
+                  </th>
+                  <td class="totale-periodo" [class.in-attesa]="inAttesa(r.id)">
+                    @if (puoScrivere() && (r.presente || scritteRiga(r.id))) {
+                      <input
+                        class="cella"
+                        type="number"
+                        min="0"
+                        [attr.max]="lavorativi().length * 24"
+                        step="0.25"
+                        inputmode="decimal"
+                        [value]="scritteRiga(r.id) || ''"
+                        (change)="segnaTotale(r.id, $event)"
+                        [attr.aria-label]="
+                          r.nome +
+                          ', ore ' +
+                          (alMese() ? 'del mese' : 'della settimana') +
+                          (inAttesa(r.id) ? ', in attesa di conferma' : '')
+                        "
+                      />
+                    } @else {
+                      {{ scritteRiga(r.id) || '' }}
+                    }
+                    @if (inAttesa(r.id)) {
+                      <span class="etichetta-attesa">in attesa</span>
+                    }
+                  </td>
+                  <td class="divise">{{ divisione(r.id) }}</td>
+                </tr>
+              }
+            </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row" class="mezzo">Totale</th>
+                <td class="totale-periodo">{{ totale() }} h</td>
+                <td class="divise"></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <p class="nota">
+          {{ lavorativi().length }} giorni lavorativi secondo il calendario del cantiere. Il totale
+          si divide in parti uguali, a quarti d'ora, e riscrive tutte le ore del periodo: ogni
+          rapportino mostra le ore del suo giorno. Il totale in basso conta solo le ore confermate;
+          il costo entra nei costi del cantiere solo per i mezzi di proprietà.
+        </p>
       } @else {
         <div class="griglia-contenitore">
           <table class="griglia">
@@ -252,6 +348,22 @@ function spostaGiorni(iso: string, giorni: number): string {
     }
     .cantiere {
       min-width: 260px;
+    }
+    .modo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font: var(--mat-sys-body-medium);
+    }
+    .modo-etichetta {
+      color: var(--mat-sys-on-surface-variant);
+    }
+    .periodo-tabella .totale-periodo {
+      width: 160px;
+    }
+    .periodo-tabella .divise {
+      text-align: left;
+      color: var(--mat-sys-on-surface-variant);
     }
     .settimana {
       display: flex;
@@ -407,9 +519,12 @@ export class OreAttrezzaturePage implements OnInit {
   private readonly daGestire = inject(DaGestireAttrezzatureService);
 
   protected readonly oggi = oggiIso();
-  protected readonly settimanaDi = settimanaDi;
   protected readonly siteId = this.corrente.id;
-  protected readonly lunedi = signal(settimanaDi(oggiIso())[0]);
+  protected readonly modi = MODI;
+  /** Un giorno qualsiasi del periodo mostrato: la settimana o il mese che lo contiene. */
+  protected readonly inizio = signal(oggiIso());
+  protected readonly modo = signal<ModoOre>('daily');
+  private readonly calendario = signal<Calendario>(CALENDARIO_PREDEFINITO);
   protected readonly mezzi = signal<Attrezzatura[]>([]);
   protected readonly ore = signal<OraMacchina[]>([]);
   protected readonly offline = signal(false);
@@ -428,10 +543,22 @@ export class OreAttrezzaturePage implements OnInit {
       .filter((o) => o.pending)
       .sort((a, b) => a.workDate.localeCompare(b.workDate)),
   );
-  protected readonly giorni = computed(() => settimanaDi(this.lunedi()));
+  protected readonly alMese = computed(() => this.modo() === 'monthly');
+  protected readonly perPeriodo = computed(() => this.modo() !== 'daily');
+  protected readonly etichettaModo = computed(
+    () => MODI.find((m) => m.valore === this.modo())?.etichetta ?? '',
+  );
+  protected readonly giorni = computed(() =>
+    this.alMese() ? meseDi(this.inizio()) : settimanaDi(this.inizio()),
+  );
+  /** Giorni lavorativi del periodo secondo il calendario del cantiere (voce 1.16l). */
+  protected readonly lavorativi = computed(() => lavorativiDi(this.giorni(), this.calendario()));
   protected readonly questaSettimana = computed(() => this.giorni().includes(this.oggi));
   protected readonly periodo = computed(() => {
     const g = this.giorni();
+    if (this.alMese()) {
+      return MESE.format(data(g[0]));
+    }
     return `${PERIODO.format(data(g[0])).replace(/ \d{4}$/, '')} – ${PERIODO.format(data(g[6]))}`;
   });
   /** Mezzi del cantiere, più quelli con ore in settimana anche se non ci sono più (es. resi). */
@@ -471,9 +598,15 @@ export class OreAttrezzaturePage implements OnInit {
   constructor() {
     effect(() => {
       const siteId = this.siteId();
-      const lunedi = this.lunedi();
+      const giorni = this.giorni();
       if (siteId) {
-        untracked(() => void this.carica(siteId, lunedi));
+        untracked(() => void this.carica(siteId, giorni));
+      }
+    });
+    effect(() => {
+      const siteId = this.siteId();
+      if (siteId) {
+        untracked(() => void this.caricaImpostazione(siteId));
       }
     });
   }
@@ -532,12 +665,93 @@ export class OreAttrezzaturePage implements OnInit {
     await this.daGestire.aggiornaDopoInvio();
     const siteId = this.siteId();
     if (siteId) {
-      void this.carica(siteId, this.lunedi());
+      void this.carica(siteId, this.giorni());
     }
   }
 
-  protected sposta(giorni: number): void {
-    this.lunedi.update((l) => spostaGiorni(l, giorni));
+  /** Settimana o mese precedente (-1) o successivo (+1). */
+  protected sposta(verso: 1 | -1): void {
+    if (this.alMese()) {
+      const [a, m] = this.giorni()[0].split('-').map(Number);
+      this.inizio.set(oggiIso(new Date(a, m - 1 + verso, 1, 12)));
+    } else {
+      this.inizio.update((g) => spostaGiorni(g, 7 * verso));
+    }
+  }
+
+  protected async cambiaModo(modo: ModoOre): Promise<void> {
+    const siteId = this.siteId();
+    if (!siteId || modo === this.modo()) {
+      return;
+    }
+    this.modo.set(modo);
+    await this.service.salvaModo(siteId, modo);
+  }
+
+  /** Ore scritte per il mezzo nel periodo (anche le proposte): è il valore da cui parte la casella del totale. */
+  protected scritteRiga(equipmentId: string): number {
+    return totaleOre(this.ore().filter((o) => o.equipmentId === equipmentId));
+  }
+
+  protected inAttesa(equipmentId: string): boolean {
+    return this.ore().some((o) => o.equipmentId === equipmentId && o.pending);
+  }
+
+  /** Come il totale si divide sui giorni, in breve: «6 h al giorno per 5 giorni» o «6,25 h · 6 h …». */
+  protected divisione(equipmentId: string): string {
+    const righe = this.ore().filter((o) => o.equipmentId === equipmentId);
+    if (!righe.length) {
+      return '';
+    }
+    const valori = [...new Set(righe.map((o) => o.hours))].sort((a, b) => b - a);
+    const n = righe.length;
+    const giorni = n === 1 ? '1 giorno' : `${n} giorni`;
+    return valori.length === 1
+      ? `${String(valori[0]).replace('.', ',')} h al giorno per ${giorni}`
+      : `da ${String(valori.at(-1)).replace('.', ',')} a ${String(valori[0]).replace('.', ',')} h al giorno, ${giorni}`;
+  }
+
+  /** Totale del periodo cambiato (voce 1.16l): diviso sui giorni lavorativi, riscrive tutto il periodo. */
+  protected async segnaTotale(equipmentId: string, evento: Event): Promise<void> {
+    const campo = evento.target as HTMLInputElement;
+    const siteId = this.siteId();
+    if (!siteId) {
+      return;
+    }
+    const prima = this.scritteRiga(equipmentId);
+    const testo = campo.value.trim().replace(',', '.');
+    const totale = testo === '' ? 0 : Number(testo);
+    if (!Number.isFinite(totale) || totale < 0) {
+      campo.value = prima ? String(prima) : '';
+      this.avvisi.avvisa('Scrivi un numero di ore');
+      return;
+    }
+    const giorni = this.giorni();
+    const esito = await this.service.segnaPeriodo(
+      this.ore(),
+      { equipmentId, siteId, giorni, lavorativi: this.lavorativi() },
+      totale,
+    );
+    if ('errore' in esito) {
+      campo.value = prima ? String(prima) : '';
+      this.avvisi.avvisa(esito.errore);
+      return;
+    }
+    this.ore.set(esito.ore.filter((o) => giorni.includes(o.workDate)));
+    campo.value = this.scritteRiga(equipmentId) ? String(this.scritteRiga(equipmentId)) : '';
+    await this.service.invia();
+    if (this.puoConfermare()) {
+      void this.daGestire.aggiorna();
+    }
+    void this.carica(siteId, giorni);
+  }
+
+  private async caricaImpostazione(siteId: string): Promise<void> {
+    const { mode, calendario } = await this.service.loadImpostazione(siteId);
+    if (this.siteId() === siteId) {
+      this.calendario.set(calendario);
+      this.modo.set(mode);
+    }
   }
 
   /** Cella cambiata: ore valide → segna; vuota o zero → toglie le ore di quel giorno. */
@@ -589,14 +803,18 @@ export class OreAttrezzaturePage implements OnInit {
     if (this.puoConfermare()) {
       void this.daGestire.aggiorna();
     }
-    void this.carica(siteId, this.lunedi());
+    void this.carica(siteId, this.giorni());
   }
 
-  private async carica(siteId: string, lunedi: string): Promise<void> {
+  private async carica(siteId: string, giorni: readonly string[]): Promise<void> {
     this.caricamento.set(true);
     try {
-      const { ore, offline } = await this.service.load(siteId, lunedi, spostaGiorni(lunedi, 6));
-      if (this.siteId() === siteId && this.lunedi() === lunedi) {
+      const { ore, offline } = await this.service.load(
+        siteId,
+        giorni[0],
+        giorni[giorni.length - 1],
+      );
+      if (this.siteId() === siteId && this.giorni() === giorni) {
         this.ore.set(ore);
         this.offline.set(offline);
       }

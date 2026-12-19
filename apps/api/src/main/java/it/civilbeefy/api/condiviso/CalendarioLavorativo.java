@@ -37,6 +37,19 @@ public final class CalendarioLavorativo {
         this.chiusure = List.copyOf(chiusure);
     }
 
+    /** Giorni della settimana lavorati (ISO: 1 = lunedì … 7 = domenica), in ordine. */
+    public List<Integer> giorniSettimana() {
+        return giorniSettimana.stream().sorted().toList();
+    }
+
+    public boolean festivitaNazionali() {
+        return festivitaNazionali;
+    }
+
+    public List<Chiusura> chiusure() {
+        return chiusure;
+    }
+
     public boolean lavorativo(LocalDate giorno) {
         if (!giorniSettimana.contains(giorno.getDayOfWeek().getValue())) {
             return false;

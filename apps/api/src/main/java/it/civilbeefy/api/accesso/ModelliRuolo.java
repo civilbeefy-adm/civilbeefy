@@ -48,6 +48,8 @@ public final class ModelliRuolo {
 
     /** Segnare le ore dei mezzi nel registro delle ore (voce 1.16c, decisione di Alex del 14/12/2026). */
     private static final Set<String> ORE_MEZZI = Set.of("attrezzature-ore:edit");
+    /** Oggi e Rapportino, in sola lettura: le due voci della barra in basso sul telefono (voce 4.7c). */
+    private static final Set<String> BARRA_TELEFONO = Set.of("home-oggi:view", "rapportini-giorno:view");
 
     /** Registrare carichi e rifornimenti di gasolio, senza prezzi (voce 1.16d, decisione di Alex del 14/12/2026). */
     private static final Set<String> GASOLIO = Set.of("attrezzature-gasolio:view", "attrezzature-gasolio:edit");
@@ -143,11 +145,12 @@ public final class ModelliRuolo {
             // Versione 6 (caposquadra): segna le ore dei mezzi del cantiere nel registro delle ore (voce 1.16c).
             // Versione 7 (caposquadra) e 6 (operaio): registrano carichi e rifornimenti di gasolio, senza prezzi
             // (decisione di Alex del 14/12/2026, voce 1.16d).
-            // Versione 9 (caposquadra) e 8 (operaio): non vedono le richieste di offerta (voce 1.18b, decisione 2).
-            new ModelloRuolo("caposquadra", 9, "Caposquadra", conAllegati(senza(unisci(unisci(VociMenu.modifica(
-                    Area.LAVORO, Area.SQUADRA), VociMenu.consultazione(Area.CANTIERE)), unisci(unisci(SEGNALA,
-                    ORE_MEZZI), GASOLIO)), VEDE_OFFERTE)), "assigned"),
-            new ModelloRuolo("operaio", 8, "Operaio", conAllegati(senza(unisci(unisci(VociMenu.modifica(Area.LAVORO),
+            // Versione 9 (caposquadra): vede Oggi e il rapportino del giorno, per la barra in basso sul telefono (voce 4.7c).
+            // Né lui né l'operaio vedono le richieste di offerta (voce 1.18b, decisione 2).
+            new ModelloRuolo("caposquadra", 9, "Caposquadra", conAllegati(senza(unisci(unisci(VociMenu.modifica(Area.LAVORO,
+                    Area.SQUADRA), VociMenu.consultazione(Area.CANTIERE)), unisci(unisci(SEGNALA, ORE_MEZZI),
+                    unisci(GASOLIO, BARRA_TELEFONO))), VEDE_OFFERTE)), "assigned"),
+            new ModelloRuolo("operaio", 7, "Operaio", conAllegati(senza(unisci(unisci(VociMenu.modifica(Area.LAVORO),
                     VociMenu.consultazione(Area.CANTIERE)), unisci(SEGNALA, GASOLIO)), VEDE_OFFERTE)), "assigned"),
             // Nessun permesso finché non si decide cosa può fare un subappaltatore o un cottimista.
             modello("subappaltatore", "Subappaltatore / Cottimista", Set.of()));
