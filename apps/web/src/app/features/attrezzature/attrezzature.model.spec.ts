@@ -13,6 +13,9 @@ import {
   maturato,
   scadenze,
   testoScadenza,
+  dividiOre,
+  lavorativiDi,
+  meseDi,
 } from './attrezzature.model';
 
 const oggi = new Date(2026, 11, 10, 9);
@@ -162,5 +165,51 @@ describe('ore da confermare (1.16g)', () => {
 
   it('una copia locale salvata prima della voce 1.16g vale come confermata', () => {
     expect(oreConfermate({ hours: 5 })).toBe(5);
+  });
+});
+
+describe('ore a settimana o al mese (1.16l)', () => {
+  const settimana = settimanaDi('2026-12-16');
+
+  it('30 ore a settimana sulla gru diventano 6 ore al giorno da lunedì a venerdì', () => {
+    const giorni = lavorativiDi(settimana);
+    expect(giorni).toEqual(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18']);
+    expect([...dividiOre(30, giorni)!.values()]).toEqual([6, 6, 6, 6, 6]);
+  });
+
+  it('i quarti che avanzano vanno ai primi giorni e la somma torna il totale', () => {
+    const divise = dividiOre(31, lavorativiDi(settimana))!;
+    expect([...divise.values()]).toEqual([6.25, 6.25, 6.25, 6.25, 6]);
+    expect([...divise.values()].reduce((a, b) => a + b, 0)).toBe(31);
+  });
+
+  it('salta festivi e chiusure del calendario del cantiere', () => {
+    // Settimana di Natale 2026: il 25 e il 26 sono festivi (il 26 è sabato).
+    const natale = lavorativiDi(settimanaDi('2026-12-23'));
+    expect(natale).toEqual(['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24']);
+    const cal: Calendario = {
+      workDays: [1, 2, 3, 4, 5, 6],
+      nationalHolidays: true,
+      closures: [{ from: '2026-12-14', to: '2026-12-15', label: 'Maltempo' }],
+    };
+    expect(lavorativiDi(settimana, cal)).toEqual([
+      '2026-12-16',
+      '2026-12-17',
+      '2026-12-18',
+      '2026-12-19',
+    ]);
+  });
+
+  it('un mese ha tutti i suoi giorni, anche febbraio', () => {
+    expect(meseDi('2026-12-16')).toHaveLength(31);
+    expect(meseDi('2028-02-03').at(-1)).toBe('2028-02-29');
+    expect(lavorativiDi(meseDi('2026-12-01'))).toHaveLength(21);
+  });
+
+  it('rifiuta più di 24 ore al giorno o un periodo senza giorni lavorativi; 0 toglie tutto', () => {
+    expect(dividiOre(121, lavorativiDi(settimana))).toBeNull();
+    expect(dividiOre(8, [])).toBeNull();
+    expect(dividiOre(0, lavorativiDi(settimana))!.size).toBe(0);
+    expect([...dividiOre(0.5, lavorativiDi(settimana))!.values()]).toEqual([0.25, 0.25]);
   });
 });
