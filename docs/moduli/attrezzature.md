@@ -39,6 +39,12 @@ litro). La **giacenza** non si salva: è carichi meno rifornimenti. Il server la
 bloccata durante il controllo): un rifornimento non supera il gasolio in cisterna, un carico non la fa traboccare, un
 carico già dato ai mezzi non si riduce né si cancella, la capacità non scende sotto la giacenza, una cisterna con
 movimenti non si toglie. Cisterna e tipo di un movimento non cambiano dopo la creazione.
+**Travaso** (**V48**, 1.16i): `kind = 'transfer'` con `target_tank_id`, la cisterna di arrivo (stesso cantiere, diversa
+da quella di partenza, non cambia dopo la creazione). Un solo movimento: toglie i litri da `tank_id` e li aggiunge a
+`target_tank_id`; il server blocca le due cisterne sempre nello stesso ordine e controlla la giacenza di tutte e due
+(partenza non sotto zero, arrivo non oltre la capacità, anche quando si corregge o si cancella il travaso). Niente
+mezzo, prezzo né fornitore: il gasolio resta sul cantiere e non entra di nuovo nei costi (contano solo i carichi).
+Una cisterna che ha ricevuto un travaso non si toglie; la notifica di riserva vale per tutte e due.
 
 Tabella `equipment_reports` (**V22**, segnalazioni): `equipment_id`, `site_id`, `kind` (`fault` guasto /
 `maintenance` manutenzione da fare / `request` intervento da richiedere), `description`, foto (allegati,
@@ -187,6 +193,11 @@ Decisioni di Alex del 16/12/2026 (da costruire; dove cambiano una regola già fa
     Le ore segnate prima di questa voce restano confermate.
 21. **Travaso** tra due cisterne dello stesso cantiere: aggiorna i litri di tutte e due, con gli stessi limiti di
     giacenza e capacità; compare nell'export Excel.
+    **Fatto (voce 1.16i, 19/12/2026)**: su ogni cisterna, quando sul cantiere ce ne sono almeno due, il pulsante
+    «Travasa» apre «Travasa in un'altra cisterna» (dalla cisterna, alla cisterna, data, litri, note) con il limite
+    mostrato nel campo (il minore tra il gasolio in partenza e lo spazio in arrivo). Lo registra chi registra carichi
+    e rifornimenti (`attrezzature-gasolio:edit`); l'Amministrativo, che ha solo i prezzi, no. Nell'elenco dei
+    movimenti è «Travaso · A → B»; nell'export Excel tipo «Travaso» e cisterna «A → B».
 22. **Import da Excel** delle attrezzature entra nelle prove di fine dicembre: una riga con una matricola già presente
     aggiorna il mezzo invece di duplicarlo. Le fatture di manutenzione restano con Fornitori.
     **Fatta (voce 1.16h, 18/12/2026)**: nel «Parco di proprietà» il pulsante «Excel» esporta le attrezzature mostrate
@@ -204,6 +215,13 @@ Decisioni di Alex del 16/12/2026 (da costruire; dove cambiano una regola già fa
     è la stessa dell'import del personale (1.12i), ora in comune.
 23. **Impegni in conflitto senza rete**: vale il primo arrivato; l'altro riceve un avviso e il suo carico resta «da
     rivedere» (oggi viene solo rifiutato e compare tra i conflitti).
+    **Fatto (voce 1.16m, 19/12/2026)**: il server risponde al secondo carico con un 409 «già impegnato» (`type`
+    `urn:civil-beefy:gia-impegnato`, motivo nel `detail`, es. «Escavatore è già tutta su altri cantieri»). Sul telefono
+    di chi l'ha fatto il carico non riparte da solo: arriva l'avviso, il mezzo non risulta più sul suo cantiere e in
+    cima all'Inventario compare «Da rivedere · Escavatore» con **Riprova** (se nel frattempo il mezzo si è liberato) e
+    **Rinuncia**; le stesse scelte stanno nella finestra «Modifiche da rivedere» dell'indicatore di sincronizzazione.
+    **Scelta di Alex del 19/12/2026**: il carico da rivedere resta **solo sul dispositivo di chi l'ha fatto**, senza
+    tabelle né notifiche sul server (ufficio e manager non lo vedono).
 24. **Notifiche**: segnalazioni aperte e ore da approvare si vedono con il numero in cerchio rosso.
     **Fatta (voce 1.16g)**: numero rosso sulla voce «Ore attrezzature» (ore in attesa di conferma sui cantieri del
     proprio ambito, per chi le conferma) e sulla voce «Segnalazioni» (segnalazioni **nuove**, non ancora prese in
@@ -248,6 +266,11 @@ della stessa azienda, costi nascosti a chi non li vede), pagine con Dexie e outb
 `fuel:price`, isolamento tra aziende, `DELETE` ripetuto, costo litri × prezzo), pagina Registro gasolio con export;
 risposte del 15/12/2026: test dei carichi con il prezzo (Capocantiere sì, Caposquadra e Operaio no, altra azienda no)
 e della notifica di riserva (una sola sotto il 20%, di nuovo dopo la risalita, solo ai capocantiere).
+1.16i: migrazione V48, test (500 litri da A con 2.000 a B con 1.000 lasciano 1.500 e 1.500; rifiutati oltre la
+giacenza, oltre la capacità, nella stessa cisterna, verso un altro cantiere e dall'Amministrativo; arrivo non
+modificabile; cisterna di arrivo che non si toglie; travaso già usato non cancellabile), test del calcolo della giacenza.
+1.16m: nessuna migrazione; test del server (il secondo carico dello stesso mezzo riceve 409 «già impegnato» con il
+motivo) e della outbox (voce da rivedere con avviso, non rimandata da sola, «Riprova» e «Rinuncia»).
 1.16g: migrazione V43, test (proposta del caposquadra senza costo, conferma del capocantiere che entra nei costi,
 correzione proposta che lascia valido il valore confermato, il caposquadra non cancella ore confermate, numeri del
 menu per ambito e per azienda), registro e rapportino con le righe in attesa.

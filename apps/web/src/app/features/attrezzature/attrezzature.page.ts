@@ -6,10 +6,13 @@ import {
   OnInit,
   afterNextRender,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
+import { SincronizzazioneService } from '../../core/sincronizzazione/sincronizzazione.service';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -55,7 +58,7 @@ import {
   testoScadenza,
 } from './attrezzature.model';
 import { RigaImportAttrezzatura, esportaParco, righeImport } from './attrezzature.excel';
-import { AttrezzatureService } from './attrezzature.service';
+import { AttrezzatureService, CaricoDaRivedere } from './attrezzature.service';
 import { CaricaDialog, DatiDialogoCarica, EsitoDialogoCarica } from './carica.dialog';
 import { CantiereCorrenteService } from '../../core/cantiere-corrente/cantiere-corrente.service';
 
@@ -161,6 +164,25 @@ export function gravita(a: Attrezzatura): number {
               <mat-icon aria-hidden="true">cloud_off</mat-icon>Sei offline: vedi i dati dell'ultimo
               aggiornamento. Le modifiche partono quando torna la rete.
             </p>
+          }
+
+          @if (modo === 'inventario' && daRivedereQui().length) {
+            <section class="da-rivedere" role="alert" aria-label="Carichi da rivedere">
+              @for (c of daRivedereQui(); track c.entryId) {
+                <div class="riga-rivedere">
+                  <mat-icon aria-hidden="true">sync_problem</mat-icon>
+                  <p>
+                    <strong>Da rivedere · {{ nomeMezzo(c.equipmentId) }}</strong>
+                    <span
+                      >Il carico fatto senza rete non è entrato: {{ c.motivo }}. Un altro cantiere è
+                      arrivato prima.</span
+                    >
+                  </p>
+                  <button mat-button (click)="rivedi(c, 'rinuncia')">Rinuncia</button>
+                  <button mat-flat-button (click)="rivedi(c, 'riprova')">Riprova</button>
+                </div>
+              }
+            </section>
           }
 
           @if (modo === 'inventario' && !cantiere()) {
@@ -389,6 +411,32 @@ export function gravita(a: Attrezzatura): number {
       background: var(--mat-sys-surface-container-high);
       color: var(--mat-sys-on-surface-variant);
     }
+    .da-rivedere {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 0 0 16px;
+    }
+    .riga-rivedere {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      padding: 12px 16px;
+      border-radius: var(--mat-sys-corner-medium);
+      background: var(--mat-sys-error-container);
+      color: var(--mat-sys-on-error-container);
+    }
+    .riga-rivedere p {
+      flex: 1 1 240px;
+      display: flex;
+      flex-direction: column;
+      margin: 0;
+      font: var(--mat-sys-body-medium);
+    }
+    .riga-rivedere strong {
+      font: var(--mat-sys-title-small);
+    }
     .col-nome {
       display: flex;
       align-items: center;
@@ -543,6 +591,7 @@ export class AttrezzaturePage implements OnInit {
   private readonly profile = inject(ProfiloService);
   private readonly dialog = inject(MatDialog);
   private readonly avvisi = inject(AvvisiService);
+  private readonly sync = inject(SincronizzazioneService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -567,6 +616,12 @@ export class AttrezzaturePage implements OnInit {
   readonly caricamento = signal(true);
   readonly offline = signal(false);
   readonly tutte = signal<Attrezzatura[]>([]);
+  /** Carichi fatti senza rete e arrivati dopo quelli di un altro cantiere (voce 1.16m). */
+  private readonly daRivedere = signal<CaricoDaRivedere[]>([]);
+  readonly daRivedereQui = computed(() =>
+    this.daRivedere().filter((c) => c.siteId === this.cantiere()),
+  );
+
   readonly segnalazioni = signal<Segnalazione[]>([]);
   readonly cantieri = signal<Opzione[]>([]);
   private readonly calendari = signal<Map<string, Calendario>>(new Map());
@@ -814,6 +869,39 @@ export class AttrezzaturePage implements OnInit {
       this.segnalazioni.set((await this.service.segnalazioni()).segnalazioni);
     } catch {
       this.segnalazioni.set([]);
+    }
+  }
+
+  constructor() {
+    // Quando la coda trova un carico respinto, la pagina lo mostra e si ricarica dal server: il mezzo non risulta
+    // più sul cantiere, perché lo ha il primo arrivato.
+    effect(() => {
+      this.sync.conflicts();
+      untracked(() => void this.aggiornaDaRivedere());
+    });
+  }
+
+  nomeMezzo(id: string): string {
+    return this.tutte().find((a) => a.id === id)?.name ?? 'Attrezzatura';
+  }
+
+  async rivedi(c: CaricoDaRivedere, scelta: 'riprova' | 'rinuncia'): Promise<void> {
+    await this.service.rivedi(c, scelta);
+    await this.aggiornaDaRivedere();
+    await this.ricarica();
+    if (scelta === 'rinuncia') {
+      this.avvisi.avvisa(`Carico di ${this.nomeMezzo(c.equipmentId)} tolto`);
+    } else if (!this.daRivedere().some((x) => x.equipmentId === c.equipmentId)) {
+      this.avvisi.avvisa(`${this.nomeMezzo(c.equipmentId)} caricato sul cantiere`);
+    }
+  }
+
+  private async aggiornaDaRivedere(): Promise<void> {
+    const prima = this.daRivedere().length;
+    const ora = await this.service.carichiDaRivedere();
+    this.daRivedere.set(ora);
+    if (ora.length > prima && this.modo === 'inventario') {
+      await this.ricarica();
     }
   }
 

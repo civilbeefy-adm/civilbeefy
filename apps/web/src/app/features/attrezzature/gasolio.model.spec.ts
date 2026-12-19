@@ -29,6 +29,17 @@ describe('registro gasolio', () => {
     expect(giacenza('t2', lista)).toBe(500);
   });
 
+  it('il travaso toglie dalla cisterna di partenza e aggiunge a quella di arrivo (voce 1.16i)', () => {
+    const lista = [
+      mov({ kind: 'load', liters: 2000, equipmentId: null }),
+      mov({ tankId: 't2', kind: 'load', liters: 1000, equipmentId: null }),
+      mov({ kind: 'transfer', liters: 500, equipmentId: null, targetTankId: 't2' }),
+    ];
+    expect(giacenza('t1', lista)).toBe(1500);
+    expect(giacenza('t2', lista)).toBe(1500);
+    expect(consumi(lista)).toEqual([]);
+  });
+
   it('sotto il 20% della capacità la cisterna è in riserva', () => {
     expect(inRiserva({ capacityLiters: 1000, stockLiters: 199 })).toBe(true);
     expect(inRiserva({ capacityLiters: 1000, stockLiters: 200 })).toBe(false);

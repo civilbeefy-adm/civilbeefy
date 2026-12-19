@@ -258,8 +258,11 @@ class CruscottoControllerTest extends TestIntegrazioneBase {
         // Con i permessi di Numeri e Costi, comunque solo il suo cantiere.
         mvc.perform(get("/api/dashboard/numbers").with(capocantiere("home-numeri:view")))
                 .andExpect(jsonPath("$.amount").value(1000000.0)).andExpect(jsonPath("$.sites.length()").value(1));
+        // 8 h × 30 + 5 q × 10 su C1, più la gru di oggi solo se è un giorno lavorativo (di sabato e domenica no).
+        BigDecimal gru = CostoNoleggio.costo(BigDecimal.valueOf(100), "day", oggi, oggi, CalendarioLavorativo.PREDEFINITO);
         mvc.perform(get("/api/dashboard/operating-costs").with(capocantiere("home-costi:view")))
-                .andExpect(jsonPath("$.total").value(390.0));
+                .andExpect(jsonPath("$.total").value(BigDecimal.valueOf(290).add(gru)
+                        .setScale(2, RoundingMode.HALF_UP).doubleValue()));
     }
 
     @Test

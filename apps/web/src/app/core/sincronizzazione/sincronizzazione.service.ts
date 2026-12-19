@@ -6,6 +6,7 @@ import { API_URL } from '../api/api-url';
 import { AutenticazioneService } from '../autenticazione/autenticazione.service';
 import { ProfiloService } from '../profilo/profilo.service';
 import { LOCAL_DB, DbLocale, OutboxEntry, OutboxOperation } from '../../db/db-locale';
+import { AvvisiService } from '../../shared/avvisi';
 import { uuidv7 } from '../../shared/uuid';
 
 /** Payload di una modifica: contiene sempre l'id (UUID generato dal client) dell'entità. */
@@ -75,6 +76,8 @@ function localTable(db: DbLocale, entity: string): Table<LocalRow, string> | nul
  *   `create`/`update` → `PUT {api}/{entity}/{id}` (idempotente), `delete` → `DELETE {api}/{entity}/{id}`.
  *   Errori di rete, 5xx, 401, 408 e 429 fermano l'invio (si riprova dopo); gli altri 4xx sono
  *   errori definitivi: la voce resta in coda con `lastError` e l'invio prosegue con le successive.
+ *   Un 409 «già impegnato» (voce 1.16m: un altro è arrivato prima sulla stessa risorsa) lascia la voce
+ *   «da rivedere»: non riparte da sola, l'utente riceve un avviso e sceglie con `rivedi()`.
  * - `pullChanges()` scarica le modifiche remote da `GET /api/sync/changes`, a partire dal cursore
  *   salvato in `syncState`, e le applica alle tabelle Dexie locali (tombstone → `bulkDelete`, resto
  *   → `bulkPut`). Un id ancora in coda nella outbox non viene toccato: vince la modifica locale non
@@ -95,7 +98,10 @@ export class SincronizzazioneService {
 
   /** Voci in attesa di invio. */
   readonly pending = signal(0);
-  /** Voci rifiutate dal server perché il record è cambiato: aspettano la scelta dell'utente (ADR 0029). */
+  /**
+   * Voci che aspettano la scelta dell'utente: rifiutate perché il record è cambiato (ADR 0029) o perché un altro ha
+   * già preso la stessa risorsa («da rivedere», voce 1.16m).
+   */
   readonly conflicts = signal(0);
   /**
    * Perché l'ultimo invio non è andato a buon fine (testo per l'utente), oppure `null`: sessione
@@ -302,15 +308,44 @@ export class SincronizzazioneService {
 
   async refreshPending(): Promise<void> {
     this.pending.set(await this.db.outbox.count());
-    this.conflicts.set(await this.db.outbox.filter((e) => !!e.conflict).count());
+    this.conflicts.set(await this.db.outbox.filter(inAttesaDiScelta).count());
   }
 
-  /** Modifiche rifiutate per conflitto di versione, in ordine di creazione. */
+  /** Modifiche in conflitto di versione o da rivedere, in ordine di creazione. */
   conflitti(): Promise<OutboxEntry[]> {
-    return this.db.outbox
-      .orderBy('createdAt')
-      .filter((e) => !!e.conflict)
-      .toArray();
+    return this.db.outbox.orderBy('createdAt').filter(inAttesaDiScelta).toArray();
+  }
+
+  /** Modifiche di un'entità rifiutate perché un altro è arrivato prima (voce 1.16m). */
+  async daRivedere(entity: string): Promise<OutboxEntry[]> {
+    return (await this.db.outbox.where('entity').equals(entity).sortBy('createdAt')).filter(
+      (e) => !!e.daRivedere,
+    );
+  }
+
+  /**
+   * Decide una modifica «da rivedere» (voce 1.16m): `riprova` la rimanda (la risorsa potrebbe essersi liberata),
+   * `rinuncia` la toglie dalla coda insieme alle modifiche successive dello stesso record; la copia locale torna
+   * quella del server al prossimo caricamento.
+   */
+  async rivedi(entryId: string, scelta: 'riprova' | 'rinuncia'): Promise<void> {
+    const entry = await this.db.outbox.get(entryId);
+    if (!entry?.daRivedere) {
+      return;
+    }
+    if (scelta === 'riprova') {
+      await this.db.outbox.update(entryId, { daRivedere: undefined, lastError: undefined });
+    } else {
+      const id = (entry.payload as OutboxPayload).id;
+      const sameRecord = (
+        await this.db.outbox.where('entity').equals(entry.entity).toArray()
+      ).filter((e) => (e.payload as OutboxPayload).id === id);
+      await this.db.outbox.bulkDelete(sameRecord.map((e) => e.id));
+    }
+    await this.refreshPending();
+    if (scelta === 'riprova') {
+      await this.flush();
+    }
   }
 
   /**
@@ -352,14 +387,15 @@ export class SincronizzazioneService {
     const entries = await this.db.outbox.orderBy('createdAt').toArray();
     // Un record in conflitto blocca le sue modifiche successive: l'utente deve prima scegliere.
     const key = (e: OutboxEntry) => `${e.entity}/${(e.payload as OutboxPayload).id}`;
-    const inConflict = new Set(entries.filter((e) => e.conflict).map(key));
+    const inConflict = new Set(entries.filter(inAttesaDiScelta).map(key));
+    const respinte: string[] = [];
     // Una voce ancora annullabile (`nonPrimaDi` futuro) trattiene anche le successive dello stesso record.
     const adesso = Date.now();
     const inAttesa = new Set(
       entries.filter((e) => e.nonPrimaDi && Date.parse(e.nonPrimaDi) > adesso).map(key),
     );
     for (const queued of entries) {
-      if (queued.conflict || inConflict.has(key(queued)) || inAttesa.has(key(queued))) {
+      if (inConflict.has(key(queued)) || inAttesa.has(key(queued))) {
         continue;
       }
       // Riletta: un invio precedente può aver aggiornato la versione di partenza (alignVersions).
@@ -399,6 +435,17 @@ export class SincronizzazioneService {
           });
           continue;
         }
+        const motivo = giaImpegnato(error);
+        if (motivo) {
+          inConflict.add(key(entry));
+          respinte.push(motivo);
+          await this.db.outbox.update(entry.id, {
+            attempts: entry.attempts + 1,
+            lastError: motivo,
+            daRivedere: { motivo },
+          });
+          continue;
+        }
         const retryLater = isTransient(error);
         await this.db.outbox.update(entry.id, {
           attempts: entry.attempts + 1,
@@ -413,6 +460,17 @@ export class SincronizzazioneService {
     }
     this.esitoInvio.set(esito);
     await this.refreshPending();
+    if (respinte.length) {
+      // L'avviso arriva a chi ha fatto la modifica, sul suo dispositivo (scelta di Alex del 19/12/2026).
+      this.injector
+        .get(AvvisiService)
+        .avvisa(
+          respinte.length === 1
+            ? `${respinte[0]}: la tua modifica è da rivedere`
+            : `${respinte.length} modifiche da rivedere: un altro è arrivato prima`,
+          'OK',
+        );
+    }
     return sent;
   }
 
@@ -446,6 +504,21 @@ export class SincronizzazioneService {
       entry.baseVersion === undefined ? {} : { 'If-Match': `"${entry.baseVersion}"` };
     return firstValueFrom(this.http.put(url, body, { headers }));
   }
+}
+
+function inAttesaDiScelta(e: OutboxEntry): boolean {
+  return !!e.conflict || !!e.daRivedere;
+}
+
+/** Motivo di un 409 «già impegnato» (voce 1.16m), oppure `null` per ogni altro errore. */
+function giaImpegnato(error: unknown): string | null {
+  if (!(error instanceof HttpErrorResponse) || error.status !== 409) {
+    return null;
+  }
+  const problem = error.error as { type?: string; detail?: string } | null;
+  return problem?.type === 'urn:civil-beefy:gia-impegnato'
+    ? problem.detail || 'Un altro è arrivato prima'
+    : null;
 }
 
 /** Stato del server contenuto in un 409 «conflitto di versione», oppure `null` per ogni altro errore. */

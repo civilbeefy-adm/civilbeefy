@@ -12,8 +12,9 @@ import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
 /**
- * Movimento di una cisterna (voce 1.16d): carico di gasolio comprato ({@code load}) o rifornimento di un mezzo dalla
- * cisterna ({@code refuel}). Cisterna e tipo non cambiano dopo la creazione.
+ * Movimento di una cisterna (voce 1.16d): carico di gasolio comprato ({@code load}), rifornimento di un mezzo dalla
+ * cisterna ({@code refuel}) o travaso in un'altra cisterna dello stesso cantiere ({@code transfer}, voce 1.16i: esce da
+ * {@code tankId} ed entra in {@code targetTankId}). Cisterna, tipo e cisterna di arrivo non cambiano dopo la creazione.
  */
 @Entity
 @Table(name = "fuel_movements")
@@ -21,6 +22,7 @@ public class MovimentoGasolio {
 
     static final String CARICO = "load";
     static final String RIFORNIMENTO = "refuel";
+    static final String TRAVASO = "transfer";
 
     @Id
     private UUID id;
@@ -42,6 +44,9 @@ public class MovimentoGasolio {
 
     @Column(nullable = false)
     private BigDecimal liters;
+
+    @Column(name = "target_tank_id")
+    private UUID targetTankId;
 
     @Column(name = "equipment_id")
     private UUID equipmentId;
@@ -78,12 +83,14 @@ public class MovimentoGasolio {
     protected MovimentoGasolio() {
     }
 
-    MovimentoGasolio(UUID id, UUID tenantId, Cisterna cisterna, String kind, String utente, Instant at) {
+    MovimentoGasolio(UUID id, UUID tenantId, Cisterna cisterna, String kind, UUID targetTankId, String utente,
+                     Instant at) {
         this.id = id;
         this.tenantId = tenantId;
         this.tankId = cisterna.getId();
         this.siteId = cisterna.getSiteId();
         this.kind = kind;
+        this.targetTankId = TRAVASO.equals(kind) ? targetTankId : null;
         this.createdBy = utente;
         this.createdAt = at;
     }
@@ -93,8 +100,9 @@ public class MovimentoGasolio {
         this.movementDate = input.movementDate();
         this.liters = input.liters();
         boolean carico = isCarico();
-        this.equipmentId = carico ? null : input.equipmentId();
-        this.hourMeter = carico ? null : input.hourMeter();
+        boolean mezzo = RIFORNIMENTO.equals(kind);
+        this.equipmentId = mezzo ? input.equipmentId() : null;
+        this.hourMeter = mezzo ? input.hourMeter() : null;
         if (carico && prezzi) {
             this.unitPrice = input.unitPrice();
             this.supplier = testo(input.supplier());
@@ -135,12 +143,17 @@ public class MovimentoGasolio {
         return CARICO.equals(kind);
     }
 
+    boolean isTravaso() {
+        return TRAVASO.equals(kind);
+    }
+
     public UUID getId() { return id; }
     public UUID getTankId() { return tankId; }
     public UUID getSiteId() { return siteId; }
     public String getKind() { return kind; }
     public LocalDate getMovementDate() { return movementDate; }
     public BigDecimal getLiters() { return liters; }
+    public UUID getTargetTankId() { return targetTankId; }
     public UUID getEquipmentId() { return equipmentId; }
     public BigDecimal getHourMeter() { return hourMeter; }
     public String getSupplier() { return supplier; }
