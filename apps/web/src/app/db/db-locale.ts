@@ -31,6 +31,12 @@ export interface OutboxEntry {
   baseVersion?: number;
   /** Il server ha rifiutato la modifica perché il record è cambiato: stato attuale del server. */
   conflict?: { server: Record<string, unknown> };
+  /**
+   * Il server ha rifiutato la modifica perché qualcun altro ha già preso la stessa risorsa (voce 1.16m, 409
+   * `urn:civil-beefy:gia-impegnato`, es. un mezzo caricato prima su un altro cantiere): vale il primo arrivato. La
+   * voce non riparte da sola; l'utente sceglie «Riprova» o «Rinuncia» (`rivedi()`).
+   */
+  daRivedere?: { motivo: string };
 }
 
 /** Copia locale dei metadati di un allegato (stesso schema dell'API; i byte stanno in `FileInCache`). */

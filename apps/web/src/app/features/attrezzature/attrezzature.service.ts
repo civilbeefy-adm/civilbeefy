@@ -23,6 +23,18 @@ const ATTREZZATURE = 'equipment';
 const CARICHI = 'equipment-assignments';
 const SEGNALAZIONI = 'equipment-reports';
 
+/**
+ * Carico fatto senza rete e rifiutato perché il mezzo era già stato caricato su un altro cantiere (voce 1.16m): vale
+ * il primo arrivato, questo resta sul dispositivo «da rivedere» finché l'utente non sceglie.
+ */
+export interface CaricoDaRivedere {
+  entryId: string;
+  equipmentId: string;
+  siteId: string;
+  quantity: number;
+  motivo: string;
+}
+
 /** Tipo di allegato delle foto delle segnalazioni (lo stesso nome della tabella sul server). */
 export const ENTITA_FOTO_SEGNALAZIONI = 'equipment_reports';
 
@@ -116,6 +128,19 @@ export class AttrezzatureService {
   /** Annulla una rimozione non ancora inviata. `false` se la cancellazione è già partita. */
   async annullaRimozione(rimozione: Rimozione<AttrezzaturaLocale>): Promise<boolean> {
     return annullaRimozione(this.sync, this.db.equipment, rimozione);
+  }
+
+  /** Carichi da rivedere su questo dispositivo, in ordine di registrazione. */
+  async carichiDaRivedere(): Promise<CaricoDaRivedere[]> {
+    return (await this.sync.daRivedere(CARICHI)).map((e) => {
+      const p = e.payload as Pick<CaricoDaRivedere, 'equipmentId' | 'siteId' | 'quantity'>;
+      return { ...p, entryId: e.id, motivo: e.daRivedere?.motivo ?? '' };
+    });
+  }
+
+  /** «Riprova» rimanda il carico (il mezzo potrebbe essersi liberato), «Rinuncia» lo toglie dalla coda. */
+  rivedi(c: CaricoDaRivedere, scelta: 'riprova' | 'rinuncia'): Promise<void> {
+    return this.sync.rivedi(c.entryId, scelta);
   }
 
   /**

@@ -215,6 +215,13 @@ Decisioni di Alex del 16/12/2026 (da costruire; dove cambiano una regola già fa
     è la stessa dell'import del personale (1.12i), ora in comune.
 23. **Impegni in conflitto senza rete**: vale il primo arrivato; l'altro riceve un avviso e il suo carico resta «da
     rivedere» (oggi viene solo rifiutato e compare tra i conflitti).
+    **Fatto (voce 1.16m, 19/12/2026)**: il server risponde al secondo carico con un 409 «già impegnato» (`type`
+    `urn:civil-beefy:gia-impegnato`, motivo nel `detail`, es. «Escavatore è già tutta su altri cantieri»). Sul telefono
+    di chi l'ha fatto il carico non riparte da solo: arriva l'avviso, il mezzo non risulta più sul suo cantiere e in
+    cima all'Inventario compare «Da rivedere · Escavatore» con **Riprova** (se nel frattempo il mezzo si è liberato) e
+    **Rinuncia**; le stesse scelte stanno nella finestra «Modifiche da rivedere» dell'indicatore di sincronizzazione.
+    **Scelta di Alex del 19/12/2026**: il carico da rivedere resta **solo sul dispositivo di chi l'ha fatto**, senza
+    tabelle né notifiche sul server (ufficio e manager non lo vedono).
 24. **Notifiche**: segnalazioni aperte e ore da approvare si vedono con il numero in cerchio rosso.
     **Fatta (voce 1.16g)**: numero rosso sulla voce «Ore attrezzature» (ore in attesa di conferma sui cantieri del
     proprio ambito, per chi le conferma) e sulla voce «Segnalazioni» (segnalazioni **nuove**, non ancora prese in
@@ -262,6 +269,8 @@ e della notifica di riserva (una sola sotto il 20%, di nuovo dopo la risalita, s
 1.16i: migrazione V48, test (500 litri da A con 2.000 a B con 1.000 lasciano 1.500 e 1.500; rifiutati oltre la
 giacenza, oltre la capacità, nella stessa cisterna, verso un altro cantiere e dall'Amministrativo; arrivo non
 modificabile; cisterna di arrivo che non si toglie; travaso già usato non cancellabile), test del calcolo della giacenza.
+1.16m: nessuna migrazione; test del server (il secondo carico dello stesso mezzo riceve 409 «già impegnato» con il
+motivo) e della outbox (voce da rivedere con avviso, non rimandata da sola, «Riprova» e «Rinuncia»).
 1.16g: migrazione V43, test (proposta del caposquadra senza costo, conferma del capocantiere che entra nei costi,
 correzione proposta che lascia valido il valore confermato, il caposquadra non cancella ore confermate, numeri del
 menu per ambito e per azienda), registro e rapportino con le righe in attesa.

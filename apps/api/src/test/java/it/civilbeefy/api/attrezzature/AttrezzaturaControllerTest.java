@@ -177,7 +177,10 @@ class AttrezzaturaControllerTest extends TestIntegrazioneBase {
         UUID mezzo = UUID.randomUUID();
         salva(tenantA, mezzo, escavatore()).andExpect(status().isOk());
         carica(capocantiere(), UUID.randomUUID(), mezzo, sito, 1).andExpect(status().isOk());
-        carica(capocantiere(), UUID.randomUUID(), mezzo, altroSito, 1).andExpect(status().isConflict());
+        // Voce 1.16m: vale il primo arrivato; il secondo riceve un 409 «già impegnato» che il client tiene da rivedere.
+        carica(capocantiere(), UUID.randomUUID(), mezzo, altroSito, 1).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.type").value("urn:civil-beefy:gia-impegnato"))
+                .andExpect(jsonPath("$.detail").value("«Escavatore 14 t» è già tutta su altri cantieri"));
     }
 
     @Test
