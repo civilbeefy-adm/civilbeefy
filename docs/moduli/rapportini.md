@@ -57,7 +57,7 @@ Nessun permesso nuovo: le voci di menu esistono già in `VociMenu` (`rapportini-
   standard, voce 1.9i) si vedono solo i cantieri di cui si è `manager_id` o su cui è impegnata la propria scheda.
 - Chi ce l'ha oggi nei modelli di ruolo: **Capocantiere, Manager, Proprietà** in modifica.
   L'**Amministrativo** non vede il modulo (come nella Beta). **Operaio e Caposquadra** non lo vedono: la voce sta
-  nell'area «Coordinamento» (modelli «operaio» e «caposquadra» dalla versione 4).
+  nell'area «Coordinamento» (modelli «operaio» e «caposquadra» dalla versione 4). Dalla 4.7c il **caposquadra** (modello versione 9) lo vede in sola lettura, con Oggi, per la barra in basso sul telefono; non lo modifica.
 
 Le pagine scelgono il cantiere da `GET /api/sites`, quindi chi ha i rapportini deve avere anche
 `cantieri-elenco:view` (i modelli standard lo danno a tutti i ruoli che vedono i rapportini; un ruolo personalizzato
