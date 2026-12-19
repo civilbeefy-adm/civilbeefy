@@ -7,10 +7,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasSize;
 
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import com.jayway.jsonpath.JsonPath;
 import it.civilbeefy.api.DatiDiTest;
 import it.civilbeefy.api.JwtDiTest;
 import it.civilbeefy.api.TestIntegrazioneBase;
@@ -139,6 +142,21 @@ class GasolioControllerTest extends TestIntegrazioneBase {
                         {"tankId":"%s","kind":"refuel","movementDate":"2026-12-11","liters":%s,"equipmentId":"%s",
                          "hourMeter":1200}
                         """.formatted(cisterna, litri, mezzo)));
+    }
+
+    private ResultActions travaso(JwtRequestPostProcessor chi, UUID id, UUID da, UUID a, String litri)
+            throws Exception {
+        return mvc.perform(put("/api/fuel-movements/" + id).with(chi).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"tankId":"%s","kind":"transfer","movementDate":"2026-12-12","liters":%s,"targetTankId":%s}
+                        """.formatted(da, litri, a == null ? "null" : '"' + a.toString() + '"')));
+    }
+
+    private double giacenza(UUID tankId) throws Exception {
+        String json = mvc.perform(get("/api/fuel-tanks?siteId=" + sito).with(admin(tenantA)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        List<Double> litri = JsonPath.read(json, "$[?(@.id == '" + tankId + "')].stockLiters");
+        return litri.get(0);
     }
 
     private ResultActions movimenti(JwtRequestPostProcessor chi) throws Exception {
@@ -298,6 +316,55 @@ class GasolioControllerTest extends TestIntegrazioneBase {
         assertThat(avvisi("u-cc")).isEqualTo(2);
         assertThat(avvisi("u-cs")).isZero();
         assertThat(avvisi("u-op")).isZero();
+    }
+
+    /** Voce 1.16i: 500 litri da A (2.000) a B (1.000, capacità 5.000) lasciano 1.500 e 1.500. */
+    @Test
+    void transferMovesLitresBetweenTanksWithinStockAndCapacity() throws Exception {
+        UUID grande = UUID.randomUUID();
+        cisternaDa(admin(tenantA), grande, 5000).andExpect(status().isOk());
+        UUID piccola = UUID.randomUUID();
+        cisternaDa(admin(tenantA), piccola, 2000).andExpect(status().isOk());
+        mvc.perform(put("/api/fuel-movements/" + UUID.randomUUID()).with(admin(tenantA))
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"tankId":"%s","kind":"load","movementDate":"2026-12-10","liters":2000}
+                        """.formatted(piccola))).andExpect(status().isOk());
+        mvc.perform(put("/api/fuel-movements/" + UUID.randomUUID()).with(admin(tenantA))
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"tankId":"%s","kind":"load","movementDate":"2026-12-10","liters":1000}
+                        """.formatted(grande))).andExpect(status().isOk());
+
+        UUID t = UUID.randomUUID();
+        travaso(operaio(), t, piccola, grande, "500").andExpect(status().isOk())
+                .andExpect(jsonPath("$.targetTankId").value(grande.toString()));
+        travaso(operaio(), t, piccola, grande, "500").andExpect(status().isOk());
+        assertThat(giacenza(piccola)).isEqualTo(1500.0);
+        assertThat(giacenza(grande)).isEqualTo(1500.0);
+
+        // Oltre la giacenza della partenza, oltre la capacità dell'arrivo, nella stessa cisterna, senza arrivo: rifiutati.
+        travaso(operaio(), UUID.randomUUID(), piccola, grande, "1600").andExpect(status().isConflict());
+        travaso(operaio(), UUID.randomUUID(), grande, piccola, "600").andExpect(status().isConflict());
+        travaso(operaio(), UUID.randomUUID(), piccola, piccola, "10").andExpect(status().isUnprocessableEntity());
+        travaso(operaio(), UUID.randomUUID(), piccola, null, "10").andExpect(status().isUnprocessableEntity());
+        // L'arrivo non si cambia; l'Amministrativo (solo prezzi) non registra travasi.
+        travaso(operaio(), t, piccola, cisterna, "500").andExpect(status().isUnprocessableEntity());
+        travaso(amministrativo(), UUID.randomUUID(), piccola, grande, "10").andExpect(status().isForbidden());
+        // Una cisterna di un altro cantiere non riceve travasi.
+        UUID altrove = UUID.randomUUID();
+        UUID altroSito = cantiere(tenantA);
+        mvc.perform(put("/api/fuel-tanks/" + altrove).with(admin(tenantA)).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"siteId":"%s","name":"Altrove","capacityLiters":1000}
+                        """.formatted(altroSito))).andExpect(status().isOk());
+        travaso(operaio(), UUID.randomUUID(), piccola, altrove, "10").andExpect(status().isUnprocessableEntity());
+
+        // La cisterna di arrivo non si toglie; il gasolio travasato e già usato non torna indietro.
+        mvc.perform(delete("/api/fuel-tanks/" + grande).with(admin(tenantA))).andExpect(status().isConflict());
+        travaso(operaio(), UUID.randomUUID(), grande, cisterna, "1000").andExpect(status().isOk());
+        travaso(operaio(), UUID.randomUUID(), grande, piccola, "400").andExpect(status().isOk());
+        mvc.perform(delete("/api/fuel-movements/" + t).with(operaio())).andExpect(status().isConflict());
+        assertThat(giacenza(grande)).isEqualTo(100.0);
+        movimenti(admin(tenantA)).andExpect(jsonPath("$[?(@.kind == 'transfer')]", hasSize(3)));
     }
 
     private int avvisi(String utente) {

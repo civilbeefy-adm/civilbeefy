@@ -7,7 +7,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { CampoDataComponent } from '../../shared/campo-data.component';
 import { Attrezzatura, oggiIso } from './attrezzature.model';
-import { Cisterna, MovimentoGasolio, TipoMovimento, litri } from './gasolio.model';
+import { Cisterna, MovimentoGasolio, TipoMovimento, effetto, litri } from './gasolio.model';
 import { DatiCisterna, DatiMovimento } from './gasolio.service';
 
 /** Numero scritto all'italiana, arrotondato ai decimali che accetta il server (1 per litri e ore, 4 per il prezzo). */
@@ -101,8 +101,9 @@ export interface DatiDialogoMovimento {
 }
 
 /**
- * «Carico» di gasolio nella cisterna o «Rifornisci un mezzo» dalla cisterna. I litri sono vincolati a quello che c'è
- * (rifornimento) e allo spazio libero (carico); il prezzo lo vede e lo scrive solo chi ha il permesso dei prezzi.
+ * «Carico» di gasolio nella cisterna, «Rifornisci un mezzo» dalla cisterna o «Travasa» in un'altra cisterna dello stesso
+ * cantiere (voce 1.16i). I litri sono vincolati a quello che c'è (rifornimento, travaso) e allo spazio libero (carico,
+ * cisterna di arrivo del travaso); il prezzo lo vede e lo scrive solo chi ha il permesso dei prezzi.
  */
 @Component({
   selector: 'app-movimento-gasolio-dialog',
@@ -119,10 +120,10 @@ export interface DatiDialogoMovimento {
     <h2 mat-dialog-title>{{ titolo }}</h2>
     <mat-dialog-content class="campi">
       <mat-form-field>
-        <mat-label>Cisterna</mat-label>
+        <mat-label>{{ travaso ? 'Dalla cisterna' : 'Cisterna' }}</mat-label>
         <mat-select
           [ngModel]="tankId()"
-          (ngModelChange)="tankId.set($event)"
+          (ngModelChange)="cambiaPartenza($event)"
           [disabled]="!!data.movimento"
         >
           @for (c of data.cisterne; track c.id) {
@@ -130,6 +131,23 @@ export interface DatiDialogoMovimento {
           }
         </mat-select>
       </mat-form-field>
+      @if (travaso) {
+        <mat-form-field>
+          <mat-label>Alla cisterna</mat-label>
+          <mat-select
+            [ngModel]="arrivo()"
+            (ngModelChange)="arrivo.set($event)"
+            [disabled]="!!data.movimento"
+          >
+            @for (c of arrivi(); track c.id) {
+              <mat-option [value]="c.id"
+                >{{ c.name }} · {{ litri(c.stockLiters) }} su
+                {{ litri(c.capacityLiters) }}</mat-option
+              >
+            }
+          </mat-select>
+        </mat-form-field>
+      }
       @if (rifornimento) {
         <mat-form-field>
           <mat-label>Mezzo</mat-label>
@@ -169,7 +187,7 @@ export interface DatiDialogoMovimento {
           <span matTextSuffix>h</span>
           <mat-hint>Serve a calcolare il consumo medio</mat-hint>
         </mat-form-field>
-      } @else if (data.prezzi) {
+      } @else if (!travaso && data.prezzi) {
         <mat-form-field>
           <mat-label>Prezzo al litro</mat-label>
           <input matInput inputmode="decimal" [(ngModel)]="prezzo" />
@@ -192,7 +210,7 @@ export interface DatiDialogoMovimento {
     <mat-dialog-actions align="end">
       <button mat-button mat-dialog-close type="button">Annulla</button>
       <button mat-flat-button type="button" [disabled]="!valido()" (click)="salva()">
-        {{ rifornimento ? 'Registra il rifornimento' : 'Registra il carico' }}
+        {{ etichettaSalva }}
       </button>
     </mat-dialog-actions>
   `,
@@ -215,16 +233,28 @@ export class MovimentoGasolioDialog {
   private readonly ref = inject(MatDialogRef<MovimentoGasolioDialog, DatiMovimento>);
   protected readonly litri = litri;
   private readonly m = this.data.movimento;
-  protected readonly rifornimento = (this.m?.kind ?? this.data.tipo) === 'refuel';
-  protected readonly titolo = this.rifornimento
-    ? this.m
-      ? 'Modifica il rifornimento'
-      : 'Rifornisci un mezzo'
-    : this.m
-      ? 'Modifica il carico'
-      : 'Carico in cisterna';
+  private readonly tipo: TipoMovimento = this.m?.kind ?? this.data.tipo;
+  protected readonly rifornimento = this.tipo === 'refuel';
+  protected readonly travaso = this.tipo === 'transfer';
+  protected readonly titolo = {
+    refuel: this.m ? 'Modifica il rifornimento' : 'Rifornisci un mezzo',
+    load: this.m ? 'Modifica il carico' : 'Carico in cisterna',
+    transfer: this.m ? 'Modifica il travaso' : "Travasa in un'altra cisterna",
+  }[this.tipo];
+  protected readonly etichettaSalva = {
+    refuel: 'Registra il rifornimento',
+    load: 'Registra il carico',
+    transfer: 'Registra il travaso',
+  }[this.tipo];
   protected readonly tankId = signal(
     this.m?.tankId ?? this.data.tankId ?? this.data.cisterne[0]?.id,
+  );
+  /** Cisterne in cui si può travasare: tutte quelle del cantiere tranne quella di partenza. */
+  protected readonly arrivi = computed(() =>
+    this.data.cisterne.filter((c) => c.id !== this.tankId()),
+  );
+  protected readonly arrivo = signal<string | undefined>(
+    this.m?.targetTankId ?? this.arrivi()[0]?.id,
   );
   protected readonly quanti = signal<string | number>(this.m?.liters ?? '');
   /** Un carico con il prezzo fa il costo del cantiere: litri e data li cambia solo chi può correggerlo. */
@@ -238,19 +268,32 @@ export class MovimentoGasolioDialog {
   protected fornitore = this.m?.supplier ?? '';
   protected note = this.m?.notes ?? '';
 
-  /** Litri ammessi: nel rifornimento quelli in cisterna, nel carico lo spazio libero (il movimento escluso). */
-  private readonly limite = computed(() => {
-    const c = this.data.cisterne.find((x) => x.id === this.tankId());
-    if (!c) return 0;
-    const proprio = this.m ? (this.m.kind === 'load' ? -this.m.liters : this.m.liters) : 0;
-    const disponibile = c.stockLiters + proprio;
-    return Math.max(0, this.rifornimento ? disponibile : c.capacityLiters - disponibile);
+  /**
+   * Litri ammessi, il movimento che si modifica escluso: nel rifornimento quelli in cisterna, nel carico lo spazio
+   * libero, nel travaso il minore tra il gasolio nella cisterna di partenza e lo spazio in quella di arrivo.
+   */
+  private readonly limiti = computed(() => {
+    const giacenzaSenza = (c: Cisterna) => c.stockLiters - (this.m ? effetto(this.m, c.id) : 0);
+    const partenza = this.data.cisterne.find((x) => x.id === this.tankId());
+    const arrivo = this.data.cisterne.find((x) => x.id === this.arrivo());
+    const inCisterna = partenza ? Math.max(0, giacenzaSenza(partenza)) : 0;
+    const spazio = (c?: Cisterna) => (c ? Math.max(0, c.capacityLiters - giacenzaSenza(c)) : 0);
+    return { inCisterna, spazio: spazio(this.travaso ? arrivo : partenza) };
   });
-  protected readonly limiteTesto = computed(() =>
-    this.rifornimento
-      ? `In cisterna: ${litri(this.limite())}`
-      : `Spazio libero: ${litri(this.limite())}`,
-  );
+  private readonly limite = computed(() => {
+    const { inCisterna, spazio } = this.limiti();
+    if (this.travaso) return Math.min(inCisterna, spazio);
+    return this.rifornimento ? inCisterna : spazio;
+  });
+  protected readonly limiteTesto = computed(() => {
+    const { inCisterna, spazio } = this.limiti();
+    if (this.travaso) {
+      return `In partenza: ${litri(inCisterna)} · spazio in arrivo: ${litri(spazio)}`;
+    }
+    return this.rifornimento
+      ? `In cisterna: ${litri(inCisterna)}`
+      : `Spazio libero: ${litri(spazio)}`;
+  });
   protected readonly oltre = computed(() => (numero(this.quanti()) ?? 0) > this.limite() + 0.05);
 
   protected valido(): boolean {
@@ -261,20 +304,28 @@ export class MovimentoGasolioDialog {
       l !== null &&
       l > 0 &&
       !this.oltre() &&
-      (!this.rifornimento || !!this.mezzo)
+      (!this.rifornimento || !!this.mezzo) &&
+      (!this.travaso || (!!this.arrivo() && this.arrivo() !== this.tankId()))
     );
+  }
+
+  /** Cambiando la partenza, l'arrivo non può restare la stessa cisterna. */
+  protected cambiaPartenza(id: string): void {
+    this.tankId.set(id);
+    if (this.arrivo() === id) this.arrivo.set(this.arrivi()[0]?.id);
   }
 
   protected salva(): void {
     this.ref.close({
       tankId: this.tankId() ?? '',
-      kind: this.rifornimento ? 'refuel' : 'load',
+      kind: this.tipo,
       movementDate: this.giorno,
       liters: numero(this.quanti()) ?? 0,
+      targetTankId: this.travaso ? (this.arrivo() ?? null) : null,
       equipmentId: this.rifornimento ? this.mezzo : null,
       hourMeter: this.rifornimento ? numero(this.contaore) : null,
-      supplier: this.rifornimento ? null : this.fornitore.trim() || null,
-      unitPrice: this.rifornimento ? null : numero(this.prezzo, 4),
+      supplier: this.tipo === 'load' ? this.fornitore.trim() || null : null,
+      unitPrice: this.tipo === 'load' ? numero(this.prezzo, 4) : null,
       notes: this.note.trim() || null,
     });
   }
