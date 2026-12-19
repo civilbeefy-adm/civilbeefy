@@ -27,6 +27,15 @@ import { IndicatoreComponent } from '../indicatore.component';
         <div class="indicatori">
           <app-indicatore etichetta="Importo lavori" formato="euro" [valore]="n.amount" />
           <app-indicatore etichetta="Fatturato ad oggi" formato="euro" [valore]="n.invoiced" />
+          @if (n.collected !== null) {
+            <app-indicatore etichetta="Incassato" formato="euro" [valore]="n.collected" />
+            <app-indicatore
+              etichetta="Da incassare"
+              formato="euro"
+              [valore]="n.toCollect ?? 0"
+              [nota]="n.overdue ? 'di cui scaduto ' + euro(n.overdue) : ''"
+            />
+          }
           <app-indicatore
             etichetta="Portafoglio da fatturare"
             formato="euro"
@@ -58,6 +67,9 @@ import { IndicatoreComponent } from '../indicatore.component';
               <th scope="col">Cantiere</th>
               <th scope="col" class="num">Importo</th>
               <th scope="col" class="num">Fatturato</th>
+              @if (n.collected !== null) {
+                <th scope="col" class="num">Incassato</th>
+              }
               <th scope="col" class="num">Portafoglio</th>
               <th scope="col">Avanzamento</th>
             </tr>
@@ -69,7 +81,23 @@ import { IndicatoreComponent } from '../indicatore.component';
                   <a [routerLink]="['/cantieri', c.id]">{{ c.name }}</a>
                 </th>
                 <td class="num">{{ euro(c.amount) }}</td>
-                <td class="num">{{ euro(c.invoiced) }}</td>
+                <td class="num">
+                  {{ euro(c.invoiced) }}
+                  @if (n.invoicedSource === 'mixed' && c.invoicedSource === 'manual') {
+                    <span class="a-mano">a mano</span>
+                  }
+                </td>
+                @if (n.collected !== null) {
+                  <td class="num">
+                    {{ c.collected === null ? '—' : euro(c.collected) }}
+                    @if (c.overdue) {
+                      <span class="scaduto">
+                        <mat-icon aria-hidden="true">schedule</mat-icon>scaduto
+                        {{ euro(c.overdue) }}
+                      </span>
+                    }
+                  </td>
+                }
                 <td class="num">{{ euro(c.portfolio) }}</td>
                 <td>
                   <span class="avanzamento">
@@ -87,10 +115,13 @@ import { IndicatoreComponent } from '../indicatore.component';
       <p class="nota">
         <mat-icon aria-hidden="true">info</mat-icon>
         @if (n.invoicedSource === 'manual') {
-          Fatturato scritto a mano nelle schede cantiere: diventa automatico con la Contabilità
-          attiva (1.17c).
+          Fatturato scritto a mano nelle schede cantiere: diventa automatico appena registri le
+          fatture nella Contabilità attiva.
+        } @else if (n.invoicedSource === 'mixed') {
+          Fatturato e incassi dalle fatture della Contabilità attiva (senza IVA); i cantieri senza
+          fatture registrate usano il fatturato scritto a mano («a mano»).
         } @else {
-          Fatturato dalla Contabilità attiva.
+          Fatturato e incassi dalle fatture della Contabilità attiva, senza IVA.
         }
       </p>
     }
@@ -137,6 +168,23 @@ import { IndicatoreComponent } from '../indicatore.component';
     .num {
       text-align: right;
       white-space: nowrap;
+    }
+    .a-mano,
+    .scaduto {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 4px;
+      font: var(--mat-sys-body-small);
+      color: var(--mat-sys-on-surface-variant);
+    }
+    .scaduto {
+      color: var(--mat-sys-error);
+    }
+    .scaduto mat-icon {
+      width: 16px;
+      height: 16px;
+      font-size: 16px;
     }
     th a {
       color: inherit;

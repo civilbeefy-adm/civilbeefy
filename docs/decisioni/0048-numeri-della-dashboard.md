@@ -31,6 +31,15 @@ sono aggregati che attraversano più moduli; i costi e gli importi sono dati eco
    mostra con l'ora in cui era arrivata. La disposizione dei blocchi (1.8b) sta in `dashboard_preferences` e va al
    server solo dalla outbox.
 
+## Aggiornamento del 19/12/2026 (voce 1.8e)
+Il fatturato e gli incassi dei Numeri restano una query propria su `active_documents` (fatture emesse). Il semaforo,
+invece, chiede il totale a `CostiIndustrialiService` della Contabilità per ogni cantiere (al massimo 100): eccezione
+al punto 2, perché i costi industriali sommano cinque fonti con regole proprie (ditte pagate a SAL escluse dalle ore,
+noleggi a giorni lavorativi, ore dei mezzi confermate, costi a mano) e una seconda copia in SQL divergerebbe dalla
+pagina della Contabilità. La dipendenza va dall'orchestrazione al dominio, quindi resta nel verso ammesso. Un
+cantiere senza costi o fatture registrate usa ancora il valore a mano della scheda: `costSource` e `invoicedSource`
+valgono `mixed` quando l'elenco contiene cantieri delle due specie.
+
 ## Conseguenze
 - Nessuna migrazione. Le pagine dei moduli restano la fonte di dettaglio: ogni riga della Dashboard porta lì.
 - Con la Contabilità (1.17a, 1.17c) cambiano solo le query del semaforo, dei Numeri e dei costi operativi, e i campi

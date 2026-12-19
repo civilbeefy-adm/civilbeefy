@@ -25,6 +25,7 @@ import it.civilbeefy.api.accesso.AmbitoRisorse;
 import it.civilbeefy.api.condiviso.CalendariCantieri;
 import it.civilbeefy.api.condiviso.CalendarioLavorativo;
 import it.civilbeefy.api.condiviso.CostoNoleggio;
+import it.civilbeefy.api.contabilita.CostiIndustrialiService;
 import it.civilbeefy.api.cruscotto.CruscottoDto.Categoria;
 import it.civilbeefy.api.cruscotto.CruscottoDto.CostiCantiere;
 import it.civilbeefy.api.cruscotto.CruscottoDto.CostiOperativi;
@@ -81,10 +82,12 @@ public class CruscottoService {
     private final ObjectMapper json;
     private final Clock clock;
     private final CalendariCantieri calendari;
+    private final CostiIndustrialiService costiIndustriali;
 
     public CruscottoService(NamedParameterJdbcTemplate jdbc, AmbitiDati ambiti, ObjectMapper json, Clock clock,
-                            CalendariCantieri calendari) {
+                            CalendariCantieri calendari, CostiIndustrialiService costiIndustriali) {
         this.calendari = calendari;
+        this.costiIndustriali = costiIndustriali;
         this.jdbc = jdbc;
         this.ambiti = ambiti;
         this.json = json;
@@ -323,25 +326,52 @@ public class CruscottoService {
 
     // ---------------------------------------------------------------- Semaforo cantieri
 
+    private record RigaSemaforo(UUID id, String code, String name, String status, int progress, LocalDate endDate,
+                                BigDecimal bidCost, BigDecimal costsManual, String thresholds) {
+    }
+
+    /**
+     * Semaforo dei cantieri (voce 1.8e, scelta di Alex del 19/12/2026): i costi sono i costi industriali della
+     * Contabilità (1.17a), lo stesso totale della pagina Costi industriali, senza spese generali né utile; un cantiere
+     * che non ha ancora costi registrati usa il costo scritto a mano nella scheda. Eccezione all'ADR 0048 (query
+     * proprie): il totale dei costi industriali somma cinque fonti con regole proprie (ditte pagate a SAL, noleggi a
+     * giorni lavorativi…), e rifarlo qui lo farebbe divergere dalla pagina della Contabilità.
+     */
     @Transactional(readOnly = true)
     public StatoCantieri statoCantieri(String utente, boolean vedeCosti) {
         UUID tenantId = ContestoTenant.require();
         LocalDate oggi = oggi();
         MapSqlParameterSource p = base(tenantId);
-        List<StatoCantiere> cantieri = jdbc.query("""
+        List<RigaSemaforo> righe = jdbc.query("""
                 SELECT s.id, s.code, s.name, s.status, s.progress, s.end_date, s.bid_cost, s.costs_manual,
                        CAST(s.thresholds AS text)
                 FROM sites s WHERE s.tenant_id = :t AND s.deleted_at IS NULL AND s.status <> 'closed'
-                """ + siti("s.id", ambito(tenantId, utente), p) + " ORDER BY s.name LIMIT 100", p, (rs, i) -> {
-            SemaforoCantiere.Esito e = SemaforoCantiere.calcola(rs.getString(4), rs.getBigDecimal(7),
-                    rs.getBigDecimal(8), rs.getInt(5), rs.getObject(6, LocalDate.class), soglie(rs.getString(9)), oggi);
-            return new StatoCantiere(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4),
-                    rs.getInt(5), rs.getObject(6, LocalDate.class), e.giorniRitardo(),
-                    vedeCosti ? e.costi() : null, e.tempi(), e.complessivo(),
-                    vedeCosti ? e.scostamentoCosti() : null,
-                    vedeCosti ? soldi(rs.getBigDecimal(7)) : null, vedeCosti ? soldi(rs.getBigDecimal(8)) : null);
-        });
-        return new StatoCantieri("manual", cantieri);
+                """ + siti("s.id", ambito(tenantId, utente), p) + " ORDER BY s.name LIMIT 100", p, (rs, i) ->
+                new RigaSemaforo(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4),
+                        rs.getInt(5), rs.getObject(6, LocalDate.class), rs.getBigDecimal(7), rs.getBigDecimal(8),
+                        rs.getString(9)));
+        int daContabilita = 0;
+        List<StatoCantiere> cantieri = new ArrayList<>();
+        for (RigaSemaforo r : righe) {
+            BigDecimal industriali = costiIndustriali.calcola(r.id(), null, null, utente).total();
+            boolean contabili = industriali != null && industriali.signum() > 0;
+            if (contabili) {
+                daContabilita++;
+            }
+            BigDecimal costi = contabili ? industriali : r.costsManual();
+            SemaforoCantiere.Esito e = SemaforoCantiere.calcola(r.status(), r.bidCost(), costi, r.progress(),
+                    r.endDate(), soglie(r.thresholds()), oggi);
+            cantieri.add(new StatoCantiere(r.id(), r.code(), r.name(), r.status(), r.progress(), r.endDate(),
+                    e.giorniRitardo(), vedeCosti ? e.costi() : null, e.tempi(), e.complessivo(),
+                    vedeCosti ? e.scostamentoCosti() : null, vedeCosti ? soldi(r.bidCost()) : null,
+                    vedeCosti ? soldi(costi) : null, vedeCosti ? (contabili ? "industrial" : "manual") : null));
+        }
+        return new StatoCantieri(fonte(daContabilita, cantieri.size(), "industrial"), cantieri);
+    }
+
+    /** Fonte di un elenco: tutta dalla Contabilità, tutta a mano, o mista (alcuni cantieri sì e altri no). */
+    private static String fonte(int daContabilita, int totale, String contabile) {
+        return daContabilita == 0 ? "manual" : daContabilita == totale ? contabile : "mixed";
     }
 
     private Map<String, Object> soglie(String testo) {
@@ -359,22 +389,46 @@ public class CruscottoService {
         UUID tenantId = ContestoTenant.require();
         AmbitoRisorse ambito = ambito(tenantId, utente);
         MapSqlParameterSource p = base(tenantId);
+        p.addValue("oggi", oggi());
+        // Fatturato = fatture emesse della Contabilità attiva, senza IVA; incassato e scaduto sulle stesse fatture
+        // (voce 1.8e, scelte di Alex del 19/12/2026). Un cantiere senza fatture registrate usa il fatturato a mano.
         List<NumeriCantiere> cantieri = jdbc.query("""
-                SELECT s.id, s.code, s.name, s.amount, s.invoiced_manual, s.progress FROM sites s
+                SELECT s.id, s.code, s.name, s.amount, s.invoiced_manual, s.progress,
+                       f.n, f.fatturato, f.incassato, f.scaduto
+                FROM sites s
+                LEFT JOIN (SELECT site_id, count(*) AS n, sum(amount) AS fatturato,
+                                  sum(amount) FILTER (WHERE collected) AS incassato,
+                                  sum(amount) FILTER (WHERE NOT collected AND due_date < :oggi) AS scaduto
+                           FROM active_documents
+                           WHERE tenant_id = :t AND kind = 'invoice' AND deleted_at IS NULL
+                           GROUP BY site_id) f ON f.site_id = s.id
                 WHERE s.tenant_id = :t AND s.deleted_at IS NULL AND s.status IN ('running', 'suspended')
                 """ + siti("s.id", ambito, p) + " ORDER BY s.amount DESC, s.name", p, (rs, i) -> {
             BigDecimal importo = soldi(rs.getBigDecimal(4));
-            BigDecimal fatturato = soldi(rs.getBigDecimal(5));
+            boolean contabile = rs.getInt(7) > 0;
+            BigDecimal fatturato = soldi(contabile ? rs.getBigDecimal(8) : rs.getBigDecimal(5));
+            BigDecimal incassato = contabile ? soldi(rs.getBigDecimal(9)) : null;
             return new NumeriCantiere(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), importo,
-                    fatturato, importo.subtract(fatturato), rs.getInt(6));
+                    fatturato, importo.subtract(fatturato), rs.getInt(6), incassato,
+                    contabile ? soldi(rs.getBigDecimal(10)) : null, contabile ? "accounting" : "manual");
         });
         BigDecimal importo = BigDecimal.ZERO;
         BigDecimal fatturato = BigDecimal.ZERO;
+        BigDecimal fatturatoContabile = BigDecimal.ZERO;
+        BigDecimal incassato = BigDecimal.ZERO;
+        BigDecimal scaduto = BigDecimal.ZERO;
+        int daContabilita = 0;
         BigDecimal pesato = BigDecimal.ZERO;
         int sommaAvanzamenti = 0;
         for (NumeriCantiere c : cantieri) {
             importo = importo.add(c.amount());
             fatturato = fatturato.add(c.invoiced());
+            if (c.collected() != null) {
+                daContabilita++;
+                fatturatoContabile = fatturatoContabile.add(c.invoiced());
+                incassato = incassato.add(c.collected());
+                scaduto = scaduto.add(c.overdue());
+            }
             pesato = pesato.add(c.amount().multiply(BigDecimal.valueOf(c.progress())));
             sommaAvanzamenti += c.progress();
         }
@@ -382,8 +436,12 @@ public class CruscottoService {
         int avanzamento = importo.signum() > 0 ? pesato.divide(importo, 0, RoundingMode.HALF_UP).intValue()
                 : cantieri.isEmpty() ? 0 : Math.round((float) sommaAvanzamenti / cantieri.size());
         Presenze presenze = presenze(tenantId, ambito, oggi());
+        // Incassato e da incassare solo sulle fatture registrate: il fatturato a mano non dice cosa è entrato.
         return new Numeri(soldi(importo), soldi(fatturato), soldi(importo.subtract(fatturato)), avanzamento,
-                presenze.peopleToday(), presenze.weeks(), "manual", cantieri);
+                presenze.peopleToday(), presenze.weeks(), fonte(daContabilita, cantieri.size(), "accounting"), cantieri,
+                daContabilita > 0 ? soldi(incassato) : null,
+                daContabilita > 0 ? soldi(fatturatoContabile.subtract(incassato)) : null,
+                daContabilita > 0 ? soldi(scaduto) : null);
     }
 
     // ---------------------------------------------------------------- Costi operativi
