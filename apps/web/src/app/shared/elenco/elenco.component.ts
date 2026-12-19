@@ -22,6 +22,8 @@ import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatPaginatorIntl, MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import { paginatoreItaliano } from '../paginator-it';
 import { MatSortModule, Sort } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -46,6 +48,15 @@ export interface FiltroElenco<T> {
 }
 
 export type Densita = 'comoda' | 'compatta';
+
+/** Righe per pagina proposte; la scelta si ricorda nel browser (come in Utenti). */
+const DIMENSIONI_PAGINA = [20, 50, 100];
+const CHIAVE_DIMENSIONE = 'civil-beefy.elenco.pagina';
+
+function dimensioneSalvata(): number {
+  const n = Number(globalThis.localStorage?.getItem(CHIAVE_DIMENSIONE));
+  return DIMENSIONI_PAGINA.includes(n) ? n : DIMENSIONI_PAGINA[0];
+}
 
 /** Modello di una cella: `<ng-template appCella="nome" let-riga>…</ng-template>`. */
 @Directive({ selector: 'ng-template[appCella]' })
@@ -83,11 +94,13 @@ function staScrivendo(e: KeyboardEvent): boolean {
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    MatPaginatorModule,
     MatSortModule,
     MatTableModule,
     MatTooltipModule,
   ],
   host: { '(document:keydown)': 'scorciatoia($event)' },
+  providers: [{ provide: MatPaginatorIntl, useFactory: paginatoreItaliano }],
   template: `
     <div class="strumenti">
       @if (filtri().length > 1) {
@@ -121,7 +134,7 @@ function staScrivendo(e: KeyboardEvent): boolean {
           [value]="ricerca()"
           (input)="ricerca.set(campoRicerca.value)"
           (keydown.escape)="ricerca() && $event.stopPropagation(); ricerca.set('')"
-          (keydown.arrowdown)="$event.preventDefault(); focalizzaRiga(visibili()[0]?.id)"
+          (keydown.arrowdown)="$event.preventDefault(); focalizzaRiga(paginaRighe()[0]?.id)"
         />
         <kbd matSuffix class="tasto" aria-hidden="true">/</kbd>
       </mat-form-field>
@@ -182,7 +195,7 @@ function staScrivendo(e: KeyboardEvent): boolean {
       } @else {
         <table
           mat-table
-          [dataSource]="visibili()"
+          [dataSource]="paginaRighe()"
           [trackBy]="traccia"
           matSort
           [matSortActive]="ordine().active"
@@ -258,6 +271,18 @@ function staScrivendo(e: KeyboardEvent): boolean {
         </table>
       }
     </div>
+
+    @if (!caricamento() && visibili().length > 0) {
+      <mat-paginator
+        class="pagine"
+        [length]="visibili().length"
+        [pageIndex]="paginaCorrente()"
+        [pageSize]="dimensionePagina()"
+        [pageSizeOptions]="dimensioni"
+        (page)="cambiaPagina($event)"
+        showFirstLastButtons
+      />
+    }
 
     @if (selezionabile()) {
       <span class="cdk-visually-hidden" aria-live="polite">{{
@@ -594,13 +619,20 @@ export class ElencoComponent<T extends { id: string }> {
   });
   readonly ricerca = signal('');
   readonly densita = signal<Densita>('comoda');
+  readonly dimensioni = DIMENSIONI_PAGINA;
+  readonly dimensionePagina = signal<number>(dimensioneSalvata());
+  /** Torna alla prima pagina a ogni cambio di filtro, ricerca o ordine. */
+  readonly indicePagina = linkedSignal<unknown, number>({
+    source: () => [this.filtro(), this.ricerca(), this.ordine()],
+    computation: () => 0,
+  });
   readonly ordine = signal<Sort>({ active: '', direction: '' });
   /** La riga con tabindex 0 (roving tabindex): l'ultima toccata, altrimenti quella attiva o la prima. */
   readonly fuoco = signal<string | null>(null);
 
   /** La riga raggiungibile con Tab: quella toccata per ultima se è ancora visibile, poi l'attiva, poi la prima. */
   readonly rigaConFocus = computed(() => {
-    const v = this.visibili();
+    const v = this.paginaRighe();
     const c = (id: string | null) => (id && v.some((r) => r.id === id) ? id : null);
     return c(this.fuoco()) ?? c(this.attiva()) ?? v[0]?.id ?? null;
   });
@@ -626,7 +658,9 @@ export class ElencoComponent<T extends { id: string }> {
     return out;
   });
 
-  /** Le righe dopo filtro, ricerca e ordinamento: quelle che si vedono (e che la pagina esporta). */
+  /**
+   * Tutte le righe dopo filtro, ricerca e ordinamento, anche quelle fuori pagina: la pagina le esporta e ne fa i totali.
+   */
   readonly visibili = computed(() => {
     const f = this.filtri().find((x) => x.chiave === this.filtro()) ?? this.filtri()[0];
     const testo = this.ricerca().trim();
@@ -647,17 +681,30 @@ export class ElencoComponent<T extends { id: string }> {
     });
   });
 
+  /** La pagina corrente (con l'indirizzo riportato nei limiti se le righe sono diminuite). */
+  readonly paginaCorrente = computed(() => {
+    const ultima = Math.max(0, Math.ceil(this.visibili().length / this.dimensionePagina()) - 1);
+    return Math.min(this.indicePagina(), ultima);
+  });
+
+  /** Le righe che la tabella mostra: solo la pagina corrente. Frecce, selezione e focus lavorano su queste. */
+  readonly paginaRighe = computed(() => {
+    const d = this.dimensionePagina();
+    const inizio = this.paginaCorrente() * d;
+    return this.visibili().slice(inizio, inizio + d);
+  });
+
   readonly selezionate = computed(() => {
     this.versioneSelezione();
     return this.righe().filter((r) => this.selezione.isSelected(r.id));
   });
   readonly qualcunaSelezionata = computed(() => {
     this.versioneSelezione();
-    return this.visibili().some((r) => this.selezione.isSelected(r.id));
+    return this.paginaRighe().some((r) => this.selezione.isSelected(r.id));
   });
   readonly tutteSelezionate = computed(() => {
     this.versioneSelezione();
-    const v = this.visibili();
+    const v = this.paginaRighe();
     return v.length > 0 && v.every((r) => this.selezione.isSelected(r.id));
   });
 
@@ -688,13 +735,23 @@ export class ElencoComponent<T extends { id: string }> {
   }
 
   selezionaVisibili(si: boolean): void {
-    const ids = this.visibili().map((r) => r.id);
+    const ids = this.paginaRighe().map((r) => r.id);
     if (si) this.selezione.select(...ids);
     else this.selezione.deselect(...ids);
   }
 
   deseleziona(): void {
     this.selezione.clear();
+  }
+
+  cambiaPagina(e: PageEvent): void {
+    if (e.pageSize !== this.dimensionePagina()) {
+      this.dimensionePagina.set(e.pageSize);
+      globalThis.localStorage?.setItem(CHIAVE_DIMENSIONE, String(e.pageSize));
+    }
+    this.indicePagina.set(e.pageIndex);
+    const contenitore = this.host.nativeElement.querySelector<HTMLElement>('.contenitore');
+    if (contenitore) contenitore.scrollTop = 0;
   }
 
   azzera(): void {
@@ -720,7 +777,7 @@ export class ElencoComponent<T extends { id: string }> {
 
   tasto(e: KeyboardEvent, r: T): void {
     if (e.target !== e.currentTarget) return;
-    const righe = this.visibili();
+    const righe = this.paginaRighe();
     const i = righe.findIndex((x) => x.id === r.id);
     let prossima: T | undefined;
     switch (e.key) {

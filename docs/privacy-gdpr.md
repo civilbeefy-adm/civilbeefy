@@ -74,6 +74,7 @@ Civil Beefy usa **solo cookie tecnici**: secondo le Linee guida del Garante (pro
 | `civil-beefy.tema` | localStorage | web app e app installate | modalità chiara/scura scelta dall'utente | fino a quando non la cambia |
 | `civil-beefy.layout` | localStorage | web app e app installate | disposizione del menu (laterale, superiore o pannello) e barra laterale ridotta, estesa o chiusa, scelte dall'utente | fino a quando non la cambia |
 | `civil-beefy.utenti.pagina` | localStorage | web app e app installate | quanti utenti mostrare per pagina nella pagina Utenti (20, 50 o 100) | fino a quando non la cambia |
+| `civil-beefy.elenco.pagina` | localStorage | web app e app installate | quante righe mostrare per pagina nelle liste (20, 50 o 100) | fino a quando non la cambia |
 | `civil-beefy.serverUrl`, `civil-beefy.config` | localStorage | app desktop | server dell'azienda e sua configurazione | fino a «Cambia server» |
 
 Nessun cookie di profilazione, nessuno strumento di statistica, nessun contenuto di terze parti:

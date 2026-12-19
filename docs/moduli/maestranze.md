@@ -108,11 +108,12 @@ Nessun permesso nuovo: le voci di menu esistono già in `VociMenu` (`maestranze-
   nell'intestazione: ogni persona con il suo cantiere o «Disponibile». Il cantiere corrente serve solo a «Impegna su
   questo cantiere» (prima si vedevano solo le persone del cantiere corrente e quelle disponibili, ADR 0064).
   **Dalla 1.12y** **«Rilascia»** è attivo solo se tra le selezionate c'è chi ha un cantiere (non nella squadra di un
-  altro): per chi è già disponibile non ha senso. La paginazione introdotta dalla 1.12y è tolta dalla 4.6b.
+  altro): per chi è già disponibile non ha senso. La paginazione introdotta dalla 1.12y, tolta con la 4.6b, torna
+  nell'elenco unico (20, 50 o 100 righe per pagina, scelta ricordata nel browser, chiave `civil-beefy.elenco.pagina`).
   **Dalla 4.6b** l'elenco usa l'**elenco unico** (`app-elenco`, ADR 0068): filtri a chip con i conteggi, ricerca con
   «/», ordinamento per persona, cantiere (disponibili prima, non attive in fondo) e costo, densità comoda o compatta,
-  selezione con le azioni di gruppo «Impegna su questo cantiere», «Rilascia» ed «Esporta in Excel»; l'elenco scorre
-  senza pagine. La **scheda della persona si apre nel pannello laterale** con l'indirizzo `/maestranze/elenco/:id`
+  selezione con le azioni di gruppo «Impegna su questo cantiere», «Rilascia» ed «Esporta in Excel»; l'elenco è
+  paginato (righe per pagina 20/50/100; l'esportazione prende tutte le righe filtrate, non solo la pagina). La **scheda della persona si apre nel pannello laterale** con l'indirizzo `/maestranze/elenco/:id`
   (si copia e si riapre; ↑ ↓ la fanno seguire alla riga; Esc o ✕ la chiudono e riportano il focus sulla riga; con la
   scheda in modifica non si cambia riga). Il contenuto è `PersonaScheda` (`persona-scheda.component.ts`); la finestra
   `persona.dialog.ts` resta solo per «Aggiungi persona». «Elimina» non chiede conferma: la persona sparisce e il messaggio ha «Annulla» per 10 s

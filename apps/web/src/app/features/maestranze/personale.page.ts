@@ -77,7 +77,7 @@ export function iniziali(p: Pick<Persona, 'firstName' | 'lastName'>): string {
  *
  * Dalla voce 4.6b usa l'elenco unico (`app-elenco`, ADR 0068) e la scheda si apre nel pannello laterale con la rotta
  * figlia `/maestranze/elenco/:id` (indirizzo da copiare, ↑ ↓ seguono la riga); la finestra resta solo per
- * «Aggiungi persona». La paginazione della 1.12y non c'è più: l'elenco scorre.
+ * «Aggiungi persona». L'elenco è paginato dal componente condiviso `app-elenco`.
  */
 @Component({
   selector: 'app-personale',
