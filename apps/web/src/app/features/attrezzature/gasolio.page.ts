@@ -41,8 +41,8 @@ const EURO = new Intl.NumberFormat('it-IT', {
 });
 
 /**
- * Registro gasolio (voce 1.16d): le cisterne del cantiere con la giacenza (avviso sotto il 20%), i carichi e i
- * rifornimenti dei mezzi, il consumo medio per mezzo e l'export in Excel. Litri e rifornimenti li registrano tutti i
+ * Registro gasolio (voce 1.16d): le cisterne del cantiere con la giacenza (avviso sotto il 20%), i carichi, i
+ * rifornimenti dei mezzi, i travasi tra cisterne (voce 1.16i), il consumo medio per mezzo e l'export in Excel. Litri e rifornimenti li registrano tutti i
  * ruoli di cantiere; il prezzo al litro dei carichi solo Amministrativo e Manager.
  */
 @Component({
@@ -156,6 +156,15 @@ const EURO = new Intl.NumberFormat('it-IT', {
                     <button mat-stroked-button type="button" (click)="movimento('load', c.id)">
                       <mat-icon>local_shipping</mat-icon>Carico
                     </button>
+                    @if (cisterne().length > 1) {
+                      <button
+                        mat-stroked-button
+                        type="button"
+                        (click)="movimento('transfer', c.id)"
+                      >
+                        <mat-icon>swap_horiz</mat-icon>Travasa
+                      </button>
+                    }
                   </div>
                 }
               </div>
@@ -167,20 +176,29 @@ const EURO = new Intl.NumberFormat('it-IT', {
           <section class="blocco movimenti" aria-labelledby="titolo-movimenti">
             <h2 id="titolo-movimenti">Movimenti</h2>
             @if (!movimenti().length) {
-              <p class="piccolo">Nessun carico né rifornimento registrato.</p>
+              <p class="piccolo">Nessun carico, rifornimento o travaso registrato.</p>
             } @else {
               <ul class="elenco">
                 @for (m of movimenti(); track m.id) {
                   <li>
                     <mat-icon class="icona" [class.carico]="m.kind === 'load'" aria-hidden="true">
-                      {{ m.kind === 'load' ? 'south' : 'north' }}
+                      {{ icone[m.kind] }}
                     </mat-icon>
                     <div class="riga">
                       <span class="cosa">
-                        {{ m.kind === 'load' ? 'Carico' : nomeMezzo(m.equipmentId) }}
+                        {{
+                          m.kind === 'load'
+                            ? 'Carico'
+                            : m.kind === 'transfer'
+                              ? 'Travaso'
+                              : nomeMezzo(m.equipmentId)
+                        }}
                       </span>
                       <span class="dettaglio">
                         {{ dataIt(m.movementDate) }} · {{ nomeCisterna(m.tankId) }}
+                        @if (m.targetTankId) {
+                          → {{ nomeCisterna(m.targetTankId) }}
+                        }
                         @if (m.hourMeter != null) {
                           · contaore {{ m.hourMeter }} h
                         }
@@ -190,9 +208,7 @@ const EURO = new Intl.NumberFormat('it-IT', {
                       </span>
                     </div>
                     <div class="quanto">
-                      <span class="litri"
-                        >{{ m.kind === 'load' ? '+' : '−' }}{{ litri(m.liters) }}</span
-                      >
+                      <span class="litri">{{ segni[m.kind] }}{{ litri(m.liters) }}</span>
                       @if (vedePrezzi() && m.kind === 'load') {
                         <span class="prezzo">{{ prezzo(m) }}</span>
                       }
@@ -498,6 +514,17 @@ export class GasolioPage implements OnInit {
   private readonly avvisi = inject(AvvisiService);
 
   protected readonly soglia = SOGLIA_RISERVA;
+  /** Il carico entra, il rifornimento esce, il travaso sposta il gasolio da una cisterna all'altra. */
+  protected readonly icone: Record<TipoMovimento, string> = {
+    load: 'south',
+    refuel: 'north',
+    transfer: 'swap_horiz',
+  };
+  protected readonly segni: Record<TipoMovimento, string> = {
+    load: '+',
+    refuel: '−',
+    transfer: '',
+  };
   protected readonly litri = litri;
   protected readonly quota = quota;
   protected readonly inRiserva = inRiserva;
@@ -651,17 +678,21 @@ export class GasolioPage implements OnInit {
       siteId,
       m
         ? 'Movimento aggiornato'
-        : tipo === 'load'
-          ? 'Carico registrato'
-          : 'Rifornimento registrato',
+        : {
+            load: 'Carico registrato',
+            refuel: 'Rifornimento registrato',
+            transfer: 'Travaso registrato',
+          }[tipo],
     );
   }
 
   protected async cancella(m: MovimentoGasolio): Promise<void> {
     const siteId = this.siteId();
     if (!siteId) return;
-    if (m.kind === 'load') {
-      const c = this.cisterne().find((x) => x.id === m.tankId);
+    // Togliere un carico o un travaso toglie gasolio da una cisterna: deve esserci ancora.
+    const daTogliere = m.kind === 'load' ? m.tankId : m.kind === 'transfer' ? m.targetTankId : null;
+    if (daTogliere) {
+      const c = this.cisterne().find((x) => x.id === daTogliere);
       if (c && c.stockLiters < m.liters) {
         this.avvisi.avvisa(
           'Questo gasolio è già stato dato ai mezzi: cancella prima i rifornimenti',

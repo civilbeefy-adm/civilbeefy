@@ -1,6 +1,6 @@
-/** Registro gasolio (voce 1.16d): cisterne di cantiere, carichi e rifornimenti dei mezzi. */
+/** Registro gasolio (voce 1.16d): cisterne di cantiere, carichi, rifornimenti dei mezzi e travasi (voce 1.16i). */
 
-export type TipoMovimento = 'load' | 'refuel';
+export type TipoMovimento = 'load' | 'refuel' | 'transfer';
 
 /** Sotto questa quota della capacità la cisterna è da ricaricare (come nella Beta). */
 export const SOGLIA_RISERVA = 0.2;
@@ -23,6 +23,8 @@ export interface MovimentoGasolio {
   kind: TipoMovimento;
   movementDate: string;
   liters: number;
+  /** Solo per i travasi: la cisterna in cui entra il gasolio (stesso cantiere). */
+  targetTankId?: string | null;
   /** Solo per i rifornimenti: il mezzo e la lettura del contaore. */
   equipmentId: string | null;
   hourMeter: number | null;
@@ -34,11 +36,16 @@ export interface MovimentoGasolio {
   version: number;
 }
 
-/** Giacenza di una cisterna dai movimenti: carichi meno rifornimenti (al decimo di litro). */
+/** Litri che il movimento aggiunge (positivi) o toglie (negativi) alla cisterna; zero se non la riguarda. */
+export function effetto(m: MovimentoGasolio, tankId: string): number {
+  if (m.kind === 'transfer' && m.targetTankId === tankId) return m.liters;
+  if (m.tankId !== tankId) return 0;
+  return m.kind === 'load' ? m.liters : -m.liters;
+}
+
+/** Giacenza di una cisterna dai movimenti: carichi e travasi in arrivo meno rifornimenti e travasi in uscita. */
 export function giacenza(tankId: string, movimenti: readonly MovimentoGasolio[]): number {
-  const litri = movimenti
-    .filter((m) => m.tankId === tankId)
-    .reduce((s, m) => s + (m.kind === 'load' ? m.liters : -m.liters), 0);
+  const litri = movimenti.reduce((s, m) => s + effetto(m, tankId), 0);
   return Math.round(litri * 10) / 10;
 }
 

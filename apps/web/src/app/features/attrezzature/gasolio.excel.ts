@@ -3,8 +3,8 @@ import { ConsumoMezzo, MovimentoGasolio } from './gasolio.model';
 
 /**
  * Export del registro gasolio in un vero file Excel (.xlsx, come nella Beta), con la libreria `write-excel-file`
- * già usata dalla Contabilità e caricata solo quando serve. Due fogli: i movimenti e il consumo per mezzo. Prezzo e
- * importo ci sono solo per chi vede i costi.
+ * già usata dalla Contabilità e caricata solo quando serve. Due fogli: i movimenti (travasi compresi, voce 1.16i) e il
+ * consumo per mezzo. Prezzo e importo ci sono solo per chi vede i costi.
  */
 const TESTATA = '#D9E2F3';
 
@@ -33,12 +33,18 @@ export async function esportaGasolio(
       .sort((a, b) => a.movementDate.localeCompare(b.movementDate))
       .map((m): Row => {
         const carico = m.kind === 'load';
+        const travaso = m.kind === 'transfer';
         const riga: Row = [
           { value: new Date(`${m.movementDate}T00:00:00`), type: Date, format: 'dd/mm/yyyy' },
-          { value: carico ? 'Carico' : 'Rifornimento' },
-          { value: cisterna(m.tankId) },
-          carico ? null : { value: mezzo(m.equipmentId) },
-          numero(carico ? m.liters : -m.liters),
+          { value: carico ? 'Carico' : travaso ? 'Travaso' : 'Rifornimento' },
+          {
+            value: travaso
+              ? `${cisterna(m.tankId)} → ${cisterna(m.targetTankId ?? '')}`
+              : cisterna(m.tankId),
+          },
+          m.kind === 'refuel' ? { value: mezzo(m.equipmentId) } : null,
+          // Il travaso resta sul cantiere: i litri sono quelli spostati, senza segno.
+          numero(carico || travaso ? m.liters : -m.liters),
           numero(m.hourMeter),
           m.notes ? { value: m.notes } : null,
         ];

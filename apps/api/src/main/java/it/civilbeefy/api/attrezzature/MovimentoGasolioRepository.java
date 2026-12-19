@@ -16,13 +16,23 @@ public interface MovimentoGasolioRepository extends JpaRepository<MovimentoGasol
     List<MovimentoGasolio> findByTenantIdAndSiteIdAndDeletedAtIsNullOrderByMovementDateAscCreatedAtAsc(UUID tenantId,
                                                                                                        UUID siteId);
 
-    boolean existsByTenantIdAndTankIdAndDeletedAtIsNull(UUID tenantId, UUID tankId);
-
-    /** Giacenza della cisterna (carichi meno rifornimenti), senza il movimento indicato. */
+    /** La cisterna compare in un movimento, anche come cisterna di arrivo di un travaso. */
     @Query("""
-            select coalesce(sum(case when m.kind = 'load' then m.liters else -m.liters end), 0)
+            select count(m) > 0 from MovimentoGasolio m
+            where m.tenantId = :tenantId and (m.tankId = :tankId or m.targetTankId = :tankId) and m.deletedAt is null
+            """)
+    boolean usata(UUID tenantId, UUID tankId);
+
+    /**
+     * Giacenza della cisterna, senza il movimento indicato: carichi e travasi in arrivo meno rifornimenti e travasi in
+     * uscita.
+     */
+    @Query("""
+            select coalesce(sum(case when m.kind = 'load' or m.targetTankId = :tankId then m.liters
+                                     else -m.liters end), 0)
             from MovimentoGasolio m
-            where m.tenantId = :tenantId and m.tankId = :tankId and m.deletedAt is null and m.id <> :senza
+            where m.tenantId = :tenantId and (m.tankId = :tankId or m.targetTankId = :tankId)
+              and m.deletedAt is null and m.id <> :senza
             """)
     BigDecimal giacenza(UUID tenantId, UUID tankId, UUID senza);
 }
